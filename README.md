@@ -16,3 +16,18 @@ built using microservices architecture.
 ## Project Status
 
 Under active development.
+
+## Planning baseline
+
+- [Requirements, MVP scope, age/rule assumptions and open decisions](docs/requirements/baseline-v2.md)
+- [Approved V1 business rules](docs/requirements/business-rules-v1.md)
+- [V1 MVP and delivery scope](docs/requirements/mvp-v1.md)
+- [Architecture decisions and service boundaries](docs/adr/README.md)
+
+These records trace to `CircleUp_Architecture_V2_Detailed.pdf` and Pranesh's
+21 December 2026 approval of OPEN-01 through OPEN-12 for application V1.
+Pranesh is the solo developer; India is the proposed controlled-pilot country.
+Development deadline: 27 December 2026; review: 28 December 2026 (IST).
+Local Docker Compose comes first; budget is not finalized and paid provisioning
+requires explicit approval. OPEN-13 through OPEN-20 remain unresolved;
+implementation and acceptance tests are not complete.
