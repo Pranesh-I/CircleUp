@@ -36,3 +36,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local infrastructure secrets
+/infra/compose/secrets/
