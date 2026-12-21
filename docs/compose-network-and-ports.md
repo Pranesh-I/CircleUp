@@ -5,9 +5,11 @@ Status: local development contract aligned with CircleUp Architecture V2.0.
 The eight domain ports and database names come from the approved
 [ADR register](adr/README.md#boundary-and-port-contract).
 
-Runtime images, Dockerfiles, certificates, credentials and service startup
-remain follow-up work. All allocations below describe planned infrastructure,
-not currently running services.
+CU-008 implements local PostgreSQL, Redis and RabbitMQ. Their pinned images,
+secrets, startup and reproducible checks are documented in the
+[infrastructure bootstrap guide](infrastructure-bootstrap.md). Application,
+media and observability runtimes remain follow-up work. This registry defines
+the network/port contract; it does not by itself establish runtime health.
 
 ## Network and naming
 
@@ -24,8 +26,8 @@ and infrastructure trust boundaries.
 | `data_net` | `circleup_data_net` | Yes | Databases, caches, brokers and authorized data-access workloads |
 | `media_net` | `circleup_media_net` | No | LiveKit, TURN and approved media ingress |
 
-The empty `services` map is intentional. This foundation does not start
-containers or create networks until real services use them.
+PostgreSQL, Redis and RabbitMQ attach exclusively to `data_net`. Other networks
+remain declared for future workloads and are created only when used.
 
 Use Compose-generated container names: `<project>-<service>-<replica>`,
 such as `circleup-identity-svc-1`.
@@ -123,7 +125,8 @@ Group owns rules under ADR-006.
 
 ## Supporting deployment units and port allocations
 
-These are planned listeners and publications, not active bindings.
+These are listener and publication allocations. Local infrastructure implements
+the PostgreSQL, Redis and RabbitMQ rows; other workloads remain planned.
 
 Each unit uses `circleup-<service>-1` as its default container name.
 
@@ -235,12 +238,9 @@ because no service references them yet.
 The `--all-resources` option includes unused resources when supported
 by the installed Compose version.
 
-If a Compose version rejects the empty application, record its exact
-error. Do not add placeholder services to make validation pass.
-
-Actual startup, network/DNS checks, private-port checks, mTLS negative
-cases and LiveKit media checks become meaningful after runtime services
-are implemented.
+CU-008 infrastructure startup, authentication, persistence and network checks
+are covered by the bootstrap guide. Domain gRPC/mTLS and LiveKit media checks
+remain dependent on their future runtime implementations.
 
 T-10 remains NOT RUN. Defining this registry does not prove runtime
 topology or isolation.

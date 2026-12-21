@@ -24,6 +24,7 @@ Under active development.
 - [V1 MVP and delivery scope](docs/requirements/mvp-v1.md)
 - [Architecture decisions and service boundaries](docs/adr/README.md)
 - [Local Compose network, container names and port registry](docs/compose-network-and-ports.md)
+- [Local infrastructure bootstrap and validation (CU-008)](docs/infrastructure-bootstrap.md)
 
 These records trace to `CircleUp_Architecture_V2_Detailed.pdf` and Pranesh's
 21 December 2026 approval of OPEN-01 through OPEN-12 for application V1.
