@@ -1,0 +1,254 @@
+
+# Local Compose networks, names and port registry
+
+Status: local development contract aligned with CircleUp Architecture V2.0.
+The eight domain ports and database names come from the approved
+[ADR register](adr/README.md#boundary-and-port-contract).
+
+Runtime images, Dockerfiles, certificates, credentials and service startup
+remain follow-up work. All allocations below describe planned infrastructure,
+not currently running services.
+
+## Network and naming
+
+The foundation is [infra/compose/compose.yaml](../infra/compose/compose.yaml).
+Its project name is `circleup`.
+
+Four project-scoped bridge networks separate application responsibilities
+and infrastructure trust boundaries.
+
+| Network key | Default Docker network | Internal | Purpose |
+| --- | --- | --- | --- |
+| `edge_net` | `circleup_edge_net` | No | Public ingress, web applications and API gateway |
+| `svc_net` | `circleup_svc_net` | No | Private gRPC services, gateway and authorized workers |
+| `data_net` | `circleup_data_net` | Yes | Databases, caches, brokers and authorized data-access workloads |
+| `media_net` | `circleup_media_net` | No | LiveKit, TURN and approved media ingress |
+
+The empty `services` map is intentional. This foundation does not start
+containers or create networks until real services use them.
+
+Use Compose-generated container names: `<project>-<service>-<replica>`,
+such as `circleup-identity-svc-1`.
+
+Do not set `container_name`: generated names support scaling and separate
+checkouts. Use `-p circleup-other` for another project; container and
+network names then change together.
+
+Published host ports still need distinct allocations when two stacks
+run simultaneously.
+
+Use service DNS names for container connections, such as `postgres:5432`
+or `identity-svc:50051`. Inside a container, `localhost` refers to that
+container, not another service.
+
+The non-internal networks permit outbound connectivity where required.
+This does not automatically publish inbound ports.
+
+The internal data network restricts external connectivity through that
+network. Multi-network containers may still have external connectivity
+through another attached network.
+
+Compose networks are coarse isolation boundaries, not per-service
+firewalls. Preserve gRPC mTLS, actor/job authorization and per-service
+database roles.
+
+Production deployments require additional network policies, private DNS,
+firewall rules and service identities.
+
+## Network membership
+
+The following table defines planned network membership. Attach workloads
+only to networks required by their actual dependencies.
+
+| Compose service / workload | Planned networks |
+| --- | --- |
+| `caddy-edge` | `edge_net`, `media_net` when acting as approved media ingress |
+| `member-web` | `edge_net` |
+| `admin-web` | `edge_net` |
+| `api-gateway` | `edge_net`, `svc_net` |
+| `identity-svc` | `svc_net`, `data_net` |
+| `group-svc` | `svc_net`, `data_net` |
+| `expense-svc` | `svc_net`, `data_net` |
+| `location-svc` | `svc_net`, `data_net` |
+| `media-svc` | `svc_net`, `data_net` |
+| `call-svc` | `svc_net`, `data_net`; `media_net` only if direct LiveKit access is required |
+| `event-svc` | `svc_net`, `data_net` |
+| `notification-svc` | `svc_net`, `data_net` |
+| `postgres` | `data_net` |
+| `redis` | `data_net` |
+| `rabbitmq` | `data_net` |
+| `livekit` | `media_net`; additional access only for approved dependencies |
+| `turn` | `media_net`, if separately deployed |
+| `location-worker` | `data_net`; `svc_net` if RPC access is required |
+| Outbox publishers and consumers | `data_net` and/or `svc_net`, according to dependencies |
+| `prometheus` | Authorized metrics networks only |
+| `grafana` | Private network providing access to Prometheus |
+| `otel-collector` | Authorized telemetry networks only |
+
+Each domain service may access only its owned logical database through
+its restricted database role.
+
+Do not attach unrelated services to `data_net` or `media_net` merely
+for convenience.
+
+Exact worker, media and observability network attachments must be
+reviewed when their runtime configurations are implemented.
+
+## Domain service registry
+
+All ports below are private TCP gRPC listeners on `svc_net`, with no
+host publication.
+
+Each service keeps its existing repository folder and owns its logical
+database and restricted role on the initial shared PostgreSQL server.
+
+Exactly eight domain services exist. Gateway, workers and infrastructure
+add deployment units without introducing additional domain services.
+
+| Compose service / DNS | Default container name | Container port | Owned database |
+| --- | --- | --- | --- |
+| `identity-svc` | `circleup-identity-svc-1` | 50051 | `identity_db` |
+| `group-svc` | `circleup-group-svc-1` | 50052 | `group_db` |
+| `expense-svc` | `circleup-expense-svc-1` | 50054 | `expense_db` |
+| `location-svc` | `circleup-location-svc-1` | 50055 | `location_db` |
+| `media-svc` | `circleup-media-svc-1` | 50056 | `media_db` |
+| `call-svc` | `circleup-call-svc-1` | 50057 | `call_db` |
+| `event-svc` | `circleup-event-svc-1` | 50058 | `event_db` |
+| `notification-svc` | `circleup-notification-svc-1` | 50059 | `notification_db` |
+
+**50053 is reserved and unassigned.** Do not allocate it to a policy
+service, worker, health endpoint or other workload.
+
+Group owns rules under ADR-006.
+
+## Supporting deployment units and port allocations
+
+These are planned listeners and publications, not active bindings.
+
+Each unit uses `circleup-<service>-1` as its default container name.
+
+Host bindings below apply only to local development once the unit
+is implemented.
+
+| Compose service / DNS | Container listener | Planned local host binding | Purpose |
+| --- | --- | --- | --- |
+| `caddy-edge` | 80/TCP, 443/TCP | `127.0.0.1:8080:80`, `127.0.0.1:8443:443` | HTTP redirect and HTTPS/WSS ingress |
+| `api-gateway` | 8080/TCP | None | Private TLS REST/WebSocket ingress behind edge |
+| `member-web` | 3000/TCP | None | Member application behind edge |
+| `admin-web` | 3001/TCP | None | Admin application behind edge |
+| `postgres` | 5432/TCP | None | Eight isolated logical databases and roles |
+| `redis` | 6379/TCP | None | Streams, caches and live fanout |
+| `rabbitmq` | 5671/TCP | None | Private AMQPS durable job broker |
+| `rabbitmq` | 15672/TCP | None | Optional management UI, disabled or private |
+| `livekit` | 7880/TCP | None | HTTPS/WSS signaling through approved media edge |
+| `livekit` | 7881/TCP | `127.0.0.1:7881:7881/tcp` | Direct RTC TCP fallback |
+| `livekit` | 50000-60000/UDP | `127.0.0.1:50000-60000:50000-60000/udp` | Direct WebRTC UDP media |
+| `turn` | 5349/TCP | `127.0.0.1:5349:5349/tcp`, if enabled | TURN over TLS |
+| `turn` | 3478/UDP | `127.0.0.1:3478:3478/udp`, if enabled | UDP TURN |
+| `prometheus` | 9090/TCP | None | Private metrics collection |
+| `grafana` | 3000/TCP | None | Private monitoring dashboards |
+| `otel-collector` | 4317/TCP | None | OTLP gRPC telemetry ingestion |
+| `location-worker` | None | None | Redis Streams to PostgreSQL/outbox processing |
+
+TURN may be integrated with LiveKit or deployed separately.
+Only one approved runtime may own each published TURN port.
+
+Additional domain outbox publishers and RabbitMQ consumers are named
+when their runtime boundaries are implemented. Reserve no inbound
+ports for them by default.
+
+The mobile application runs in the host/device toolchain rather than
+a backend container.
+
+Object-storage emulation has no allocation in this task.
+
+## TLS and media requirements
+
+RabbitMQ must use the registered AMQPS listener on port 5671.
+Configure TLS certificates and broker authentication when implementing
+the runtime.
+
+PostgreSQL and Redis require TLS outside local-only tests.
+
+LiveKit must use the registered UDP media range of 50000-60000.
+
+Configure its RTC port range accordingly when implementing the runtime.
+Do not enable single-port UDP mux on port 7882 under this contract.
+
+LiveKit advertised addresses, TLS, firewall rules and connectivity
+require runtime verification.
+
+The proposed local UDP publication range must be checked for host
+port conflicts and Docker Desktop resource overhead before startup.
+
+TURN credentials and any required relay port range must be configured
+and reviewed when TURN is implemented.
+
+Loopback bindings support same-host development only. Physical mobile
+devices need a separately reviewed LAN binding, firewall and
+certificate configuration.
+
+Do not change bindings to `0.0.0.0` as an implicit workaround.
+
+Production ingress uses approved public HTTPS and deliberate media
+ports. Business services, databases, brokers and observability
+listeners must not be publicly mapped.
+
+Observability administration requires approved private access,
+such as VPN or SSO.
+
+## Adding a runtime service
+
+1. Implement the service image and configuration using its registered
+   name and listener. Pin an appropriate image version or digest
+   after compatibility checks.
+2. Attach the service only to its required networks using the
+   network membership contract.
+3. Keep domain gRPC, database, Redis and broker listeners unpublished.
+   Use container DNS for application connections.
+4. Publish only registered client ingress and media ports, with
+   explicit bindings and protocols. `expose` is documentation,
+   not a firewall or host mapping.
+5. Supply secrets through ignored local configuration or secret
+   mounts. Preserve mTLS and service authorization requirements
+   from ADR-002.
+6. Update this registry alongside any listener, network membership
+   or host-port change.
+7. Check protocol, IP and port collisions before starting containers.
+
+## Validation
+
+From the repository root, inspect the Compose model without starting
+containers or pulling images:
+
+```bash
+docker compose -f infra/compose/compose.yaml config
+
+docker compose --all-resources -f infra/compose/compose.yaml config
+
+docker compose -f infra/compose/compose.yaml config --quiet
+```
+
+Compose may omit unused networks from its default rendered model
+because no service references them yet.
+
+The `--all-resources` option includes unused resources when supported
+by the installed Compose version.
+
+If a Compose version rejects the empty application, record its exact
+error. Do not add placeholder services to make validation pass.
+
+Actual startup, network/DNS checks, private-port checks, mTLS negative
+cases and LiveKit media checks become meaningful after runtime services
+are implemented.
+
+T-10 remains NOT RUN. Defining this registry does not prove runtime
+topology or isolation.
+
+## References
+
+- CircleUp Architecture V2.0, Docker network and complete port registry.
+- [ADR register](adr/README.md)
+- [Compose networks](https://docs.docker.com/reference/compose-file/networks/)
+- [Compose services](https://docs.docker.com/reference/compose-file/services/)
+- [LiveKit ports and firewall](https://docs.livekit.io/transport/self-hosting/ports-firewall/)

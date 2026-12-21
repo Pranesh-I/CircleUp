@@ -1,0 +1,31 @@
+
+# Give local resources a predictable project prefix.
+# Use `-p circleup-other` for a second checkout.
+name: circleup
+
+# This task defines the network contract only.
+# Real service definitions will be added in subsequent tasks.
+services: {}
+
+networks:
+  # Public-facing edge, web applications and API gateway.
+  edge_net:
+    driver: bridge
+    internal: false
+
+  # Private communication between gateway, gRPC services
+  # and authorized workers.
+  svc_net:
+    driver: bridge
+    internal: false
+
+  # Restricted network for databases, caches, message brokers
+  # and authorized data-access workloads.
+  data_net:
+    driver: bridge
+    internal: true
+
+  # Dedicated network for LiveKit, TURN and approved media ingress.
+  media_net:
+    driver: bridge
+    internal: false
