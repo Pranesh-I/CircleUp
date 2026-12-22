@@ -11,6 +11,8 @@ import logging
 import sys
 from datetime import datetime, timezone
 
+from .tracing import trace_ids
+
 request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "circleup_request_id", default=None
 )
@@ -35,6 +37,9 @@ class JsonFormatter(logging.Formatter):
         request_id = request_id_var.get()
         if request_id:
             entry["request_id"] = request_id
+        ids = trace_ids()
+        if ids:
+            entry["trace_id"], entry["span_id"] = ids
         for name in _FIELDS:
             value = getattr(record, name, None)
             if value is not None:

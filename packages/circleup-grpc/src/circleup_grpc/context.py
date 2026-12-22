@@ -7,6 +7,7 @@ reach a service, so the metadata is as trustworthy as the caller's certificate.
 from __future__ import annotations
 
 import contextvars
+import time
 from dataclasses import dataclass
 
 from .errors import Unauthenticated
@@ -14,6 +15,11 @@ from .errors import Unauthenticated
 ACTOR_ID_KEY = "circleup-actor-id"
 ACTOR_SUBJECT_KEY = "circleup-actor-subject"
 IDEMPOTENCY_KEY = "circleup-idempotency-key"
+
+
+#: time.monotonic() value at which the RPC being served expires, if it has a deadline.
+#: Work that should outlive the RPC must run in ``contextvars.Context()``.
+deadline_var: contextvars.ContextVar[float | None] = contextvars.ContextVar("circleup_deadline", default=None)
 
 
 @dataclass(frozen=True)
@@ -43,8 +49,9 @@ def context_metadata() -> tuple[tuple[str, str], ...]:
     return tuple((name, value) for name, value in pairs if value)
 
 
-def bind(metadata: dict[str, str]) -> None:
+def bind(metadata: dict[str, str], remaining: float | None = None) -> None:
     """Set the context for one incoming call; absent metadata clears it."""
     account_id, subject = metadata.get(ACTOR_ID_KEY, ""), metadata.get(ACTOR_SUBJECT_KEY, "")
     actor_var.set(Actor(account_id, subject) if account_id or subject else None)
     idempotency_key_var.set(metadata.get(IDEMPOTENCY_KEY))
+    deadline_var.set(None if remaining is None else time.monotonic() + remaining)

@@ -7,6 +7,7 @@ import uvicorn
 
 from circleup_grpc import ConfigurationError, TlsMaterial, secure_channel
 from circleup_grpc.observability import configure_logging
+from circleup_grpc.tracing import configure_tracing
 
 from . import SERVICE_NAME
 from .app import create_app
@@ -22,6 +23,7 @@ def main() -> None:
         print(f"configuration error: {exc}", file=sys.stderr, flush=True)
         raise SystemExit(2) from None
     configure_logging(SERVICE_NAME, settings.log_level)
+    configure_tracing(SERVICE_NAME)
     uvicorn.run(
         create_app(settings, Backends(lambda service: secure_channel(service, tls))),
         host=settings.host,

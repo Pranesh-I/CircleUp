@@ -9,6 +9,8 @@ from contextlib import asynccontextmanager
 
 import grpc
 from fastapi import FastAPI
+from opentelemetry import trace
+from opentelemetry.context import Context
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -60,14 +62,24 @@ class AccessLogMiddleware:
                 status = message["status"]
             await send(message)
 
-        try:
-            await self.app(scope, receive, observe)
-        finally:
-            route = getattr(scope.get("route"), "path", "unmatched")
-            if route not in ("/healthz", "/readyz"):
-                log.info("request completed", extra={
-                    "http_method": scope["method"], "http_route": route, "http_status": status,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+        # A client's own trace headers are ignored; each request starts a new trace.
+        tracer = trace.get_tracer("circleup_gateway")
+        with tracer.start_as_current_span("request", context=Context(), kind=trace.SpanKind.SERVER,
+                                          record_exception=False) as span:
+            try:
+                await self.app(scope, receive, observe)
+            finally:
+                self._finish(scope, status, started, span)
+
+    @staticmethod
+    def _finish(scope: Scope, status: int, started: float, span: trace.Span) -> None:
+        route = getattr(scope.get("route"), "path", "unmatched")
+        span.update_name(f"{scope['method']} {route}")
+        span.set_attribute("http.response.status_code", status)
+        if route not in ("/healthz", "/readyz"):
+            log.info("request completed", extra={
+                "http_method": scope["method"], "http_route": route, "http_status": status,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
 
 
 def create_app(settings: GatewaySettings, backends: Backends, authenticator: Authenticator | None = None) -> FastAPI:

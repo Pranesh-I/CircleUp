@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import signal
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import AbstractAsyncContextManager
 
 from grpc import aio
 from grpc_health.v1 import health_pb2, health_pb2_grpc
@@ -16,9 +18,14 @@ from .errors import ConfigurationError
 from .interceptors import ServerPolicyInterceptor
 from .observability import configure_logging
 from .tls import TlsMaterial, server_credentials
+from .tracing import configure_tracing
 
 #: Callback that adds a domain servicer, e.g. ``add_GroupServiceServicer_to_server``.
 Registrar = Callable[[aio.Server], None]
+
+#: Resources that live as long as the server, such as a database engine or an
+#: outbox task. Entered before the port is bound, exited after in-flight RPCs end.
+Lifespan = Callable[[], AbstractAsyncContextManager[None]]
 
 log = logging.getLogger("circleup_grpc.server")
 
@@ -43,6 +50,7 @@ class GrpcService:
         service_names: Iterable[str] = (),
         tls: TlsMaterial | None = None,
         interceptors: Sequence[aio.ServerInterceptor] = (),
+        lifespan: Lifespan | None = None,
     ) -> None:
         self.settings = settings
         self._registrars = tuple(registrars)
@@ -50,6 +58,7 @@ class GrpcService:
         # Load TLS eagerly so misconfiguration fails before any port is bound.
         self._tls = tls or TlsMaterial.from_dir(settings.tls_dir)
         self._extra_interceptors = tuple(interceptors)
+        self._lifespan = lifespan or contextlib.nullcontext
         self.health = health_aio.HealthServicer()
         self._server: aio.Server | None = None
         self._stopping: asyncio.Event | None = None
@@ -108,6 +117,10 @@ class GrpcService:
 
     async def serve(self) -> None:
         """Start, then stop gracefully on SIGTERM or SIGINT."""
+        async with self._lifespan():
+            await self._serve()
+
+    async def _serve(self) -> None:
         await self.start()
         loop = asyncio.get_running_loop()
         trigger = asyncio.Event()
@@ -136,6 +149,7 @@ def run(
     service_names: Iterable[str] = (),
     settings: ServiceSettings | None = None,
     expected_service: str | None = None,
+    lifespan: Lifespan | None = None,
 ) -> None:
     """Process entrypoint for a domain service: configure, serve, exit cleanly.
 
@@ -151,7 +165,8 @@ def run(
                 f"not CIRCLEUP_SERVICE_NAME={settings.service_name!r}"
             )
         configure_logging(settings.service_name, settings.log_level, json_format=settings.log_json)
-        service = GrpcService(settings, registrars, service_names=service_names)
+        configure_tracing(settings.service_name)
+        service = GrpcService(settings, registrars, service_names=service_names, lifespan=lifespan)
     except ConfigurationError as exc:
         print(f"configuration error: {exc}", file=sys.stderr, flush=True)
         raise SystemExit(2) from None

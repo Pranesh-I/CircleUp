@@ -22,7 +22,7 @@ from .tls import TlsMaterial
 
 async def check(settings: ServiceSettings, *, host: str, service: str, timeout: float) -> str:
     tls = TlsMaterial.from_dir(settings.tls_dir)
-    async with secure_channel(settings.service_name, tls, host=host, port=settings.port) as channel:
+    async with secure_channel(settings.service_name, tls, host=host, port=settings.port, retries=False) as channel:
         stub = health_pb2_grpc.HealthStub(channel)
         response = await stub.Check(health_pb2.HealthCheckRequest(service=service), timeout=timeout)
     return health_pb2.HealthCheckResponse.ServingStatus.Name(response.status)

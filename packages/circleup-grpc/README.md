@@ -127,15 +127,54 @@ certificates and keys are never logged.
 ## Calling another service
 
 ```python
-from circleup_grpc import TlsMaterial, secure_channel, outgoing_metadata, DEFAULT_TIMEOUT_SECONDS
+from circleup.group.v1 import group_pb2, group_pb2_grpc
+from circleup_grpc import TlsMaterial, secure_channel
 
-tls = TlsMaterial.from_dir(Path("/run/secrets"))
-async with secure_channel("group-svc", tls) as channel:  # group-svc:50052, verified name
-    stub = GroupServiceStub(channel)
-    await stub.GetGroup(request, timeout=DEFAULT_TIMEOUT_SECONDS, metadata=outgoing_metadata())
+channel = secure_channel("group-svc", TlsMaterial.from_dir(Path("/run/secrets")))  # reuse it
+reply = await group_pb2_grpc.GroupServiceStub(channel).Authorize(
+    group_pb2.AuthorizeRequest(account_id=..., group_id=..., action=...))
 ```
 
-Always pass a deadline.
+The channel applies this policy to every call (CU-019):
+
+| Concern | Behaviour |
+| --- | --- |
+| Deadline | 5 seconds unless the call sets `timeout`. Never later than the deadline of the RPC being served |
+| Retries | Only methods marked `NO_SIDE_EFFECTS` in the contract, only on `UNAVAILABLE`, at most 3 tries, inside the deadline |
+| Context | Request ID, actor, idempotency key and W3C trace context are passed on |
+| Streams | No default deadline; set `timeout` if the stream should end |
+
+The caller must be listed for the target in `SERVICE_PEERS`
+([registry.py](src/circleup_grpc/registry.py)).
+
+`current_actor()` returns the account a request acts for and raises
+`Unauthenticated` if there is none. Work that must outlive the RPC inherits its
+deadline; start it in a new `contextvars.Context()`.
+
+## Startup and shutdown resources
+
+Pass `lifespan=` to `run()` for an engine, channel or background task:
+
+```python
+@asynccontextmanager
+async def lifespan():
+    engine = create_engine(DatabaseSettings.from_env())
+    yield
+    await engine.dispose()
+```
+
+It is entered before the port is bound and left after in-flight calls finish.
+
+## Tracing
+
+Logs include `trace_id` and `span_id`. Spans are exported over OTLP only if
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set. They contain method, status and workload names
+only.
+
+## Testing with real mTLS
+
+`pytest_plugins = ["circleup_grpc.testing"]` gives a `pki` fixture and the helpers
+`serve()` and `client_tls()`. Use them to run a fake of another service.
 
 ## Health probe
 

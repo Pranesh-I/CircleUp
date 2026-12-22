@@ -27,11 +27,13 @@ from collections.abc import Awaitable, Callable, Iterable
 
 import grpc
 from grpc import aio
+from opentelemetry.trace import Span
 
 from .context import bind as bind_context
 from .errors import ERROR_REASON_KEY, INTERNAL_MESSAGE, INTERNAL_REASON, ServiceError
 from .observability import request_id_var
 from .registry import workload_from_spiffe_id
+from .tracing import end_span, start_server_span
 
 REQUEST_ID_KEY = "x-request-id"
 HEALTH_SERVICE_PREFIX = "/grpc.health.v1.Health/"
@@ -89,7 +91,9 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
         def begin(context: aio.ServicerContext) -> _Call:
             call = _Call(method, supplied_id or uuid.uuid4().hex)
             call.token = request_id_var.set(call.request_id)
-            bind_context({k: v for k, v in incoming.items() if isinstance(v, str)})
+            text = {k: v for k, v in incoming.items() if isinstance(v, str)}
+            bind_context(text, context.time_remaining())
+            call.span = start_server_span(method.lstrip("/"), text)
             workloads = peer_workloads(context)
             call.peer = ",".join(sorted(workloads)) or None
             if not method.startswith(HEALTH_SERVICE_PREFIX):
@@ -178,7 +182,7 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
 
 
 class _Call:
-    __slots__ = ("method", "request_id", "peer", "started", "token", "reason", "logged")
+    __slots__ = ("method", "request_id", "peer", "started", "token", "reason", "logged", "span")
 
     def __init__(self, method: str, request_id: str) -> None:
         self.method = method
@@ -188,6 +192,7 @@ class _Call:
         self.token = None
         self.reason: str | None = None
         self.logged = False
+        self.span: Span | None = None
 
 
 async def _as_async_iter(result):
@@ -257,6 +262,9 @@ def _finish(call: _Call | None, context: aio.ServicerContext) -> None:
             "error_reason": call.reason,
         },
     )
+    if call.span is not None:
+        call.span.set_attribute("circleup.peer", call.peer or "")
+        end_span(call.span, name)
     if call.token is not None:
         try:
             request_id_var.reset(call.token)

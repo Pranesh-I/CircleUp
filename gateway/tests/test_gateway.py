@@ -5,10 +5,10 @@ import logging
 
 import pytest
 
-from circleup_gateway import backends as backends_module
 from circleup_gateway.config import GatewaySettings
 from circleup_gateway.routes import load_routes
 from circleup_grpc import ConfigurationError
+from circleup_grpc import client as client_module
 
 
 async def test_request_reaches_the_owning_service(client, group):
@@ -109,7 +109,7 @@ async def test_service_errors_keep_their_reason_and_hide_internals(client):
 
 
 async def test_slow_service_times_out(client, monkeypatch):
-    monkeypatch.setattr(backends_module, "DEFAULT_TIMEOUT_SECONDS", 0.3)
+    monkeypatch.setattr(client_module, "DEFAULT_TIMEOUT_SECONDS", 0.3)
     response = await client.get("/v1/groups/slow")
     assert (response.status_code, response.json()["error"]["reason"]) == (504, "DEADLINE_EXCEEDED")
 

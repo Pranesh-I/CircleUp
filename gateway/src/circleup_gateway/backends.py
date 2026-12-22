@@ -9,7 +9,7 @@ from google.protobuf.message import Message
 from grpc import aio
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 
-from circleup_grpc import DEFAULT_TIMEOUT_SECONDS, SERVICE_PORTS, outgoing_metadata
+from circleup_grpc import SERVICE_PORTS
 
 HEALTH_TIMEOUT_SECONDS = 2.0
 
@@ -28,13 +28,13 @@ class Backends:
     async def call(self, service: str, method: str, request: Message, response_class: type[Message]) -> Message:
         call = self.channel(service).unary_unary(
             method, request_serializer=type(request).SerializeToString, response_deserializer=response_class.FromString)
-        return await call(request, timeout=DEFAULT_TIMEOUT_SECONDS, metadata=outgoing_metadata())
+        return await call(request)  # deadline, retries and context come from the channel
 
     def stream(self, service: str, method: str, request: Message, response_class: type[Message]) -> AsyncIterator[Message]:
         """Server stream for WebSocket modules. Cancelled when the consumer stops."""
         call = self.channel(service).unary_stream(
             method, request_serializer=type(request).SerializeToString, response_deserializer=response_class.FromString)
-        return call(request, metadata=outgoing_metadata())
+        return call(request)
 
     async def health(self) -> dict[str, bool]:
         async def check(service: str) -> bool:
