@@ -4,6 +4,7 @@ With ``--check`` nothing is written; drift from the committed files fails.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from grpc_tools import protoc
 ROOT = Path(__file__).resolve().parents[2]
 PROTO = ROOT / "proto"
 STUBS = ROOT / "packages/circleup-proto/src"
+OPENAPI = ROOT / "gateway/openapi/openapi.v1.json"
 
 
 def files(folder: Path) -> dict[str, bytes]:
@@ -32,19 +34,57 @@ def stubs(out: Path) -> None:
         raise SystemExit("protoc failed")
 
 
+def comments(folder: Path) -> dict[str, str]:
+    """Leading comments of RPCs and fields by full name; stubs do not keep them."""
+    from google.protobuf import descriptor_pb2
+
+    sources = sorted(p.relative_to(PROTO).as_posix() for p in PROTO.rglob("*.proto"))
+    target = folder / "set.bin"
+    protoc.main(["protoc", f"-I{PROTO}", f"-I{Path(grpc_tools.__file__).parent / '_proto'}", "--include_source_info",
+                 f"--descriptor_set_out={target}", *sources])
+    found = {}
+    for file in descriptor_pb2.FileDescriptorSet.FromString(target.read_bytes()).file:
+        for location in file.source_code_info.location:
+            text = " ".join(location.leading_comments.split())
+            path = list(location.path)
+            if text and len(path) == 4 and path[0] == 6 and path[2] == 2:
+                service = file.service[path[1]]
+                found[f"{file.package}.{service.name}.{service.method[path[3]].name}"] = text
+            elif text and len(path) == 4 and path[0] == 4 and path[2] == 2:
+                message = file.message_type[path[1]]
+                found[f"{file.package}.{message.name}.{message.field[path[3]].name}"] = text
+    return found
+
+
+def openapi(out: Path, folder: Path) -> bytes:
+    """Build the document from the stubs just generated, not the committed ones."""
+    sys.path[:0] = [str(out), str(ROOT / "packages/circleup-grpc/src"), str(ROOT / "gateway/src")]
+    from circleup_gateway.openapi import build_openapi
+    from circleup_gateway.routes import load_routes
+
+    return (json.dumps(build_openapi(load_routes(), comments(folder)), indent=2) + "\n").encode()
+
+
 def compare(expected: dict[str, bytes], actual: dict[str, bytes]) -> list[str]:
     return sorted(name for name in expected.keys() | actual.keys() if expected.get(name) != actual.get(name))
 
 
 def main() -> int:
     check = "--check" in sys.argv[1:]
-    with tempfile.TemporaryDirectory() as folder:
+    sys.dont_write_bytecode = True
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as work:
         out = Path(folder)
         stubs(out)
+        document = openapi(out, Path(work))
         drift = compare(files(out), files(STUBS))
         if not check and drift:
             shutil.rmtree(STUBS, ignore_errors=True)
             shutil.copytree(out, STUBS)
+        if not OPENAPI.exists() or OPENAPI.read_bytes().replace(b"\r\n", b"\n") != document:
+            drift.append(OPENAPI.relative_to(ROOT).as_posix())
+            if not check:
+                OPENAPI.parent.mkdir(parents=True, exist_ok=True)
+                OPENAPI.write_bytes(document)
     if check and drift:
         print("FAIL: generated files are stale; run node scripts/contracts/generate.mjs", *drift, sep="\n  ")
         return 1

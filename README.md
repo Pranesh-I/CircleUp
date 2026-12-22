@@ -36,6 +36,7 @@ Under active development.
 - [Service databases and least-privilege roles (CU-014)](docs/service-databases.md)
 - [CU-014 verification results](docs/cu-014-validation.md)
 - [Database migrations and test databases (CU-015)](docs/database-migrations.md)
+- [API contracts: protobuf, REST and compatibility (CU-016, CU-017)](docs/api-contracts.md)
 
 These records trace to `CircleUp_Architecture_V2_Detailed.pdf` and Pranesh's
 21 December 2026 approval of OPEN-01 through OPEN-12 for application V1.

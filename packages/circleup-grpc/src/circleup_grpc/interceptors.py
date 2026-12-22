@@ -42,6 +42,10 @@ _STATUS_BY_VALUE = {status.value[0]: status for status in grpc.StatusCode}
 log = logging.getLogger("circleup_grpc.rpc")
 
 
+def valid_request_id(value: object) -> bool:
+    return isinstance(value, str) and _REQUEST_ID_PATTERN.fullmatch(value) is not None
+
+
 def peer_workloads(context: aio.ServicerContext) -> frozenset[str]:
     """Return the CircleUp workloads named by the peer certificate's URI SANs."""
     auth = context.auth_context() or {}
@@ -78,7 +82,7 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
         method = handler_call_details.method
         incoming = dict(handler_call_details.invocation_metadata or ())
         supplied_id = incoming.get(REQUEST_ID_KEY)
-        if isinstance(supplied_id, bytes) or not supplied_id or not _REQUEST_ID_PATTERN.fullmatch(supplied_id):
+        if not valid_request_id(supplied_id):
             supplied_id = None
 
         def begin(context: aio.ServicerContext) -> _Call:
