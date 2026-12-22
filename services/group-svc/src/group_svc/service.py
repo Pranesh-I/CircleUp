@@ -15,7 +15,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
 from circleup.group.v1 import group_pb2, group_pb2_grpc
-from circleup_grpc import Conflict, FailedPrecondition, InvalidArgument, PermissionDenied, Unavailable, current_actor
+from circleup_grpc import (
+    AlreadyExists,
+    Conflict,
+    FailedPrecondition,
+    InvalidArgument,
+    PermissionDenied,
+    ResourceExhausted,
+    Unavailable,
+    current_actor,
+)
 
 from . import invitations, paging, policy
 from .app import Dependencies
@@ -194,3 +203,83 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             message = _invitation_message(invitation, state.group.name)
         message.inviter_account_id = account_id
         return group_pb2.CreateInvitationResponse(invitation=message, token=token)
+
+    # --- CU-037, CU-038: preview, accept and decline ---
+
+    async def ResolveInvitation(self, request, context):
+        current_actor()
+        async with self._deps.sessions() as session:
+            invitation = (await invitations.find(session, request.token)).require_open()
+            state = await self._groups.state(session, invitation.group_id)
+        if state is None or state.status in policy.ENDED:
+            raise policy.denied("GROUP_NOT_ACTIVE")
+        # An invited person learns the inviter's name and nothing else about the members.
+        message = _invitation_message(invitation, state.group.name)
+        message.inviter_display_name = await self._deps.identity.display_name(invitation.inviter_account_id)
+        return group_pb2.ResolveInvitationResponse(invitation=message, member_count=state.member_count)
+
+    def _token(self, request) -> str:
+        if request.WhichOneof("credential") is None:
+            raise InvalidArgument("token is required")
+        if not request.token:
+            # An invitation ID is not a secret, so it can never stand in for a link's token.
+            raise invitations.invalid()
+        return request.token
+
+    async def AcceptInvitation(self, request, context):
+        account_id, token = current_actor().account_id, self._token(request)
+        for _ in range(RULE_RETRIES):
+            async with self._deps.sessions() as session:
+                found = await invitations.find(session, token)
+                if not found.answered_by(account_id, "ACCEPTED"):
+                    found.require_open()
+                group_id = found.invitation.group_id
+                before = await self._groups.state(session, group_id)
+            if before is None:
+                raise invitations.invalid()
+            _require_joinable(await self._deps.identity.check(account_id, before.current.join_ages))
+            async with self._deps.sessions.begin() as session:
+                state = await self._groups.state(session, group_id, lock=True)
+                found = await invitations.find(session, token, lock=True)
+                if state is None or state.status in policy.ENDED:
+                    raise policy.denied("GROUP_NOT_ACTIVE")
+                if state.current.join_ages != before.current.join_ages:
+                    continue
+                member = (await self._groups.relation(session, state, account_id)).current
+                if member and found.answered_by(account_id, "ACCEPTED"):
+                    return group_pb2.AcceptInvitationResponse(group=state.message())  # a repeated request
+                invitation = found.require_open()
+                if member:
+                    raise AlreadyExists("You are already a member of this group")
+                if state.member_count >= state.current.rules.group_maximum_size:
+                    raise ResourceExhausted("The group is full", reason="GROUP_FULL")
+                session.add(Membership(membership_id=uuid.uuid4(), group_id=group_id, account_id=account_id,
+                                       join_time=func.clock_timestamp()))
+                invitations.answer(invitation, account_id, "ACCEPTED")
+                await self._changed(session, state)
+                state = await self._groups.state(session, group_id)
+                if state is None:
+                    raise invitations.invalid()
+                return group_pb2.AcceptInvitationResponse(group=state.message())
+        raise _rules_changed()
+
+    async def DeclineInvitation(self, request, context):
+        """Always possible, so it asks neither Identity nor the rules."""
+        account_id, token = current_actor().account_id, self._token(request)
+        async with self._deps.sessions.begin() as session:
+            found = await invitations.find(session, token, lock=True)
+            if not found.answered_by(account_id, "DECLINED"):
+                invitations.answer(found.require_open(), account_id, "DECLINED")
+        return group_pb2.DeclineInvitationResponse()
+
+    async def _changed(self, session: AsyncSession, state: State) -> None:
+        """Raise the version after a membership change, and note the first time the group is large enough."""
+        group = state.group
+        group.version += 1
+        await session.flush()
+        if group.activate_time is None:
+            now = await self._groups.state(session, group.group_id)
+            if now is not None and now.status == group_pb2.GROUP_STATUS_ACTIVE:
+                group.activate_time = func.now()
+                await session.flush()
+        await session.refresh(group)

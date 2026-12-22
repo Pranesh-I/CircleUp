@@ -134,3 +134,107 @@ async def test_ownership_lost_during_the_check_stops_the_invitation(world, fails
     world.identity.meanwhile = transfer
     with fails("PERMISSION_DENIED"):
         await world.invite(owner, group_id)
+
+
+# --- CU-037: preview, accept and decline ---
+
+async def test_preview_shows_the_inviter_name_and_no_other_member(world):
+    group_id, (owner, member) = await world.group_of(2, name="Goa")
+    world.identity.people[owner].name = "Asha"
+    reply = await preview(world, world.person(), await world.invite(owner, group_id))
+    assert (reply.invitation.group_name, reply.invitation.inviter_display_name, reply.member_count) == ("Goa", "Asha", 2)
+    assert owner not in str(reply) and member not in str(reply)
+    assert "GetProfilesForService" in world.identity.calls
+
+
+async def test_accept_joins_and_activates(world):
+    group_id, _, token = await invited(world)
+    guest = world.person()
+    group = await world.accept(guest, token)
+    assert (group.group_id, group.status, group.member_count) == (group_id, g.GROUP_STATUS_ACTIVE, 2)
+    assert group == await world.get(guest, group_id)
+    stored = await row(world, token)
+    assert (stored.status, stored.responder_account_id) == ("ACCEPTED", guest) and stored.respond_time
+
+
+@pytest.mark.parametrize(("person", "code", "reason"), [
+    ({"age": 17}, "PERMISSION_DENIED", "AGE_NOT_ELIGIBLE"),
+    ({"status": i.ACCOUNT_STATUS_DELETED}, "PERMISSION_DENIED", "ACCOUNT_NOT_ACTIVE"),
+    ({"verified": False}, "FAILED_PRECONDITION", "CONTACT_NOT_VERIFIED")])
+async def test_ineligible_people_cannot_join_and_the_link_survives(world, fails, person, code, reason):
+    _, _, token = await invited(world)
+    with fails(code, reason):
+        await world.accept(world.person(**person), token)
+    assert (await world.accept(world.person(age=18), token)).member_count == 2
+
+
+async def test_age_rule_that_changes_during_the_check_is_applied(world, fails):
+    _, _, token = await invited(world)
+
+    async def tighten():
+        world.rules.rules.join_maximum_age = 25
+
+    world.identity.meanwhile = tighten
+    with fails("PERMISSION_DENIED", "AGE_NOT_ELIGIBLE"):
+        await world.accept(world.person(age=30), token)
+
+
+async def test_full_group_refuses_and_the_link_survives(world, fails):
+    world.rules.rules.group_maximum_size = 2
+    _, _, token = await invited(world, 2)
+    guest = world.person()
+    with fails("RESOURCE_EXHAUSTED", "GROUP_FULL"):
+        await world.accept(guest, token)
+    world.rules.rules.group_maximum_size = 3
+    assert (await world.accept(guest, token)).member_count == 3
+
+
+async def test_last_seat_goes_to_one_of_many(world):
+    world.rules.rules.group_maximum_size = 3
+    group_id, (owner, _) = await world.group_of(2)
+    tokens = [await world.invite(owner, group_id) for _ in range(6)]
+    assert await outcomes(*(world.accept(world.person(), t) for t in tokens)) == [""] + ["GROUP_FULL"] * 5
+    assert (await world.get(owner, group_id)).member_count == 3
+
+
+async def test_identity_outage_admits_nobody_but_declining_works(world, fails):
+    _, _, token = await invited(world)
+    world.identity.down = True
+    with fails("UNAVAILABLE"):
+        await world.accept(world.person(), token)
+    assert (await row(world, token)).status == "PENDING"
+    await decline(world, world.person(), token)
+
+
+@pytest.mark.parametrize("state", ["suspend_time", "close_time"])
+async def test_suspended_and_closed_groups_admit_nobody(world, fails, state):
+    group_id, _, token = await invited(world)
+    await set_group(world, group_id, **{state: func.now()})
+    with fails("FAILED_PRECONDITION", "GROUP_NOT_ACTIVE"):
+        await world.accept(world.person(), token)
+    with fails("FAILED_PRECONDITION", "GROUP_NOT_ACTIVE"):
+        await preview(world, world.person(), token)
+
+
+async def test_decline_uses_the_link_up(world, fails):
+    group_id, owner, token = await invited(world)
+    guest = world.person()
+    for _ in range(2):  # repeating it is harmless
+        await decline(world, guest, token)
+    assert (await row(world, token)).status == "DECLINED"
+    with fails("NOT_FOUND", "INVITATION_INVALID"):
+        await world.accept(guest, token)
+    group = await world.get(owner, group_id)
+    assert (group.member_count, group.version) == (1, 1)
+
+
+async def test_unknown_token_or_an_id_is_refused(world, fails):
+    _, _, token = await invited(world)
+    invitation_id = str((await row(world, token)).invitation_id)
+    for values in ({"token": "nope"}, {"token": ""}, {"invitation_id": invitation_id}):
+        with fails("NOT_FOUND", "INVITATION_INVALID"):
+            await world.call(world.person(), "AcceptInvitation", g.AcceptInvitationRequest(**values))
+    with fails("INVALID_ARGUMENT"):
+        await world.call(world.person(), "AcceptInvitation", g.AcceptInvitationRequest())
+    with fails("UNAUTHENTICATED"):
+        await world.accept(None, token)
