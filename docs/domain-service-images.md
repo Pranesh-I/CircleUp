@@ -35,7 +35,7 @@ files or any other configuration error; no traceback is printed.
 | User | `10001:10001` (non-root, no shell) |
 | Port | `EXPOSE` the registry port only; `50053` is never used |
 | Environment | `CIRCLEUP_SERVICE_NAME=<service>`, `CIRCLEUP_TLS_DIR=/run/secrets` |
-| Health | `HEALTHCHECK python -m circleup_grpc.health_probe` over mTLS with the workload's own identity, every 10s |
+| Health | `HEALTHCHECK python -m circleup_grpc.health_probe` over mTLS with the workload's own identity: every 10s, 10s timeout (3s RPC deadline), 30s start period |
 | Stop | `STOPSIGNAL SIGTERM`. The service reports `NOT_SERVING`, drains for up to 10s, then exits 0 |
 
 The root [.dockerignore](../.dockerignore) is an allowlist. Only the lock, the
@@ -68,8 +68,9 @@ Each service container:
   `/run/secrets`;
 - runs with a read-only root filesystem, all capabilities dropped,
   `no-new-privileges`, and pid and memory limits;
-- joins `svc_net` only. CU-014 attaches `data_net` together with each
-  service's database role;
+- joins `svc_net` and `data_net`, and mounts only its own CU-014 runtime
+  database password at `/run/secrets/db_password`
+  (see [service databases](service-databases.md));
 - publishes no host ports;
 - accepts domain RPCs from `api-gateway` only (`CIRCLEUP_ALLOWED_PEERS`);
 - has `stop_grace_period: 15s`, longer than the 10s drain.
@@ -91,7 +92,8 @@ The verifier runs the `services` profile under the isolated project
 It checks:
 
 1. **Compose model.** There are eight profile-gated services. Each mounts only
-   its own secrets, joins `svc_net` only and publishes no ports.
+   its own TLS identity and app-role database password, joins `svc_net` and
+   `data_net`, and publishes no ports.
 2. **Images.** It builds all eight images and checks that each has user 10001,
    a single exposed registry port, the correct entrypoint, the health check and
    SIGTERM. It also checks that `/app` contains only the expected code and that

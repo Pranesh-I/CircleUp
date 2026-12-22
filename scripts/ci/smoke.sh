@@ -20,6 +20,7 @@ required_files=(
     "packages/circleup-grpc/pyproject.toml"
     "packages/circleup-grpc/requirements.lock.txt"
     "packages/circleup-grpc/requirements-dev.lock.txt"
+    "infra/postgres/service-databases.json"
 )
 
 for file in "${required_files[@]}"; do

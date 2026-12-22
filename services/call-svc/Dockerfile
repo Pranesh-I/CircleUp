@@ -29,6 +29,7 @@ USER 10001:10001
 WORKDIR /app
 EXPOSE 50057
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
+# Timeout covers interpreter + grpc import on a loaded host; the RPC deadline is 3s.
+HEALTHCHECK --interval=10s --timeout=10s --start-period=30s --retries=3 \
   CMD ["python", "-m", "circleup_grpc.health_probe", "--timeout", "3"]
 ENTRYPOINT ["python", "-m", "call_svc"]

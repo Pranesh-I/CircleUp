@@ -1,0 +1,65 @@
+{
+  "_comment": "CU-014 registry: one logical database, schema, runtime role and migration role per domain service (ADR-003). Changing it is an architecture change.",
+  "connection_limits": {
+    "app": 8,
+    "migrator": 2
+  },
+  "services": [
+    {
+      "service": "identity-svc",
+      "database": "identity_db",
+      "schema": "identity_svc",
+      "app_role": "identity_svc_app",
+      "migrator_role": "identity_svc_migrator"
+    },
+    {
+      "service": "group-svc",
+      "database": "group_db",
+      "schema": "group_svc",
+      "app_role": "group_svc_app",
+      "migrator_role": "group_svc_migrator"
+    },
+    {
+      "service": "expense-svc",
+      "database": "expense_db",
+      "schema": "expense_svc",
+      "app_role": "expense_svc_app",
+      "migrator_role": "expense_svc_migrator"
+    },
+    {
+      "service": "location-svc",
+      "database": "location_db",
+      "schema": "location_svc",
+      "app_role": "location_svc_app",
+      "migrator_role": "location_svc_migrator"
+    },
+    {
+      "service": "media-svc",
+      "database": "media_db",
+      "schema": "media_svc",
+      "app_role": "media_svc_app",
+      "migrator_role": "media_svc_migrator"
+    },
+    {
+      "service": "call-svc",
+      "database": "call_db",
+      "schema": "call_svc",
+      "app_role": "call_svc_app",
+      "migrator_role": "call_svc_migrator"
+    },
+    {
+      "service": "event-svc",
+      "database": "event_db",
+      "schema": "event_svc",
+      "app_role": "event_svc_app",
+      "migrator_role": "event_svc_migrator"
+    },
+    {
+      "service": "notification-svc",
+      "database": "notification_db",
+      "schema": "notification_svc",
+      "app_role": "notification_svc_app",
+      "migrator_role": "notification_svc_migrator"
+    }
+  ]
+}
