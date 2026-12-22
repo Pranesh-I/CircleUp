@@ -41,6 +41,7 @@ function run(args, { allowFailure = false, timeout = 600_000 } = {}) {
   }
   return allowFailure ? result : result.stdout.trim();
 }
+const brokerSecret = name => `${name.replaceAll('-', '_')}_broker_password`;
 const pass = message => console.log(`PASS: ${message}`);
 
 // --- static model ------------------------------------------------------------
@@ -55,16 +56,17 @@ for (const name of services) {
   assert.equal(service.read_only, true);
   assert.deepEqual(service.cap_drop, ['ALL']);
   assert.deepEqual(service.secrets.map(s => s.source).sort(),
-    ['circleup_ca_cert', `${name}_tls_cert`, `${name}_tls_key`, `${appRole[name]}_password`].sort());
+    ['circleup_ca_cert', `${name}_tls_cert`, `${name}_tls_key`, `${appRole[name]}_password`, brokerSecret(name)].sort());
   assert.ok(!service.secrets.some(s => s.source.includes('migrator')), `${name}: migration credentials must not be mounted`);
   for (const mount of service.secrets) {
     const file = model.secrets[mount.source].file.replaceAll('\\', '/');
     assert.ok(!file.includes('/authority/'), 'CA signing material must never be mounted');
     assert.ok(mount.source === 'circleup_ca_cert' || file.includes(`/runtime/${name}/`)
-      || file.endsWith(`/secrets/${appRole[name]}_password.txt`), `${name}: foreign secret mounted`);
+      || file.endsWith(`/secrets/${appRole[name]}_password.txt`)
+      || file.endsWith(`/secrets/${brokerSecret(name)}.txt`), `${name}: foreign secret mounted`);
   }
 }
-pass('Compose model: eight profile-gated services, own TLS identity and own app-role DB password only, svc_net + data_net, no host ports');
+pass('Compose model: eight profile-gated services, own TLS identity and own app-role DB and broker passwords only, svc_net + data_net, no host ports');
 assert.equal(run([...compose, 'ps', '-aq']), '', `Existing ${project} containers found: inspect them before rerunning`);
 
 // --- images --------------------------------------------------------------------
@@ -82,7 +84,7 @@ for (const name of services) {
   const listing = run(['run', '--rm', '--network', 'none', '--entrypoint', 'sh', `circleup/${name}:dev`, '-c',
     'ls /app; find / -xdev \\( -name "*.key" -o -name "*.pem" -o -name ".env*" -o -name "*.pass" \\) '
     + '-not -path "/opt/venv/*" -not -path "/usr/*" -not -path "/etc/ssl*" 2>/dev/null; true']);
-  assert.deepEqual(listing.split(/\s+/).filter(Boolean).sort(), ['circleup', 'circleup_db', 'circleup_grpc', name.replace('-', '_')].sort(),
+  assert.deepEqual(listing.split(/\s+/).filter(Boolean).sort(), ['circleup', 'circleup_db', 'circleup_events', 'circleup_grpc', name.replace('-', '_')].sort(),
     `${name}: image must contain only platform + service code and no key material`);
 }
 pass('images: non-root 10001, single exposed registry port, entrypoint, healthcheck, SIGTERM, no key material baked in');
@@ -104,9 +106,11 @@ try {
     assert.ok(!Object.values(detail.NetworkSettings.Ports || {}).some(p => p?.length), `${name}: published port`);
     const secrets = detail.Mounts.filter(m => m.Destination.startsWith('/run/secrets/'));
     assert.deepEqual(secrets.map(m => m.Destination).sort(),
-      ['/run/secrets/ca.crt', '/run/secrets/db_password', '/run/secrets/tls.crt', '/run/secrets/tls.key']);
+      ['/run/secrets/broker_password', '/run/secrets/ca.crt', '/run/secrets/db_password', '/run/secrets/tls.crt', '/run/secrets/tls.key']);
     assert.ok(secrets.find(m => m.Destination === '/run/secrets/db_password').Source.replaceAll('\\', '/')
       .endsWith(`${appRole[name]}_password.txt`), `${name}: foreign database password mounted`);
+    assert.ok(secrets.find(m => m.Destination === '/run/secrets/broker_password').Source.replaceAll('\\', '/')
+      .endsWith(`/${brokerSecret(name)}.txt`), `${name}: foreign broker password`);
     assert.ok(secrets.every(m => !m.RW));
     const logs = run(['logs', id]);
     assert.ok(logs.includes('with mutual TLS'), `${name}: startup log`);
