@@ -35,7 +35,7 @@ async def test_every_documented_route_is_served(client):
         path = route.path.replace("{", "x").replace("}", "x")
         kwargs = {"json": {}} if route.has_body else {}
         response = await client.request(route.http_method, path, **kwargs)
-        assert response.status_code in (200, 201, 501, 503), (route.path, response.text)
+        assert response.status_code in (200, 201, 202, 501, 503), (route.path, response.text)
         anonymous = await client.request(route.http_method, path, headers={"Authorization": ""})
         assert anonymous.status_code == 401, route.path
 

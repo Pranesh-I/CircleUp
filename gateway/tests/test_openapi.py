@@ -39,6 +39,19 @@ def test_internal_rpcs_are_not_routed():
         assert method.input_type.name not in text and method.output_type.name not in text
 
 
+def test_events_and_caller_lists_stay_private():
+    text = json.dumps(DOCUMENT)
+    for name in ("DomainEvent", "AccountDeleted\"", "AccountDataErased", "AuditRecorded\"", "AuthorizeReportedPhoto"):
+        assert name not in text
+
+
+def test_moderation_and_invitation_routes_are_public():
+    assert {("POST", "/v1/admin/reports/{reportId}/photo/view"), ("POST", "/v1/admin/reports/{reportId}/photo/delete"),
+            ("GET", "/v1/organization-invitations"), ("POST", "/v1/organization-invitations/accept"),
+            ("POST", "/v1/organization-invitations/decline"),
+            ("POST", "/v1/groups/{groupId}/events/{eventId}/call-or-notify")} <= set(OPERATIONS)
+
+
 def test_all_references_resolve_and_only_registration_allows_unregistered():
     def refs(node):
         if isinstance(node, dict):

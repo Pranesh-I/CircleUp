@@ -95,7 +95,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Limited to the caller's admin scope.",
+        "description": "Limited to the caller's admin scope. Contacts and memberships outside it are omitted.",
         "parameters": [
           {
             "name": "organizationId",
@@ -206,6 +206,7 @@
         "tags": [
           "identity"
         ],
+        "description": "Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.",
         "requestBody": {
           "required": true,
           "content": {
@@ -260,7 +261,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Also revokes active sessions, calls and location sharing within 5 seconds.",
+        "description": "Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the same transaction.",
         "requestBody": {
           "required": true,
           "content": {
@@ -690,6 +691,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GetReportResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/admin/reports/{reportId}/photo/delete": {
+      "post": {
+        "operationId": "deleteReportedPhoto",
+        "tags": [
+          "media"
+        ],
+        "description": "Same access rule. Deletes the photo and records the audit event in one transaction. Does not resolve the report.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteReportedPhotoBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteReportedPhotoResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/admin/reports/{reportId}/photo/view": {
+      "post": {
+        "operationId": "viewReportedPhoto",
+        "tags": [
+          "media"
+        ],
+        "description": "For administrators of the group's organization, while the report is open. Reaches only the reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewReportedPhotoResponse"
                 }
               }
             }
@@ -1894,6 +1995,69 @@
         }
       }
     },
+    "/v1/groups/{groupId}/events/{eventId}/call-or-notify": {
+      "post": {
+        "operationId": "callOrNotify",
+        "tags": [
+          "event"
+        ],
+        "description": "Start the group call or notify the members now, instead of waiting for the start time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallOrNotifyBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOrNotifyResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/groups/{groupId}/events/{eventId}/cancel": {
       "post": {
         "operationId": "cancelEvent",
@@ -2837,7 +3001,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "description": "Success",
             "headers": {
               "X-Request-ID": {
@@ -3336,6 +3500,7 @@
         "tags": [
           "expense"
         ],
+        "description": "A former member sees only settlements they are part of.",
         "parameters": [
           {
             "name": "groupId",
@@ -4076,7 +4241,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Disable access immediately and start personal-data deletion.",
+        "description": "Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -4615,6 +4780,148 @@
         }
       }
     },
+    "/v1/organization-invitations": {
+      "get": {
+        "operationId": "listMyOrganizationInvitations",
+        "tags": [
+          "identity"
+        ],
+        "description": "Pending invitations addressed to the caller's verified contacts.",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMyOrganizationInvitationsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/organization-invitations/accept": {
+      "post": {
+        "operationId": "acceptOrganizationInvitation",
+        "tags": [
+          "identity"
+        ],
+        "description": "Join another organization with the existing account. The invited address must be a verified contact of the caller, who must meet the organization's current age rules. Repeats return the same membership.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptOrganizationInvitationBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptOrganizationInvitationResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/organization-invitations/decline": {
+      "post": {
+        "operationId": "declineOrganizationInvitation",
+        "tags": [
+          "identity"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineOrganizationInvitationBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclineOrganizationInvitationResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/organizations": {
       "post": {
         "operationId": "createOrganization",
@@ -5074,6 +5381,7 @@
         "tags": [
           "group"
         ],
+        "description": "A photo or event can be reported only by a current member of its group.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5189,6 +5497,25 @@
         "properties": {
           "group": {
             "$ref": "#/components/schemas/Group"
+          }
+        }
+      },
+      "AcceptOrganizationInvitationBody": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "AcceptOrganizationInvitationResponse": {
+        "type": "object",
+        "properties": {
+          "membership": {
+            "$ref": "#/components/schemas/OrganizationMembership"
           }
         }
       },
@@ -5328,7 +5655,7 @@
             "type": "string"
           },
           "operation": {
-            "type": "string"
+            "$ref": "#/components/schemas/AuditOperation"
           },
           "targetId": {
             "type": "string"
@@ -5338,7 +5665,16 @@
           },
           "createTime": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the action happened."
+          },
+          "producer": {
+            "type": "string",
+            "description": "The service that performed the action."
+          },
+          "reportId": {
+            "type": "string",
+            "description": "Set for reported photos."
           }
         },
         "required": [
@@ -5346,7 +5682,23 @@
           "actorAccountId",
           "operation",
           "targetId",
-          "reason"
+          "reason",
+          "producer",
+          "reportId"
+        ]
+      },
+      "AuditOperation": {
+        "type": "string",
+        "enum": [
+          "AUDIT_OPERATION_UNSPECIFIED",
+          "AUDIT_OPERATION_ACCOUNT_SUSPENDED",
+          "AUDIT_OPERATION_ACCOUNT_REINSTATED",
+          "AUDIT_OPERATION_GROUP_SUSPENDED",
+          "AUDIT_OPERATION_GROUP_REINSTATED",
+          "AUDIT_OPERATION_RULES_PUBLISHED",
+          "AUDIT_OPERATION_REPORT_RESOLVED",
+          "AUDIT_OPERATION_REPORTED_PHOTO_VIEWED",
+          "AUDIT_OPERATION_REPORTED_PHOTO_DELETED"
         ]
       },
       "Balance": {
@@ -5442,6 +5794,34 @@
           "CALL_KIND_UNSPECIFIED",
           "CALL_KIND_AUDIO",
           "CALL_KIND_VIDEO"
+        ]
+      },
+      "CallOrNotifyBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/StartAction"
+          },
+          "callKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallKind"
+              }
+            ],
+            "description": "For CALL only. AUDIO when omitted."
+          }
+        }
+      },
+      "CallOrNotifyResponse": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string",
+            "description": "Set for CALL."
+          }
+        },
+        "required": [
+          "callId"
         ]
       },
       "CallStatus": {
@@ -5588,6 +5968,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "callKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallKind"
+              }
+            ],
+            "description": "For CALL only. AUDIO when omitted."
           }
         }
       },
@@ -5649,10 +6037,8 @@
             "type": "string"
           },
           "organizationId": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
+            "type": "string",
+            "description": "The caller must be a member. The group takes its region from trusted data, not from the client."
           }
         }
       },
@@ -5886,6 +6272,21 @@
         "type": "object",
         "properties": {}
       },
+      "DeclineOrganizationInvitationBody": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "DeclineOrganizationInvitationResponse": {
+        "type": "object",
+        "properties": {}
+      },
       "DeleteMyAccountResponse": {
         "type": "object",
         "properties": {
@@ -5900,6 +6301,19 @@
         "properties": {}
       },
       "DeletePinResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "DeleteReportedPhotoBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Required. Written to the audit log."
+          }
+        }
+      },
+      "DeleteReportedPhotoResponse": {
         "type": "object",
         "properties": {}
       },
@@ -6008,6 +6422,14 @@
           "version": {
             "type": "string",
             "format": "int64"
+          },
+          "callKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallKind"
+              }
+            ],
+            "description": "Set when start_action is CALL."
           }
         },
         "required": [
@@ -6021,7 +6443,8 @@
           "reminderMinutesBefore",
           "creatorAccountId",
           "myRsvp",
-          "version"
+          "version",
+          "callKind"
         ]
       },
       "EventStatus": {
@@ -6433,11 +6856,16 @@
           "tokenExpireTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "joinWithMediaOff": {
+            "type": "boolean",
+            "description": "Always true for a call started by an event. The client joins with microphone and camera off and turns each on only when the user does so."
           }
         },
         "required": [
           "serverUrl",
-          "accessToken"
+          "accessToken",
+          "joinWithMediaOff"
         ]
       },
       "LeaveCallResponse": {
@@ -6581,6 +7009,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Invitation"
+            }
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitations",
+          "nextPageToken"
+        ]
+      },
+      "ListMyOrganizationInvitationsResponse": {
+        "type": "object",
+        "properties": {
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationInvitation"
             }
           },
           "nextPageToken": {
@@ -6937,6 +7383,29 @@
           "memberCount"
         ]
       },
+      "OrganizationInvitation": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "expireTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "invitationId",
+          "organizationId",
+          "organizationName"
+        ]
+      },
       "OrganizationMember": {
         "type": "object",
         "properties": {
@@ -6963,11 +7432,16 @@
           },
           "role": {
             "$ref": "#/components/schemas/OrganizationRole"
+          },
+          "region": {
+            "type": "string",
+            "description": "The organization's region."
           }
         },
         "required": [
           "organizationId",
-          "role"
+          "role",
+          "region"
         ]
       },
       "OrganizationRole": {
@@ -7534,7 +8008,8 @@
           },
           "revision": {
             "type": "string",
-            "format": "int64"
+            "format": "int64",
+            "description": "From one increasing sequence shared by all scopes."
           },
           "scope": {
             "$ref": "#/components/schemas/RuleScope"
@@ -8024,6 +8499,14 @@
           "expectedVersion": {
             "type": "string",
             "format": "int64"
+          },
+          "callKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallKind"
+              }
+            ],
+            "description": "Omit to keep."
           }
         }
       },
@@ -8146,6 +8629,22 @@
         "properties": {
           "preferences": {
             "$ref": "#/components/schemas/Preferences"
+          }
+        }
+      },
+      "ViewReportedPhotoResponse": {
+        "type": "object",
+        "properties": {
+          "photo": {
+            "$ref": "#/components/schemas/Photo"
+          },
+          "download": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignedRequest"
+              }
+            ],
+            "description": "Signed for at most 60 seconds. Do not cache."
           }
         }
       },
