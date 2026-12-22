@@ -13,7 +13,7 @@ and passed.
 | --- | --- | --- |
 | CU-041 | DONE | `tests/unit/api-client.test.ts`, `tests/unit/config.test.ts`, contract drift check, production build |
 | CU-042 | BLOCKED | Built and passing against a fake OIDC provider: `tests/unit/sign-in*.test.ts`, `session-store.test.ts`, `return-to.test.ts`, `tests/e2e/sign-in.spec.ts`. Blocked on criterion 6: Cognito has no web app client and no managed-login domain |
-| CU-043 | OPEN | |
+| CU-043 | DONE | `tests/unit/gateway-access.test.ts`, `use-action.test.tsx`, `tests/e2e/session.spec.ts`. Sign-out at the real Cognito endpoint belongs to the CU-042 blocker |
 | CU-044 | OPEN | |
 | CU-045 | OPEN | |
 | CU-046 | OPEN | |
@@ -42,3 +42,16 @@ and passed.
 4. A callback this browser did not start, a reused attempt and a redirect to another site are refused.
 5. Failures lead to a page that explains them and offers another attempt.
 6. A real sign-in through Cognito managed login succeeds.
+
+### CU-043: CSRF, refresh, errors and sign-out
+
+1. A write is refused unless it has this app's exact `Origin` and the session's CSRF token. The
+   cookie is `SameSite=Lax` in addition.
+2. A browser can reach only the listed operations. Administration routes and other paths are not forwarded.
+3. An expiring or refused access token is refreshed once, also for simultaneous requests. If
+   the provider refuses, the session ends. If the provider is down, the session is kept.
+4. A write is never repeated automatically after an unclear outcome. The person's own retry
+   sends the same idempotency key.
+5. Every failure is explained in plain words, with no internal detail, and typed text stays in the form.
+6. Sign-out ends the session here at once, even if the provider is down, then revokes the
+   refresh token and ends the provider's session. A late refresh cannot bring the session back.

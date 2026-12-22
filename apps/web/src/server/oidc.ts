@@ -1,6 +1,7 @@
 import "server-only";
 import * as client from "openid-client";
 import { config } from "./config";
+import { logFailure } from "./log";
 import type { Tokens } from "./session-store";
 
 /** What one sign-in attempt must prove on return. Kept in a short-lived HttpOnly cookie. */
@@ -106,5 +107,42 @@ export async function finishLogin(query: string, attempt: LoginAttempt): Promise
     }));
   } catch (error) {
     throw classify(error);
+  }
+}
+
+export async function refreshTokens(refreshToken: string): Promise<Tokens> {
+  const oidc = await provider();
+  try {
+    return toTokens(await client.refreshTokenGrant(oidc, refreshToken), refreshToken);
+  } catch (error) {
+    throw classify(error);
+  }
+}
+
+/** End the provider's grant. Best effort: signing out here must work while the provider is down. */
+export async function revoke(refreshToken: string): Promise<void> {
+  try {
+    const oidc = await provider();
+    if (oidc.serverMetadata().revocation_endpoint) await client.tokenRevocation(oidc, refreshToken);
+  } catch (error) {
+    logFailure("token_revocation_failed", { code: (error as { code?: string }).code });
+  }
+}
+
+/** Where the browser ends the provider's own session, or undefined if that is not possible. */
+export async function signOutUrl(): Promise<URL | undefined> {
+  const { appOrigin, oidc: { issuer, clientId } } = config();
+  try {
+    const oidc = await provider();
+    if (new URL(issuer).hostname.startsWith("cognito-idp.")) {
+      // Cognito's sign-out endpoint has its own parameters and sits next to the authorization endpoint.
+      const url = new URL("/logout", oidc.serverMetadata().authorization_endpoint);
+      url.search = new URLSearchParams({ client_id: clientId, logout_uri: `${appOrigin}/` }).toString();
+      return url;
+    }
+    if (!oidc.serverMetadata().end_session_endpoint) return undefined;
+    return client.buildEndSessionUrl(oidc, { post_logout_redirect_uri: `${appOrigin}/` });
+  } catch {
+    return undefined;
   }
 }

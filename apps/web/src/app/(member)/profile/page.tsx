@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui";
-import { signInPath } from "@/lib/return-to";
-import { currentSession } from "@/server/session";
+import { unwrap } from "@/lib/api/client";
+import { asMember } from "@/server/member";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  if (!(await currentSession())) redirect(signInPath("/profile"));
-  return <PageHeader title="Profile" />;
+  const { account } = await asMember("/profile", (api) => unwrap(api.GET("/v1/me")));
+  return <PageHeader title={account?.displayName} />;
 }

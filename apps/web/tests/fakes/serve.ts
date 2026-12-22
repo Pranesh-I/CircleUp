@@ -2,6 +2,7 @@
 // Any username signs in. Nothing is stored and nothing leaves this computer.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { FakeGateway } from "./gateway.ts";
 import { FakeOidc } from "./oidc.ts";
 
 const mode = process.argv[2] === "start" ? "start" : "dev";
@@ -10,6 +11,16 @@ const appOrigin = `http://localhost:${port}`;
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
 const oidc = await new FakeOidc(appOrigin).start(Number(process.env.FAKE_OIDC_PORT ?? 4200));
+const gateway = await new FakeGateway(oidc).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4100));
+
+if (mode === "dev") {
+  gateway.register("asha", "Asha");
+  gateway.register("ravi", "Ravi");
+  gateway.createGroup("Weekend hikers", ["asha", "ravi"]);
+  console.log(`Sign in as "asha" or "ravi", who have accounts, or as anybody else to register.
+Registration link: ${appOrigin}/onboarding#${gateway.inviteToOrganization()}
+Contact verification code: 123456`);
+}
 
 // Started through Node directly, not npm, so that stopping this process also stops the app.
 const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", mode, "--hostname", "localhost", "--port", port], {
@@ -18,7 +29,7 @@ const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", mode, "-
   env: {
     ...process.env,
     APP_ORIGIN: appOrigin,
-    GATEWAY_URL: "http://127.0.0.1:4100",
+    GATEWAY_URL: gateway.origin,
     OIDC_ISSUER: oidc.origin,
     OIDC_CLIENT_ID: oidc.clientId,
     OIDC_CLIENT_SECRET: "",

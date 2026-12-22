@@ -6,9 +6,11 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  workers: 4,
-  timeout: 20_000,
-  expect: { timeout: 7_000 },
+  workers: 2,
+  // Long, because antivirus software can freeze every process for 10 seconds. No retries: they
+  // would hide a test that really is unreliable.
+  timeout: 90_000,
+  expect: { timeout: 25_000 },
   reporter: "list",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
@@ -16,7 +18,7 @@ export default defineConfig({
   webServer: {
     command: "node tests/fakes/serve.ts start",
     url: `http://localhost:${port}`,
-    env: { PORT: String(port), FAKE_OIDC_PORT: "4201" },
+    env: { PORT: String(port), FAKE_OIDC_PORT: "4201", FAKE_GATEWAY_PORT: "4101" },
     reuseExistingServer: false,
     timeout: 30_000,
   },

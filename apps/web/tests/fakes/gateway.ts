@@ -1,0 +1,360 @@
+import { randomUUID } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import type { components } from "../../src/lib/api/schema.ts";
+import { checkResponse, match, requestProblems } from "./contract.ts";
+import type { FakeOidc } from "./oidc.ts";
+
+type Schemas = components["schemas"];
+type Body = Record<string, string | undefined>;
+interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; invitations: Invitation[] }
+interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
+interface Call { account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
+
+const HOUR = 3_600_000;
+const later = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+class Refusal extends Error {
+  readonly status: number;
+  readonly reason: string;
+  constructor(status: number, reason: string, message = "Refused") {
+    super(message);
+    this.status = status;
+    this.reason = reason;
+  }
+}
+const invalid = (message: string) => new Refusal(400, "INVALID_ARGUMENT", message);
+
+/**
+ * The gateway, Identity and Group as far as the member web app uses them. Requests and
+ * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
+ * docs/requirements/business-rules-v1.md, for as much as a client can observe.
+ */
+export class FakeGateway {
+  origin = "";
+  readonly requests: { username: string; operation: string; key?: string; authorization: string }[] = [];
+
+  readonly #oidc: FakeOidc;
+  readonly #accounts = new Map<string, Schemas["Account"]>();
+  readonly #organizationInvitations = new Map<string, "valid" | "expired">();
+  readonly #groups = new Map<string, Group>();
+  readonly #hiddenProfiles = new Set<string>();
+  readonly #failures = new Map<string, Failure[]>();
+  readonly #results = new Map<string, { request: string; status: number; body: unknown }>();
+  readonly #lastToken = new Map<string, string>();
+  readonly #organization: Schemas["Organization"] = { organizationId: "org-riverside", name: "Riverside Club", region: "IN", memberCount: 12, createTime: later(-HOUR) };
+  #server?: http.Server;
+
+  constructor(oidc: FakeOidc) {
+    this.#oidc = oidc;
+  }
+
+  // Controls for tests. Over HTTP: POST /__test/<name> with a JSON array of arguments.
+
+  /** Create an account directly, as if this person had registered earlier. */
+  register(username: string, displayName = username): string {
+    const accountId = randomUUID();
+    this.#accounts.set(username, {
+      accountId, displayName, avatarUrl: "", status: "ACCOUNT_STATUS_ACTIVE", platformRole: "PLATFORM_ROLE_NONE",
+      ageAssurance: "AGE_ASSURANCE_SELF_DECLARED",
+      contacts: [{ contactId: randomUUID(), kind: "CONTACT_KIND_EMAIL", address: `${username}@example.com`, verified: true }],
+      organizations: [{ organizationId: this.#organization.organizationId, role: "ORGANIZATION_ROLE_MEMBER", region: "IN" }],
+      createTime: later(0),
+    });
+    return accountId;
+  }
+
+  inviteToOrganization(state: "valid" | "expired" = "valid"): string {
+    const token = randomUUID();
+    this.#organizationInvitations.set(token, state);
+    return token;
+  }
+
+  setAccountStatus(username: string, status: Schemas["AccountStatus"]): void {
+    this.#accounts.get(username)!.status = status;
+  }
+
+  /** Create a group of these registered people. The first is the owner. */
+  createGroup(name: string, usernames: string[]): string {
+    const [owner, ...others] = usernames.map((username) => this.#accounts.get(username)!);
+    const group = this.#newGroup(owner!, { name });
+    for (const other of others) this.#join(group, other);
+    return group.value.groupId;
+  }
+
+  inviteToGroup(groupId: string, options: { address?: string; expired?: boolean } = {}): string {
+    const group = this.#groups.get(groupId)!;
+    const owner = [...this.#accounts.values()].find((a) => a.accountId === group.value.ownerAccountId)!;
+    const invitation = this.#newInvitation(group, owner, options.address);
+    if (options.expired) invitation.value.expireTime = later(-HOUR);
+    return invitation.token;
+  }
+
+  /** Leave this person out of /v1/profiles, as for a deleted account. */
+  hideProfile(username: string): void {
+    this.#hiddenProfiles.add(this.#accounts.get(username)!.accountId);
+  }
+
+  /** Fail this person's next call of an operation. With afterCommit the change is made first. */
+  failNext(username: string, operation: string, failure: Failure): void {
+    const key = `${username} ${operation}`;
+    this.#failures.set(key, [...(this.#failures.get(key) ?? []), failure]);
+  }
+
+  /** Refuse the access token this person used last, although it has not expired. */
+  rejectCurrentToken(username: string): void {
+    this.#oidc.blockAccessToken(this.#lastToken.get(username)!);
+  }
+
+  // The remaining controls act on the identity provider.
+
+  setTokenLifetime(username: string, seconds: number): void {
+    this.#oidc.tokenLifetime.set(username, seconds);
+  }
+
+  failRefresh(username: string, failure: "invalid_grant" | "unavailable" | null): void {
+    if (failure) this.#oidc.refreshFailure.set(username, failure);
+    else this.#oidc.refreshFailure.delete(username);
+  }
+
+  async start(port = 0): Promise<this> {
+    this.#server = http.createServer((request, response) => {
+      const reply = (status: number, body: unknown, requestId: string) => {
+        response.writeHead(status, { "content-type": "application/json", "x-request-id": requestId, "cache-control": "no-store" }).end(JSON.stringify(body));
+      };
+      const requestId = String(request.headers["x-request-id"] ?? randomUUID());
+      this.#handle(request).then(
+        ({ status, body }) => reply(status, body, requestId),
+        (error: unknown) => {
+          if (!(error instanceof Refusal)) console.error("fake gateway:", error);
+          const { status, reason, message } = error instanceof Refusal ? error : new Refusal(500, "INTERNAL", "Internal error");
+          reply(status, { error: { code: reason, reason, message, requestId } }, requestId);
+        },
+      );
+    });
+    await new Promise<void>((resolve) => this.#server!.listen(port, "127.0.0.1", resolve));
+    this.origin = `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
+    return this;
+  }
+
+  async stop(): Promise<void> {
+    this.#server?.closeAllConnections();
+    await new Promise((resolve) => this.#server?.close(resolve));
+  }
+
+  async #handle(request: http.IncomingMessage): Promise<{ status: number; body: unknown }> {
+    const url = new URL(request.url!, this.origin);
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const text = Buffer.concat(chunks).toString();
+    const body: unknown = text ? JSON.parse(text) : undefined;
+
+    if (url.pathname.startsWith("/__test/")) {
+      const control = (this as unknown as Record<string, (...args: unknown[]) => unknown>)[url.pathname.slice("/__test/".length)]!;
+      return { status: 200, body: { result: control.apply(this, body as unknown[]) ?? null } };
+    }
+
+    const authorization = request.headers.authorization ?? "";
+    const token = authorization.replace(/^Bearer /, "");
+    const username = await this.#oidc.userOf(token);
+    if (!username) throw new Refusal(401, "UNAUTHENTICATED", "Sign in to continue");
+    this.#lastToken.set(username, token);
+    const found = match(request.method!, url.pathname);
+    if (!found) throw new Refusal(404, "NOT_FOUND", "No such route");
+    const { operation, path } = found;
+    const key = request.headers["idempotency-key"] as string | undefined;
+    this.requests.push({ username, operation, key, authorization });
+
+    const account = this.#accounts.get(username);
+    if (account && account.status !== "ACCOUNT_STATUS_ACTIVE") throw new Refusal(403, "ACCOUNT_NOT_ACTIVE", "This account is not active");
+    if (!account && operation !== "registerAccount") throw new Refusal(403, "ACCOUNT_NOT_REGISTERED", "Complete registration to continue");
+    const wrong = requestProblems(operation, url.searchParams, body);
+    if (wrong) throw invalid(wrong);
+
+    const failure = this.#failures.get(`${username} ${operation}`)?.shift();
+    if (failure && !failure.afterCommit) throw new Refusal(failure.status, failure.reason, failure.message);
+    const result = this.#once(key && `${username} ${operation} ${key}`, `${url.pathname} ${text}`, () => {
+      const handler = this.#operations[operation];
+      if (!handler) throw new Refusal(501, "NOT_IMPLEMENTED", "Not implemented");
+      const content = structuredClone(handler({ account, username, path, query: url.searchParams, body: (body ?? {}) as Body }));
+      return { status: checkResponse(operation, content), body: content };
+    });
+    if (failure) throw new Refusal(failure.status, failure.reason, failure.message);
+    return result;
+  }
+
+  /** Idempotency as docs/api-contracts.md specifies it. */
+  #once(key: string | undefined, request: string, execute: () => { status: number; body: unknown }) {
+    const stored = key ? this.#results.get(key) : undefined;
+    if (stored && stored.request !== request) throw new Refusal(409, "IDEMPOTENCY_KEY_REUSED");
+    if (stored) return stored;
+    const result = execute();
+    if (key) this.#results.set(key, { request, ...result });
+    return result;
+  }
+
+  readonly #operations: Record<string, (call: Call) => unknown> = {
+    registerAccount: ({ account, username, body }) => {
+      if (account) throw new Refusal(409, "ALREADY_EXISTS", "This sign-in already has an account");
+      if (!body.displayName?.trim()) throw invalid("Display name is required");
+      const state = this.#organizationInvitations.get(body.organizationInvitationToken ?? "");
+      if (!state) throw new Refusal(422, "INVITATION_INVALID");
+      if (state === "expired") throw new Refusal(422, "INVITATION_EXPIRED");
+      const adultSince = new Date();
+      adultSince.setUTCFullYear(adultSince.getUTCFullYear() - 18);
+      if (new Date(body.dateOfBirth!) > adultSince) throw new Refusal(422, "AGE_NOT_ELIGIBLE");
+      this.#organizationInvitations.delete(body.organizationInvitationToken!);
+      this.register(username, body.displayName.trim());
+      return { account: this.#accounts.get(username) };
+    },
+    getMyAccount: ({ account }) => ({ account }),
+    updateMyProfile: ({ account, body }) => {
+      if (body.displayName !== undefined) {
+        if (!body.displayName.trim()) throw invalid("Display name is required");
+        account!.displayName = body.displayName.trim();
+      }
+      return { account };
+    },
+    startContactVerification: ({ account, body }) => {
+      const contact: Schemas["Contact"] = { contactId: randomUUID(), kind: body.kind as Schemas["ContactKind"], address: body.address!, verified: false };
+      account!.contacts.push(contact);
+      return { contact, codeExpireTime: later(HOUR / 6) };
+    },
+    confirmContactVerification: ({ account, path, body }) => {
+      const contact = account!.contacts.find((c) => c.contactId === path.contactId);
+      if (!contact) throw new Refusal(404, "NOT_FOUND");
+      if (body.code !== "123456") throw invalid("The code is wrong or has expired");
+      contact.verified = true;
+      return { contact };
+    },
+    batchGetProfiles: ({ account, query }) => {
+      const visible = new Set([account!.accountId, ...this.#groupsOf(account!).flatMap((g) => g.members.map((m) => m.accountId))]);
+      const profiles = [...this.#accounts.values()]
+        .filter((a) => query.getAll("accountIds").includes(a.accountId) && visible.has(a.accountId) && !this.#hiddenProfiles.has(a.accountId))
+        .map(({ accountId, displayName, avatarUrl }) => ({ accountId, displayName, avatarUrl }));
+      return { profiles };
+    },
+    listOrganizations: () => ({ organizations: [this.#organization], nextPageToken: "" }),
+    createGroup: ({ account, body }) => {
+      if (!body.name?.trim()) throw invalid("Name is required");
+      if (body.name.length > 100) throw invalid("Name must be at most 100 characters");
+      return { group: this.#newGroup(account!, body).value };
+    },
+    listMyGroups: ({ account, query }) => {
+      const { items, nextPageToken } = page(this.#groupsOf(account!), query);
+      return { groups: items.map((g) => g.value), nextPageToken };
+    },
+    getGroup: (call) => ({ group: this.#groupOf(call).value }),
+    listMembers: (call) => {
+      const { items, nextPageToken } = page(this.#groupOf(call).members, call.query);
+      return { members: items, nextPageToken };
+    },
+    createInvitation: (call) => {
+      const group = this.#ownedGroup(call);
+      const { value, token } = this.#newInvitation(group, call.account!, call.body.address);
+      return { invitation: value, token: value.channel === "INVITATION_CHANNEL_LINK" ? token : "" };
+    },
+    listGroupInvitations: (call) => {
+      const status = call.query.get("status");
+      const { items, nextPageToken } = page(this.#ownedGroup(call).invitations.filter((i) => !status || i.value.status === status), call.query);
+      return { invitations: items.map((i) => i.value), nextPageToken };
+    },
+    revokeInvitation: (call) => {
+      const invitation = this.#ownedGroup(call).invitations.find((i) => i.value.invitationId === call.path.invitationId);
+      if (!invitation) throw new Refusal(404, "NOT_FOUND");
+      invitation.value.status = "INVITATION_STATUS_REVOKED";
+      return {};
+    },
+    listMyInvitations: ({ account }) => ({
+      invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
+        .filter((i) => i.value.status === "INVITATION_STATUS_PENDING" && account!.contacts.some((c) => c.verified && c.address === i.address))
+        .map((i) => i.value),
+      nextPageToken: "",
+    }),
+    resolveInvitation: ({ body }) => {
+      const { group, invitation } = this.#usableInvitation(body);
+      return { invitation: invitation.value, memberCount: group.value.memberCount };
+    },
+    acceptInvitation: ({ account, body }) => {
+      const { group, invitation } = this.#usableInvitation(body);
+      if (!group.members.some((m) => m.accountId === account!.accountId)) {
+        if (group.members.length >= 20) throw new Refusal(429, "GROUP_FULL");
+        this.#join(group, account!);
+      }
+      if (invitation.address) invitation.value.status = "INVITATION_STATUS_ACCEPTED";
+      return { group: group.value };
+    },
+    declineInvitation: ({ body }) => {
+      const { invitation } = this.#usableInvitation(body);
+      if (invitation.address) invitation.value.status = "INVITATION_STATUS_DECLINED";
+      return {};
+    },
+  };
+
+  #newGroup(owner: Schemas["Account"], body: Body): Group {
+    const group: Group = {
+      value: {
+        groupId: randomUUID(), name: body.name!.trim(), description: body.description ?? "", status: "GROUP_STATUS_PENDING", region: "",
+        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1",
+      },
+      members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
+      invitations: [],
+    };
+    this.#groups.set(group.value.groupId, group);
+    return group;
+  }
+
+  #join(group: Group, account: Schemas["Account"]): void {
+    group.members.push({ accountId: account.accountId, role: "MEMBER_ROLE_MEMBER", joinTime: later(0) });
+    group.value.memberCount = group.members.length;
+    group.value.status = "GROUP_STATUS_ACTIVE";
+  }
+
+  #newInvitation(group: Group, inviter: Schemas["Account"], address?: string): Invitation {
+    const invitation: Invitation = {
+      token: randomUUID(),
+      address,
+      value: {
+        invitationId: randomUUID(), groupId: group.value.groupId, groupName: group.value.name, inviterAccountId: inviter.accountId,
+        channel: address ? "INVITATION_CHANNEL_EMAIL" : "INVITATION_CHANNEL_LINK", status: "INVITATION_STATUS_PENDING", expireTime: later(72 * HOUR),
+        addressHint: address ? `${address[0]}***@${address.split("@")[1]}` : "", inviterDisplayName: inviter.displayName,
+      },
+    };
+    group.invitations.push(invitation);
+    return invitation;
+  }
+
+  #groupsOf(account: Schemas["Account"]): Group[] {
+    return [...this.#groups.values()].filter((g) => g.members.some((m) => m.accountId === account.accountId));
+  }
+
+  #groupOf({ account, path }: Call): Group {
+    const group = this.#groupsOf(account!).find((g) => g.value.groupId === path.groupId);
+    if (!group) throw new Refusal(404, "NOT_FOUND", "No such group");
+    return group;
+  }
+
+  #ownedGroup(call: Call): Group {
+    const group = this.#groupOf(call);
+    if (group.value.ownerAccountId !== call.account!.accountId) throw new Refusal(403, "PERMISSION_DENIED");
+    return group;
+  }
+
+  #usableInvitation({ token, invitationId }: Body): { group: Group; invitation: Invitation } {
+    for (const group of this.#groups.values()) {
+      const invitation = group.invitations.find((i) => (token ? i.token === token : i.value.invitationId === invitationId));
+      if (!invitation) continue;
+      if (invitation.value.status !== "INVITATION_STATUS_PENDING") break;
+      if (new Date(invitation.value.expireTime!) < new Date()) throw new Refusal(422, "INVITATION_EXPIRED");
+      return { group, invitation };
+    }
+    throw new Refusal(422, "INVITATION_INVALID");
+  }
+}
+
+function page<T>(items: T[], query: URLSearchParams): { items: T[]; nextPageToken: string } {
+  const start = Number(query.get("pageToken") || 0);
+  const end = start + (Number(query.get("pageSize")) || 20);
+  return { items: items.slice(start, end), nextPageToken: end < items.length ? String(end) : "" };
+}

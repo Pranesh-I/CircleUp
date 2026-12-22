@@ -1,6 +1,7 @@
-import { expect, signIn, submitLogin, test } from "./fixtures";
+import { expect, gateway, signIn, submitLogin, test } from "./fixtures";
 
 test("signs in, returns to the requested page and hides the tokens", async ({ page, username, context }) => {
+  await gateway("register", username);
   await signIn(page, username, "/profile");
   await expect(page).toHaveURL("/profile");
 

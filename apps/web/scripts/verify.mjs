@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // Run the web checks in parallel and print the output of those that fail.
 //
-// Usage: node scripts/verify.mjs              everything; the browser tests run after the build
+// Usage: node scripts/verify.mjs              everything
 //        node scripts/verify.mjs lint types   only these
+//
+// "build" also type-checks every file, tests included, so "types" is only for quick checks
+// without a build. The browser tests run last and alone: on a busy computer they time out.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -15,7 +18,7 @@ const checks = {
   build: ["build"],
   e2e: ["test:e2e"],
 };
-const chosen = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks);
+const chosen = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks).filter((name) => name !== "types");
 const unknown = chosen.filter((name) => !checks[name]);
 if (unknown.length) {
   console.error(`unknown checks: ${unknown.join(", ")}; choose from ${Object.keys(checks).join(", ")}`);
@@ -37,12 +40,14 @@ function run(name) {
   });
 }
 
-const build = chosen.includes("build") ? run("build") : Promise.resolve({ status: 0 });
-const results = await Promise.all(chosen.map(async (name) => {
-  if (name === "build") return build;
-  if (name === "e2e" && (await build).status !== 0) return { name, status: 1, seconds: "0, not run" };
-  return run(name);
-}));
+const results = [];
+// The build and the type check write the same generated files, so they take turns.
+if (chosen.includes("types")) results.push(await run("types"));
+results.push(...await Promise.all(chosen.filter((name) => name !== "types" && name !== "e2e").map(run)));
+if (chosen.includes("e2e")) {
+  const built = results.find((r) => r.name === "build")?.status ?? 0;
+  results.push(built === 0 ? await run("e2e") : { name: "e2e", status: 1, seconds: "0, not run" });
+}
 console.log("");
 for (const { name, status, seconds } of results) console.log(`${status === 0 ? "PASS" : "FAIL"}: ${name} (${seconds}s)`);
 process.exit(results.some((r) => r.status !== 0) ? 1 : 0);

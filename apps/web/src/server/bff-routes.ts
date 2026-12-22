@@ -1,0 +1,23 @@
+import "server-only";
+import type { paths } from "@/lib/api/schema";
+
+type Writable = "post" | "put" | "patch" | "delete";
+/** `METHOD /path` for every operation that exists in the contract. */
+type Operation = { [P in keyof paths]: { [M in Writable]: paths[P][M] extends { responses: unknown } ? `${Uppercase<M>} ${P}` : never }[Writable] }[keyof paths];
+
+/**
+ * The only operations a browser can reach. Pages read data on the server, so these are writes.
+ * Administration belongs to the separate admin portal and must not be added here.
+ */
+const ALLOWED: readonly Operation[] = [
+  "PATCH /v1/me",
+];
+
+const PATTERNS = ALLOWED.map((operation) => {
+  const [method, path] = operation.split(" ") as [string, string];
+  return { method, pattern: new RegExp(`^${path.replace(/\{\w+\}/g, "[A-Za-z0-9_-]{1,128}")}$`) };
+});
+
+export function isAllowed(method: string, path: string): boolean {
+  return PATTERNS.some((route) => route.method === method && route.pattern.test(path));
+}
