@@ -174,6 +174,14 @@ async def test_service_errors_map_to_status(channel_for, payload, code, reason, 
     assert ("x-request-id", "r-1") in tuple(error.trailing_metadata())
 
 
+async def completed_record(caplog):
+    """The server writes this line just after the client gets its reply, so wait for it."""
+    async with asyncio.timeout(5):
+        while not (found := [r for r in caplog.records if r.getMessage() == "rpc completed"]):
+            await asyncio.sleep(0.01)
+    return found[-1]
+
+
 async def test_unexpected_exception_is_generic_internal_and_logged(channel_for, caplog):
     caplog.set_level(logging.INFO, logger="circleup_grpc")
     with pytest.raises(grpc.aio.AioRpcError) as info:
@@ -185,8 +193,7 @@ async def test_unexpected_exception_is_generic_internal_and_logged(channel_for, 
     assert error_reason(error) == "INTERNAL"
     failures = [r for r in caplog.records if r.getMessage() == "unhandled exception in RPC handler"]
     assert failures and failures[0].exc_info[0] is RuntimeError
-    completed = [r for r in caplog.records if r.getMessage() == "rpc completed"]
-    assert completed[-1].grpc_code == "INTERNAL"
+    assert (await completed_record(caplog)).grpc_code == "INTERNAL"
 
 
 async def test_explicit_abort_passes_through(channel_for):
@@ -218,7 +225,7 @@ async def test_client_deadline_exceeded(channel_for):
 async def test_access_log_is_structured_and_payload_free(channel_for, caplog):
     caplog.set_level(logging.INFO, logger="circleup_grpc")
     await call(channel_for(), "Echo", b"secret-payload", metadata=(("x-request-id", "log-1"),))
-    record = [r for r in caplog.records if r.getMessage() == "rpc completed"][-1]
+    record = await completed_record(caplog)
     line = JsonFormatter("group-svc").format(record)
     entry = json.loads(line)
     assert entry["service"] == "group-svc"
