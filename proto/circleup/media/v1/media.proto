@@ -1,0 +1,177 @@
+syntax = "proto3";
+
+package circleup.media.v1;
+
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum PhotoStatus {
+  PHOTO_STATUS_UNSPECIFIED = 0;
+  PHOTO_STATUS_PROCESSING = 1;
+  PHOTO_STATUS_READY = 2;
+  PHOTO_STATUS_REJECTED = 3;
+}
+
+enum PhotoVariant {
+  PHOTO_VARIANT_UNSPECIFIED = 0;
+  PHOTO_VARIANT_ORIGINAL = 1;
+  PHOTO_VARIANT_THUMBNAIL = 2;
+}
+
+// Private group album (FR-04). Image bytes go directly between the client and object storage.
+service MediaService {
+  // Reserve quota and return a short-lived signed upload.
+  rpc CreateUpload(CreateUploadRequest) returns (CreateUploadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/uploads"
+      success_status: 201
+    };
+  }
+  // Verify actual type, size, checksum and current limits, then publish.
+  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/uploads/{upload_id}/complete"
+    };
+  }
+  // Release the reserved quota.
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/uploads/{upload_id}"
+    };
+  }
+  rpc ListPhotos(ListPhotosRequest) returns (ListPhotosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/photos"
+    };
+  }
+  rpc GetPhoto(GetPhotoRequest) returns (GetPhotoResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/photos/{photo_id}"
+    };
+  }
+  // Signed for at most 60 seconds. Do not cache.
+  rpc CreateDownloadUrl(CreateDownloadUrlRequest) returns (CreateDownloadUrlResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/photos/{photo_id}/download-url"
+    };
+  }
+  rpc DeletePhoto(DeletePhotoRequest) returns (DeletePhotoResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/photos/{photo_id}"
+    };
+  }
+  rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/storage"
+    };
+  }
+}
+
+message Photo {
+  string photo_id = 1;
+  string group_id = 2;
+  string uploader_account_id = 3;
+  PhotoStatus status = 4;
+  string content_type = 5;
+  int64 byte_size = 6;
+  int32 width = 7;
+  int32 height = 8;
+  bool thumbnail_ready = 9;
+  string caption = 10;
+  google.protobuf.Timestamp create_time = 11;
+}
+
+message SignedRequest {
+  string method = 1;
+  string url = 2;
+  map<string, string> headers = 3;
+  google.protobuf.Timestamp expire_time = 4;
+}
+
+message CreateUploadRequest {
+  string group_id = 1;
+  string content_type = 2;
+  int64 byte_size = 3;
+  // Lowercase hexadecimal.
+  string sha256 = 4;
+  string caption = 5;
+}
+
+message CreateUploadResponse {
+  string upload_id = 1;
+  SignedRequest upload = 2;
+}
+
+message CompleteUploadRequest {
+  string group_id = 1;
+  string upload_id = 2;
+}
+
+message CompleteUploadResponse {
+  Photo photo = 1;
+}
+
+message AbortUploadRequest {
+  string group_id = 1;
+  string upload_id = 2;
+}
+
+message AbortUploadResponse {}
+
+message ListPhotosRequest {
+  string group_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListPhotosResponse {
+  repeated Photo photos = 1;
+  string next_page_token = 2;
+}
+
+message GetPhotoRequest {
+  string group_id = 1;
+  string photo_id = 2;
+}
+
+message GetPhotoResponse {
+  Photo photo = 1;
+}
+
+message CreateDownloadUrlRequest {
+  string group_id = 1;
+  string photo_id = 2;
+  PhotoVariant variant = 3;
+}
+
+message CreateDownloadUrlResponse {
+  SignedRequest download = 1;
+}
+
+message DeletePhotoRequest {
+  string group_id = 1;
+  string photo_id = 2;
+}
+
+message DeletePhotoResponse {}
+
+message GetStorageUsageRequest {
+  string group_id = 1;
+}
+
+message GetStorageUsageResponse {
+  int64 used_bytes = 1;
+  int64 reserved_bytes = 2;
+  int64 limit_bytes = 3;
+}

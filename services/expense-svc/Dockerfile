@@ -33,6 +33,7 @@ COPY --from=deps /opt/venv /opt/venv
 COPY --from=extras /opt/extra /opt/extra
 COPY packages/circleup-grpc/src/circleup_grpc /app/circleup_grpc
 COPY packages/circleup-db/src/circleup_db /app/circleup_db
+COPY packages/circleup-proto/src/circleup /app/circleup
 COPY services/expense-svc/src/expense_svc /app/expense_svc
 # Precompile so the container can run with a read-only root filesystem.
 RUN python -m compileall -q /app

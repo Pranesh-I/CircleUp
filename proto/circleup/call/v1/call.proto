@@ -1,0 +1,222 @@
+syntax = "proto3";
+
+package circleup.call.v1;
+
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum CallKind {
+  CALL_KIND_UNSPECIFIED = 0;
+  CALL_KIND_AUDIO = 1;
+  CALL_KIND_VIDEO = 2;
+}
+
+enum CallStatus {
+  CALL_STATUS_UNSPECIFIED = 0;
+  CALL_STATUS_RINGING = 1;
+  CALL_STATUS_ACTIVE = 2;
+  CALL_STATUS_ENDED = 3;
+}
+
+enum ParticipantStatus {
+  PARTICIPANT_STATUS_UNSPECIFIED = 0;
+  PARTICIPANT_STATUS_RINGING = 1;
+  PARTICIPANT_STATUS_JOINED = 2;
+  PARTICIPANT_STATUS_DECLINED = 3;
+  PARTICIPANT_STATUS_LEFT = 4;
+  PARTICIPANT_STATUS_REMOVED = 5;
+}
+
+// Group audio and video calls (FR-06, ADR-005). Media flows through LiveKit, never through this service.
+service CallService {
+  // Internal. Start a call for a scheduled event. Event service only; idempotent per event.
+  rpc StartEventCall(StartEventCallRequest) returns (StartEventCallResponse) {}
+  // Internal. Remove participants after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
+  rpc RevokeParticipants(RevokeParticipantsRequest) returns (RevokeParticipantsResponse) {}
+  // Internal. A signed LiveKit webhook, forwarded unchanged so that this service can verify it.
+  rpc HandleProviderEvent(HandleProviderEventRequest) returns (HandleProviderEventResponse) {}
+  // Ring the group. Returns the existing call if one is active.
+  rpc StartCall(StartCallRequest) returns (StartCallResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/calls"
+      success_status: 201
+    };
+  }
+  rpc ListCalls(ListCallsRequest) returns (ListCallsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/calls"
+    };
+  }
+  rpc GetCall(GetCallRequest) returns (GetCallResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/calls/{call_id}"
+    };
+  }
+  // Reserve a seat and return a token limited to this room.
+  rpc JoinCall(JoinCallRequest) returns (JoinCallResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/calls/{call_id}/join"
+    };
+  }
+  rpc DeclineCall(DeclineCallRequest) returns (DeclineCallResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/calls/{call_id}/decline"
+    };
+  }
+  // Always allowed, even if Group is unavailable.
+  rpc LeaveCall(LeaveCallRequest) returns (LeaveCallResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/calls/{call_id}/leave"
+    };
+  }
+  rpc EndCall(EndCallRequest) returns (EndCallResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/calls/{call_id}/end"
+    };
+  }
+  // The caller's own microphone and camera state.
+  rpc SetMediaState(SetMediaStateRequest) returns (SetMediaStateResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/groups/{group_id}/calls/{call_id}/media-state"
+    };
+  }
+}
+
+message Participant {
+  string account_id = 1;
+  ParticipantStatus status = 2;
+  bool audio_muted = 3;
+  bool video_muted = 4;
+  google.protobuf.Timestamp join_time = 5;
+}
+
+message Call {
+  string call_id = 1;
+  string group_id = 2;
+  string initiator_account_id = 3;
+  CallKind kind = 4;
+  CallStatus status = 5;
+  repeated Participant participants = 6;
+  int32 maximum_participants = 7;
+  google.protobuf.Timestamp start_time = 8;
+  // Original start plus the current maximum duration.
+  google.protobuf.Timestamp end_deadline = 9;
+  google.protobuf.Timestamp end_time = 10;
+  string event_id = 11;
+}
+
+message StartEventCallRequest {
+  string group_id = 1;
+  string event_id = 2;
+  string account_id = 3;
+  CallKind kind = 4;
+}
+
+message StartEventCallResponse {
+  Call call = 1;
+}
+
+message RevokeParticipantsRequest {
+  // Empty means every group.
+  string group_id = 1;
+  // Empty means every participant.
+  string account_id = 2;
+  string reason = 3;
+}
+
+message RevokeParticipantsResponse {
+  int32 revoked_count = 1;
+}
+
+message HandleProviderEventRequest {
+  bytes body = 1;
+  string authorization = 2;
+}
+
+message HandleProviderEventResponse {}
+
+message StartCallRequest {
+  string group_id = 1;
+  CallKind kind = 2;
+}
+
+message StartCallResponse {
+  Call call = 1;
+}
+
+message ListCallsRequest {
+  string group_id = 1;
+  CallStatus status = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListCallsResponse {
+  repeated Call calls = 1;
+  string next_page_token = 2;
+}
+
+message GetCallRequest {
+  string group_id = 1;
+  string call_id = 2;
+}
+
+message GetCallResponse {
+  Call call = 1;
+}
+
+message JoinCallRequest {
+  string group_id = 1;
+  string call_id = 2;
+}
+
+message JoinCallResponse {
+  Call call = 1;
+  string server_url = 2;
+  string access_token = 3;
+  google.protobuf.Timestamp token_expire_time = 4;
+}
+
+message DeclineCallRequest {
+  string group_id = 1;
+  string call_id = 2;
+}
+
+message DeclineCallResponse {}
+
+message LeaveCallRequest {
+  string group_id = 1;
+  string call_id = 2;
+}
+
+message LeaveCallResponse {}
+
+message EndCallRequest {
+  string group_id = 1;
+  string call_id = 2;
+}
+
+message EndCallResponse {
+  Call call = 1;
+}
+
+message SetMediaStateRequest {
+  string group_id = 1;
+  string call_id = 2;
+  bool audio_muted = 3;
+  bool video_muted = 4;
+}
+
+message SetMediaStateResponse {
+  Participant participant = 1;
+}

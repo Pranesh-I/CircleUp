@@ -1,0 +1,263 @@
+import datetime
+
+from circleup.common.v1 import options_pb2 as _options_pb2
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from collections.abc import Iterable as _Iterable, Mapping as _Mapping
+from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class EventStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    EVENT_STATUS_UNSPECIFIED: _ClassVar[EventStatus]
+    EVENT_STATUS_SCHEDULED: _ClassVar[EventStatus]
+    EVENT_STATUS_STARTED: _ClassVar[EventStatus]
+    EVENT_STATUS_CANCELLED: _ClassVar[EventStatus]
+    EVENT_STATUS_ENDED: _ClassVar[EventStatus]
+
+class RsvpAnswer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RSVP_ANSWER_UNSPECIFIED: _ClassVar[RsvpAnswer]
+    RSVP_ANSWER_YES: _ClassVar[RsvpAnswer]
+    RSVP_ANSWER_NO: _ClassVar[RsvpAnswer]
+    RSVP_ANSWER_MAYBE: _ClassVar[RsvpAnswer]
+
+class StartAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    START_ACTION_UNSPECIFIED: _ClassVar[StartAction]
+    START_ACTION_NOTIFY: _ClassVar[StartAction]
+    START_ACTION_CALL: _ClassVar[StartAction]
+EVENT_STATUS_UNSPECIFIED: EventStatus
+EVENT_STATUS_SCHEDULED: EventStatus
+EVENT_STATUS_STARTED: EventStatus
+EVENT_STATUS_CANCELLED: EventStatus
+EVENT_STATUS_ENDED: EventStatus
+RSVP_ANSWER_UNSPECIFIED: RsvpAnswer
+RSVP_ANSWER_YES: RsvpAnswer
+RSVP_ANSWER_NO: RsvpAnswer
+RSVP_ANSWER_MAYBE: RsvpAnswer
+START_ACTION_UNSPECIFIED: StartAction
+START_ACTION_NOTIFY: StartAction
+START_ACTION_CALL: StartAction
+
+class Place(_message.Message):
+    __slots__ = ("name", "address", "latitude", "longitude")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    ADDRESS_FIELD_NUMBER: _ClassVar[int]
+    LATITUDE_FIELD_NUMBER: _ClassVar[int]
+    LONGITUDE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    address: str
+    latitude: float
+    longitude: float
+    def __init__(self, name: _Optional[str] = ..., address: _Optional[str] = ..., latitude: _Optional[float] = ..., longitude: _Optional[float] = ...) -> None: ...
+
+class RsvpCounts(_message.Message):
+    __slots__ = ("yes", "no", "maybe")
+    YES_FIELD_NUMBER: _ClassVar[int]
+    NO_FIELD_NUMBER: _ClassVar[int]
+    MAYBE_FIELD_NUMBER: _ClassVar[int]
+    yes: int
+    no: int
+    maybe: int
+    def __init__(self, yes: _Optional[int] = ..., no: _Optional[int] = ..., maybe: _Optional[int] = ...) -> None: ...
+
+class Event(_message.Message):
+    __slots__ = ("event_id", "group_id", "title", "description", "place", "start_time", "end_time", "time_zone", "status", "start_action", "reminder_minutes_before", "creator_account_id", "rsvp_counts", "my_rsvp", "version")
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    PLACE_FIELD_NUMBER: _ClassVar[int]
+    START_TIME_FIELD_NUMBER: _ClassVar[int]
+    END_TIME_FIELD_NUMBER: _ClassVar[int]
+    TIME_ZONE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    START_ACTION_FIELD_NUMBER: _ClassVar[int]
+    REMINDER_MINUTES_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    CREATOR_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    RSVP_COUNTS_FIELD_NUMBER: _ClassVar[int]
+    MY_RSVP_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    event_id: str
+    group_id: str
+    title: str
+    description: str
+    place: Place
+    start_time: _timestamp_pb2.Timestamp
+    end_time: _timestamp_pb2.Timestamp
+    time_zone: str
+    status: EventStatus
+    start_action: StartAction
+    reminder_minutes_before: _containers.RepeatedScalarFieldContainer[int]
+    creator_account_id: str
+    rsvp_counts: RsvpCounts
+    my_rsvp: RsvpAnswer
+    version: int
+    def __init__(self, event_id: _Optional[str] = ..., group_id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., place: _Optional[_Union[Place, _Mapping]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_zone: _Optional[str] = ..., status: _Optional[_Union[EventStatus, str]] = ..., start_action: _Optional[_Union[StartAction, str]] = ..., reminder_minutes_before: _Optional[_Iterable[int]] = ..., creator_account_id: _Optional[str] = ..., rsvp_counts: _Optional[_Union[RsvpCounts, _Mapping]] = ..., my_rsvp: _Optional[_Union[RsvpAnswer, str]] = ..., version: _Optional[int] = ...) -> None: ...
+
+class Rsvp(_message.Message):
+    __slots__ = ("account_id", "answer", "answer_time")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    ANSWER_FIELD_NUMBER: _ClassVar[int]
+    ANSWER_TIME_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    answer: RsvpAnswer
+    answer_time: _timestamp_pb2.Timestamp
+    def __init__(self, account_id: _Optional[str] = ..., answer: _Optional[_Union[RsvpAnswer, str]] = ..., answer_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class CreateEventRequest(_message.Message):
+    __slots__ = ("group_id", "title", "description", "place", "start_time", "end_time", "time_zone", "start_action", "reminder_minutes_before")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    PLACE_FIELD_NUMBER: _ClassVar[int]
+    START_TIME_FIELD_NUMBER: _ClassVar[int]
+    END_TIME_FIELD_NUMBER: _ClassVar[int]
+    TIME_ZONE_FIELD_NUMBER: _ClassVar[int]
+    START_ACTION_FIELD_NUMBER: _ClassVar[int]
+    REMINDER_MINUTES_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    title: str
+    description: str
+    place: Place
+    start_time: _timestamp_pb2.Timestamp
+    end_time: _timestamp_pb2.Timestamp
+    time_zone: str
+    start_action: StartAction
+    reminder_minutes_before: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, group_id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., place: _Optional[_Union[Place, _Mapping]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_zone: _Optional[str] = ..., start_action: _Optional[_Union[StartAction, str]] = ..., reminder_minutes_before: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class CreateEventResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: Event
+    def __init__(self, event: _Optional[_Union[Event, _Mapping]] = ...) -> None: ...
+
+class ListEventsRequest(_message.Message):
+    __slots__ = ("group_id", "start_after", "start_before", "page_size", "page_token")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    START_AFTER_FIELD_NUMBER: _ClassVar[int]
+    START_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    start_after: _timestamp_pb2.Timestamp
+    start_before: _timestamp_pb2.Timestamp
+    page_size: int
+    page_token: str
+    def __init__(self, group_id: _Optional[str] = ..., start_after: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., start_before: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+
+class ListEventsResponse(_message.Message):
+    __slots__ = ("events", "next_page_token")
+    EVENTS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    events: _containers.RepeatedCompositeFieldContainer[Event]
+    next_page_token: str
+    def __init__(self, events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+
+class GetEventRequest(_message.Message):
+    __slots__ = ("group_id", "event_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ...) -> None: ...
+
+class GetEventResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: Event
+    def __init__(self, event: _Optional[_Union[Event, _Mapping]] = ...) -> None: ...
+
+class ReminderSchedule(_message.Message):
+    __slots__ = ("minutes_before",)
+    MINUTES_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    minutes_before: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, minutes_before: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class UpdateEventRequest(_message.Message):
+    __slots__ = ("group_id", "event_id", "title", "description", "place", "start_time", "end_time", "time_zone", "start_action", "reminders", "expected_version")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    PLACE_FIELD_NUMBER: _ClassVar[int]
+    START_TIME_FIELD_NUMBER: _ClassVar[int]
+    END_TIME_FIELD_NUMBER: _ClassVar[int]
+    TIME_ZONE_FIELD_NUMBER: _ClassVar[int]
+    START_ACTION_FIELD_NUMBER: _ClassVar[int]
+    REMINDERS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_VERSION_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    title: str
+    description: str
+    place: Place
+    start_time: _timestamp_pb2.Timestamp
+    end_time: _timestamp_pb2.Timestamp
+    time_zone: str
+    start_action: StartAction
+    reminders: ReminderSchedule
+    expected_version: int
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., place: _Optional[_Union[Place, _Mapping]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_zone: _Optional[str] = ..., start_action: _Optional[_Union[StartAction, str]] = ..., reminders: _Optional[_Union[ReminderSchedule, _Mapping]] = ..., expected_version: _Optional[int] = ...) -> None: ...
+
+class UpdateEventResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: Event
+    def __init__(self, event: _Optional[_Union[Event, _Mapping]] = ...) -> None: ...
+
+class CancelEventRequest(_message.Message):
+    __slots__ = ("group_id", "event_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ...) -> None: ...
+
+class CancelEventResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: Event
+    def __init__(self, event: _Optional[_Union[Event, _Mapping]] = ...) -> None: ...
+
+class SetRsvpRequest(_message.Message):
+    __slots__ = ("group_id", "event_id", "answer")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    ANSWER_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    answer: RsvpAnswer
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ..., answer: _Optional[_Union[RsvpAnswer, str]] = ...) -> None: ...
+
+class SetRsvpResponse(_message.Message):
+    __slots__ = ("rsvp",)
+    RSVP_FIELD_NUMBER: _ClassVar[int]
+    rsvp: Rsvp
+    def __init__(self, rsvp: _Optional[_Union[Rsvp, _Mapping]] = ...) -> None: ...
+
+class ListRsvpsRequest(_message.Message):
+    __slots__ = ("group_id", "event_id", "page_size", "page_token")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    page_size: int
+    page_token: str
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+
+class ListRsvpsResponse(_message.Message):
+    __slots__ = ("rsvps", "next_page_token")
+    RSVPS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    rsvps: _containers.RepeatedCompositeFieldContainer[Rsvp]
+    next_page_token: str
+    def __init__(self, rsvps: _Optional[_Iterable[_Union[Rsvp, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...

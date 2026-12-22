@@ -82,7 +82,7 @@ for (const name of services) {
   const listing = run(['run', '--rm', '--network', 'none', '--entrypoint', 'sh', `circleup/${name}:dev`, '-c',
     'ls /app; find / -xdev \\( -name "*.key" -o -name "*.pem" -o -name ".env*" -o -name "*.pass" \\) '
     + '-not -path "/opt/venv/*" -not -path "/usr/*" -not -path "/etc/ssl*" 2>/dev/null; true']);
-  assert.deepEqual(listing.split(/\s+/).filter(Boolean).sort(), ['circleup_db', 'circleup_grpc', name.replace('-', '_')].sort(),
+  assert.deepEqual(listing.split(/\s+/).filter(Boolean).sort(), ['circleup', 'circleup_db', 'circleup_grpc', name.replace('-', '_')].sort(),
     `${name}: image must contain only platform + service code and no key material`);
 }
 pass('images: non-root 10001, single exposed registry port, entrypoint, healthcheck, SIGTERM, no key material baked in');

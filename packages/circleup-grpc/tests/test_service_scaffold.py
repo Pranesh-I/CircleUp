@@ -10,12 +10,14 @@ import re
 import sys
 from pathlib import Path
 
+import grpc
 import pytest
 import yaml
 
 import circleup_grpc.server as server_module
-from circleup_grpc import ServiceSettings
+from circleup_grpc import GrpcService, ServiceSettings, TlsMaterial, error_reason
 from circleup_grpc.registry import CALLER_WORKLOADS, SERVICE_PEERS, SERVICE_PORTS
+from circleup_grpc.tls import channel_credentials
 
 REPO = Path(__file__).resolve().parents[3]
 BASE_IMAGE = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
@@ -56,6 +58,7 @@ def test_dockerfile_contract(service):
         f"services/{service}/requirements.lock.txt",
         "packages/circleup-grpc/src/circleup_grpc",
         "packages/circleup-db/src/circleup_db",
+        "packages/circleup-proto/src/circleup",
         f"services/{service}/src/{package(service)}",
     ], "an image copies only the lock, the platform and its own service code"
 
@@ -68,6 +71,36 @@ def test_entrypoint_pins_its_service(service, monkeypatch):
     monkeypatch.setattr(module, "run", lambda *a, **kw: calls.append((a, kw)))
     module.main()
     assert calls and calls[0][1]["expected_service"] == service
+
+
+@pytest.mark.parametrize("service", SERVICES)
+async def test_contract_is_served_and_unbuilt_methods_are_unimplemented(service, pki):
+    main = importlib.import_module(f"{package(service)}.__main__")
+    name = service.removesuffix("-svc")
+    assert main.SERVICE_NAMES == (f"circleup.{name}.v1.{name.capitalize()}Service",)
+    descriptor = importlib.import_module(f"circleup.{name}.v1.{name}_pb2").DESCRIPTOR.services_by_name[
+        f"{name.capitalize()}Service"]
+    handler = getattr(importlib.import_module(f"{package(service)}.service"), descriptor.name)
+    unbuilt = [m for m in descriptor.methods if m.name not in vars(handler)]
+    settings = ServiceSettings(service_name=service, port=0, bind_host="127.0.0.1", tls_dir=pki["group-svc"])
+    server = GrpcService(settings, main.REGISTRARS, service_names=main.SERVICE_NAMES)
+    port = await server.start()
+    credentials = channel_credentials(TlsMaterial.from_dir(pki["api-gateway"]))
+    options = [("grpc.ssl_target_name_override", "group-svc")]
+    try:
+        async with grpc.aio.secure_channel(f"127.0.0.1:{port}", credentials, options=options) as channel:
+            for method in unbuilt[:1] + [m for m in unbuilt if m.server_streaming][:1]:
+                path = f"/{descriptor.full_name}/{method.name}"
+                with pytest.raises(grpc.aio.AioRpcError) as info:
+                    if method.server_streaming:
+                        async for _ in channel.unary_stream(path)(b"", timeout=5):
+                            pass
+                    else:
+                        await channel.unary_unary(path)(b"", timeout=5)
+                assert info.value.code() == grpc.StatusCode.UNIMPLEMENTED
+                assert error_reason(info.value) == "NOT_IMPLEMENTED"
+    finally:
+        await server.stop(0)
 
 
 def test_run_refuses_other_service_without_traceback(monkeypatch, capsys, pki):
@@ -102,6 +135,7 @@ def test_dockerignore_is_an_allowlist_excluding_secrets():
         "packages/circleup-grpc/src/",
         "packages/circleup-db/requirements.lock.txt",
         "packages/circleup-db/src/",
+        "packages/circleup-proto/src/",
         "services/*/src/",
         "services/*/requirements.lock.txt",
     ]

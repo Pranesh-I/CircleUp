@@ -1,0 +1,687 @@
+syntax = "proto3";
+
+package circleup.group.v1;
+
+import "circleup/common/v1/actions.proto";
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum GroupStatus {
+  GROUP_STATUS_UNSPECIFIED = 0;
+  GROUP_STATUS_PENDING = 1;
+  GROUP_STATUS_ACTIVE = 2;
+  GROUP_STATUS_RESTRICTED = 3;
+  GROUP_STATUS_SUSPENDED = 4;
+  GROUP_STATUS_CLOSED = 5;
+}
+
+enum MemberRole {
+  MEMBER_ROLE_UNSPECIFIED = 0;
+  MEMBER_ROLE_MEMBER = 1;
+  MEMBER_ROLE_OWNER = 2;
+}
+
+enum InvitationChannel {
+  INVITATION_CHANNEL_UNSPECIFIED = 0;
+  INVITATION_CHANNEL_LINK = 1;
+  INVITATION_CHANNEL_EMAIL = 2;
+  INVITATION_CHANNEL_PHONE = 3;
+}
+
+enum InvitationStatus {
+  INVITATION_STATUS_UNSPECIFIED = 0;
+  INVITATION_STATUS_PENDING = 1;
+  INVITATION_STATUS_ACCEPTED = 2;
+  INVITATION_STATUS_DECLINED = 3;
+  INVITATION_STATUS_REVOKED = 4;
+  INVITATION_STATUS_EXPIRED = 5;
+}
+
+enum RuleScope {
+  RULE_SCOPE_UNSPECIFIED = 0;
+  RULE_SCOPE_GLOBAL = 1;
+  RULE_SCOPE_REGION = 2;
+  RULE_SCOPE_ORGANIZATION = 3;
+}
+
+enum ReportStatus {
+  REPORT_STATUS_UNSPECIFIED = 0;
+  REPORT_STATUS_OPEN = 1;
+  REPORT_STATUS_RESOLVED = 2;
+  REPORT_STATUS_DISMISSED = 3;
+}
+
+enum ReportSubject {
+  REPORT_SUBJECT_UNSPECIFIED = 0;
+  REPORT_SUBJECT_ACCOUNT = 1;
+  REPORT_SUBJECT_GROUP = 2;
+  REPORT_SUBJECT_PHOTO = 3;
+  REPORT_SUBJECT_EVENT = 4;
+}
+
+enum ImageType {
+  IMAGE_TYPE_UNSPECIFIED = 0;
+  IMAGE_TYPE_JPEG = 1;
+  IMAGE_TYPE_PNG = 2;
+  IMAGE_TYPE_WEBP = 3;
+}
+
+// Groups, memberships, invitations, scoped rules, authorization and reports (FR-02, FR-08, ADR-006).
+service GroupService {
+  // Internal. Decide whether an account may perform an action in a group under the current committed rules. A failed call means denied.
+  rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. Effective age rules for registration. Identity service only.
+  rpc GetRegistrationRules(GetRegistrationRulesRequest) returns (GetRegistrationRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The caller becomes the owner. The group is PENDING until it has the minimum members.
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups"
+      success_status: 201
+    };
+  }
+  rpc ListMyGroups(ListMyGroupsRequest) returns (ListMyGroupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups"
+    };
+  }
+  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}"
+    };
+  }
+  rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PATCH
+      path: "/v1/groups/{group_id}"
+    };
+  }
+  rpc CloseGroup(CloseGroupRequest) returns (CloseGroupResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/close"
+    };
+  }
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/members"
+    };
+  }
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/members/{account_id}"
+    };
+  }
+  // Never blocked by the minimum size. An owner transfers ownership first, unless alone.
+  rpc LeaveGroup(LeaveGroupRequest) returns (LeaveGroupResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/leave"
+    };
+  }
+  rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/transfer-ownership"
+    };
+  }
+  rpc GetEffectiveRules(GetEffectiveRulesRequest) returns (GetEffectiveRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/rules"
+    };
+  }
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/invitations"
+      success_status: 201
+    };
+  }
+  rpc ListGroupInvitations(ListGroupInvitationsRequest) returns (ListGroupInvitationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/invitations"
+    };
+  }
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/invitations/{invitation_id}"
+    };
+  }
+  // Pending invitations addressed to the caller's verified contacts.
+  rpc ListMyInvitations(ListMyInvitationsRequest) returns (ListMyInvitationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/invitations"
+    };
+  }
+  // Preview a link before accepting. POST keeps the token out of URLs and logs.
+  rpc ResolveInvitation(ResolveInvitationRequest) returns (ResolveInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/invitations/resolve"
+    };
+  }
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/invitations/accept"
+    };
+  }
+  rpc DeclineInvitation(DeclineInvitationRequest) returns (DeclineInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/invitations/decline"
+    };
+  }
+  rpc CreateReport(CreateReportRequest) returns (CreateReportResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/reports"
+      success_status: 201
+    };
+  }
+  // Limited to the caller's admin scope.
+  rpc AdminListGroups(AdminListGroupsRequest) returns (AdminListGroupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/groups"
+    };
+  }
+  rpc AdminGetGroup(AdminGetGroupRequest) returns (AdminGetGroupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/groups/{group_id}"
+    };
+  }
+  rpc SuspendGroup(SuspendGroupRequest) returns (SuspendGroupResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/groups/{group_id}/suspend"
+    };
+  }
+  rpc ReinstateGroup(ReinstateGroupRequest) returns (ReinstateGroupResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/groups/{group_id}/reinstate"
+    };
+  }
+  // The active revision for one scope, plus the composed result.
+  rpc GetActiveRules(GetActiveRulesRequest) returns (GetActiveRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/rules/active"
+    };
+  }
+  rpc ListRuleRevisions(ListRuleRevisionsRequest) returns (ListRuleRevisionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/rules"
+    };
+  }
+  // Publish an immutable revision. Takes effect on the next authorization decision.
+  rpc CreateRuleRevision(CreateRuleRevisionRequest) returns (CreateRuleRevisionResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/rules"
+      success_status: 201
+    };
+  }
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/reports"
+    };
+  }
+  rpc GetReport(GetReportRequest) returns (GetReportResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/reports/{report_id}"
+    };
+  }
+  rpc ResolveReport(ResolveReportRequest) returns (ResolveReportResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/reports/{report_id}/resolve"
+    };
+  }
+  rpc ListAuditEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/audit"
+    };
+  }
+}
+
+message RuleSet {
+  optional int32 registration_minimum_age = 1;
+  optional int32 registration_maximum_age = 2;
+  optional int32 join_minimum_age = 3;
+  optional int32 join_maximum_age = 4;
+  optional int32 group_minimum_size = 5;
+  optional int32 group_maximum_size = 6;
+  optional bool location_enabled = 7;
+  optional bool images_enabled = 8;
+  optional bool expenses_enabled = 9;
+  optional bool calls_enabled = 10;
+  optional bool events_enabled = 11;
+  // Empty inherits the wider scope.
+  repeated ImageType accepted_image_types = 12;
+  optional int64 maximum_image_bytes = 13;
+  optional int64 group_storage_bytes = 14;
+  optional int32 maximum_call_participants = 15;
+  optional int32 maximum_call_duration_seconds = 16;
+}
+
+message RuleRevision {
+  string revision_id = 1;
+  int64 revision = 2;
+  RuleScope scope = 3;
+  // Region code or organization ID. Empty for GLOBAL.
+  string scope_id = 4;
+  RuleSet rules = 5;
+  string reason = 6;
+  string author_account_id = 7;
+  google.protobuf.Timestamp create_time = 8;
+}
+
+message Group {
+  string group_id = 1;
+  string name = 2;
+  string description = 3;
+  GroupStatus status = 4;
+  // Fixed at creation.
+  string region = 5;
+  // Empty when the group belongs to no organization.
+  string organization_id = 6;
+  string owner_account_id = 7;
+  int32 member_count = 8;
+  google.protobuf.Timestamp create_time = 9;
+  int64 version = 10;
+}
+
+message Member {
+  string account_id = 1;
+  MemberRole role = 2;
+  google.protobuf.Timestamp join_time = 3;
+}
+
+message Invitation {
+  string invitation_id = 1;
+  string group_id = 2;
+  string group_name = 3;
+  string inviter_account_id = 4;
+  InvitationChannel channel = 5;
+  InvitationStatus status = 6;
+  google.protobuf.Timestamp expire_time = 7;
+}
+
+message Report {
+  string report_id = 1;
+  ReportSubject subject = 2;
+  string subject_id = 3;
+  string group_id = 4;
+  string reporter_account_id = 5;
+  string details = 6;
+  ReportStatus status = 7;
+  string resolution = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp resolve_time = 10;
+}
+
+message AuditEntry {
+  string entry_id = 1;
+  string actor_account_id = 2;
+  string operation = 3;
+  string target_id = 4;
+  string reason = 5;
+  google.protobuf.Timestamp create_time = 6;
+}
+
+message AuthorizeRequest {
+  // The acting account. Workers pass the account that owns the job.
+  string account_id = 1;
+  string group_id = 2;
+  circleup.common.v1.Action action = 3;
+}
+
+message AuthorizeResponse {
+  bool allowed = 1;
+  // An ErrorReason name without its prefix. Empty when allowed.
+  string denial_reason = 2;
+  GroupStatus group_status = 3;
+  MemberRole role = 4;
+  // Effective rules, always fully populated.
+  RuleSet rules = 5;
+  int64 rules_revision = 6;
+  // Active members, for fan-out and split validation.
+  repeated string member_account_ids = 7;
+}
+
+message GetRegistrationRulesRequest {
+  string region = 1;
+  // From stored trusted data, never from the client.
+  repeated string organization_ids = 2;
+}
+
+message GetRegistrationRulesResponse {
+  RuleSet rules = 1;
+  int64 rules_revision = 2;
+}
+
+message CreateGroupRequest {
+  string name = 1;
+  string description = 2;
+  string organization_id = 3;
+  string region = 4;
+}
+
+message CreateGroupResponse {
+  Group group = 1;
+}
+
+message ListMyGroupsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListMyGroupsResponse {
+  repeated Group groups = 1;
+  string next_page_token = 2;
+}
+
+message GetGroupRequest {
+  string group_id = 1;
+}
+
+message GetGroupResponse {
+  Group group = 1;
+}
+
+message UpdateGroupRequest {
+  string group_id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  int64 expected_version = 4;
+}
+
+message UpdateGroupResponse {
+  Group group = 1;
+}
+
+message CloseGroupRequest {
+  string group_id = 1;
+}
+
+message CloseGroupResponse {
+  Group group = 1;
+}
+
+message ListMembersRequest {
+  string group_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListMembersResponse {
+  repeated Member members = 1;
+  string next_page_token = 2;
+}
+
+message RemoveMemberRequest {
+  string group_id = 1;
+  string account_id = 2;
+}
+
+message RemoveMemberResponse {}
+
+message LeaveGroupRequest {
+  string group_id = 1;
+}
+
+message LeaveGroupResponse {}
+
+message TransferOwnershipRequest {
+  string group_id = 1;
+  string new_owner_account_id = 2;
+}
+
+message TransferOwnershipResponse {
+  Group group = 1;
+}
+
+message GetEffectiveRulesRequest {
+  string group_id = 1;
+}
+
+message GetEffectiveRulesResponse {
+  RuleSet rules = 1;
+  int64 rules_revision = 2;
+}
+
+message CreateInvitationRequest {
+  string group_id = 1;
+  InvitationChannel channel = 2;
+  // Email or E.164 phone number. Empty for LINK.
+  string address = 3;
+}
+
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+  // Returned once, for LINK only.
+  string token = 2;
+}
+
+message ListGroupInvitationsRequest {
+  string group_id = 1;
+  InvitationStatus status = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListGroupInvitationsResponse {
+  repeated Invitation invitations = 1;
+  string next_page_token = 2;
+}
+
+message RevokeInvitationRequest {
+  string group_id = 1;
+  string invitation_id = 2;
+}
+
+message RevokeInvitationResponse {}
+
+message ListMyInvitationsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListMyInvitationsResponse {
+  repeated Invitation invitations = 1;
+  string next_page_token = 2;
+}
+
+message ResolveInvitationRequest {
+  string token = 1;
+}
+
+message ResolveInvitationResponse {
+  Invitation invitation = 1;
+  int32 member_count = 2;
+}
+
+message AcceptInvitationRequest {
+  oneof credential {
+    string invitation_id = 1;
+    string token = 2;
+  }
+}
+
+message AcceptInvitationResponse {
+  Group group = 1;
+}
+
+message DeclineInvitationRequest {
+  oneof credential {
+    string invitation_id = 1;
+    string token = 2;
+  }
+}
+
+message DeclineInvitationResponse {}
+
+message CreateReportRequest {
+  ReportSubject subject = 1;
+  string subject_id = 2;
+  string group_id = 3;
+  string details = 4;
+}
+
+message CreateReportResponse {
+  Report report = 1;
+}
+
+message AdminListGroupsRequest {
+  string organization_id = 1;
+  string region = 2;
+  GroupStatus status = 3;
+  string query = 4;
+  int32 page_size = 5;
+  string page_token = 6;
+}
+
+message AdminListGroupsResponse {
+  repeated Group groups = 1;
+  string next_page_token = 2;
+}
+
+message AdminGetGroupRequest {
+  string group_id = 1;
+}
+
+message AdminGetGroupResponse {
+  Group group = 1;
+  repeated Member members = 2;
+}
+
+message SuspendGroupRequest {
+  string group_id = 1;
+  // Required. Written to the audit log.
+  string reason = 2;
+}
+
+message SuspendGroupResponse {
+  Group group = 1;
+}
+
+message ReinstateGroupRequest {
+  string group_id = 1;
+  // Required. Written to the audit log.
+  string reason = 2;
+}
+
+message ReinstateGroupResponse {
+  Group group = 1;
+}
+
+message GetActiveRulesRequest {
+  RuleScope scope = 1;
+  string scope_id = 2;
+}
+
+message GetActiveRulesResponse {
+  RuleRevision active = 1;
+  RuleSet effective = 2;
+}
+
+message ListRuleRevisionsRequest {
+  RuleScope scope = 1;
+  string scope_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListRuleRevisionsResponse {
+  repeated RuleRevision revisions = 1;
+  string next_page_token = 2;
+}
+
+message CreateRuleRevisionRequest {
+  RuleScope scope = 1;
+  string scope_id = 2;
+  RuleSet rules = 3;
+  // The revision being replaced. A stale value is rejected.
+  int64 expected_revision = 4;
+  // Required. Written to the audit log.
+  string reason = 5;
+}
+
+message CreateRuleRevisionResponse {
+  RuleRevision revision = 1;
+  RuleSet effective = 2;
+}
+
+message ListReportsRequest {
+  ReportStatus status = 1;
+  string organization_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListReportsResponse {
+  repeated Report reports = 1;
+  string next_page_token = 2;
+}
+
+message GetReportRequest {
+  string report_id = 1;
+}
+
+message GetReportResponse {
+  Report report = 1;
+}
+
+message ResolveReportRequest {
+  string report_id = 1;
+  ReportStatus status = 2;
+  string resolution = 3;
+}
+
+message ResolveReportResponse {
+  Report report = 1;
+}
+
+message ListAuditEntriesRequest {
+  string organization_id = 1;
+  string target_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListAuditEntriesResponse {
+  repeated AuditEntry entries = 1;
+  string next_page_token = 2;
+}

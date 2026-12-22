@@ -1,0 +1,461 @@
+syntax = "proto3";
+
+package circleup.identity.v1;
+
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum AccountStatus {
+  ACCOUNT_STATUS_UNSPECIFIED = 0;
+  ACCOUNT_STATUS_ACTIVE = 1;
+  ACCOUNT_STATUS_SUSPENDED = 2;
+  ACCOUNT_STATUS_DELETED = 3;
+}
+
+enum ContactKind {
+  CONTACT_KIND_UNSPECIFIED = 0;
+  CONTACT_KIND_EMAIL = 1;
+  CONTACT_KIND_PHONE = 2;
+}
+
+enum OrganizationRole {
+  ORGANIZATION_ROLE_UNSPECIFIED = 0;
+  ORGANIZATION_ROLE_MEMBER = 1;
+  ORGANIZATION_ROLE_ADMIN = 2;
+}
+
+enum PlatformRole {
+  PLATFORM_ROLE_UNSPECIFIED = 0;
+  PLATFORM_ROLE_NONE = 1;
+  PLATFORM_ROLE_ADMIN = 2;
+}
+
+enum AgeAssurance {
+  AGE_ASSURANCE_UNSPECIFIED = 0;
+  AGE_ASSURANCE_SELF_DECLARED = 1;
+}
+
+// Accounts, verified contacts, organizations and principals (FR-01, FR-08).
+service IdentityService {
+  // Internal. Validate an access token and return current account state. Called by the gateway on every request.
+  rpc ResolvePrincipal(ResolvePrincipalRequest) returns (ResolvePrincipalResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. Answer an age-range question without revealing the birth date or age.
+  rpc CheckEligibility(CheckEligibilityRequest) returns (CheckEligibilityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. Verified addresses for message delivery. Notification service only.
+  rpc GetDeliveryContacts(GetDeliveryContactsRequest) returns (GetDeliveryContactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Create the account for a verified sign-in. The server derives the registration scope from the invitation.
+  rpc RegisterAccount(RegisterAccountRequest) returns (RegisterAccountResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/accounts"
+      success_status: 201
+      auth: AUTH_POLICY_SUBJECT
+    };
+  }
+  rpc GetMyAccount(GetMyAccountRequest) returns (GetMyAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/me"
+    };
+  }
+  rpc UpdateMyProfile(UpdateMyProfileRequest) returns (UpdateMyProfileResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PATCH
+      path: "/v1/me"
+    };
+  }
+  // Disable access immediately and start personal-data deletion.
+  rpc DeleteMyAccount(DeleteMyAccountRequest) returns (DeleteMyAccountResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/me"
+    };
+  }
+  // Sign out everywhere.
+  rpc RevokeMySessions(RevokeMySessionsRequest) returns (RevokeMySessionsResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/sessions/revoke"
+    };
+  }
+  rpc StartContactVerification(StartContactVerificationRequest) returns (StartContactVerificationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/contacts"
+      success_status: 201
+    };
+  }
+  rpc ConfirmContactVerification(ConfirmContactVerificationRequest) returns (ConfirmContactVerificationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/contacts/{contact_id}/confirm"
+    };
+  }
+  // Public profiles visible to the caller. Unknown or hidden IDs are omitted.
+  rpc BatchGetProfiles(BatchGetProfilesRequest) returns (BatchGetProfilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/profiles"
+    };
+  }
+  // Platform admins only.
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/organizations"
+      success_status: 201
+    };
+  }
+  // Organizations the caller belongs to, or all for platform admins.
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/organizations"
+    };
+  }
+  rpc GetOrganization(GetOrganizationRequest) returns (GetOrganizationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/organizations/{organization_id}"
+    };
+  }
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PATCH
+      path: "/v1/organizations/{organization_id}"
+    };
+  }
+  rpc ListOrganizationMembers(ListOrganizationMembersRequest) returns (ListOrganizationMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/organizations/{organization_id}/members"
+    };
+  }
+  rpc SetOrganizationMemberRole(SetOrganizationMemberRoleRequest) returns (SetOrganizationMemberRoleResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/organizations/{organization_id}/members/{account_id}"
+    };
+  }
+  rpc RemoveOrganizationMember(RemoveOrganizationMemberRequest) returns (RemoveOrganizationMemberResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/organizations/{organization_id}/members/{account_id}"
+    };
+  }
+  rpc CreateOrganizationInvitation(CreateOrganizationInvitationRequest) returns (CreateOrganizationInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/organizations/{organization_id}/invitations"
+      success_status: 201
+    };
+  }
+  // Limited to the caller's admin scope.
+  rpc AdminListAccounts(AdminListAccountsRequest) returns (AdminListAccountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/accounts"
+    };
+  }
+  rpc AdminGetAccount(AdminGetAccountRequest) returns (AdminGetAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/admin/accounts/{account_id}"
+    };
+  }
+  // Also revokes active sessions, calls and location sharing within 5 seconds.
+  rpc SuspendAccount(SuspendAccountRequest) returns (SuspendAccountResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/accounts/{account_id}/suspend"
+    };
+  }
+  rpc ReinstateAccount(ReinstateAccountRequest) returns (ReinstateAccountResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/accounts/{account_id}/reinstate"
+    };
+  }
+}
+
+message OrganizationMembership {
+  string organization_id = 1;
+  OrganizationRole role = 2;
+}
+
+message Principal {
+  // Stable identifier from the identity provider.
+  string subject = 1;
+  // Empty until the subject registers.
+  string account_id = 2;
+  AccountStatus status = 3;
+  PlatformRole platform_role = 4;
+  repeated OrganizationMembership organizations = 5;
+}
+
+message ResolvePrincipalRequest {
+  string access_token = 1;
+}
+
+message ResolvePrincipalResponse {
+  Principal principal = 1;
+}
+
+message CheckEligibilityRequest {
+  string account_id = 1;
+  optional int32 minimum_age = 2;
+  optional int32 maximum_age = 3;
+}
+
+message CheckEligibilityResponse {
+  bool age_eligible = 1;
+  bool contact_verified = 2;
+  AccountStatus status = 3;
+  AgeAssurance age_assurance = 4;
+  repeated OrganizationMembership organizations = 5;
+}
+
+message GetDeliveryContactsRequest {
+  repeated string account_ids = 1;
+}
+
+message DeliveryContact {
+  string account_id = 1;
+  ContactKind kind = 2;
+  string address = 3;
+}
+
+message GetDeliveryContactsResponse {
+  repeated DeliveryContact contacts = 1;
+}
+
+message Contact {
+  string contact_id = 1;
+  ContactKind kind = 2;
+  string address = 3;
+  bool verified = 4;
+}
+
+message Account {
+  string account_id = 1;
+  string display_name = 2;
+  string avatar_url = 3;
+  AccountStatus status = 4;
+  PlatformRole platform_role = 5;
+  AgeAssurance age_assurance = 6;
+  repeated Contact contacts = 7;
+  repeated OrganizationMembership organizations = 8;
+  google.protobuf.Timestamp create_time = 9;
+}
+
+message Profile {
+  string account_id = 1;
+  string display_name = 2;
+  string avatar_url = 3;
+}
+
+message Organization {
+  string organization_id = 1;
+  string name = 2;
+  string region = 3;
+  int32 member_count = 4;
+  google.protobuf.Timestamp create_time = 5;
+}
+
+message OrganizationMember {
+  Profile profile = 1;
+  OrganizationRole role = 2;
+  google.protobuf.Timestamp join_time = 3;
+}
+
+message RegisterAccountRequest {
+  string display_name = 1;
+  // ISO 8601 date. Self-declared and never returned by any method.
+  string date_of_birth = 2;
+  string organization_invitation_token = 3;
+}
+
+message RegisterAccountResponse {
+  Account account = 1;
+}
+
+message GetMyAccountRequest {}
+
+message GetMyAccountResponse {
+  Account account = 1;
+}
+
+message UpdateMyProfileRequest {
+  optional string display_name = 1;
+  optional string avatar_url = 2;
+}
+
+message UpdateMyProfileResponse {
+  Account account = 1;
+}
+
+message DeleteMyAccountRequest {}
+
+message DeleteMyAccountResponse {
+  google.protobuf.Timestamp deletion_due_time = 1;
+}
+
+message RevokeMySessionsRequest {}
+
+message RevokeMySessionsResponse {}
+
+message StartContactVerificationRequest {
+  ContactKind kind = 1;
+  string address = 2;
+}
+
+message StartContactVerificationResponse {
+  Contact contact = 1;
+  google.protobuf.Timestamp code_expire_time = 2;
+}
+
+message ConfirmContactVerificationRequest {
+  string contact_id = 1;
+  string code = 2;
+}
+
+message ConfirmContactVerificationResponse {
+  Contact contact = 1;
+}
+
+message BatchGetProfilesRequest {
+  repeated string account_ids = 1;
+}
+
+message BatchGetProfilesResponse {
+  repeated Profile profiles = 1;
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+  string region = 2;
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+}
+
+message ListOrganizationsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListOrganizationsResponse {
+  repeated Organization organizations = 1;
+  string next_page_token = 2;
+}
+
+message GetOrganizationRequest {
+  string organization_id = 1;
+}
+
+message GetOrganizationResponse {
+  Organization organization = 1;
+}
+
+message UpdateOrganizationRequest {
+  string organization_id = 1;
+  optional string name = 2;
+}
+
+message UpdateOrganizationResponse {
+  Organization organization = 1;
+}
+
+message ListOrganizationMembersRequest {
+  string organization_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListOrganizationMembersResponse {
+  repeated OrganizationMember members = 1;
+  string next_page_token = 2;
+}
+
+message SetOrganizationMemberRoleRequest {
+  string organization_id = 1;
+  string account_id = 2;
+  OrganizationRole role = 3;
+}
+
+message SetOrganizationMemberRoleResponse {
+  OrganizationMember member = 1;
+}
+
+message RemoveOrganizationMemberRequest {
+  string organization_id = 1;
+  string account_id = 2;
+}
+
+message RemoveOrganizationMemberResponse {}
+
+message CreateOrganizationInvitationRequest {
+  string organization_id = 1;
+  ContactKind kind = 2;
+  string address = 3;
+}
+
+message CreateOrganizationInvitationResponse {
+  string invitation_id = 1;
+  google.protobuf.Timestamp expire_time = 2;
+}
+
+message AdminListAccountsRequest {
+  string organization_id = 1;
+  AccountStatus status = 2;
+  string query = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message AdminListAccountsResponse {
+  repeated Account accounts = 1;
+  string next_page_token = 2;
+}
+
+message AdminGetAccountRequest {
+  string account_id = 1;
+}
+
+message AdminGetAccountResponse {
+  Account account = 1;
+}
+
+message SuspendAccountRequest {
+  string account_id = 1;
+  // Required. Written to the audit log.
+  string reason = 2;
+}
+
+message SuspendAccountResponse {
+  Account account = 1;
+}
+
+message ReinstateAccountRequest {
+  string account_id = 1;
+  // Required. Written to the audit log.
+  string reason = 2;
+}
+
+message ReinstateAccountResponse {
+  Account account = 1;
+}

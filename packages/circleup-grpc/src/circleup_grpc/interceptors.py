@@ -204,6 +204,9 @@ async def _fail(call: _Call | None, method: str, context: aio.ServicerContext, e
         code, message, reason = exc.code, exc.message, exc.reason
     elif isinstance(exc, ServiceError):
         code, message, reason = exc.status_code, exc.message, exc.reason
+    elif isinstance(exc, NotImplementedError) and _status(context) == grpc.StatusCode.UNIMPLEMENTED:
+        # Raised by the generated base servicer for a method that is not built yet.
+        code, message, reason = grpc.StatusCode.UNIMPLEMENTED, "Not implemented", "NOT_IMPLEMENTED"
     elif isinstance(exc, Exception):
         code, message, reason = grpc.StatusCode.INTERNAL, INTERNAL_MESSAGE, INTERNAL_REASON
         log.error(
@@ -222,17 +225,21 @@ async def _fail(call: _Call | None, method: str, context: aio.ServicerContext, e
     )
 
 
+def _status(context: aio.ServicerContext) -> grpc.StatusCode:
+    code = context.code()
+    # grpc.aio's Cython context may report the status as a raw integer.
+    return _STATUS_BY_VALUE.get(code, grpc.StatusCode.UNKNOWN) if isinstance(code, int) else code or grpc.StatusCode.OK
+
+
 def _finish(call: _Call | None, context: aio.ServicerContext) -> None:
     if call is None or call.logged:
         return
     call.logged = True
-    code = context.code()
-    # grpc.aio's Cython context may report the status as a raw integer.
-    code = _STATUS_BY_VALUE.get(code, code) if isinstance(code, int) else code or grpc.StatusCode.OK
+    code = _status(context)
     if code == grpc.StatusCode.OK:
         # Error paths already sent the request ID with context.abort().
         context.set_trailing_metadata(((REQUEST_ID_KEY, call.request_id),))
-    name = code.name if isinstance(code, grpc.StatusCode) else str(code)
+    name = code.name
     log.log(
         logging.WARNING if name == "INTERNAL" else logging.INFO,
         "rpc completed",

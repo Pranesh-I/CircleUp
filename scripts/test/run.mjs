@@ -38,14 +38,16 @@ if (docker(['image', 'inspect', image]).status !== 0) {
   must(['build', '-q', '-f', 'scripts/test/Dockerfile', '-t', image, '.']);
 }
 /** Run a command in the test image beside a disposable PostgreSQL; returns its exit status. */
-export function runInTestContainer(command, { writable = false } = {}) {
+export function runInTestContainer(command, { writable = false, database = true } = {}) {
   try {
     must(['network', 'create', id]);
-    must(['run', '-d', '--rm', '--name', id, '--network', id, '--network-alias', 'test-postgres', '--memory', '512m',
-      '--tmpfs', '/var/lib/postgresql/data', '-e', `POSTGRES_PASSWORD=${password}`, '-e', 'POSTGRES_USER=test_admin', postgres,
-      '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off']);
-    // The entrypoint restarts the server once during initialization; wait for the TCP listener.
-    must(['exec', id, 'sh', '-c', 'for i in $(seq 60); do pg_isready -q -h 127.0.0.1 -U test_admin && exit 0; sleep 0.5; done; exit 1']);
+    if (database) {
+      must(['run', '-d', '--rm', '--name', id, '--network', id, '--network-alias', 'test-postgres', '--memory', '512m',
+        '--tmpfs', '/var/lib/postgresql/data', '-e', `POSTGRES_PASSWORD=${password}`, '-e', 'POSTGRES_USER=test_admin', postgres,
+        '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off']);
+      // The entrypoint restarts the server once during initialization; wait for the TCP listener.
+      must(['exec', id, 'sh', '-c', 'for i in $(seq 60); do pg_isready -q -h 127.0.0.1 -U test_admin && exit 0; sleep 0.5; done; exit 1']);
+    }
     // Files written to the repository must belong to the caller on Linux.
     const user = writable && process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
     return docker(['run', '--rm', '--network', id, '--read-only', '--tmpfs', '/tmp:exec,size=512m', '--memory', '3g', ...user,

@@ -1,20 +1,19 @@
-"""Process entrypoint: `python -m call_svc` (CU-013 scaffold).
+"""Process entrypoint: `python -m call_svc`.
 
-The shared CU-012 platform provides mTLS, workload authorization, health,
-error mapping, logging and graceful shutdown. Domain servicers are added to
-REGISTRARS / SERVICE_NAMES once their protobuf contracts exist (CU-016), e.g.::
-
-    REGISTRARS = (lambda server: add_FooServicer_to_server(FooServicer(), server),)
-    SERVICE_NAMES = ("circleup.foo.v1.FooService",)
+The shared platform provides mTLS, workload authorization, health, error
+mapping, logging and graceful shutdown.
 """
 from __future__ import annotations
+
+from circleup.call.v1 import call_pb2_grpc
 
 from circleup_grpc import run
 
 from . import SERVICE_NAME
+from .service import CallService
 
-REGISTRARS = ()
-SERVICE_NAMES: tuple[str, ...] = ()
+REGISTRARS = (lambda server: call_pb2_grpc.add_CallServiceServicer_to_server(CallService(), server),)
+SERVICE_NAMES = ("circleup.call.v1.CallService",)
 
 
 def main() -> None:

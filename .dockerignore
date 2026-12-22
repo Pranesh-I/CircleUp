@@ -8,6 +8,7 @@
 !packages/circleup-grpc/src/
 !packages/circleup-db/requirements.lock.txt
 !packages/circleup-db/src/
+!packages/circleup-proto/src/
 !services/*/src/
 !services/*/requirements.lock.txt
 
