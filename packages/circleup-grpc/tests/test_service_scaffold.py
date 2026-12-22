@@ -52,8 +52,10 @@ def test_dockerfile_contract(service):
     copies = re.findall(r"^COPY (?!--from)(\S+)", text, re.MULTILINE)
     assert copies == [
         "packages/circleup-grpc/requirements.lock.txt",
+        "packages/circleup-db/requirements.lock.txt",
         f"services/{service}/requirements.lock.txt",
         "packages/circleup-grpc/src/circleup_grpc",
+        "packages/circleup-db/src/circleup_db",
         f"services/{service}/src/{package(service)}",
     ], "an image copies only the lock, the platform and its own service code"
 
@@ -98,6 +100,8 @@ def test_dockerignore_is_an_allowlist_excluding_secrets():
     assert admitted == [
         "packages/circleup-grpc/requirements.lock.txt",
         "packages/circleup-grpc/src/",
+        "packages/circleup-db/requirements.lock.txt",
+        "packages/circleup-db/src/",
         "services/*/src/",
         "services/*/requirements.lock.txt",
     ]

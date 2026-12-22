@@ -30,6 +30,27 @@ x-domain-service: &domain-service
     - data_net
   restart: unless-stopped
 
+# CU-015 one-shot migration jobs: `docker compose --profile migrate up`. Each uses
+# its service's image but is the only container given the migrator password.
+x-migration-job: &migration-job
+  profiles: [migrate]
+  user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 256m
+  entrypoint: ["python", "-m", "circleup_db.migrate"]
+  command: ["upgrade"]
+  healthcheck:
+    disable: true
+  networks:
+    - data_net
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: "no"
+
 services:
   postgres:
     image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
@@ -294,6 +315,110 @@ services:
       CIRCLEUP_DB_USER: notification_svc_app
       CIRCLEUP_DB_SCHEMA: notification_svc
 
+  identity-svc-migrate:
+    <<: *migration-job
+    image: circleup/identity-svc:dev
+    secrets:
+      - source: identity_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: identity_db
+      CIRCLEUP_DB_USER: identity_svc_migrator
+      CIRCLEUP_DB_SCHEMA: identity_svc
+
+  group-svc-migrate:
+    <<: *migration-job
+    image: circleup/group-svc:dev
+    secrets:
+      - source: group_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: group_db
+      CIRCLEUP_DB_USER: group_svc_migrator
+      CIRCLEUP_DB_SCHEMA: group_svc
+
+  expense-svc-migrate:
+    <<: *migration-job
+    image: circleup/expense-svc:dev
+    secrets:
+      - source: expense_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: expense_db
+      CIRCLEUP_DB_USER: expense_svc_migrator
+      CIRCLEUP_DB_SCHEMA: expense_svc
+
+  location-svc-migrate:
+    <<: *migration-job
+    image: circleup/location-svc:dev
+    secrets:
+      - source: location_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_migrator
+      CIRCLEUP_DB_SCHEMA: location_svc
+
+  media-svc-migrate:
+    <<: *migration-job
+    image: circleup/media-svc:dev
+    secrets:
+      - source: media_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: media_db
+      CIRCLEUP_DB_USER: media_svc_migrator
+      CIRCLEUP_DB_SCHEMA: media_svc
+
+  call-svc-migrate:
+    <<: *migration-job
+    image: circleup/call-svc:dev
+    secrets:
+      - source: call_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: call_db
+      CIRCLEUP_DB_USER: call_svc_migrator
+      CIRCLEUP_DB_SCHEMA: call_svc
+
+  event-svc-migrate:
+    <<: *migration-job
+    image: circleup/event-svc:dev
+    secrets:
+      - source: event_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: event_db
+      CIRCLEUP_DB_USER: event_svc_migrator
+      CIRCLEUP_DB_SCHEMA: event_svc
+
+  notification-svc-migrate:
+    <<: *migration-job
+    image: circleup/notification-svc:dev
+    secrets:
+      - source: notification_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: notification_db
+      CIRCLEUP_DB_USER: notification_svc_migrator
+      CIRCLEUP_DB_SCHEMA: notification_svc
+
 networks:
   # Public-facing edge, web applications and API gateway.
   edge_net:
@@ -385,3 +510,19 @@ secrets:
     file: ./secrets/event_svc_app_password.txt
   notification_svc_app_password:
     file: ./secrets/notification_svc_app_password.txt
+  identity_svc_migrator_password:
+    file: ./secrets/identity_svc_migrator_password.txt
+  group_svc_migrator_password:
+    file: ./secrets/group_svc_migrator_password.txt
+  expense_svc_migrator_password:
+    file: ./secrets/expense_svc_migrator_password.txt
+  location_svc_migrator_password:
+    file: ./secrets/location_svc_migrator_password.txt
+  media_svc_migrator_password:
+    file: ./secrets/media_svc_migrator_password.txt
+  call_svc_migrator_password:
+    file: ./secrets/call_svc_migrator_password.txt
+  event_svc_migrator_password:
+    file: ./secrets/event_svc_migrator_password.txt
+  notification_svc_migrator_password:
+    file: ./secrets/notification_svc_migrator_password.txt

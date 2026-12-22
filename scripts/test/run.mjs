@@ -37,19 +37,28 @@ if (docker(['image', 'inspect', image]).status !== 0) {
   console.log(`Building ${image}...`);
   must(['build', '-q', '-f', 'scripts/test/Dockerfile', '-t', image, '.']);
 }
-let status = 1;
-try {
-  must(['network', 'create', id]);
-  must(['run', '-d', '--rm', '--name', id, '--network', id, '--network-alias', 'test-postgres', '--memory', '512m',
-    '--tmpfs', '/var/lib/postgresql/data', '-e', `POSTGRES_PASSWORD=${password}`, '-e', 'POSTGRES_USER=test_admin', postgres,
-    '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off']);
-  status = docker(['run', '--rm', '--network', id, '--read-only', '--tmpfs', '/tmp:exec,size=512m', '--memory', '3g',
-    '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '-e', 'HOME=/tmp',
-    '-e', `CIRCLEUP_TEST_DB_URL=postgresql://test_admin:${password}@test-postgres:5432/postgres`,
-    '-e', 'CIRCLEUP_TEST_WORKERS', '-v', `${root}:/repo:ro`, '-w', '/repo', image,
-    'python', 'scripts/test/run_targets.py', ...process.argv.slice(2)], { stdio: 'inherit' }).status ?? 1;
-} finally {
-  docker(['rm', '-f', id]);
-  docker(['network', 'rm', id]);
+/** Run a command in the test image beside a disposable PostgreSQL; returns its exit status. */
+export function runInTestContainer(command, { writable = false } = {}) {
+  try {
+    must(['network', 'create', id]);
+    must(['run', '-d', '--rm', '--name', id, '--network', id, '--network-alias', 'test-postgres', '--memory', '512m',
+      '--tmpfs', '/var/lib/postgresql/data', '-e', `POSTGRES_PASSWORD=${password}`, '-e', 'POSTGRES_USER=test_admin', postgres,
+      '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off']);
+    // The entrypoint restarts the server once during initialization; wait for the TCP listener.
+    must(['exec', id, 'sh', '-c', 'for i in $(seq 60); do pg_isready -q -h 127.0.0.1 -U test_admin && exit 0; sleep 0.5; done; exit 1']);
+    // Files written to the repository must belong to the caller on Linux.
+    const user = writable && process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
+    return docker(['run', '--rm', '--network', id, '--read-only', '--tmpfs', '/tmp:exec,size=512m', '--memory', '3g', ...user,
+      '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '-e', 'HOME=/tmp',
+      '-e', `CIRCLEUP_TEST_DB_URL=postgresql://test_admin:${password}@test-postgres:5432/postgres`,
+      '-e', 'CIRCLEUP_TEST_WORKERS', '-v', `${root}:/repo${writable ? '' : ':ro'}`, '-w', '/repo', image,
+      ...command], { stdio: 'inherit' }).status ?? 1;
+  } finally {
+    docker(['rm', '-f', id]);
+    docker(['network', 'rm', id]);
+  }
 }
-process.exit(status);
+
+if (!process.env.CIRCLEUP_TEST_LIBRARY) {
+  process.exit(runInTestContainer(['python', 'scripts/test/run_targets.py', ...process.argv.slice(2)]));
+}

@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Verify the whole local stack from empty: build, provision, migrate and run.
+//
+// Uses its own Compose project with its own PostgreSQL volume, all removed at
+// the end. The development project, its data and other checkouts are untouched.
+// Usage: node scripts/platform/verify-stack.mjs [--no-build]
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const registry = JSON.parse(fs.readFileSync(path.join(root, 'infra/postgres/service-databases.json'), 'utf8')).services;
+const services = registry.map(e => e.service);
+const project = `circleup-verify-${randomBytes(3).toString('hex')}`;
+const compose = ['compose', '-p', project, '-f', path.join(root, 'infra/compose/compose.yaml')];
+const user = process.getuid ? [process.getuid(), process.getgid()] : [10001, 10001];
+const env = { ...process.env, CIRCLEUP_SERVICE_UID: String(user[0]), CIRCLEUP_SERVICE_GID: String(user[1]) };
+const pass = message => console.log(`PASS: ${message}`);
+
+function run(command, args, { input, allowFailure = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: root, env });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', d => { stdout += d; });
+    child.stderr.on('data', d => { stderr += d; });
+    child.on('error', reject);
+    child.on('close', status => (status === 0 || allowFailure
+      ? resolve({ status, stdout: stdout.trim(), stderr }) : reject(new Error(`${command} ${args.slice(0, 12).join(' ')}\n${stderr}${stdout}`))));
+    child.stdin.end(input);
+  });
+}
+const docker = (args, options) => run('docker', args, options);
+const psql = async (role, database, sql) => (await docker([...compose, 'exec', '-T', 'postgres', 'sh', '-ec',
+  `PGPASSWORD="$(cat)" exec psql -X -q -At -h 127.0.0.1 -U ${role} -d ${database} -v ON_ERROR_STOP=1 -c "${sql}" 2>&1`],
+{ input: fs.readFileSync(path.join(root, `infra/compose/secrets/${role}_password.txt`)), allowFailure: true }));
+const provision = () => run(process.execPath, ['scripts/infra/provision-databases.mjs', '--project', project]);
+
+async function migrateAll() {
+  const jobs = services.map(s => `${s}-migrate`);
+  await docker([...compose, '--profile', 'migrate', 'up', '-d', '--no-build', '--force-recreate', ...jobs]);
+  await Promise.all(jobs.map(async job => {
+    const id = (await docker([...compose, '--profile', 'migrate', 'ps', '-aq', job])).stdout;
+    const code = (await docker(['wait', id])).stdout;
+    const logs = await docker(['logs', id]);
+    assert.equal(code, '0', `${job} failed:\n${logs.stdout}${logs.stderr}`);
+  }));
+}
+
+try {
+  if (!process.argv.includes('--no-build')) {
+    await docker([...compose, '--profile', 'services', 'build', '--pull=false']);
+    pass('all service images build');
+  }
+  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'postgres']);
+  await provision();
+  await migrateAll();
+  await provision(); // must not hand the version table back to the app role
+  await migrateAll();
+  await Promise.all(registry.map(async e => {
+    const read = await psql(e.app_role, e.database, 'SELECT count(*) FROM alembic_version');
+    assert.equal(read.stdout, '1', `${e.service}: ${read.stdout}`);
+    const write = await psql(e.app_role, e.database, 'DELETE FROM alembic_version');
+    assert.match(write.stdout, /permission denied for table alembic_version/, e.service);
+  }));
+  pass('eight migration jobs reach head as the migrator role, twice; the app role can read but not change versions');
+} catch (error) {
+  const logs = await docker([...compose, '--profile', '*', 'logs', '--no-color', '--tail', '30'], { allowFailure: true });
+  console.error(logs.stdout.slice(-8000));
+  throw error;
+} finally {
+  await docker([...compose, '--profile', '*', 'down', '-v', '--timeout', '15'], { allowFailure: true });
+  pass(`isolated project ${project} and its volume removed`);
+}
