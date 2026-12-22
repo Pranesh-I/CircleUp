@@ -57,6 +57,20 @@ service IdentityService {
     option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Internal. CheckEligibility for up to 500 accounts, so that active sessions can be rechecked in time.
+  // Reads committed data, never a cache. Never calls Group.
+  rpc CheckEligibilityBatch(CheckEligibilityBatchRequest) returns (CheckEligibilityBatchResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
+    option (circleup.common.v1.callers) = "group-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. Names for a purpose the calling service has already authorized. Expense: the other participant of
+  // the caller's own debt or settlement. Group: the inviter in an invitation preview. Nothing else. Never calls Group.
+  rpc GetProfilesForService(GetProfilesForServiceRequest) returns (GetProfilesForServiceResponse) {
+    option (circleup.common.v1.callers) = "expense-svc";
+    option (circleup.common.v1.callers) = "group-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Internal. Verified addresses for message delivery. Active accounts only.
   rpc GetDeliveryContacts(GetDeliveryContactsRequest) returns (GetDeliveryContactsResponse) {
     option (circleup.common.v1.callers) = "notification-svc";
@@ -85,7 +99,8 @@ service IdentityService {
       path: "/v1/me"
     };
   }
-  // Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone.
+  // Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone. Never refused
+  // because the caller is an organization's last administrator.
   rpc DeleteMyAccount(DeleteMyAccountRequest) returns (DeleteMyAccountResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_DELETE
@@ -112,7 +127,8 @@ service IdentityService {
       path: "/v1/me/contacts/{contact_id}/confirm"
     };
   }
-  // Display names and avatars for account IDs the caller already knows. Deleted accounts are omitted.
+  // Display names and avatars of the caller, and of current and former members of a group the caller currently
+  // belongs to. Knowing an ID is not enough. All other IDs are omitted without saying why. Fails if membership cannot be checked.
   rpc BatchGetProfiles(BatchGetProfilesRequest) returns (BatchGetProfilesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -149,6 +165,7 @@ service IdentityService {
       path: "/v1/organizations/{organization_id}"
     };
   }
+  // Administrators of the organization and platform administrators only.
   rpc ListOrganizationMembers(ListOrganizationMembersRequest) returns (ListOrganizationMembersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -156,19 +173,25 @@ service IdentityService {
       path: "/v1/organizations/{organization_id}/members"
     };
   }
+  // Administrators of the organization. Platform administrators too, to restore an organization that lost its
+  // administrators; this needs a reason and publishes AuditRecorded in the same transaction. A new administrator must
+  // be a member with an active account. The last administrator cannot step down: LAST_ORGANIZATION_ADMIN.
   rpc SetOrganizationMemberRole(SetOrganizationMemberRoleRequest) returns (SetOrganizationMemberRoleResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_PUT
       path: "/v1/organizations/{organization_id}/members/{account_id}"
     };
   }
-  // The account and its group memberships stay. Publishes AuditRecorded in the same transaction.
+  // Ends the membership, the administrator role and every right that comes from them, from the next request on.
+  // The platform account and its group memberships stay. Publishes AuditRecorded in the same transaction.
+  // The last administrator cannot remove themselves: LAST_ORGANIZATION_ADMIN.
   rpc RemoveOrganizationMember(RemoveOrganizationMemberRequest) returns (RemoveOrganizationMemberResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_DELETE
       path: "/v1/organizations/{organization_id}/members/{account_id}"
     };
   }
+  // Administrators of the organization and platform administrators.
   rpc CreateOrganizationInvitation(CreateOrganizationInvitationRequest) returns (CreateOrganizationInvitationResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -191,7 +214,8 @@ service IdentityService {
       path: "/v1/organizations/{organization_id}/invitations/{invitation_id}"
     };
   }
-  // Ends the caller's membership and role. Group memberships stay.
+  // Like RemoveOrganizationMember, for the caller. Refused for the last administrator until another eligible
+  // member is appointed: LAST_ORGANIZATION_ADMIN.
   rpc LeaveOrganization(LeaveOrganizationRequest) returns (LeaveOrganizationResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -293,6 +317,26 @@ message CheckEligibilityResponse {
   // Region of the organization that first invited the account. Never chosen by the client, derived from the
   // device or shown to other members. Empty when unknown.
   string region = 7;
+  // Sign-ins from before this time were revoked. Empty when none were.
+  google.protobuf.Timestamp sessions_valid_after = 8;
+}
+
+message CheckEligibilityBatchRequest {
+  repeated CheckEligibilityRequest checks = 1;
+}
+
+message CheckEligibilityBatchResponse {
+  // In the order of the request.
+  repeated CheckEligibilityResponse results = 1;
+}
+
+message GetProfilesForServiceRequest {
+  repeated string account_ids = 1;
+}
+
+message GetProfilesForServiceResponse {
+  // Without avatars.
+  repeated Profile profiles = 1;
 }
 
 message GetDeliveryContactsRequest {
@@ -462,6 +506,8 @@ message SetOrganizationMemberRoleRequest {
   string organization_id = 1;
   string account_id = 2;
   OrganizationRole role = 3;
+  // Required from a platform administrator. Written to the audit log.
+  string reason = 4;
 }
 
 message SetOrganizationMemberRoleResponse {

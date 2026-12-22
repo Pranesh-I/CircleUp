@@ -100,21 +100,24 @@ class EventServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def UpdateEvent(self, request, context):
-        """Moving the start time reschedules reminders.
+        """The creator or the group owner. Moving the start time reschedules reminders. A changed time, place or start
+        action, or a cancellation, notifies the creator and everyone who answered yes or maybe, except the person who did it.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def CallOrNotify(self, request, context):
-        """Start the group call or notify the members now, instead of waiting for the start time.
+        """The creator or the group owner. Start the group call or notify the members now, instead of waiting for the
+        start time. Also notifies the creator if the owner did it.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def CancelEvent(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """The creator or the group owner. Notifies like UpdateEvent.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')

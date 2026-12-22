@@ -103,7 +103,7 @@ class Debt(_message.Message):
     def __init__(self, debtor_account_id: _Optional[str] = ..., creditor_account_id: _Optional[str] = ..., amount_minor: _Optional[int] = ...) -> None: ...
 
 class Settlement(_message.Message):
-    __slots__ = ("settlement_id", "group_id", "payer_account_id", "payee_account_id", "currency_code", "amount_minor", "status", "proposer_account_id", "create_time", "decide_time")
+    __slots__ = ("settlement_id", "group_id", "payer_account_id", "payee_account_id", "currency_code", "amount_minor", "status", "proposer_account_id", "create_time", "decide_time", "counterparty_display_name")
     SETTLEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     PAYER_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -114,6 +114,7 @@ class Settlement(_message.Message):
     PROPOSER_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     DECIDE_TIME_FIELD_NUMBER: _ClassVar[int]
+    COUNTERPARTY_DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
     settlement_id: str
     group_id: str
     payer_account_id: str
@@ -124,19 +125,22 @@ class Settlement(_message.Message):
     proposer_account_id: str
     create_time: _timestamp_pb2.Timestamp
     decide_time: _timestamp_pb2.Timestamp
-    def __init__(self, settlement_id: _Optional[str] = ..., group_id: _Optional[str] = ..., payer_account_id: _Optional[str] = ..., payee_account_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., amount_minor: _Optional[int] = ..., status: _Optional[_Union[SettlementStatus, str]] = ..., proposer_account_id: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., decide_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    counterparty_display_name: str
+    def __init__(self, settlement_id: _Optional[str] = ..., group_id: _Optional[str] = ..., payer_account_id: _Optional[str] = ..., payee_account_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., amount_minor: _Optional[int] = ..., status: _Optional[_Union[SettlementStatus, str]] = ..., proposer_account_id: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., decide_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., counterparty_display_name: _Optional[str] = ...) -> None: ...
 
 class Obligation(_message.Message):
-    __slots__ = ("group_id", "currency_code", "counterparty_account_id", "net_minor")
+    __slots__ = ("group_id", "currency_code", "counterparty_account_id", "net_minor", "counterparty_display_name")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     CURRENCY_CODE_FIELD_NUMBER: _ClassVar[int]
     COUNTERPARTY_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     NET_MINOR_FIELD_NUMBER: _ClassVar[int]
+    COUNTERPARTY_DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     currency_code: str
     counterparty_account_id: str
     net_minor: int
-    def __init__(self, group_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., counterparty_account_id: _Optional[str] = ..., net_minor: _Optional[int] = ...) -> None: ...
+    counterparty_display_name: str
+    def __init__(self, group_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., counterparty_account_id: _Optional[str] = ..., net_minor: _Optional[int] = ..., counterparty_display_name: _Optional[str] = ...) -> None: ...
 
 class CreateExpenseRequest(_message.Message):
     __slots__ = ("group_id", "description", "payer_account_id", "currency_code", "amount_minor", "split_method", "shares", "expense_time")

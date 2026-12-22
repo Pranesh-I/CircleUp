@@ -37,16 +37,18 @@ EVENT_FIELD_NUMBER: _ClassVar[int]
 event: _descriptor.FieldDescriptor
 
 class HttpRoute(_message.Message):
-    __slots__ = ("method", "path", "success_status", "auth")
+    __slots__ = ("method", "path", "success_status", "auth", "idempotency_key_required")
     METHOD_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     SUCCESS_STATUS_FIELD_NUMBER: _ClassVar[int]
     AUTH_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_REQUIRED_FIELD_NUMBER: _ClassVar[int]
     method: HttpMethod
     path: str
     success_status: int
     auth: AuthPolicy
-    def __init__(self, method: _Optional[_Union[HttpMethod, str]] = ..., path: _Optional[str] = ..., success_status: _Optional[int] = ..., auth: _Optional[_Union[AuthPolicy, str]] = ...) -> None: ...
+    idempotency_key_required: bool
+    def __init__(self, method: _Optional[_Union[HttpMethod, str]] = ..., path: _Optional[str] = ..., success_status: _Optional[int] = ..., auth: _Optional[_Union[AuthPolicy, str]] = ..., idempotency_key_required: _Optional[bool] = ...) -> None: ...
 
 class EventRoute(_message.Message):
     __slots__ = ("routing_key", "producers", "consumers")

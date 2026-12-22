@@ -104,7 +104,8 @@ class CallServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def RevokeParticipants(self, request, context):
-        """Internal. Remove participants after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
+        """Internal. Remove participants after a removal, suspension or rule change. The caller stores the request with its change and
+        repeats it until it succeeds, so repeats are safe. Access ends within 5 seconds of the commit even if this never arrives.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -157,7 +158,9 @@ class CallServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def EndCall(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """For everybody. The person who started the call or the group owner. An owner who ends another member's call is
+        audited in the same transaction.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')

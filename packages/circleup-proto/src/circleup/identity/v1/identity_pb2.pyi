@@ -118,7 +118,7 @@ class CheckEligibilityRequest(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., minimum_age: _Optional[int] = ..., maximum_age: _Optional[int] = ...) -> None: ...
 
 class CheckEligibilityResponse(_message.Message):
-    __slots__ = ("age_eligible", "contact_verified", "status", "age_assurance", "organizations", "platform_role", "region")
+    __slots__ = ("age_eligible", "contact_verified", "status", "age_assurance", "organizations", "platform_role", "region", "sessions_valid_after")
     AGE_ELIGIBLE_FIELD_NUMBER: _ClassVar[int]
     CONTACT_VERIFIED_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -126,6 +126,7 @@ class CheckEligibilityResponse(_message.Message):
     ORGANIZATIONS_FIELD_NUMBER: _ClassVar[int]
     PLATFORM_ROLE_FIELD_NUMBER: _ClassVar[int]
     REGION_FIELD_NUMBER: _ClassVar[int]
+    SESSIONS_VALID_AFTER_FIELD_NUMBER: _ClassVar[int]
     age_eligible: bool
     contact_verified: bool
     status: AccountStatus
@@ -133,7 +134,32 @@ class CheckEligibilityResponse(_message.Message):
     organizations: _containers.RepeatedCompositeFieldContainer[OrganizationMembership]
     platform_role: PlatformRole
     region: str
-    def __init__(self, age_eligible: _Optional[bool] = ..., contact_verified: _Optional[bool] = ..., status: _Optional[_Union[AccountStatus, str]] = ..., age_assurance: _Optional[_Union[AgeAssurance, str]] = ..., organizations: _Optional[_Iterable[_Union[OrganizationMembership, _Mapping]]] = ..., platform_role: _Optional[_Union[PlatformRole, str]] = ..., region: _Optional[str] = ...) -> None: ...
+    sessions_valid_after: _timestamp_pb2.Timestamp
+    def __init__(self, age_eligible: _Optional[bool] = ..., contact_verified: _Optional[bool] = ..., status: _Optional[_Union[AccountStatus, str]] = ..., age_assurance: _Optional[_Union[AgeAssurance, str]] = ..., organizations: _Optional[_Iterable[_Union[OrganizationMembership, _Mapping]]] = ..., platform_role: _Optional[_Union[PlatformRole, str]] = ..., region: _Optional[str] = ..., sessions_valid_after: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class CheckEligibilityBatchRequest(_message.Message):
+    __slots__ = ("checks",)
+    CHECKS_FIELD_NUMBER: _ClassVar[int]
+    checks: _containers.RepeatedCompositeFieldContainer[CheckEligibilityRequest]
+    def __init__(self, checks: _Optional[_Iterable[_Union[CheckEligibilityRequest, _Mapping]]] = ...) -> None: ...
+
+class CheckEligibilityBatchResponse(_message.Message):
+    __slots__ = ("results",)
+    RESULTS_FIELD_NUMBER: _ClassVar[int]
+    results: _containers.RepeatedCompositeFieldContainer[CheckEligibilityResponse]
+    def __init__(self, results: _Optional[_Iterable[_Union[CheckEligibilityResponse, _Mapping]]] = ...) -> None: ...
+
+class GetProfilesForServiceRequest(_message.Message):
+    __slots__ = ("account_ids",)
+    ACCOUNT_IDS_FIELD_NUMBER: _ClassVar[int]
+    account_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, account_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class GetProfilesForServiceResponse(_message.Message):
+    __slots__ = ("profiles",)
+    PROFILES_FIELD_NUMBER: _ClassVar[int]
+    profiles: _containers.RepeatedCompositeFieldContainer[Profile]
+    def __init__(self, profiles: _Optional[_Iterable[_Union[Profile, _Mapping]]] = ...) -> None: ...
 
 class GetDeliveryContactsRequest(_message.Message):
     __slots__ = ("account_ids",)
@@ -400,14 +426,16 @@ class ListOrganizationMembersResponse(_message.Message):
     def __init__(self, members: _Optional[_Iterable[_Union[OrganizationMember, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
 
 class SetOrganizationMemberRoleRequest(_message.Message):
-    __slots__ = ("organization_id", "account_id", "role")
+    __slots__ = ("organization_id", "account_id", "role", "reason")
     ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     ROLE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
     organization_id: str
     account_id: str
     role: OrganizationRole
-    def __init__(self, organization_id: _Optional[str] = ..., account_id: _Optional[str] = ..., role: _Optional[_Union[OrganizationRole, str]] = ...) -> None: ...
+    reason: str
+    def __init__(self, organization_id: _Optional[str] = ..., account_id: _Optional[str] = ..., role: _Optional[_Union[OrganizationRole, str]] = ..., reason: _Optional[str] = ...) -> None: ...
 
 class SetOrganizationMemberRoleResponse(_message.Message):
     __slots__ = ("member",)

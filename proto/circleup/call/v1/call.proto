@@ -33,7 +33,8 @@ service CallService {
   rpc StartEventCall(StartEventCallRequest) returns (StartEventCallResponse) {
     option (circleup.common.v1.callers) = "event-svc";
   }
-  // Internal. Remove participants after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
+  // Internal. Remove participants after a removal, suspension or rule change. The caller stores the request with its change and
+  // repeats it until it succeeds, so repeats are safe. Access ends within 5 seconds of the commit even if this never arrives.
   rpc RevokeParticipants(RevokeParticipantsRequest) returns (RevokeParticipantsResponse) {
     option (circleup.common.v1.callers) = "group-svc";
     option (circleup.common.v1.callers) = "identity-svc";
@@ -84,6 +85,8 @@ service CallService {
       path: "/v1/groups/{group_id}/calls/{call_id}/leave"
     };
   }
+  // For everybody. The person who started the call or the group owner. An owner who ends another member's call is
+  // audited in the same transaction.
   rpc EndCall(EndCallRequest) returns (EndCallResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST

@@ -1,6 +1,6 @@
 # CircleUp v2 requirements and scope baseline
 
-Status: APPROVED V1 requirements and business-decision baseline by Pranesh on 21 December 2026. OPEN-01 through OPEN-12 were explicitly approved in the Codex conversation. OPEN-17 through OPEN-20 were approved on 22 December 2026. Remaining uncertainties are OPEN-13 through OPEN-16. Approval does not establish implementation, deployment or passing acceptance evidence.
+Status: APPROVED V1 requirements and business-decision baseline by Pranesh on 21 December 2026. OPEN-01 through OPEN-12 were explicitly approved in the Codex conversation. OPEN-17 through OPEN-20 were approved on 22 December 2026. Remaining uncertainties are OPEN-13 through OPEN-16. OPEN-21 is a public-launch security gate. Approval does not establish implementation, deployment or passing acceptance evidence.
 
 ## Source and ID convention
 
@@ -18,7 +18,7 @@ Preserve the source namespaces:
 | CU-001–CU-012 | Implementation epics, not requirement IDs | p. 39 |
 | ADR-001–ADR-008 | Architecture decisions | p. 40; [decision register](../adr/README.md) |
 | OPEN-01–OPEN-12, OPEN-17–OPEN-20 | Approved business decisions; identifiers retained for history | This document and [business rules](business-rules-v1.md) |
-| OPEN-13–OPEN-16 | Remaining implementation/public-launch uncertainties | This document |
+| OPEN-13–OPEN-16, OPEN-21 | Remaining implementation/public-launch uncertainties and gates | This document |
 
 Do not renumber source IDs or treat an implementation epic as proof that its requirements passed. Add new requirements under new IDs with a recorded scope change.
 
@@ -55,7 +55,7 @@ Detailed approved [business rules](business-rules-v1.md) and [MVP/delivery scope
 
 ## Approval record: OPEN-01 through OPEN-12, OPEN-17 through OPEN-20
 
-Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user instruction, "I approve all 12 proposed decisions (OPEN-01 to OPEN-12) for CircleUp V1," followed by the constraints below. This closes the original business decisions without renumbering them. OPEN-17 through OPEN-20 were approved on 22 December 2026 as D2 to D10 and D12 of the [coverage report](../contract-coverage.md).
+Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user instruction, "I approve all 12 proposed decisions (OPEN-01 to OPEN-12) for CircleUp V1," followed by the constraints below. This closes the original business decisions without renumbering them. OPEN-17 through OPEN-20 were approved on 22 December 2026 as D2 to D10 and D12 of the [coverage report](../contract-coverage.md). D1 and D11 followed on 23 December 2026.
 
 | ID | Status | Approved decision | Traceability |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ All values above are product choices, not values inferred as approved from PDF e
 
 ## Remaining open decisions
 
-These follow-ups preserve the 12 approvals. They must be resolved before the affected implementation, test or public-launch claim; they do not authorize paid operations or reduce approved scope. Pranesh is decision owner unless he assigns a reviewer.
+These follow-ups preserve the 12 approvals. They must be resolved before the affected implementation, test or public-launch claim. OPEN-21 is an approved security gate rather than a question. These follow-ups do not authorize paid operations or reduce approved scope. Pranesh is decision owner unless he assigns a reviewer.
 
 | ID | Status | Remaining question / resolution needed | Gate / affected IDs |
 | --- | --- | --- | --- |
@@ -88,6 +88,7 @@ These follow-ups preserve the 12 approvals. They must be resolved before the aff
 | OPEN-14 | OPEN | Set budget ceiling, approve exact provider/hosting spend, obtain credentials/device access, select managed/self-hosted remote LiveKit, confirm solo work plan and independent reviewer | Before paid provisioning or delivery/review claims; OPEN-11, ADR-005/007/008, T-10/11 |
 | OPEN-15 | OPEN | Fix reproducible API mix/rates, video bitrate/resolution, ramp, user overlap, network shaping, functional call duration and load-call stability metrics; distinguish accepted-sample latency from physical freshness | Before performance test acceptance; OPEN-10, T-02/04/05/07/11 |
 | OPEN-16 | OPEN | Design live-coordinate cleanup, isolated seven-day backups, recoverable deletion/expiry markers and restore replay. Identify coverage for pending stream payloads and prove deletion is not undone by restore | Before retention/recovery acceptance or real location pilot; OPEN-08/12, T-03/11 |
+| OPEN-21 | GATE | Services must be able to verify which user a request acts for, and that the user is authorized, without trusting the calling workload. mTLS and caller lists alone are accepted for local development only (23 December 2026) | Before public launch; ADR-002/009, NFR-04, CU-029 |
 
 ## Acceptance and completion
 

@@ -101,7 +101,7 @@
       "user": "call-svc",
       "vhost": "circleup",
       "exchange": "circleup.domain.v1",
-      "write": "^(account\\.data_erased)$",
+      "write": "^(account\\.data_erased|audit\\.recorded)$",
       "read": "^$"
     },
     {

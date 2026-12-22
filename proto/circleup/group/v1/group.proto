@@ -91,6 +91,19 @@ service GroupService {
     option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Internal. Authorize for up to 500 active sessions, so that Location and Call can recheck them in time.
+  // Reads committed data and current account state, never a cache. A failed call renews no session.
+  rpc AuthorizeSessions(AuthorizeSessionsRequest) returns (AuthorizeSessionsResponse) {
+    option (circleup.common.v1.callers) = "call-svc";
+    option (circleup.common.v1.callers) = "location-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. Which profiles an account may see: current members of a group it currently belongs to, and
+  // former members of such a group, whose names appear in its records. Never calls Identity.
+  rpc AuthorizeProfiles(AuthorizeProfilesRequest) returns (AuthorizeProfilesResponse) {
+    option (circleup.common.v1.callers) = "identity-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Internal. Effective age rules for registration and for joining another organization. Never calls Identity.
   rpc GetRegistrationRules(GetRegistrationRulesRequest) returns (GetRegistrationRulesResponse) {
     option (circleup.common.v1.callers) = "identity-svc";
@@ -131,7 +144,8 @@ service GroupService {
       path: "/v1/groups/{group_id}"
     };
   }
-  // Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS.
+  // Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS. Debts stay and can
+  // still be settled by the people they concern.
   rpc CloseGroup(CloseGroupRequest) returns (CloseGroupResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -145,6 +159,7 @@ service GroupService {
       path: "/v1/groups/{group_id}/members"
     };
   }
+  // Only the owner. Administrators cannot remove group members.
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_DELETE
@@ -298,7 +313,8 @@ service GroupService {
       path: "/v1/admin/reports/{report_id}/review"
     };
   }
-  // Close a report as RESOLVED or DISMISSED. It cannot be reopened, and access to its photo ends.
+  // Close a report as RESOLVED or DISMISSED. It cannot be reopened. No new link to its photo is issued from then
+  // on; a link issued before still works until it expires, at most 60 seconds.
   rpc ResolveReport(ResolveReportRequest) returns (ResolveReportResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -379,6 +395,7 @@ message Invitation {
   google.protobuf.Timestamp expire_time = 7;
   // Masked, for example a***@example.com. Empty for a link.
   string address_hint = 8;
+  string inviter_display_name = 9;
 }
 
 message Report {
@@ -407,6 +424,8 @@ message AuditEntry {
   string producer = 7;
   // Set for reported photos.
   string report_id = 8;
+  // Set for an action of a group owner.
+  string group_id = 9;
 }
 
 message AuthorizeRequest {
@@ -428,6 +447,30 @@ message AuthorizeResponse {
   int64 rules_revision = 6;
   // Active members, for fan-out and split validation.
   repeated string member_account_ids = 7;
+}
+
+message AuthorizeSessionsRequest {
+  repeated AuthorizeRequest sessions = 1;
+}
+
+message SessionDecision {
+  bool allowed = 1;
+  // An ErrorReason name without its prefix. Empty when allowed.
+  string denial_reason = 2;
+}
+
+message AuthorizeSessionsResponse {
+  // In the order of the request.
+  repeated SessionDecision decisions = 1;
+}
+
+message AuthorizeProfilesRequest {
+  string account_id = 1;
+  repeated string target_account_ids = 2;
+}
+
+message AuthorizeProfilesResponse {
+  repeated string visible_account_ids = 1;
 }
 
 message AuthorizeReportedPhotoRequest {

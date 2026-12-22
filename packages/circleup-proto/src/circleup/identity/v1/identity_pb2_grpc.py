@@ -45,6 +45,16 @@ class IdentityServiceStub:
                 request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityRequest.SerializeToString,
                 response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityResponse.FromString,
                 _registered_method=True)
+        self.CheckEligibilityBatch = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/CheckEligibilityBatch',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityBatchRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityBatchResponse.FromString,
+                _registered_method=True)
+        self.GetProfilesForService = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/GetProfilesForService',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetProfilesForServiceRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetProfilesForServiceResponse.FromString,
+                _registered_method=True)
         self.GetDeliveryContacts = channel.unary_unary(
                 '/circleup.identity.v1.IdentityService/GetDeliveryContacts',
                 request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsRequest.SerializeToString,
@@ -200,6 +210,22 @@ class IdentityServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def CheckEligibilityBatch(self, request, context):
+        """Internal. CheckEligibility for up to 500 accounts, so that active sessions can be rechecked in time.
+        Reads committed data, never a cache. Never calls Group.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetProfilesForService(self, request, context):
+        """Internal. Names for a purpose the calling service has already authorized. Expense: the other participant of
+        the caller's own debt or settlement. Group: the inviter in an invitation preview. Nothing else. Never calls Group.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def GetDeliveryContacts(self, request, context):
         """Internal. Verified addresses for message delivery. Active accounts only.
         """
@@ -228,7 +254,8 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def DeleteMyAccount(self, request, context):
-        """Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone.
+        """Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone. Never refused
+        because the caller is an organization's last administrator.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -254,7 +281,8 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def BatchGetProfiles(self, request, context):
-        """Display names and avatars for account IDs the caller already knows. Deleted accounts are omitted.
+        """Display names and avatars of the caller, and of current and former members of a group the caller currently
+        belongs to. Knowing an ID is not enough. All other IDs are omitted without saying why. Fails if membership cannot be checked.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -287,26 +315,33 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ListOrganizationMembers(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Administrators of the organization and platform administrators only.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def SetOrganizationMemberRole(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Administrators of the organization. Platform administrators too, to restore an organization that lost its
+        administrators; this needs a reason and publishes AuditRecorded in the same transaction. A new administrator must
+        be a member with an active account. The last administrator cannot step down: LAST_ORGANIZATION_ADMIN.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def RemoveOrganizationMember(self, request, context):
-        """The account and its group memberships stay. Publishes AuditRecorded in the same transaction.
+        """Ends the membership, the administrator role and every right that comes from them, from the next request on.
+        The platform account and its group memberships stay. Publishes AuditRecorded in the same transaction.
+        The last administrator cannot remove themselves: LAST_ORGANIZATION_ADMIN.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def CreateOrganizationInvitation(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Administrators of the organization and platform administrators.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -326,7 +361,8 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def LeaveOrganization(self, request, context):
-        """Ends the caller's membership and role. Group memberships stay.
+        """Like RemoveOrganizationMember, for the caller. Refused for the last administrator until another eligible
+        member is appointed: LAST_ORGANIZATION_ADMIN.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -393,6 +429,16 @@ def add_IdentityServiceServicer_to_server(servicer, server):
                     servicer.CheckEligibility,
                     request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityRequest.FromString,
                     response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityResponse.SerializeToString,
+            ),
+            'CheckEligibilityBatch': grpc.unary_unary_rpc_method_handler(
+                    servicer.CheckEligibilityBatch,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityBatchRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityBatchResponse.SerializeToString,
+            ),
+            'GetProfilesForService': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetProfilesForService,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetProfilesForServiceRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetProfilesForServiceResponse.SerializeToString,
             ),
             'GetDeliveryContacts': grpc.unary_unary_rpc_method_handler(
                     servicer.GetDeliveryContacts,
@@ -585,6 +631,60 @@ class IdentityService:
             '/circleup.identity.v1.IdentityService/CheckEligibility',
             circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityRequest.SerializeToString,
             circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CheckEligibilityBatch(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/CheckEligibilityBatch',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityBatchRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.CheckEligibilityBatchResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetProfilesForService(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/GetProfilesForService',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.GetProfilesForServiceRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.GetProfilesForServiceResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -29,6 +29,9 @@ message HttpRoute {
   // Defaults to 200.
   int32 success_status = 3;
   AuthPolicy auth = 4;
+  // The gateway and the service refuse a call without an Idempotency-Key. docs/api-contracts.md
+  // defines how the key is scoped and stored.
+  bool idempotency_key_required = 5;
 }
 
 extend google.protobuf.MethodOptions {

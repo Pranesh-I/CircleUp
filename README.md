@@ -46,5 +46,5 @@ OPEN-20 (22 December 2026) for application V1.
 Pranesh is the solo developer; India is the proposed controlled-pilot country.
 Development deadline: 27 December 2026; review: 28 December 2026 (IST).
 Local Docker Compose comes first; budget is not finalized and paid provisioning
-requires explicit approval. OPEN-13 through OPEN-16 remain unresolved;
+requires explicit approval. OPEN-13 through OPEN-16 remain unresolved, and OPEN-21 is a security gate before public launch;
 implementation and acceptance tests are not complete.

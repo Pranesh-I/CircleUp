@@ -35,6 +35,7 @@ service ExpenseService {
       method: HTTP_METHOD_POST
       path: "/v1/groups/{group_id}/expenses"
       success_status: 201
+      idempotency_key_required: true
     };
   }
   rpc ListExpenses(ListExpensesRequest) returns (ListExpensesResponse) {
@@ -51,14 +52,14 @@ service ExpenseService {
       path: "/v1/groups/{group_id}/expenses/{expense_id}"
     };
   }
-  // Replace the expense with balanced correcting entries.
+  // Only the creator. Replace the expense with balanced correcting entries.
   rpc UpdateExpense(UpdateExpenseRequest) returns (UpdateExpenseResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_PUT
       path: "/v1/groups/{group_id}/expenses/{expense_id}"
     };
   }
-  // Reverse the expense. Ledger history is kept.
+  // Only the creator. Reverse the expense. Ledger history is kept.
   rpc VoidExpense(VoidExpenseRequest) returns (VoidExpenseResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_DELETE
@@ -80,13 +81,14 @@ service ExpenseService {
       path: "/v1/groups/{group_id}/debts"
     };
   }
-  // A former member may propose, confirm, reject and cancel settlements of their own debts. This gives
-  // no other access to the group.
+  // A former member may propose, confirm, reject and cancel settlements of their own debts, also after the
+  // group has closed. This gives no other access to the group.
   rpc ProposeSettlement(ProposeSettlementRequest) returns (ProposeSettlementResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
       path: "/v1/groups/{group_id}/settlements"
       success_status: 201
+      idempotency_key_required: true
     };
   }
   // A former member sees only settlements they are part of.
@@ -117,7 +119,7 @@ service ExpenseService {
       path: "/v1/groups/{group_id}/settlements/{settlement_id}/cancel"
     };
   }
-  // The caller's own debts, including groups they have left.
+  // The caller's own debts, including groups they have left and groups that have closed.
   rpc GetMyObligations(GetMyObligationsRequest) returns (GetMyObligationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -175,6 +177,8 @@ message Settlement {
   string proposer_account_id = 8;
   google.protobuf.Timestamp create_time = 9;
   google.protobuf.Timestamp decide_time = 10;
+  // The participant who is not the caller. Empty if the caller is not a participant.
+  string counterparty_display_name = 11;
 }
 
 message Obligation {
@@ -184,6 +188,8 @@ message Obligation {
   string counterparty_account_id = 3;
   // Positive when the counterparty owes the caller.
   int64 net_minor = 4;
+  // Empty if that account was deleted.
+  string counterparty_display_name = 5;
 }
 
 message CreateExpenseRequest {

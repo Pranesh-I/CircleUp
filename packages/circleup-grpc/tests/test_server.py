@@ -234,3 +234,30 @@ async def test_access_log_is_structured_and_payload_free(channel_for, caplog):
     assert entry["peer_workload"] == "api-gateway"
     assert isinstance(entry["duration_ms"], float)
     assert "secret-payload" not in line
+
+
+async def test_a_required_idempotency_key_is_enforced_by_the_service_too(pki):
+    """The gateway checks it first, but a service must not depend on that."""
+    from circleup.expense.v1 import expense_pb2, expense_pb2_grpc
+    from circleup_grpc.client import secure_channel
+    from circleup_grpc.testing import client_tls, serve
+
+    class Expense(expense_pb2_grpc.ExpenseServiceServicer):
+        async def CreateExpense(self, request, context):
+            return expense_pb2.CreateExpenseResponse()
+
+        async def GetBalances(self, request, context):
+            return expense_pb2.GetBalancesResponse()
+
+    register = [lambda s: expense_pb2_grpc.add_ExpenseServiceServicer_to_server(Expense(), s)]
+    async with serve("expense-svc", register, pki) as port:
+        async with secure_channel("expense-svc", client_tls("api-gateway", pki), host="127.0.0.1", port=port) as channel:
+            stub = expense_pb2_grpc.ExpenseServiceStub(channel)
+            for metadata in ((), (("circleup-idempotency-key", "not valid"),)):
+                with pytest.raises(grpc.aio.AioRpcError) as info:
+                    await stub.CreateExpense(expense_pb2.CreateExpenseRequest(), metadata=metadata, timeout=TIMEOUT)
+                assert info.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+                assert error_reason(info.value) == "IDEMPOTENCY_KEY_REQUIRED"
+            key = (("circleup-idempotency-key", "k1"),)
+            await stub.CreateExpense(expense_pb2.CreateExpenseRequest(), metadata=key, timeout=TIMEOUT)
+            await stub.GetBalances(expense_pb2.GetBalancesRequest(), timeout=TIMEOUT)

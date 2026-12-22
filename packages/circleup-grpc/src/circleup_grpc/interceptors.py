@@ -11,7 +11,8 @@ For every RPC, in order:
    the gateway for public methods, only the ``callers`` option for internal
    ones. Certificate trust alone is not authorization. Health
    methods are open to any CA-verified workload so probes can use their own
-   identity. Actor/job authorization remains the handler's responsibility.
+   identity. Actor/job authorization remains the handler's responsibility. A method whose contract
+   requires an idempotency key is refused without one.
 3. Error mapping: :class:`~circleup_grpc.errors.ServiceError` becomes its
    status code with a public message and a machine-readable reason. Any other
    exception becomes ``INTERNAL`` with a generic message, logged server-side.
@@ -36,6 +37,7 @@ from grpc import aio
 from opentelemetry.trace import Span
 
 from .context import bind as bind_context
+from .context import idempotency_key_var
 from .errors import ERROR_REASON_KEY, INTERNAL_MESSAGE, INTERNAL_REASON, ServiceError
 from .observability import request_id_var
 from .registry import workload_from_spiffe_id
@@ -88,6 +90,18 @@ def method_callers(method: str) -> frozenset[str] | None:
     return frozenset(options.Extensions[options_pb2.callers])
 
 
+@functools.cache
+def requires_idempotency_key(method: str) -> bool:
+    """True if the contract of ``/package.Service/Method`` refuses calls without an idempotency key."""
+    if method_callers(method) is None:
+        return False
+    from circleup.common.v1 import options_pb2
+
+    service, _, name = method.lstrip("/").partition("/")
+    options: Any = descriptor_pool.Default().FindServiceByName(service).methods_by_name[name].GetOptions()
+    return options.Extensions[options_pb2.http].idempotency_key_required
+
+
 class _RpcRejected(Exception):
     def __init__(self, code: grpc.StatusCode, message: str, reason: str) -> None:
         super().__init__(message)
@@ -138,6 +152,12 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
                         grpc.StatusCode.PERMISSION_DENIED,
                         "Workload is not authorized for this method",
                         "PEER_NOT_AUTHORIZED",
+                    )
+                if requires_idempotency_key(method) and not valid_request_id(idempotency_key_var.get()):
+                    raise _RpcRejected(
+                        grpc.StatusCode.INVALID_ARGUMENT,
+                        "An idempotency key is required",
+                        "IDEMPOTENCY_KEY_REQUIRED",
                     )
             return call
 

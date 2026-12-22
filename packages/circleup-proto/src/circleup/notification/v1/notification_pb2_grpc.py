@@ -92,7 +92,8 @@ class NotificationServiceServicer:
     """
 
     def SendNotification(self, request, context):
-        """Internal. Queue one notification per account. Accepting it does not mean it was delivered.
+        """Internal. Store one notification per account, then answer. Accepting it does not mean it was delivered. The caller
+        keeps the request in its own database and repeats it until it is accepted or has expired.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

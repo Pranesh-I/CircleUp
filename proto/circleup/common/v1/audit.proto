@@ -18,4 +18,10 @@ enum AuditOperation {
   AUDIT_OPERATION_REPORTED_PHOTO_DELETED = 8;
   // Reported by Identity. Has no reason.
   AUDIT_OPERATION_ORGANIZATION_MEMBER_REMOVED = 9;
+  // Reported by Media. The group owner deleted another member's photo. Has no reason.
+  AUDIT_OPERATION_PHOTO_DELETED_BY_OWNER = 10;
+  // Reported by Call. The group owner ended a call that another member started. Has no reason.
+  AUDIT_OPERATION_CALL_ENDED_BY_OWNER = 11;
+  // Reported by Identity. A platform administrator appointed an administrator.
+  AUDIT_OPERATION_ORGANIZATION_ADMIN_APPOINTED = 12;
 }

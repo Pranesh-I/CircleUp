@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib
 import re
+from pathlib import Path
 
 import pytest
 from google.protobuf.descriptor import FieldDescriptor
@@ -12,6 +13,7 @@ from circleup.common.v1 import audit_pb2, errors_pb2, events_pb2, options_pb2
 from circleup_grpc import errors
 from circleup_grpc.registry import SERVICE_PEERS, SERVICE_PORTS
 
+REPO = Path(__file__).resolve().parents[3]
 DOMAINS = [service.removesuffix("-svc") for service in SERVICE_PORTS]
 FILES = {d: importlib.import_module(f"circleup.{d}.v1.{d}_pb2").DESCRIPTOR for d in DOMAINS}
 METHODS = [m for d, f in FILES.items() for m in f.services_by_name[f"{d.capitalize()}Service"].methods]
@@ -147,10 +149,10 @@ def test_account_deletion_reaches_every_other_service_and_is_confirmed():
 
 def test_audit_events_reach_group_only():
     event = EVENTS["AuditRecorded"]
-    assert set(event.producers) == {"identity-svc", "media-svc"} and list(event.consumers) == ["group-svc"]
+    assert set(event.producers) == {"identity-svc", "media-svc", "call-svc"} and list(event.consumers) == ["group-svc"]
     entry = message("group", "AuditEntry")
     assert entry["operation"].enum_type == audit_pb2.AuditOperation.DESCRIPTOR
-    assert {"producer", "report_id"} <= set(entry)
+    assert {"producer", "report_id", "group_id"} <= set(entry)
 
 
 def test_events_carry_no_personal_data():
@@ -211,8 +213,47 @@ def test_reports_have_a_category_and_a_review_step():
 def test_audit_covers_every_removal_and_suspension():
     names = {n.removeprefix("AUDIT_OPERATION_") for n in audit_pb2.AuditOperation.keys()}
     assert {"ACCOUNT_SUSPENDED", "ACCOUNT_REINSTATED", "GROUP_SUSPENDED", "GROUP_REINSTATED", "ORGANIZATION_MEMBER_REMOVED",
-            "REPORTED_PHOTO_VIEWED", "REPORTED_PHOTO_DELETED"} <= names
+            "REPORTED_PHOTO_VIEWED", "REPORTED_PHOTO_DELETED", "PHOTO_DELETED_BY_OWNER", "CALL_ENDED_BY_OWNER",
+            "ORGANIZATION_ADMIN_APPOINTED"} <= names
+    assert "group_id" in events_pb2.AuditRecorded.DESCRIPTOR.fields_by_name
 
 
 def test_region_is_not_shown_to_other_members():
     assert "region" not in message("identity", "Profile") and "region" not in message("group", "Member")
+
+
+def test_money_writes_require_an_idempotency_key():
+    required = {m.name for m in PUBLIC if m.GetOptions().Extensions[options_pb2.http].idempotency_key_required}
+    assert required == {"CreateExpense", "ProposeSettlement"}
+    assert {"ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED", "ERROR_REASON_IDEMPOTENCY_KEY_REUSED"} <= set(errors_pb2.ErrorReason.keys())
+
+
+def test_profiles_need_a_relationship_or_a_named_service():
+    assert callers(rpc("group", "AuthorizeProfiles")) == {"identity-svc"}
+    assert "account_id" in message("group", "AuthorizeProfilesRequest"), "the decision depends on who asks"
+    assert callers(rpc("identity", "GetProfilesForService")) == {"expense-svc", "group-svc"}
+    assert set(message("identity", "Profile")) == {"account_id", "display_name", "avatar_url"}
+    for name in ("Obligation", "Settlement"):
+        assert "counterparty_display_name" in message("expense", name), "a former member can see whom they owe"
+
+
+def test_active_sessions_can_be_rechecked_in_batches():
+    assert callers(rpc("group", "AuthorizeSessions")) == {"location-svc", "call-svc"}
+    assert callers(rpc("identity", "CheckEligibilityBatch")) == {"api-gateway", "group-svc"}
+    assert message("group", "AuthorizeSessionsRequest")["sessions"].message_type.name == "AuthorizeRequest"
+    assert "sessions_valid_after" in message("identity", "CheckEligibilityResponse")
+
+
+def test_identity_and_group_never_wait_for_each_other():
+    """A method that one of them calls on the other must be documented as never calling back."""
+    source = {d: (REPO / f"proto/circleup/{d}/v1/{d}.proto").read_text(encoding="utf-8") for d in ("identity", "group")}
+    for domain, other in (("identity", "group"), ("group", "identity")):
+        for method in METHODS:
+            if method.file.name.startswith(f"circleup/{domain}/") and f"{other}-svc" in callers(method):
+                comment = source[domain].split(f"  rpc {method.name}(")[0].rsplit("\n\n", 1)[-1].rsplit("\n  }\n", 1)[-1]
+                assert f"Never calls {other.capitalize()}" in comment, method.full_name
+
+
+def test_an_organization_keeps_an_administrator():
+    assert "ERROR_REASON_LAST_ORGANIZATION_ADMIN" in errors_pb2.ErrorReason.keys()
+    assert "reason" in message("identity", "SetOrganizationMemberRoleRequest"), "recovery is audited with a reason"

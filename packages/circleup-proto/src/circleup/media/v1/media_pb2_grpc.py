@@ -132,7 +132,8 @@ class MediaServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def DeletePhoto(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """The uploader or the group owner. An owner who deletes another member's photo is audited in the same transaction.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -140,6 +141,8 @@ class MediaServiceServicer:
     def ViewReportedPhoto(self, request, context):
         """For the administrators who handle the report, while the report is open. Reaches only the
         reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.
+        No link is issued once the report is closed. A link expires at most 60 seconds after the access check, so one
+        issued just before the report closed can outlive it by that long.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

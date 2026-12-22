@@ -126,14 +126,14 @@ class ExpenseServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def UpdateExpense(self, request, context):
-        """Replace the expense with balanced correcting entries.
+        """Only the creator. Replace the expense with balanced correcting entries.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def VoidExpense(self, request, context):
-        """Reverse the expense. Ledger history is kept.
+        """Only the creator. Reverse the expense. Ledger history is kept.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -153,8 +153,8 @@ class ExpenseServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ProposeSettlement(self, request, context):
-        """A former member may propose, confirm, reject and cancel settlements of their own debts. This gives
-        no other access to the group.
+        """A former member may propose, confirm, reject and cancel settlements of their own debts, also after the
+        group has closed. This gives no other access to the group.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -188,7 +188,7 @@ class ExpenseServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def GetMyObligations(self, request, context):
-        """The caller's own debts, including groups they have left.
+        """The caller's own debts, including groups they have left and groups that have closed.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

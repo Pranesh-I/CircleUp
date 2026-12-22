@@ -40,6 +40,16 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeResponse.FromString,
                 _registered_method=True)
+        self.AuthorizeSessions = channel.unary_unary(
+                '/circleup.group.v1.GroupService/AuthorizeSessions',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeSessionsRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeSessionsResponse.FromString,
+                _registered_method=True)
+        self.AuthorizeProfiles = channel.unary_unary(
+                '/circleup.group.v1.GroupService/AuthorizeProfiles',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeProfilesRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeProfilesResponse.FromString,
+                _registered_method=True)
         self.GetRegistrationRules = channel.unary_unary(
                 '/circleup.group.v1.GroupService/GetRegistrationRules',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.SerializeToString,
@@ -213,6 +223,22 @@ class GroupServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def AuthorizeSessions(self, request, context):
+        """Internal. Authorize for up to 500 active sessions, so that Location and Call can recheck them in time.
+        Reads committed data and current account state, never a cache. A failed call renews no session.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def AuthorizeProfiles(self, request, context):
+        """Internal. Which profiles an account may see: current members of a group it currently belongs to, and
+        former members of such a group, whose names appear in its records. Never calls Identity.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def GetRegistrationRules(self, request, context):
         """Internal. Effective age rules for registration and for joining another organization. Never calls Identity.
         """
@@ -255,7 +281,8 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def CloseGroup(self, request, context):
-        """Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS.
+        """Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS. Debts stay and can
+        still be settled by the people they concern.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -268,7 +295,8 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def RemoveMember(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Only the owner. Administrators cannot remove group members.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -409,7 +437,8 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ResolveReport(self, request, context):
-        """Close a report as RESOLVED or DISMISSED. It cannot be reopened, and access to its photo ends.
+        """Close a report as RESOLVED or DISMISSED. It cannot be reopened. No new link to its photo is issued from then
+        on; a link issued before still works until it expires, at most 60 seconds.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -428,6 +457,16 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.Authorize,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeResponse.SerializeToString,
+            ),
+            'AuthorizeSessions': grpc.unary_unary_rpc_method_handler(
+                    servicer.AuthorizeSessions,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeSessionsRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeSessionsResponse.SerializeToString,
+            ),
+            'AuthorizeProfiles': grpc.unary_unary_rpc_method_handler(
+                    servicer.AuthorizeProfiles,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeProfilesRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeProfilesResponse.SerializeToString,
             ),
             'GetRegistrationRules': grpc.unary_unary_rpc_method_handler(
                     servicer.GetRegistrationRules,
@@ -618,6 +657,60 @@ class GroupService:
             '/circleup.group.v1.GroupService/Authorize',
             circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def AuthorizeSessions(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/AuthorizeSessions',
+            circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeSessionsRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeSessionsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def AuthorizeProfiles(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/AuthorizeProfiles',
+            circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeProfilesRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeProfilesResponse.FromString,
             options,
             channel_credentials,
             insecure,

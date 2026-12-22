@@ -22,7 +22,8 @@ enum SharingStatus {
 
 // Consent-based live location and one-time pins (FR-03, ADR-004). Only the latest position is kept.
 service LocationService {
-  // Internal. End sharing after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
+  // Internal. End sharing after a removal, suspension or rule change. The caller stores the request with its change and
+  // repeats it until it succeeds, so repeats are safe. Access ends within 5 seconds of the commit even if this never arrives.
   rpc RevokeSharing(RevokeSharingRequest) returns (RevokeSharingResponse) {
     option (circleup.common.v1.callers) = "group-svc";
     option (circleup.common.v1.callers) = "identity-svc";

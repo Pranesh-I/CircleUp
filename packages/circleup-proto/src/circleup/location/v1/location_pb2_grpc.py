@@ -92,7 +92,8 @@ class LocationServiceServicer:
     """
 
     def RevokeSharing(self, request, context):
-        """Internal. End sharing after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
+        """Internal. End sharing after a removal, suspension or rule change. The caller stores the request with its change and
+        repeats it until it succeeds, so repeats are safe. Access ends within 5 seconds of the commit even if this never arrives.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

@@ -86,20 +86,24 @@ message AuditRecorded {
     routing_key: "audit.recorded"
     producers: [
       "identity-svc",
-      "media-svc"
+      "media-svc",
+      "call-svc"
     ]
     consumers: ["group-svc"]
   };
   AuditOperation operation = 1;
   string actor_account_id = 2;
-  // The account or photo acted on. An organization is named in organization_ids.
+  // The account, photo or call acted on. An organization is named in organization_ids.
   string target_id = 3;
   // As entered by the administrator.
   string reason = 4;
   // Organizations whose administrators may read the entry. Platform administrators always may.
+  // Empty when group_id is set: Group then uses the group's own organization.
   repeated string organization_ids = 5;
   // Set for reported photos.
   string report_id = 6;
+  // Set for an action of a group owner.
+  string group_id = 7;
 }
 
 // A rule revision was published. Consumers ask Group again about every active session,

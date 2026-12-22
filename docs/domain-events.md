@@ -12,7 +12,7 @@ a real broker, but **no service uses it yet**. Each track adds its own handlers.
 | --- | --- | --- | --- |
 | `AccountDeleted` | `identity.account_deleted` | Identity | The seven other services |
 | `AccountDataErased` | `account.data_erased` | The seven other services | Identity |
-| `AuditRecorded` | `audit.recorded` | Identity, Media | Group |
+| `AuditRecorded` | `audit.recorded` | Identity, Media, Call | Group |
 | `RulesChanged` | `group.rules_changed` | Group | Location, Call |
 
 Exchange: `circleup.domain.v1`, durable, topic. Body: a binary `DomainEvent`, content
@@ -76,6 +76,9 @@ Delivery is at least once and in no particular order.
 Not built yet: an alert on dead-letter queues, a tool to send their messages again, and a
 schedule that calls `prune` to delete sent events. They belong to the operations tasks.
 
+Timed jobs, such as reminders and expiry, do not go through RabbitMQ. They are rows in the
+owning service's database (ADR-013). The shared code for them is not built yet (CU-052).
+
 Events tell a consumer to act; they do not grant access. Permission always comes from
 Group at the time of the action.
 
@@ -83,8 +86,10 @@ Group at the time of the action.
 
 1. Identity disables the account and writes `AccountDeleted` in one transaction. The
    gateway refuses the account from its next request.
-2. Identity calls `RevokeSharing` and `RevokeParticipants` from the outbox, so active
-   sharing and calls end within 5 seconds.
+2. In the same transaction Identity stores requests to call `RevokeSharing` and
+   `RevokeParticipants`, and repeats them until they succeed. The leases described in the
+   [five-second budget](requirements/business-rules-v1.md#five-second-revocation-budget) end
+   active sharing and calls even if they never arrive.
 3. Each consumer erases what it owns, then writes `AccountDataErased` to its outbox in
    the same transaction. If objects outside the database must go, such as photo files,
    it reports only after they are gone.
@@ -110,7 +115,8 @@ restored data is served. How the list of deletions survives a restore is still o
 | Notification | Deletes devices, preferences and notifications | `ERASED` |
 
 `PSEUDONYMIZED` is approved for Expense only. It keeps amounts, currency, dates and the
-reference while the group exists, and cancels open settlement proposals. Legal retention
+reference while the group exists and while a debt is outstanding, and cancels open
+settlement proposals. Legal retention
 is OPEN-13. No retention period may be invented.
 
 **Owned groups.** Group passes each one to the longest-standing eligible member, as defined
@@ -121,7 +127,11 @@ retried later and nothing is decided.
 ## Audit
 
 Identity writes `AuditRecorded` in the transaction that suspends or reinstates an
-account, or removes an organization member. Media does the same for a reported photo:
+account, or removes an organization member. A platform administrator's appointment of an organization administrator is recorded in the
+same way. Media records an owner who deletes another member's photo, and Call an owner who
+ends another member's call. For these two, `group_id` is set and Group adds its organization.
+
+For a reported photo:
 
 - **View:** commit the event, then return the link. No event, no link.
 - **Delete:** delete the photo and write the event in one transaction. A repeated

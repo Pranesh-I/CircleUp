@@ -165,7 +165,7 @@ services:
         target: broker_password
     environment:
       <<: *domain-service-env
-      CIRCLEUP_ALLOWED_PEERS: api-gateway,group-svc,notification-svc
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,expense-svc,group-svc,notification-svc
       CIRCLEUP_DB_NAME: identity_db
       CIRCLEUP_DB_USER: identity_svc_app
       CIRCLEUP_DB_SCHEMA: identity_svc

@@ -13,13 +13,29 @@ Status: APPROVED V1 design baseline by Pranesh on 21 December 2026 through appro
 | ADR-007 | Monorepo, short branches, protected main, independent review and GitHub Actions | Reduce contract drift; actual branch protection, required checks and release evidence must be configured and verified; solo developer Pranesh still needs an independent-review arrangement (OPEN-14) | pp. 34–36 |
 | ADR-008 | Local Compose first; secured remote staging and ECS/managed AWS production target require explicit spend approval and evidence | Solo developer, budget not finalized; no paid provisioning authorized. Development deadline 27 Dec 2026 and review 28 Dec 2026 IST; local demo does not prove production capacity/HA | pp. 31–33, 38–40; approved OPEN-11/12 |
 
+## Decisions added on 23 December 2026
+
+Approved by Pranesh as D11 of the [coverage report](../contract-coverage.md#differences-from-the-pdf-d11), with conditions. ADR-001 to ADR-008 stay in force. In particular ADR-004 is unchanged: live coordinates go Redis Streams -> worker -> PostgreSQL -> XACK. ADR-011 concerns only the last step, from Location to the gateway.
+
+These are decisions, not finished work. What must be built is in the [implementation requirements](../requirements/implementation-requirements.md).
+
+| ID | Decision | Instead of (PDF) | Conditions and consequences | Tests |
+| --- | --- | --- | --- | --- |
+| ADR-009 | Services trust the acting account in call metadata because of mTLS and a caller list per method | A signed token naming the user (pp. 12-13) | **Local development only.** A compromised gateway or allowed caller could act as any user. Verifiable actor identity and authorization is a public-launch gate (OPEN-21) | T-10, T-11 |
+| ADR-010 | Group and Identity revoke access by calling Location and Call directly. Every active session also holds a short lease that must be renewed | `group.member_removed` event (p. 15) | The request is stored with the change, repeated until it succeeds and resumed after a restart. Lost requests are caught by the lease. A session that cannot be confirmed ends. The [time budget](../requirements/business-rules-v1.md#five-second-revocation-budget) totals 5 seconds. An outage of Group or Identity ends active calls and sharing | T-03, T-07, T-09 |
+| ADR-011 | Location and Notification stream live updates to the gateway over gRPC | Redis Pub/Sub to the gateway (p. 4) | The gateway stays off `data_net`. Not accepted for launch until the 5,000-user load test passes | T-04, T-11 |
+| ADR-012 | `Idempotency-Key` is required for `CreateExpense` and `ProposeSettlement`, optional on other writes | Required on all repeatable writes (p. 12) | The gateway and the service both refuse a missing key. Results are stored in the business transaction, per account, operation and group. A different request with the same key is refused | T-06 |
+| ADR-013 | A shared event library with one consumer per service. Timed jobs run in the owning service from its own database | Celery workers and Beat (pp. 4, 7, 23) | Due jobs are rows, claimed with a lock, retried with increasing delays and picked up again after a restart. No job exists only in memory | T-08, T-10 |
+| ADR-014 | Call and Event ask Notification directly to ring and remind | RabbitMQ `call.ring` (p. 23) | The caller stores the pending request with its own change, repeats it with the same deduplication ID until it is accepted or expires, and resumes after a restart. An expired ring is never delivered | T-07, T-08 |
+| ADR-015 | The app refreshes the album. There is no live album update | Broadcast album update (p. 25) | The 5-second photo target measures when another member can download the photo, not when it appears by itself | T-05 |
+
 ## V1 approval consequences
 
 OPEN-01 through OPEN-12 are approved. ADR identifiers and eight-service boundaries are unchanged. ADR-005's managed-provider preference is conditional, ADR-007 retains independent review despite solo staffing, and ADR-008 is refined to local-first development with a paid-provisioning gate. Pranesh is the solo developer; the source's parallel staffing assumption is superseded. No automatic release is scheduled for the 28 December review.
 
 Business defaults and behavior are authoritative in [business-rules-v1.md](../requirements/business-rules-v1.md): 18+ invitation-only pilot, strict scoped composition, 2–20 members, 10,000,000-byte files, 1 GB storage, eight-seat/60-minute calls, <=5-second active revocation, <=60-second signed download access, bounded location retention and two-party settlement confirmation. Do not embed conflicting defaults in contracts or service implementations.
 
-First-release RPO 15 min/RTO 2 h and seven-day encrypted backup retention are approved objectives, requiring an isolated drill. Location cleanup and deletion/expiry replay across restore must be resolved under OPEN-16 before claiming compliance with these product rules. Remaining public-launch, provider, test-profile and lifecycle decisions are OPEN-13 through OPEN-16, not a reopening of the twelve approvals.
+First-release RPO 15 min/RTO 2 h and seven-day encrypted backup retention are approved objectives, requiring an isolated drill. Location cleanup and deletion/expiry replay across restore must be resolved under OPEN-16 before claiming compliance with these product rules. Remaining public-launch, provider, test-profile and recovery decisions are OPEN-13 through OPEN-16, plus the OPEN-21 security gate, not a reopening of the twelve approvals.
 
 ## Boundary and port contract
 
@@ -41,7 +57,7 @@ Clients enter through HTTPS/WSS edge -> gateway -> owning domain. Direct TLS S3 
 ## Supporting design commitments
 
 - Cognito OIDC authorization-code/PKCE; web/admin BFF holds tokens server-side; mobile uses secure platform storage. Identity checks current account state; Group authorizes resource actions (p. 14).
-- Domain outboxes publish durable jobs through RabbitMQ; consumers are idempotent. Redis Pub/Sub supports live fanout, not durable admission. WebSocket reconnect fetches authoritative state (pp. 23, 27–29).
+- Domain outboxes publish durable events through RabbitMQ; consumers are idempotent. Timed jobs and notification requests follow ADR-013 and ADR-014. Redis Pub/Sub supports live fanout, not durable admission. WebSocket reconnect fetches authoritative state (pp. 23, 27–29).
 - Integer minor-unit financial accounting; exact sum and zero-sum ledger invariants; stable rounding, idempotent settlements and one currency per group ledger (p. 24).
 - Private S3 objects with short-lived signed access, transactional quota reservations and actual file validation; consent-based location with stop/expiry; scoped call tokens and server-enforced room limits (pp. 20, 25–26).
 - Next.js/TypeScript member and admin apps; React Native/Expo development-build mobile; Python/FastAPI/gRPC backend; PostgreSQL, Redis, RabbitMQ; Docker/AWS/Terraform and Actions. PDF version numbers are proposed baselines; exact compatible versions/digests must be pinned after smoke testing (p. 7).

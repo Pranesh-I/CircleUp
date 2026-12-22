@@ -29,7 +29,8 @@ Clients send `Authorization: Bearer <access token>`. The gateway asks Identity
 | Identity track has not built `ResolvePrincipal` yet | 501 `NOT_IMPLEMENTED` |
 
 The gateway passes the account to services as call metadata. Headers from clients
-cannot set it. In a service, use `circleup_grpc.current_actor()`.
+cannot set it. Services trust this because of mTLS and caller lists, which is accepted for
+local development only (OPEN-21). In a service, use `circleup_grpc.current_actor()`.
 
 Tests can pass any object with an `authenticate(token)` method to `create_app`. The
 gateway image has no switch that turns authentication off.

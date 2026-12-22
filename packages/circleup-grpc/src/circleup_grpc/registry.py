@@ -37,7 +37,7 @@ CALLER_WORKLOADS = frozenset({"api-gateway", "location-worker", *SERVICE_PORTS})
 #: Group call Location and Call to revoke active sessions within 5 seconds.
 SERVICE_PEERS = MappingProxyType(
     {
-        "identity-svc": frozenset({"api-gateway", "group-svc", "notification-svc"}),
+        "identity-svc": frozenset({"api-gateway", "expense-svc", "group-svc", "notification-svc"}),
         "group-svc": frozenset(
             {
                 "api-gateway",

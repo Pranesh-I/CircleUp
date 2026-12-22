@@ -69,7 +69,21 @@ Clients should branch on `reason`. Shared reasons are listed in
 
 Send `X-Request-ID` (1 to 128 letters, digits, `.`, `_` or `-`) or let the gateway
 create one. It is returned on every response and appears in the logs of every service
-the request reached. Send `Idempotency-Key` in the same format when retrying a write.
+the request reached.
+
+## Idempotency keys
+
+Send `Idempotency-Key` in the same format on every write, and the same key when retrying it.
+`CreateExpense` and `ProposeSettlement` refuse a request without one
+(`IDEMPOTENCY_KEY_REQUIRED`). The option `idempotency_key_required` in the route marks such
+methods, and the gateway and the service library both enforce it.
+
+What the service must do with the key (CU-051, not built yet):
+
+- One key counts per account, operation and group.
+- Store the key, a hash of the request and the result in the same transaction as the change.
+- Same key, same request: return the stored result and change nothing.
+- Same key, different request: fail with 409 `IDEMPOTENCY_KEY_REUSED`.
 
 ## Compatibility
 

@@ -64,20 +64,22 @@ class AccountDataErased(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., deletion_event_id: _Optional[str] = ..., outcome: _Optional[_Union[ErasureOutcome, str]] = ..., erase_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class AuditRecorded(_message.Message):
-    __slots__ = ("operation", "actor_account_id", "target_id", "reason", "organization_ids", "report_id")
+    __slots__ = ("operation", "actor_account_id", "target_id", "reason", "organization_ids", "report_id", "group_id")
     OPERATION_FIELD_NUMBER: _ClassVar[int]
     ACTOR_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     ORGANIZATION_IDS_FIELD_NUMBER: _ClassVar[int]
     REPORT_ID_FIELD_NUMBER: _ClassVar[int]
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     operation: _audit_pb2.AuditOperation
     actor_account_id: str
     target_id: str
     reason: str
     organization_ids: _containers.RepeatedScalarFieldContainer[str]
     report_id: str
-    def __init__(self, operation: _Optional[_Union[_audit_pb2.AuditOperation, str]] = ..., actor_account_id: _Optional[str] = ..., target_id: _Optional[str] = ..., reason: _Optional[str] = ..., organization_ids: _Optional[_Iterable[str]] = ..., report_id: _Optional[str] = ...) -> None: ...
+    group_id: str
+    def __init__(self, operation: _Optional[_Union[_audit_pb2.AuditOperation, str]] = ..., actor_account_id: _Optional[str] = ..., target_id: _Optional[str] = ..., reason: _Optional[str] = ..., organization_ids: _Optional[_Iterable[str]] = ..., report_id: _Optional[str] = ..., group_id: _Optional[str] = ...) -> None: ...
 
 class RulesChanged(_message.Message):
     __slots__ = ("rules_revision",)

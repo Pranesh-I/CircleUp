@@ -217,7 +217,7 @@ class Member(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., role: _Optional[_Union[MemberRole, str]] = ..., join_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Invitation(_message.Message):
-    __slots__ = ("invitation_id", "group_id", "group_name", "inviter_account_id", "channel", "status", "expire_time", "address_hint")
+    __slots__ = ("invitation_id", "group_id", "group_name", "inviter_account_id", "channel", "status", "expire_time", "address_hint", "inviter_display_name")
     INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -226,6 +226,7 @@ class Invitation(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     EXPIRE_TIME_FIELD_NUMBER: _ClassVar[int]
     ADDRESS_HINT_FIELD_NUMBER: _ClassVar[int]
+    INVITER_DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
     invitation_id: str
     group_id: str
     group_name: str
@@ -234,7 +235,8 @@ class Invitation(_message.Message):
     status: InvitationStatus
     expire_time: _timestamp_pb2.Timestamp
     address_hint: str
-    def __init__(self, invitation_id: _Optional[str] = ..., group_id: _Optional[str] = ..., group_name: _Optional[str] = ..., inviter_account_id: _Optional[str] = ..., channel: _Optional[_Union[InvitationChannel, str]] = ..., status: _Optional[_Union[InvitationStatus, str]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., address_hint: _Optional[str] = ...) -> None: ...
+    inviter_display_name: str
+    def __init__(self, invitation_id: _Optional[str] = ..., group_id: _Optional[str] = ..., group_name: _Optional[str] = ..., inviter_account_id: _Optional[str] = ..., channel: _Optional[_Union[InvitationChannel, str]] = ..., status: _Optional[_Union[InvitationStatus, str]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., address_hint: _Optional[str] = ..., inviter_display_name: _Optional[str] = ...) -> None: ...
 
 class Report(_message.Message):
     __slots__ = ("report_id", "subject", "subject_id", "group_id", "reporter_account_id", "details", "status", "resolution", "create_time", "resolve_time", "category")
@@ -263,7 +265,7 @@ class Report(_message.Message):
     def __init__(self, report_id: _Optional[str] = ..., subject: _Optional[_Union[ReportSubject, str]] = ..., subject_id: _Optional[str] = ..., group_id: _Optional[str] = ..., reporter_account_id: _Optional[str] = ..., details: _Optional[str] = ..., status: _Optional[_Union[ReportStatus, str]] = ..., resolution: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolve_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., category: _Optional[_Union[ReportCategory, str]] = ...) -> None: ...
 
 class AuditEntry(_message.Message):
-    __slots__ = ("entry_id", "actor_account_id", "operation", "target_id", "reason", "create_time", "producer", "report_id")
+    __slots__ = ("entry_id", "actor_account_id", "operation", "target_id", "reason", "create_time", "producer", "report_id", "group_id")
     ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
     ACTOR_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     OPERATION_FIELD_NUMBER: _ClassVar[int]
@@ -272,6 +274,7 @@ class AuditEntry(_message.Message):
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     PRODUCER_FIELD_NUMBER: _ClassVar[int]
     REPORT_ID_FIELD_NUMBER: _ClassVar[int]
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     entry_id: str
     actor_account_id: str
     operation: _audit_pb2.AuditOperation
@@ -280,7 +283,8 @@ class AuditEntry(_message.Message):
     create_time: _timestamp_pb2.Timestamp
     producer: str
     report_id: str
-    def __init__(self, entry_id: _Optional[str] = ..., actor_account_id: _Optional[str] = ..., operation: _Optional[_Union[_audit_pb2.AuditOperation, str]] = ..., target_id: _Optional[str] = ..., reason: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., producer: _Optional[str] = ..., report_id: _Optional[str] = ...) -> None: ...
+    group_id: str
+    def __init__(self, entry_id: _Optional[str] = ..., actor_account_id: _Optional[str] = ..., operation: _Optional[_Union[_audit_pb2.AuditOperation, str]] = ..., target_id: _Optional[str] = ..., reason: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., producer: _Optional[str] = ..., report_id: _Optional[str] = ..., group_id: _Optional[str] = ...) -> None: ...
 
 class AuthorizeRequest(_message.Message):
     __slots__ = ("account_id", "group_id", "action")
@@ -309,6 +313,40 @@ class AuthorizeResponse(_message.Message):
     rules_revision: int
     member_account_ids: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, allowed: _Optional[bool] = ..., denial_reason: _Optional[str] = ..., group_status: _Optional[_Union[GroupStatus, str]] = ..., role: _Optional[_Union[MemberRole, str]] = ..., rules: _Optional[_Union[RuleSet, _Mapping]] = ..., rules_revision: _Optional[int] = ..., member_account_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class AuthorizeSessionsRequest(_message.Message):
+    __slots__ = ("sessions",)
+    SESSIONS_FIELD_NUMBER: _ClassVar[int]
+    sessions: _containers.RepeatedCompositeFieldContainer[AuthorizeRequest]
+    def __init__(self, sessions: _Optional[_Iterable[_Union[AuthorizeRequest, _Mapping]]] = ...) -> None: ...
+
+class SessionDecision(_message.Message):
+    __slots__ = ("allowed", "denial_reason")
+    ALLOWED_FIELD_NUMBER: _ClassVar[int]
+    DENIAL_REASON_FIELD_NUMBER: _ClassVar[int]
+    allowed: bool
+    denial_reason: str
+    def __init__(self, allowed: _Optional[bool] = ..., denial_reason: _Optional[str] = ...) -> None: ...
+
+class AuthorizeSessionsResponse(_message.Message):
+    __slots__ = ("decisions",)
+    DECISIONS_FIELD_NUMBER: _ClassVar[int]
+    decisions: _containers.RepeatedCompositeFieldContainer[SessionDecision]
+    def __init__(self, decisions: _Optional[_Iterable[_Union[SessionDecision, _Mapping]]] = ...) -> None: ...
+
+class AuthorizeProfilesRequest(_message.Message):
+    __slots__ = ("account_id", "target_account_ids")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ACCOUNT_IDS_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    target_account_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, account_id: _Optional[str] = ..., target_account_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class AuthorizeProfilesResponse(_message.Message):
+    __slots__ = ("visible_account_ids",)
+    VISIBLE_ACCOUNT_IDS_FIELD_NUMBER: _ClassVar[int]
+    visible_account_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, visible_account_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class AuthorizeReportedPhotoRequest(_message.Message):
     __slots__ = ("account_id", "report_id")

@@ -14,6 +14,7 @@ enum NotificationKind {
   NOTIFICATION_KIND_INCOMING_CALL = 5;
   NOTIFICATION_KIND_CALL_ENDED = 6;
   NOTIFICATION_KIND_EVENT_CREATED = 7;
+  // Changed or cancelled.
   NOTIFICATION_KIND_EVENT_CHANGED = 8;
   NOTIFICATION_KIND_EVENT_REMINDER = 9;
   NOTIFICATION_KIND_EVENT_STARTED = 10;
@@ -31,7 +32,8 @@ enum DevicePlatform {
 
 // Push, email, SMS and in-app delivery (FR-02, FR-06, FR-07).
 service NotificationService {
-  // Internal. Queue one notification per account. Accepting it does not mean it was delivered.
+  // Internal. Store one notification per account, then answer. Accepting it does not mean it was delivered. The caller
+  // keeps the request in its own database and repeats it until it is accepted or has expired.
   rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse) {
     option (circleup.common.v1.callers) = "call-svc";
     option (circleup.common.v1.callers) = "event-svc";

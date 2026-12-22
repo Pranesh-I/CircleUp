@@ -108,7 +108,7 @@ async def test_contract_is_served_and_unbuilt_methods_are_unimplemented(service,
                         async for _ in channel.unary_stream(path)(b"", timeout=5):
                             pass
                     else:
-                        await channel.unary_unary(path)(b"", timeout=5)
+                        await channel.unary_unary(path)(b"", timeout=5, metadata=(("circleup-idempotency-key", "k1"),))
                 assert info.value.code() == grpc.StatusCode.UNIMPLEMENTED
                 assert error_reason(info.value) == "NOT_IMPLEMENTED"
     finally:

@@ -14,8 +14,8 @@ checks ran and passed.
 | CU-013 | DONE | Four gaps fixed: service folders were locked by a test, only the gateway could call services, no per-service dependencies, tests wired for one package. `verify-service-images.mjs` passes |
 | CU-014 | DONE | One gap fixed: function grants did not converge on re-run. `verify-databases.mjs` passes on a fresh server and fails without the fix |
 | CU-015 | DONE | `packages/circleup-db` tests; migration step of `verify-stack.mjs`. Fixed 22 December 2026: the check that models match the database ignored every table |
-| CU-016 | OPEN | Reopened 22 December 2026 after a coverage review. Criteria 1 to 11 and 13 to 17 are met and tested. Criterion 12 is open: D1 and D11 in the [coverage report](../contract-coverage.md) await approval |
-| CU-017 | OPEN | Reviewed with CU-016. All criteria are met and tested. Closes with CU-016, because D11 may make `Idempotency-Key` required on two routes |
+| CU-016 | OPEN | Reopened 22 December 2026 after a coverage review. Criteria 1 to 11 and 13 to 22 are met. Criterion 12 is open: D1 to D12 are approved, and Pranesh still has to review the final [coverage report](../contract-coverage.md) |
+| CU-017 | OPEN | Reviewed with CU-016. All criteria are met and tested. Closes with CU-016 |
 | CU-018 | DONE | `gateway/tests/test_gateway.py`; gateway step of `verify-stack.mjs` |
 | CU-019 | DONE | `packages/circleup-grpc/tests/test_client.py` |
 | CU-147 | DONE | First GitHub run: [all jobs passed](https://github.com/Pranesh-I/CircleUp/actions/runs/51113465267) |
@@ -28,11 +28,15 @@ checks ran and passed.
   cannot reach the gateway yet.
 - WebSocket routes and the LiveKit webhook have a contract and a module per track in
   the gateway, but no implementation.
-- The contracts are not frozen. D1 and D11 are open.
+- The contracts are not frozen. They wait for Pranesh's final review.
+- Trusting the account in call metadata is accepted for local development only (OPEN-21).
+- Idempotency keys are required and checked, but nothing stores results yet (CU-051). A repeated request is
+  therefore not yet deduplicated.
 - The [event library](../domain-events.md) is tested against a real broker, but no service uses it yet. There is
   no alert or resend tool for dead-letter queues, and nothing prunes sent events.
 - The approved rules on ownership transfer, former members, storage and the five-second limit are
-  specified, not built. Each track must implement and test them.
+  specified, not built. They are listed per task in the
+  [implementation requirements](../requirements/implementation-requirements.md).
 - Trace export is tested up to the exporter. No collector is deployed.
 - PostgreSQL inside Compose still uses the local-only exception without TLS.
 
@@ -109,17 +113,18 @@ Added with the approval of D2 to D10 and D12:
 17. The approved rules, including the fallback when no member can become owner, are in the
     business rules.
 
-Handed to the tracks as acceptance criteria:
+Added with the approval of D1 and D11:
 
-- **Group:** ownership passes to the longest-standing eligible member. No eligible member closes
-  the group. Identity being down delays the decision. A group with other members cannot be closed.
-- **Location and Call:** access ends within 5 seconds of the commit, measured at the server, also with
-  the broker stopped and with a client that ignores the request. An old call token does not
-  let a removed participant back in.
-- **Expense:** a former member settles their own debts and is refused everything else. A deleted
-  account leaves balances unchanged and no personal data.
-- **Media:** access to a reported photo is refused once the report closes. No audit record, no access.
-- **Identity:** an organization administrator cannot suspend an account. An unknown region is refused.
+18. An owner's deletion of another member's photo and ending of another member's call can be audited, and
+    only Identity, Media and Call may publish audit events.
+19. Profiles are returned only for a shared group or to a named service for a named purpose.
+20. Active sessions can be rechecked in batches, and the documented steps of the revocation budget add up to at
+    most 5 seconds.
+21. The last organization administrator is protected by a stable error, and recovery carries a reason.
+22. The decisions are recorded as ADR-009 to ADR-015, and what remains to be built is listed per task.
+
+What the tracks must build and test is in the
+[implementation requirements](../requirements/implementation-requirements.md).
 
 ### CU-017: gateway OpenAPI, request IDs and compatibility
 
@@ -131,6 +136,8 @@ Handed to the tracks as acceptance criteria:
 4. Breaking protobuf and OpenAPI changes against the base branch are detected.
 5. (Added on review) The new public methods have routes, no internal method or event
    appears in the document, and no reported-photo route accepts a photo ID.
+6. (Added with D11) `CreateExpense` and `ProposeSettlement` are refused without an `Idempotency-Key` by the gateway and
+   by the service, and the OpenAPI document marks it as required.
 
 ### CU-018: FastAPI gateway
 
