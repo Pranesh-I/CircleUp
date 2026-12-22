@@ -6,13 +6,14 @@ mapping, logging and graceful shutdown.
 from __future__ import annotations
 
 from circleup.location.v1 import location_pb2_grpc
-
 from circleup_grpc import run
 
 from . import SERVICE_NAME
 from .service import LocationService
 
-REGISTRARS = (lambda server: location_pb2_grpc.add_LocationServiceServicer_to_server(LocationService(), server),)
+REGISTRARS = (
+    lambda server: location_pb2_grpc.add_LocationServiceServicer_to_server(LocationService(), server),
+)
 SERVICE_NAMES = ("circleup.location.v1.LocationService",)
 
 

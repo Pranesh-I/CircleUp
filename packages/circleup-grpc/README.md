@@ -233,4 +233,4 @@ On Windows hosts with AVG Web Shield (and possibly similar products), loopback
 TLS is intercepted. Every handshake there fails with `unable to get local issuer
 certificate`, even with Python's standard `ssl` module. Use the container runner.
 CI runs natively on Ubuntu with Python 3.12 and 3.13
-([ci-grpc-platform.yml](../../.github/workflows/ci-grpc-platform.yml)).
+([ci-pull-request.yml](../../.github/workflows/ci-pull-request.yml)).

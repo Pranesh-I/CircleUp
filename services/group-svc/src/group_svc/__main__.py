@@ -6,13 +6,14 @@ mapping, logging and graceful shutdown.
 from __future__ import annotations
 
 from circleup.group.v1 import group_pb2_grpc
-
 from circleup_grpc import run
 
 from . import SERVICE_NAME
 from .service import GroupService
 
-REGISTRARS = (lambda server: group_pb2_grpc.add_GroupServiceServicer_to_server(GroupService(), server),)
+REGISTRARS = (
+    lambda server: group_pb2_grpc.add_GroupServiceServicer_to_server(GroupService(), server),
+)
 SERVICE_NAMES = ("circleup.group.v1.GroupService",)
 
 

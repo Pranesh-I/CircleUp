@@ -24,6 +24,8 @@ import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable
+from contextvars import Token
+from typing import Any, TypeGuard
 
 import grpc
 from grpc import aio
@@ -45,7 +47,7 @@ _STATUS_BY_VALUE = {status.value[0]: status for status in grpc.StatusCode}
 log = logging.getLogger("circleup_grpc.rpc")
 
 
-def valid_request_id(value: object) -> bool:
+def valid_request_id(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and _REQUEST_ID_PATTERN.fullmatch(value) is not None
 
 
@@ -76,20 +78,19 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
 
     async def intercept_service(
         self,
-        continuation: Callable[[grpc.HandlerCallDetails], Awaitable[grpc.RpcMethodHandler]],
+        continuation: Callable[[grpc.HandlerCallDetails], Awaitable[Any]],
         handler_call_details: grpc.HandlerCallDetails,
-    ) -> grpc.RpcMethodHandler:
+    ) -> Any:
         handler = await continuation(handler_call_details)
         if handler is None:
             return None  # grpc reports UNIMPLEMENTED
         method = handler_call_details.method
         incoming = dict(handler_call_details.invocation_metadata or ())
         supplied_id = incoming.get(REQUEST_ID_KEY)
-        if not valid_request_id(supplied_id):
-            supplied_id = None
+        supplied = supplied_id if isinstance(supplied_id, str) and valid_request_id(supplied_id) else None
 
         def begin(context: aio.ServicerContext) -> _Call:
-            call = _Call(method, supplied_id or uuid.uuid4().hex)
+            call = _Call(method, supplied or uuid.uuid4().hex)
             call.token = request_id_var.set(call.request_id)
             text = {k: v for k, v in incoming.items() if isinstance(v, str)}
             bind_context(text, context.time_remaining())
@@ -189,7 +190,7 @@ class _Call:
         self.request_id = request_id
         self.peer: str | None = None
         self.started = time.perf_counter()
-        self.token = None
+        self.token: Token[str | None] | None = None
         self.reason: str | None = None
         self.logged = False
         self.span: Span | None = None

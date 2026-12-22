@@ -11,14 +11,26 @@ checks ran and passed.
 
 | Task | Status | Evidence |
 | --- | --- | --- |
-| CU-013 | OPEN | |
-| CU-014 | OPEN | |
-| CU-015 | OPEN | |
-| CU-016 | OPEN | |
-| CU-017 | OPEN | |
-| CU-018 | OPEN | |
-| CU-019 | OPEN | |
-| CU-147 | OPEN | |
+| CU-013 | DONE | Four gaps fixed: service folders were locked by a test, only the gateway could call services, no per-service dependencies, tests wired for one package. `verify-service-images.mjs` passes |
+| CU-014 | DONE | One gap fixed: function grants did not converge on re-run. `verify-databases.mjs` passes on a fresh server and fails without the fix |
+| CU-015 | DONE | `packages/circleup-db` tests; migration step of `verify-stack.mjs` |
+| CU-016 | DONE | `packages/circleup-proto` tests; `check.mjs contracts` |
+| CU-017 | DONE | `gateway/tests/test_openapi.py`; `check-compat.mjs --self-test` |
+| CU-018 | DONE | `gateway/tests/test_gateway.py`; gateway step of `verify-stack.mjs` |
+| CU-019 | DONE | `packages/circleup-grpc/tests/test_client.py` |
+| CU-147 | OPEN | Checks pass locally; waiting for the first successful run on GitHub |
+
+## Known limits
+
+- All service methods return `UNIMPLEMENTED`. Until the Identity track builds
+  `ResolvePrincipal`, every authenticated gateway request returns 501.
+- The edge proxy (`caddy-edge`) is not part of these tasks, so a browser on the host
+  cannot reach the gateway yet.
+- WebSocket routes and the LiveKit webhook have a contract and a module per track in
+  the gateway, but no implementation.
+- Open decisions OPEN-17 to OPEN-20 may still need contract additions.
+- Trace export is tested up to the exporter. No collector is deployed.
+- PostgreSQL inside Compose still uses the local-only exception without TLS.
 
 ## Acceptance criteria
 

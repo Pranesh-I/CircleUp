@@ -38,13 +38,34 @@ CALLER_WORKLOADS = frozenset({"api-gateway", "location-worker", *SERVICE_PORTS})
 SERVICE_PEERS = MappingProxyType(
     {
         "identity-svc": frozenset({"api-gateway", "group-svc", "notification-svc"}),
-        "group-svc": frozenset({"api-gateway", "call-svc", "event-svc", "expense-svc", "identity-svc", "location-svc", "location-worker", "media-svc", "notification-svc"}),
+        "group-svc": frozenset(
+            {
+                "api-gateway",
+                "call-svc",
+                "event-svc",
+                "expense-svc",
+                "identity-svc",
+                "location-svc",
+                "location-worker",
+                "media-svc",
+                "notification-svc",
+            }
+        ),
         "expense-svc": frozenset({"api-gateway"}),
         "location-svc": frozenset({"api-gateway", "group-svc", "identity-svc"}),
         "media-svc": frozenset({"api-gateway"}),
         "call-svc": frozenset({"api-gateway", "event-svc", "group-svc", "identity-svc"}),
         "event-svc": frozenset({"api-gateway"}),
-        "notification-svc": frozenset({"api-gateway", "call-svc", "event-svc", "expense-svc", "group-svc", "identity-svc"}),
+        "notification-svc": frozenset(
+            {
+                "api-gateway",
+                "call-svc",
+                "event-svc",
+                "expense-svc",
+                "group-svc",
+                "identity-svc",
+            }
+        ),
     }
 )
 

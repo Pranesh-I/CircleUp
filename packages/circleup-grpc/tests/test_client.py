@@ -24,6 +24,8 @@ from circleup_grpc.observability import JsonFormatter, request_id_var
 from circleup_grpc.registry import SERVICE_PORTS
 from circleup_grpc.testing import client_tls, serve
 
+#: gRPC rounds the timeout it sends up slightly, so the server can see a little more.
+ROUNDING = 0.1
 spans = InMemorySpanExporter()
 
 
@@ -74,9 +76,9 @@ async def stub(pki, handler):
 
 async def test_every_unary_call_has_a_deadline(stub, handler):
     await stub.GetGroup(group_pb2.GetGroupRequest())
-    assert 0 < handler.remaining <= client_module.DEFAULT_TIMEOUT_SECONDS
+    assert 0 < handler.remaining <= client_module.DEFAULT_TIMEOUT_SECONDS + ROUNDING
     await stub.GetGroup(group_pb2.GetGroupRequest(), timeout=1)
-    assert 0 < handler.remaining <= 1
+    assert 0 < handler.remaining <= 1 + ROUNDING
 
 
 async def test_reads_are_retried_until_they_succeed(stub, handler):
@@ -140,7 +142,7 @@ async def test_context_and_deadline_cross_two_services(pki, stub, handler):
                 await expense.GetBalances(expense_pb2.GetBalancesRequest(), timeout=2)
             trace_id = root.get_span_context().trace_id
             assert handler.seen == ("rid-42", Actor("a1", "s1"), trace_id)
-            assert 0 < handler.remaining <= 2, "nested call inherits the shorter outer deadline"
+            assert 0 < handler.remaining <= 2 + ROUNDING, "nested call inherits the shorter outer deadline"
             await asyncio.sleep(0.05)
             finished = {(s.name, s.kind.name): s for s in spans.get_finished_spans()}
             assert {s.context.trace_id for s in finished.values()} == {trace_id}

@@ -15,6 +15,7 @@ const OPENAPI = 'gateway/openapi/openapi.v1.json';
 const args = process.argv.slice(2);
 const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'origin/release/v1.0.0';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'circleup-contracts-'));
+fs.chmodSync(temp, 0o755); // the tool images may run as another user
 
 function git(...rest) {
   const result = spawnSync('git', rest, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

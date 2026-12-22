@@ -71,12 +71,14 @@ def load_routes() -> tuple[Route, ...]:
                 if not rpc.GetOptions().HasExtension(options_pb2.http):
                     continue  # internal
                 option = rpc.GetOptions().Extensions[options_pb2.http]
-                fields = rpc.input_type.fields_by_name
+                path = option.path
+                for name in re.findall(r"\{(\w+)\}", path):
+                    path = path.replace(f"{{{name}}}", f"{{{rpc.input_type.fields_by_name[name].json_name}}}")
                 routes.append(Route(
                     service=service,
                     rpc=rpc,
                     http_method=options_pb2.HttpMethod.Name(option.method).removeprefix(_METHOD_PREFIX),
-                    path=re.sub(r"\{(\w+)\}", lambda m, f=fields: f"{{{f[m[1]].json_name}}}", option.path),
+                    path=path,
                     status=option.success_status or 200,
                     allows_unregistered=option.auth == options_pb2.AUTH_POLICY_SUBJECT,
                 ))

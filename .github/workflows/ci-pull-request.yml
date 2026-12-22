@@ -1,0 +1,115 @@
+# CU-147: lint, types, tests, contract compatibility, Compose build and scans.
+# Every check can be run locally; see docs/pull-request-checks.md.
+name: CircleUp pull request
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+  push:
+    branches: [main, 'release/*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check (${{ matrix.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, types, contracts, secrets, deps]
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          # Contract comparison needs the base commit; the secret scan needs history.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHECK: ${{ matrix.check }}
+        run: |
+          # A new branch has no previous commit; compare with its parent instead.
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then BASE_SHA=$(git rev-parse HEAD~1); fi
+          CIRCLEUP_BASE_REF="$BASE_SHA" node scripts/ci/check.mjs "$CHECK"
+
+  unit-tests:
+    name: unit-tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13']
+    services:
+      postgres:
+        # Same image as infra/compose/compose.yaml.
+        image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+        env:
+          POSTGRES_USER: test_admin
+          POSTGRES_PASSWORD: ephemeral
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test_admin" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        # actions/setup-python v5.6.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install hash-locked dependencies (wheels only)
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --quiet --disable-pip-version-check --only-binary=:all: --require-hashes -r requirements-dev.lock.txt
+      - name: Run every test target
+        env:
+          CIRCLEUP_TEST_DB_URL: postgresql://test_admin:ephemeral@127.0.0.1:5432/postgres
+        run: .venv/bin/python scripts/test/run_targets.py
+
+  compose:
+    name: compose-build-and-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate isolated development secrets and PKI (offline)
+        run: |
+          node scripts/infra/bootstrap-secrets.mjs
+          # The postgres image reads this file as UID 70; it exists only on this runner.
+          chmod 0644 infra/compose/secrets/postgres_password.txt
+      - name: Build, migrate and run the whole stack
+        run: node scripts/platform/verify-stack.mjs
+      - name: Scan the built images
+        run: node scripts/ci/check.mjs images
+
+  pr-checks:
+    # One stable name for branch protection, whatever the jobs above are called.
+    name: pr-checks
+    if: always()
+    needs: [check, unit-tests, compose]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done

@@ -24,7 +24,7 @@ class ServiceSettings:
 
     service_name: str
     port: int
-    bind_host: str = "0.0.0.0"
+    bind_host: str = "0.0.0.0"  # noqa: S104 - private container network
     tls_dir: Path = DEFAULT_TLS_DIR
     allowed_peers: frozenset[str] = DEFAULT_ALLOWED_PEERS
     shutdown_grace_seconds: float = 10.0
@@ -86,7 +86,7 @@ class ServiceSettings:
         return cls(
             service_name=name,
             port=port,
-            bind_host=env.get("CIRCLEUP_GRPC_BIND_HOST", "0.0.0.0"),
+            bind_host=env.get("CIRCLEUP_GRPC_BIND_HOST", "0.0.0.0"),  # noqa: S104 - private container network
             tls_dir=Path(env.get("CIRCLEUP_TLS_DIR", str(DEFAULT_TLS_DIR))),
             allowed_peers=peers,
             shutdown_grace_seconds=_number(env, "CIRCLEUP_GRPC_SHUTDOWN_GRACE_SECONDS", 10.0),

@@ -6,13 +6,14 @@ mapping, logging and graceful shutdown.
 from __future__ import annotations
 
 from circleup.media.v1 import media_pb2_grpc
-
 from circleup_grpc import run
 
 from . import SERVICE_NAME
 from .service import MediaService
 
-REGISTRARS = (lambda server: media_pb2_grpc.add_MediaServiceServicer_to_server(MediaService(), server),)
+REGISTRARS = (
+    lambda server: media_pb2_grpc.add_MediaServiceServicer_to_server(MediaService(), server),
+)
 SERVICE_NAMES = ("circleup.media.v1.MediaService",)
 
 

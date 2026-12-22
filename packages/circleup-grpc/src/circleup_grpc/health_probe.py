@@ -20,7 +20,7 @@ from .errors import ConfigurationError
 from .tls import TlsMaterial
 
 
-async def check(settings: ServiceSettings, *, host: str, service: str, timeout: float) -> str:
+async def check(settings: ServiceSettings, *, host: str, service: str, timeout: float) -> str:  # noqa: ASYNC109
     tls = TlsMaterial.from_dir(settings.tls_dir)
     async with secure_channel(settings.service_name, tls, host=host, port=settings.port, retries=False) as channel:
         stub = health_pb2_grpc.HealthStub(channel)

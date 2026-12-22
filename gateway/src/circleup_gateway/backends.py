@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterable, Callable
 
 import grpc
 from google.protobuf.message import Message
@@ -30,7 +30,7 @@ class Backends:
             method, request_serializer=type(request).SerializeToString, response_deserializer=response_class.FromString)
         return await call(request)  # deadline, retries and context come from the channel
 
-    def stream(self, service: str, method: str, request: Message, response_class: type[Message]) -> AsyncIterator[Message]:
+    def stream(self, service: str, method: str, request: Message, response_class: type[Message]) -> AsyncIterable[Message]:
         """Server stream for WebSocket modules. Cancelled when the consumer stops."""
         call = self.channel(service).unary_stream(
             method, request_serializer=type(request).SerializeToString, response_deserializer=response_class.FromString)

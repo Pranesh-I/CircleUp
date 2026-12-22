@@ -63,6 +63,13 @@ def test_dockerfile_contract(service):
     ], "an image copies only the lock, the platform and its own service code"
 
 
+def test_images_share_every_layer_before_the_service_itself():
+    """A service-specific line above the marker would rebuild and store the dependencies eight times."""
+    runtime = {(REPO / "services" / s / "Dockerfile").read_text(encoding="utf-8").split("# --- runtime ---")[1]
+               .split("# Everything above is identical")[0] for s in SERVICES}
+    assert len(runtime) == 1
+
+
 @pytest.mark.parametrize("service", SERVICES)
 def test_entrypoint_pins_its_service(service, monkeypatch):
     module = importlib.import_module(f"{package(service)}.__main__")
