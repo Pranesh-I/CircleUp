@@ -14,7 +14,7 @@ and passed.
 | CU-041 | DONE | `tests/unit/api-client.test.ts`, `tests/unit/config.test.ts`, contract drift check, production build |
 | CU-042 | BLOCKED | Built and passing against a fake OIDC provider: `tests/unit/sign-in*.test.ts`, `session-store.test.ts`, `return-to.test.ts`, `tests/e2e/sign-in.spec.ts`. Blocked on criterion 6: Cognito has no web app client and no managed-login domain |
 | CU-043 | DONE | `tests/unit/gateway-access.test.ts`, `use-action.test.tsx`, `tests/e2e/session.spec.ts`. Sign-out at the real Cognito endpoint belongs to the CU-042 blocker |
-| CU-044 | OPEN | |
+| CU-044 | DONE | `tests/e2e/onboarding.spec.ts`, against the fake Identity service. Identity itself is Track A |
 | CU-045 | OPEN | |
 | CU-046 | OPEN | |
 
@@ -55,3 +55,15 @@ and passed.
 5. Every failure is explained in plain words, with no internal detail, and typed text stays in the form.
 6. Sign-out ends the session here at once, even if the provider is down, then revokes the
    refresh token and ends the provider's session. A late refresh cannot bring the session back.
+
+### CU-044: onboarding and profile activation
+
+1. An invited person can sign in, enter a name, date of birth and organization invitation, and
+   gets an active account. Any member page leads an unregistered person there.
+2. The invitation from a link is filled in. It is in the link's fragment, so it reaches no
+   server log, and it leaves the address bar at once.
+3. The server decides on age. The form checks only what it can know. The date of birth is
+   never shown again, and age is described as declared, never as verified.
+4. Refusals appear at the field they concern, and typed text is kept.
+5. The profile shows and changes the name, adds and verifies an email address or phone number,
+   and lists organizations. A suspended person gets an explanation and can sign out.

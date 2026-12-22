@@ -10,7 +10,10 @@ type Operation = { [P in keyof paths]: { [M in Writable]: paths[P][M] extends { 
  * Administration belongs to the separate admin portal and must not be added here.
  */
 const ALLOWED: readonly Operation[] = [
+  "POST /v1/accounts",
   "PATCH /v1/me",
+  "POST /v1/me/contacts",
+  "POST /v1/me/contacts/{contactId}/confirm",
 ];
 
 const PATTERNS = ALLOWED.map((operation) => {
