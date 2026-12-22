@@ -249,7 +249,7 @@ def test_identity_and_group_never_wait_for_each_other():
     source = {d: (REPO / f"proto/circleup/{d}/v1/{d}.proto").read_text(encoding="utf-8") for d in ("identity", "group")}
     for domain, other in (("identity", "group"), ("group", "identity")):
         for method in METHODS:
-            if method.file.name.startswith(f"circleup/{domain}/") and f"{other}-svc" in callers(method):
+            if method.containing_service.file.name.startswith(f"circleup/{domain}/") and f"{other}-svc" in callers(method):
                 comment = source[domain].split(f"  rpc {method.name}(")[0].rsplit("\n\n", 1)[-1].rsplit("\n  }\n", 1)[-1]
                 assert f"Never calls {other.capitalize()}" in comment, method.full_name
 
