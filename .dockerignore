@@ -11,6 +11,8 @@
 !packages/circleup-proto/src/
 !services/*/src/
 !services/*/requirements.lock.txt
+!gateway/requirements.lock.txt
+!gateway/src/
 
 # Never ship local bytecode caches.
 **/__pycache__

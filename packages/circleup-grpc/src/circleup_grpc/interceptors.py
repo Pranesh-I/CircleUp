@@ -28,6 +28,7 @@ from collections.abc import Awaitable, Callable, Iterable
 import grpc
 from grpc import aio
 
+from .context import bind as bind_context
 from .errors import ERROR_REASON_KEY, INTERNAL_MESSAGE, INTERNAL_REASON, ServiceError
 from .observability import request_id_var
 from .registry import workload_from_spiffe_id
@@ -88,6 +89,7 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
         def begin(context: aio.ServicerContext) -> _Call:
             call = _Call(method, supplied_id or uuid.uuid4().hex)
             call.token = request_id_var.set(call.request_id)
+            bind_context({k: v for k, v in incoming.items() if isinstance(v, str)})
             workloads = peer_workloads(context)
             call.peer = ",".join(sorted(workloads)) or None
             if not method.startswith(HEALTH_SERVICE_PREFIX):

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 from grpc import aio
 
+from .context import context_metadata
 from .interceptors import REQUEST_ID_KEY
 from .observability import request_id_var
 from .registry import SERVICE_PORTS
@@ -38,10 +39,10 @@ def secure_channel(
 
 
 def outgoing_metadata(extra: Sequence[tuple[str, str]] = ()) -> tuple[tuple[str, str], ...]:
-    """Metadata that propagates the current request ID to a downstream call."""
+    """Metadata that propagates the request ID, actor and idempotency key downstream."""
     request_id = request_id_var.get()
     base = ((REQUEST_ID_KEY, request_id),) if request_id else ()
-    return (*base, *extra)
+    return (*base, *context_metadata(), *extra)
 
 
 __all__ = ["DEFAULT_TIMEOUT_SECONDS", "outgoing_metadata", "secure_channel"]

@@ -1,6 +1,7 @@
 """Shared gRPC platform for CircleUp domain services (CU-012)."""
 from .client import DEFAULT_TIMEOUT_SECONDS, outgoing_metadata, secure_channel
 from .config import ServiceSettings
+from .context import Actor, current_actor
 from .errors import (
     AlreadyExists,
     ConfigurationError,
@@ -25,6 +26,7 @@ __version__ = "0.1.0"
 __all__ = [
     "DEFAULT_TIMEOUT_SECONDS",
     "SERVICE_PORTS",
+    "Actor",
     "AlreadyExists",
     "ConfigurationError",
     "Conflict",
@@ -40,6 +42,7 @@ __all__ = [
     "TlsMaterial",
     "Unauthenticated",
     "Unavailable",
+    "current_actor",
     "error_reason",
     "outgoing_metadata",
     "run",

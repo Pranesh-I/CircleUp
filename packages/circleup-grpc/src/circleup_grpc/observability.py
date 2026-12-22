@@ -15,7 +15,8 @@ request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "circleup_request_id", default=None
 )
 
-_FIELDS = ("rpc_method", "grpc_code", "duration_ms", "peer_workload", "error_reason")
+_FIELDS = ("rpc_method", "grpc_code", "duration_ms", "peer_workload", "error_reason",
+           "http_method", "http_route", "http_status")
 
 
 class JsonFormatter(logging.Formatter):

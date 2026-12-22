@@ -66,6 +66,26 @@ try {
     assert.match(write.stdout, /permission denied for table alembic_version/, e.service);
   }));
   pass('eight migration jobs reach head as the migrator role, twice; the app role can read but not change versions');
+
+  await docker([...compose, '--profile', 'services', 'up', '-d', '--no-build', '--wait', '--wait-timeout', '180', ...services, 'api-gateway']);
+  const gateway = JSON.parse((await docker(['inspect', (await docker([...compose, 'ps', '-q', 'api-gateway'])).stdout])).stdout)[0];
+  assert.deepEqual(Object.keys(gateway.NetworkSettings.Networks).sort(), [`${project}_edge_net`, `${project}_svc_net`]);
+  assert.ok(!Object.values(gateway.NetworkSettings.Ports ?? {}).some(p => p?.length), 'gateway must not publish a host port');
+  assert.ok(gateway.HostConfig.ReadonlyRootfs && !gateway.Config.Env.some(e => e.startsWith('CIRCLEUP_DB')));
+  pass('all eight services and the gateway are healthy; gateway is read-only, on edge_net and svc_net, with no host port or database settings');
+
+  const requestId = `verify-${randomBytes(6).toString('hex')}`;
+  const bind = (source, target) => ['--mount', `type=bind,source=${path.join(root, source)},target=${target},readonly`];
+  console.log((await docker(['run', '--rm', '--network', `${project}_edge_net`, '--read-only', '--cap-drop', 'ALL',
+    '--user', user.join(':'), ...bind('infra/compose/secrets/pki/runtime/ca.crt', '/run/secrets/ca.crt'),
+    ...bind('scripts/platform/check-gateway.py', '/checks/check_gateway.py'),
+    '--entrypoint', 'python', 'circleup/identity-svc:dev', '-B', '/checks/check_gateway.py', requestId])).stdout);
+  for (const name of ['api-gateway', 'identity-svc']) {
+    const logs = (await docker([...compose, 'logs', '--no-color', name])).stdout;
+    assert.ok(logs.includes(requestId), `${name}: request ID not found in logs`);
+    assert.ok(!logs.includes('Bearer'), `${name}: credentials in logs`);
+  }
+  pass('one request ID links the gateway and Identity logs; no credentials logged');
 } catch (error) {
   const logs = await docker([...compose, '--profile', '*', 'logs', '--no-color', '--tail', '30'], { allowFailure: true });
   console.error(logs.stdout.slice(-8000));

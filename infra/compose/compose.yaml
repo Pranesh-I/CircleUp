@@ -315,6 +315,35 @@ services:
       CIRCLEUP_DB_USER: notification_svc_app
       CIRCLEUP_DB_SCHEMA: notification_svc
 
+  # CU-018: the only entry to the domain services. Reached through the edge proxy;
+  # no host port and no database access.
+  api-gateway:
+    profiles: [services]
+    image: circleup/api-gateway:dev
+    build:
+      context: ../..
+      dockerfile: gateway/Dockerfile
+    user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    stop_grace_period: 15s
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: api-gateway_tls_cert
+        target: tls.crt
+      - source: api-gateway_tls_key
+        target: tls.key
+    environment:
+      CIRCLEUP_LOG_LEVEL: INFO
+    networks:
+      - edge_net
+      - svc_net
+    restart: unless-stopped
+
   identity-svc-migrate:
     <<: *migration-job
     image: circleup/identity-svc:dev
@@ -526,3 +555,7 @@ secrets:
     file: ./secrets/event_svc_migrator_password.txt
   notification_svc_migrator_password:
     file: ./secrets/notification_svc_migrator_password.txt
+  api-gateway_tls_cert:
+    file: ./secrets/pki/runtime/api-gateway/tls.crt
+  api-gateway_tls_key:
+    file: ./secrets/pki/runtime/api-gateway/tls.key

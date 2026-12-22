@@ -138,6 +138,8 @@ def test_dockerignore_is_an_allowlist_excluding_secrets():
         "packages/circleup-proto/src/",
         "services/*/src/",
         "services/*/requirements.lock.txt",
+        "gateway/requirements.lock.txt",
+        "gateway/src/",
     ]
     assert not any(word in a for a in admitted for word in ("secret", "infra", ".env", ".venv"))
 
@@ -156,6 +158,17 @@ def test_compose_services_profile_contract():
         assert len(re.findall(r"_tls_(?:key|cert)", body)) == 2, "only its own identity"
         assert f"./secrets/pki/runtime/{service}/tls.key" in text
     assert "authority" not in text
+
+
+def test_gateway_has_no_database_or_host_port():
+    compose = yaml.safe_load((REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8"))
+    gateway = compose["services"]["api-gateway"]
+    assert gateway["networks"] == ["edge_net", "svc_net"] and "ports" not in gateway
+    assert {s["source"] for s in gateway["secrets"]} == {
+        "circleup_ca_cert", "api-gateway_tls_cert", "api-gateway_tls_key"}
+    assert gateway["read_only"] and gateway["cap_drop"] == ["ALL"]
+    text = (REPO / "gateway/Dockerfile").read_text(encoding="utf-8")
+    assert text.count(BASE_IMAGE) == 2 and "USER 10001:10001" in text and "--require-hashes" in text
 
 
 def test_service_folders_keep_the_scaffold_contract():
