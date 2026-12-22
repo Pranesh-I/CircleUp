@@ -2,8 +2,9 @@
 
 CU-011 implements offline local certificate generation, unique workload
 certificates, restricted Compose secret mounts and tested TLS client/server
-authentication. Application gRPC servers and actor/job authorization remain
-CU-012 and later work; TLS probes do not implement domain services.
+authentication. The shared gRPC server skeleton that consumes this layout is
+[CU-012's circleup-grpc package](../packages/circleup-grpc/README.md); actor/job
+authorization remains later work. TLS probes do not implement domain services.
 
 The [identity inventory](../infra/pki/identities.json) includes the eight approved
 domain services, API gateway, location worker, RabbitMQ and a dedicated

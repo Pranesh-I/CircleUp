@@ -1,0 +1,34 @@
+# CircleUp group-svc image (CU-013). Build from the repository root:
+#   docker build -f services/group-svc/Dockerfile -t circleup/group-svc:dev .
+# The root .dockerignore admits only shared platform code, locks and service
+# sources; secrets are mounted at runtime and never copied into the image.
+
+# --- dependencies: hash-locked wheels only, no compilers in the final image ---
+FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e AS deps
+COPY packages/circleup-grpc/requirements.lock.txt /tmp/requirements.lock.txt
+RUN python -m venv /opt/venv \
+ && /opt/venv/bin/pip install --no-cache-dir --disable-pip-version-check \
+      --only-binary=:all: --require-hashes -r /tmp/requirements.lock.txt
+
+# --- runtime ---
+FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/app \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    CIRCLEUP_SERVICE_NAME=group-svc \
+    CIRCLEUP_TLS_DIR=/run/secrets
+RUN addgroup -S -g 10001 circleup \
+ && adduser -S -D -H -u 10001 -G circleup -s /sbin/nologin circleup
+COPY --from=deps /opt/venv /opt/venv
+COPY packages/circleup-grpc/src/circleup_grpc /app/circleup_grpc
+COPY services/group-svc/src/group_svc /app/group_svc
+# Precompile so the container can run with a read-only root filesystem.
+RUN python -m compileall -q /app
+USER 10001:10001
+WORKDIR /app
+EXPOSE 50052
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["python", "-m", "circleup_grpc.health_probe", "--timeout", "3"]
+ENTRYPOINT ["python", "-m", "group_svc"]

@@ -1,0 +1,13 @@
+# Allowlist build context (CU-013). Everything is excluded unless re-admitted
+# below, so secrets (infra/compose/secrets, .env*), virtualenvs, .git and
+# node_modules can never enter an image build context.
+*
+
+# Domain service images: shared gRPC platform, its hash lock, service sources.
+!packages/circleup-grpc/requirements.lock.txt
+!packages/circleup-grpc/src/
+!services/*/src/
+
+# Never ship local bytecode caches.
+**/__pycache__
+**/*.py[cod]
