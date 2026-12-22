@@ -17,10 +17,10 @@ from circleup.common.v1 import actions_pb2
 from circleup.group.v1 import group_pb2, group_pb2_grpc
 from circleup_grpc import Conflict, FailedPrecondition, InvalidArgument, PermissionDenied, Unavailable, current_actor
 
-from . import paging, policy
+from . import invitations, paging, policy
 from .app import Dependencies
 from .identity import Eligibility, is_active
-from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Membership
+from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
 from .policy import Relation
 from .store import State, Store, parse_id, storable
 
@@ -63,6 +63,14 @@ def _require_joinable(eligibility: Eligibility) -> None:
 
 def _rules_changed() -> Conflict:
     return Conflict("The rules changed at the same moment. Try again")
+
+
+def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.Invitation:
+    return group_pb2.Invitation(
+        invitation_id=str(invitation.invitation_id), group_id=str(invitation.group_id), group_name=group_name,
+        channel=f"INVITATION_CHANNEL_{invitation.channel}",
+        status=f"INVITATION_STATUS_{invitation.status}",
+        expire_time=invitation.expire_time)
 
 
 class GroupService(group_pb2_grpc.GroupServiceServicer):
@@ -167,3 +175,22 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
     async def GetGroup(self, request, context):
         _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
         return group_pb2.GetGroupResponse(group=state.message())
+
+    # --- CU-036: invitation links ---
+
+    async def CreateInvitation(self, request, context):
+        if request.channel == group_pb2.INVITATION_CHANNEL_UNSPECIFIED:
+            raise InvalidArgument("channel is required")
+        if request.channel != group_pb2.INVITATION_CHANNEL_LINK:
+            # Email and phone invitations are a later task.
+            return await super().CreateInvitation(request, context)
+        if request.address:
+            raise InvalidArgument("A link invitation has no address")
+        account_id, state = await self._require(request.group_id, actions_pb2.ACTION_MEMBER_INVITE)
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, actions_pb2.ACTION_MEMBER_INVITE)
+            invitation, token = await invitations.issue(
+                session, state.group.group_id, account_id, self._deps.invitation_lifetime)
+            message = _invitation_message(invitation, state.group.name)
+        message.inviter_account_id = account_id
+        return group_pb2.CreateInvitationResponse(invitation=message, token=token)
