@@ -13,10 +13,11 @@ from dataclasses import dataclass
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from circleup.common.v1 import actions_pb2
 from circleup.group.v1 import group_pb2, group_pb2_grpc
 from circleup_grpc import Conflict, FailedPrecondition, InvalidArgument, PermissionDenied, Unavailable, current_actor
 
-from . import policy
+from . import paging, policy
 from .app import Dependencies
 from .identity import Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Membership
@@ -150,3 +151,19 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
                 await session.refresh(group)
                 return group_pb2.CreateGroupResponse(group=State(group, account_id, 1, current).message())
         raise _rules_changed()
+
+    # --- CU-034: list and detail ---
+
+    async def ListMyGroups(self, request, context):
+        account_id = current_actor().account_id
+        size, after = paging.read(request.page_size, request.page_token)
+        async with self._deps.sessions() as session:
+            found = await self._groups.groups_of(session, account_id, after, size + 1)
+        page = found[:size]
+        return group_pb2.ListMyGroupsResponse(
+            groups=[state.message() for state, _ in page],
+            next_page_token=paging.token(page[-1][1]) if len(found) > size else "")
+
+    async def GetGroup(self, request, context):
+        _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        return group_pb2.GetGroupResponse(group=state.message())
