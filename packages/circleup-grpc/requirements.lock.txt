@@ -61,12 +61,12 @@ grpcio==1.86.1 \
     --hash=sha256:f14a95f9f0f3d70b3dfbe5f867f128023db8ce923531eb3720b96ae47e330b6d \
     --hash=sha256:f554a0d4bb58d0b297bf65806ee628338c319c4cb5a9c10001ed8ab6ef5d7be3
     # via
-    #   -r requirements.in
+    #   -r packages/circleup-grpc/requirements.in
     #   grpcio-health-checking
 grpcio-health-checking==1.86.1 \
     --hash=sha256:7a84c2fb81365cfc128085499b7195f0c10a07fe757d8bc8e51cae40e4782fad \
     --hash=sha256:f7eec6c3ad97cf43c6bd08b610e0e33e12c7d9c500a0372a841aceb6f1f5c7b9
-    # via -r requirements.in
+    # via -r packages/circleup-grpc/requirements.in
 protobuf==7.37.1 \
     --hash=sha256:31850dc4fd9169be656bcf8f02821cf58f952e50470e5d528490e07d0cdf6019 \
     --hash=sha256:4bd055200f6efc2ce1a7bdfc73c9849092b2c12b3a3f6be4d39cc1d1c4a7331d \
@@ -77,7 +77,7 @@ protobuf==7.37.1 \
     --hash=sha256:e68478a816f168492354ee05fea56fd114ecf3d19014a9e8bd2afb15ecb82713 \
     --hash=sha256:f2451de396a6af66a83f30ee5fdbbe45bd3d1e85f5c3b56b30715140560e5a5e
     # via
-    #   -r requirements.in
+    #   -r packages/circleup-grpc/requirements.in
     #   grpcio-health-checking
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \

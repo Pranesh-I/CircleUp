@@ -19,7 +19,7 @@ required_files=(
     "docs/adr/README.md"
     "packages/circleup-grpc/pyproject.toml"
     "packages/circleup-grpc/requirements.lock.txt"
-    "packages/circleup-grpc/requirements-dev.lock.txt"
+    "requirements-dev.lock.txt"
     "infra/postgres/service-databases.json"
 )
 

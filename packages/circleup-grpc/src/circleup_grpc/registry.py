@@ -32,6 +32,23 @@ RESERVED_PORTS = frozenset({50053})
 CALLER_WORKLOADS = frozenset({"api-gateway", "location-worker", *SERVICE_PORTS})
 
 
+#: Who may call each service's domain RPCs. Compose must match this exactly.
+#: Domain services call Group to authorize actions and read rules. Identity and
+#: Group call Location and Call to revoke active sessions within 5 seconds.
+SERVICE_PEERS = MappingProxyType(
+    {
+        "identity-svc": frozenset({"api-gateway", "group-svc", "notification-svc"}),
+        "group-svc": frozenset({"api-gateway", "call-svc", "event-svc", "expense-svc", "identity-svc", "location-svc", "location-worker", "media-svc", "notification-svc"}),
+        "expense-svc": frozenset({"api-gateway"}),
+        "location-svc": frozenset({"api-gateway", "group-svc", "identity-svc"}),
+        "media-svc": frozenset({"api-gateway"}),
+        "call-svc": frozenset({"api-gateway", "event-svc", "group-svc", "identity-svc"}),
+        "event-svc": frozenset({"api-gateway"}),
+        "notification-svc": frozenset({"api-gateway", "call-svc", "event-svc", "expense-svc", "group-svc", "identity-svc"}),
+    }
+)
+
+
 def spiffe_id(workload: str) -> str:
     """Return the URI SAN that CU-011 issues for ``workload``."""
     return f"spiffe://{TRUST_DOMAIN}/{workload}"

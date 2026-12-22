@@ -1,6 +1,0 @@
-# Test-only dependencies; the runtime lock constrains shared packages.
--c requirements.lock.txt
--r requirements.in
-cryptography
-pytest
-pytest-asyncio

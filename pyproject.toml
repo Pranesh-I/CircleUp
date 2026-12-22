@@ -1,0 +1,28 @@
+# Shared tool configuration for the Python backend. Packages keep their own metadata.
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers --tb=short"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["packages/circleup-proto/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S"]
+ignore = ["B904", "UP017"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S"]
+"tests/**" = ["S"]
+"scripts/**" = ["S"]
+"**/versions/*.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+ignore_missing_imports = true

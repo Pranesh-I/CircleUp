@@ -10,10 +10,18 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir --disable-pip-version-check \
       --only-binary=:all: --require-hashes -r /tmp/requirements.lock.txt
 
+# --- this service's own extra dependencies (usually none), kept out of the
+#     shared layer so all eight images keep sharing it ---
+FROM deps AS extras
+COPY services/identity-svc/requirements.lock.txt /tmp/service.lock.txt
+RUN mkdir -p /opt/extra \
+ && /opt/venv/bin/pip install --no-cache-dir --disable-pip-version-check \
+      --only-binary=:all: --require-hashes --no-deps --target /opt/extra -r /tmp/service.lock.txt
+
 # --- runtime ---
 FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
 ENV PATH=/opt/venv/bin:$PATH \
-    PYTHONPATH=/app \
+    PYTHONPATH=/app:/opt/extra \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     CIRCLEUP_SERVICE_NAME=identity-svc \
@@ -21,6 +29,7 @@ ENV PATH=/opt/venv/bin:$PATH \
 RUN addgroup -S -g 10001 circleup \
  && adduser -S -D -H -u 10001 -G circleup -s /sbin/nologin circleup
 COPY --from=deps /opt/venv /opt/venv
+COPY --from=extras /opt/extra /opt/extra
 COPY packages/circleup-grpc/src/circleup_grpc /app/circleup_grpc
 COPY services/identity-svc/src/identity_svc /app/identity_svc
 # Precompile so the container can run with a read-only root filesystem.

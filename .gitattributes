@@ -4,3 +4,10 @@
 /scripts/infra/*.mjs text eol=lf
 /scripts/infra/*.py text eol=lf
 /scripts/infra/*.sh text eol=lf
+# Generated or hashed files must be byte-identical on every OS.
+*.sh text eol=lf
+*.proto text eol=lf
+*.lock.txt text eol=lf
+Dockerfile text eol=lf
+/packages/circleup-proto/src/** text eol=lf linguist-generated
+/gateway/openapi/*.json text eol=lf linguist-generated

@@ -19,9 +19,6 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.13']
-    defaults:
-      run:
-        working-directory: packages/circleup-grpc
     steps:
       - name: Checkout repository
         # actions/checkout v4.2.2
@@ -42,10 +39,10 @@ jobs:
             --only-binary=:all: --require-hashes -r requirements-dev.lock.txt
 
       - name: Byte-compile package
-        run: .venv/bin/python -m compileall -q src
+        run: .venv/bin/python -m compileall -q packages/circleup-grpc/src
 
       - name: Run tests (real mTLS sockets on loopback)
-        run: .venv/bin/python -m pytest -p no:cacheprovider -ra
+        run: .venv/bin/python scripts/test/run_targets.py packages/circleup-grpc
 
   service-images:
     # CU-013: build all eight domain service images and verify them running.

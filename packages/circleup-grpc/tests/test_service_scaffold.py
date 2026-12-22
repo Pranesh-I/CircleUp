@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 import circleup_grpc.server as server_module
 from circleup_grpc import ServiceSettings
-from circleup_grpc.registry import SERVICE_PORTS
+from circleup_grpc.registry import CALLER_WORKLOADS, SERVICE_PEERS, SERVICE_PORTS
 
 REPO = Path(__file__).resolve().parents[3]
 BASE_IMAGE = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
@@ -38,7 +39,7 @@ def service_sources():
 def test_dockerfile_contract(service):
     text = (REPO / "services" / service / "Dockerfile").read_text(encoding="utf-8")
     froms = re.findall(r"^FROM\s+(\S+)", text, re.MULTILINE)
-    assert froms == [BASE_IMAGE, BASE_IMAGE], "both stages use the CU-011 pinned digest"
+    assert froms == [BASE_IMAGE, "deps", BASE_IMAGE], "every base is the CU-011 pinned digest"
     assert "--require-hashes" in text and "--only-binary=:all:" in text
     assert "COPY packages/circleup-grpc/requirements.lock.txt" in text
     assert f"CIRCLEUP_SERVICE_NAME={service}" in text
@@ -51,6 +52,7 @@ def test_dockerfile_contract(service):
     copies = re.findall(r"^COPY (?!--from)(\S+)", text, re.MULTILINE)
     assert copies == [
         "packages/circleup-grpc/requirements.lock.txt",
+        f"services/{service}/requirements.lock.txt",
         "packages/circleup-grpc/src/circleup_grpc",
         f"services/{service}/src/{package(service)}",
     ], "an image copies only the lock, the platform and its own service code"
@@ -97,6 +99,7 @@ def test_dockerignore_is_an_allowlist_excluding_secrets():
         "packages/circleup-grpc/requirements.lock.txt",
         "packages/circleup-grpc/src/",
         "services/*/src/",
+        "services/*/requirements.lock.txt",
     ]
     assert not any(word in a for a in admitted for word in ("secret", "infra", ".env", ".venv"))
 
@@ -117,19 +120,23 @@ def test_compose_services_profile_contract():
     assert "authority" not in text
 
 
-def test_service_folders_have_only_scaffold_sources():
+def test_service_folders_keep_the_scaffold_contract():
+    """Tracks may add files; the pieces shared tooling relies on must stay."""
     for service in SERVICES:
         root = REPO / "services" / service
-        files = sorted(
-            p.relative_to(root).as_posix()
-            for p in root.rglob("*")
-            if p.is_file() and "__pycache__" not in p.parts
-        )
-        assert files == [
-            "Dockerfile",
-            f"src/{package(service)}/__init__.py",
-            f"src/{package(service)}/__main__.py",
-        ]
+        for name in ("Dockerfile", "requirements.in", "requirements.lock.txt",
+                     f"src/{package(service)}/__init__.py", f"src/{package(service)}/__main__.py"):
+            assert (root / name).is_file(), f"{service}: {name} missing"
+        assert [p.name for p in (root / "src").iterdir() if p.is_dir() and p.name != "__pycache__"] == [package(service)]
+
+
+def test_compose_allowlists_match_the_peer_registry():
+    compose = yaml.safe_load((REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8"))
+    assert set(SERVICE_PEERS) == set(SERVICE_PORTS)
+    for service, peers in SERVICE_PEERS.items():
+        configured = compose["services"][service]["environment"]["CIRCLEUP_ALLOWED_PEERS"]
+        assert set(configured.split(",")) == peers, service
+        assert "api-gateway" in peers and service not in peers and peers <= CALLER_WORKLOADS
 
 
 def test_settings_defaults_match_image_environment():

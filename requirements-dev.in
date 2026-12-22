@@ -1,0 +1,16 @@
+# Test, lint, type-check and code-generation tools for the whole Python backend.
+# Runtime versions come from the runtime locks. Regenerate: node scripts/deps/lock.mjs
+-c packages/circleup-grpc/requirements.lock.txt
+-r packages/circleup-grpc/requirements.in
+cryptography
+grpcio-tools
+httpx
+mypy
+pip-audit
+pytest
+pytest-asyncio
+pyyaml
+ruff
+types-grpcio
+types-protobuf
+types-pyyaml

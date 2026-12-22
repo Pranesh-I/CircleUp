@@ -1,0 +1,3 @@
+# Extra runtime dependencies for call-svc only. Shared dependencies are already in
+# the platform locks; do not repeat them here. After editing, regenerate:
+#   node scripts/deps/lock.mjs call-svc

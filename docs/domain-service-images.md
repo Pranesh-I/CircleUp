@@ -20,6 +20,11 @@ its servicer to `REGISTRARS` and its full gRPC service name to `SERVICE_NAMES`.
 The second step gives the servicer its own health status. Nothing else in the
 entrypoint changes.
 
+A Python dependency that only one service needs goes in its own
+`requirements.in`; run `node scripts/deps/lock.mjs <service>` afterwards. Tests go
+in `services/<service>/tests` and are found automatically by
+`node scripts/test/run.mjs`.
+
 Each entrypoint calls `run(..., expected_service=SERVICE_NAME)`, which pins the
 image to one service. A container started with another `CIRCLEUP_SERVICE_NAME`
 exits with status 2 and prints one line. The same happens for missing TLS
@@ -72,7 +77,9 @@ Each service container:
   database password at `/run/secrets/db_password`
   (see [service databases](service-databases.md));
 - publishes no host ports;
-- accepts domain RPCs from `api-gateway` only (`CIRCLEUP_ALLOWED_PEERS`);
+- accepts domain RPCs only from the callers listed for it in `SERVICE_PEERS`
+  ([registry.py](../packages/circleup-grpc/src/circleup_grpc/registry.py)), set
+  through `CIRCLEUP_ALLOWED_PEERS`;
 - has `stop_grace_period: 15s`, longer than the 10s drain.
 
 On Linux, file-backed secrets keep the host file owner, as described for

@@ -7,6 +7,7 @@
 !packages/circleup-grpc/requirements.lock.txt
 !packages/circleup-grpc/src/
 !services/*/src/
+!services/*/requirements.lock.txt
 
 # Never ship local bytecode caches.
 **/__pycache__
