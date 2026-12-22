@@ -12,7 +12,7 @@ and passed.
 | Task | Status | Evidence |
 | --- | --- | --- |
 | CU-041 | DONE | `tests/unit/api-client.test.ts`, `tests/unit/config.test.ts`, contract drift check, production build |
-| CU-042 | OPEN | |
+| CU-042 | BLOCKED | Built and passing against a fake OIDC provider: `tests/unit/sign-in*.test.ts`, `session-store.test.ts`, `return-to.test.ts`, `tests/e2e/sign-in.spec.ts`. Blocked on criterion 6: Cognito has no web app client and no managed-login domain |
 | CU-043 | OPEN | |
 | CU-044 | OPEN | |
 | CU-045 | OPEN | |
@@ -31,3 +31,14 @@ and passed.
 5. The route layout separates public pages from member pages. Every page has a
    Content-Security-Policy with a nonce per request.
 6. The app refuses to start with missing or unsafe configuration. No setting reaches the browser.
+
+### CU-042: sign-in and session
+
+1. Authorization code flow with PKCE (S256), state and nonce. The ID token's signature,
+   issuer, audience, expiry and nonce are verified.
+2. Tokens stay on the server. The browser gets one random session ID in a cookie that is
+   `HttpOnly`, `SameSite=Lax` and, on https, `Secure` with the `__Host-` prefix.
+3. Each sign-in creates a new session ID. Sessions end after being idle and at a maximum age.
+4. A callback this browser did not start, a reused attempt and a redirect to another site are refused.
+5. Failures lead to a page that explains them and offers another attempt.
+6. A real sign-in through Cognito managed login succeeds.
