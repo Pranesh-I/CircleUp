@@ -12,8 +12,8 @@ node scripts/contracts/generate.mjs                    # after editing a .proto 
 node scripts/contracts/check-compat.mjs                # compare with origin/release/v1.0.0
 ```
 
-These files are shared. They freeze after Wave 0, once the
-[coverage report](contract-coverage.md) is approved. Ask before changing them.
+These files are shared and frozen since 23 December 2026, see the
+[coverage report](contract-coverage.md). Ask Pranesh before changing them.
 Messages sent between services through RabbitMQ are in [domain events](domain-events.md).
 
 ## Public and internal methods

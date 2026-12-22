@@ -14,8 +14,8 @@ checks ran and passed.
 | CU-013 | DONE | Four gaps fixed: service folders were locked by a test, only the gateway could call services, no per-service dependencies, tests wired for one package. `verify-service-images.mjs` passes |
 | CU-014 | DONE | One gap fixed: function grants did not converge on re-run. `verify-databases.mjs` passes on a fresh server and fails without the fix |
 | CU-015 | DONE | `packages/circleup-db` tests; migration step of `verify-stack.mjs`. Fixed 22 December 2026: the check that models match the database ignored every table |
-| CU-016 | OPEN | Reopened 22 December 2026 after a coverage review. Criteria 1 to 11 and 13 to 22 are met. Criterion 12 is open: D1 to D12 are approved, and Pranesh still has to review the final [coverage report](../contract-coverage.md) |
-| CU-017 | OPEN | Reviewed with CU-016. All criteria are met and tested. Closes with CU-016 |
+| CU-016 | DONE | Reopened 22 December 2026 after a coverage review. All criteria are met. Criterion 12: Pranesh approved freezing the contracts of the final [coverage report](../contract-coverage.md) on 23 December 2026, and left the remaining details to Claude |
+| CU-017 | DONE | Reviewed with CU-016. All criteria are met and tested. Frozen with CU-016 |
 | CU-018 | DONE | `gateway/tests/test_gateway.py`; gateway step of `verify-stack.mjs` |
 | CU-019 | DONE | `packages/circleup-grpc/tests/test_client.py` |
 | CU-147 | DONE | First GitHub run: [all jobs passed](https://github.com/Pranesh-I/CircleUp/actions/runs/51113465267) |
@@ -28,8 +28,8 @@ checks ran and passed.
   cannot reach the gateway yet.
 - WebSocket routes and the LiveKit webhook have a contract and a module per track in
   the gateway, but no implementation.
-- The contracts are not frozen. They wait for Pranesh's final review.
-- Trusting the account in call metadata is accepted for local development only (OPEN-21).
+- The contracts are frozen since 23 December 2026. No independent review took place (OPEN-14).
+- Trusting the account in call metadata is accepted for local development only (OPEN-21). CU-029 replaces it in Wave 1.
 - Idempotency keys are required and checked, but nothing stores results yet (CU-051). A repeated request is
   therefore not yet deduplicated.
 - The [event library](../domain-events.md) is tested against a real broker, but no service uses it yet. There is

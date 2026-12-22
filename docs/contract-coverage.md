@@ -1,8 +1,9 @@
 # Contract coverage report (CU-016, CU-017)
 
 Status: **all decisions D1 to D12 are approved** (D2 to D10 and D12 on 22 December 2026, D1
-and D11 with corrections on 23 December 2026). **The contracts are not frozen.** That waits
-for Pranesh's review of this final version.
+and D11 with corrections on 23 December 2026). **The contracts are frozen since 23 December
+2026**, on Pranesh's instruction. A change to them now needs Pranesh's approval first. Nobody
+else has reviewed them (OPEN-14).
 
 This report compares the contracts in `proto/` with the
 [requirements](requirements/baseline-v2.md), [business rules](requirements/business-rules-v1.md),
@@ -260,7 +261,7 @@ region.
 6. New internal `AuthorizeSessions` and `CheckEligibilityBatch`, so that thousands of sessions can be rechecked every second.
 7. The time budget, and the rule that a session without confirmed permission ends.
 
-I chose these details myself. Please check them:
+Details that Pranesh left to Claude on 23 December 2026, kept as follows:
 
 - Material changes to an event are its time, place, start action and cancellation. A new title or description notifies nobody.
 - Affected participants are those who answered yes or maybe.
@@ -277,7 +278,7 @@ I chose these details myself. Please check them:
 4. Errors `GROUP_HAS_MEMBERS` and `REGION_UNKNOWN`.
 5. The event library, the `outbox` and `inbox` tables in all eight databases, and one RabbitMQ user per service.
 
-I chose these details myself. Please check them:
+Details that Pranesh left to Claude on 23 December 2026, kept as follows:
 
 - "Restrict membership" means removing somebody from the organization. There is no temporary restriction.
 - Removing an organization member is audited (`ORGANIZATION_MEMBER_REMOVED`), without a reason text.

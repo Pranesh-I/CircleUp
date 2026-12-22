@@ -8,6 +8,10 @@ is Done only when its points here are implemented and tested. The task list and 
 from [CircleUp_Parallel_Plan.md](../../CircleUp_Parallel_Plan.md). The rules themselves
 are in the [business rules](business-rules-v1.md).
 
+Where a value is still open, such as the invitation lifetime or the ring time, the task starts with a
+sensible default in configuration and names it in its status file. Legal retention periods are not
+among these: they stay with OPEN-13.
+
 Already available: required idempotency keys are enforced by the gateway and the service
 library, caller lists per method, and the [event library](../domain-events.md).
 
@@ -21,7 +25,7 @@ library, caller lists per method, and the [event library](../domain-events.md).
 | CU-024 | `ResolvePrincipal` and `CheckEligibility` read committed state, never a cache |
 | CU-028 | `CheckEligibilityBatch` answers 500 accounts well within the 1-second timeout and includes `sessions_valid_after` |
 | CU-028 | `BatchGetProfiles` asks Group `AuthorizeProfiles` and leaves out every other ID without saying why. If Group is down it fails. `GetProfilesForService` answers only Expense and Group |
-| CU-029 | The task says "sign internal principal context". ADR-009 accepts V1 without it, OPEN-21 requires it before public launch. **Pranesh decides whether to build it now** |
+| CU-029 | The task says "sign internal principal context". **Decided 23 December 2026: build it in Wave 1, first**, because every service depends on it. It must let a service verify the acting user without trusting the calling workload (OPEN-21). It changes the frozen shared library, so agree the design with Pranesh before editing `packages/circleup-grpc` |
 | CU-031 | Negative tests: a stranger's ID in `BatchGetProfiles`, a removed organization administrator, an organization administrator who tries to suspend an account |
 
 ## Wave 1: Group (CU-025, CU-026, CU-032 to CU-040)
@@ -72,7 +76,7 @@ library, caller lists per method, and the [event library](../domain-events.md).
 | CU-103 | Ringing is stored with the call, repeated until accepted, and dropped when ringing ends |
 | CU-105 | Leases for call seats, measured like CU-072. A removed participant cannot rejoin with an old token. An owner who ends another member's call is audited |
 | CU-105 | If LiveKit does not answer, a removal cannot be confirmed. Repeat it, close the room and raise an alert |
-| Gateway WebSocket routes | Leases for the account of every open connection, renewed with `CheckEligibilityBatch`. No task covers this yet. I suggest CU-071 |
+| CU-071 | Added 23 December 2026, for the gateway's WebSocket routes: leases for the account of every open connection, renewed with `CheckEligibilityBatch`. |
 | CU-153 | Alerts for dead-letter queues, for revocation requests that keep failing and for lease checks slower than 1 second |
 | CU-162 | The 5,000-user load test includes open gRPC streams and lease renewals for 4,000 call seats, 1,000 sharers and all connections. ADR-011 stays conditional until it passes |
 | CU-164 | OPEN-21: verifiable actor identity and authorization, before any public launch |
