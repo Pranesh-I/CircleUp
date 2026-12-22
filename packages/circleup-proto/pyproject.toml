@@ -1,0 +1,14 @@
+[project]
+name = "circleup-proto"
+version = "0.1.0"
+description = "Generated Python stubs for the CircleUp protobuf contracts (CU-016). Do not edit src by hand."
+requires-python = ">=3.12"
+dependencies = ["grpcio>=1.86.1,<2", "protobuf>=7.37.1,<8"]
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true

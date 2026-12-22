@@ -19,17 +19,41 @@ x-domain-service: &domain-service
   # Longer than CIRCLEUP_GRPC_SHUTDOWN_GRACE_SECONDS (10s) so in-flight RPCs drain.
   stop_grace_period: 15s
   environment: &domain-service-env
-    CIRCLEUP_ALLOWED_PEERS: api-gateway
     CIRCLEUP_LOG_LEVEL: INFO
     # CU-014: each service reaches only its own database, as its runtime (DML) role.
     CIRCLEUP_DB_HOST: postgres
     CIRCLEUP_DB_PORT: "5432"
     CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+    # CU-016: domain events over AMQPS. The broker user is the service name and may
+    # only publish its own event types and read its own queues.
+    CIRCLEUP_BROKER_HOST: rabbitmq
+    CIRCLEUP_BROKER_PASSWORD_FILE: /run/secrets/broker_password
   # Private gRPC on svc_net; own database on data_net. No ports mapping.
   networks:
     - svc_net
     - data_net
   restart: unless-stopped
+
+# CU-015 one-shot migration jobs: `docker compose --profile migrate up`. Each uses
+# its service's image but is the only container given the migrator password.
+x-migration-job: &migration-job
+  profiles: [migrate]
+  user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 256m
+  entrypoint: ["python", "-m", "circleup_db.migrate"]
+  command: ["upgrade"]
+  healthcheck:
+    disable: true
+  networks:
+    - data_net
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: "no"
 
 services:
   postgres:
@@ -112,9 +136,12 @@ services:
     healthcheck:
       # Cookie-authenticated local diagnostics verifies the application/listener.
       # Client trust, hostname and password checks are covered by the verifier.
-      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      # Wait for the broker's own cookie: this check runs as root, and a cookie it
+      # created first would stop the broker from starting.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 15s
-      timeout: 10s
+      # Starts two CLI tools, which alone can take 10 seconds on a busy machine.
+      timeout: 30s
       retries: 5
       start_period: 40s
     restart: unless-stopped
@@ -134,8 +161,11 @@ services:
         target: tls.key
       - source: identity_svc_app_password
         target: db_password
+      - source: identity_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,expense-svc,group-svc,notification-svc
       CIRCLEUP_DB_NAME: identity_db
       CIRCLEUP_DB_USER: identity_svc_app
       CIRCLEUP_DB_SCHEMA: identity_svc
@@ -155,8 +185,11 @@ services:
         target: tls.key
       - source: group_svc_app_password
         target: db_password
+      - source: group_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,call-svc,event-svc,expense-svc,identity-svc,location-svc,location-worker,media-svc,notification-svc
       CIRCLEUP_DB_NAME: group_db
       CIRCLEUP_DB_USER: group_svc_app
       CIRCLEUP_DB_SCHEMA: group_svc
@@ -176,8 +209,11 @@ services:
         target: tls.key
       - source: expense_svc_app_password
         target: db_password
+      - source: expense_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway
       CIRCLEUP_DB_NAME: expense_db
       CIRCLEUP_DB_USER: expense_svc_app
       CIRCLEUP_DB_SCHEMA: expense_svc
@@ -197,8 +233,11 @@ services:
         target: tls.key
       - source: location_svc_app_password
         target: db_password
+      - source: location_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,group-svc,identity-svc
       CIRCLEUP_DB_NAME: location_db
       CIRCLEUP_DB_USER: location_svc_app
       CIRCLEUP_DB_SCHEMA: location_svc
@@ -218,8 +257,11 @@ services:
         target: tls.key
       - source: media_svc_app_password
         target: db_password
+      - source: media_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway
       CIRCLEUP_DB_NAME: media_db
       CIRCLEUP_DB_USER: media_svc_app
       CIRCLEUP_DB_SCHEMA: media_svc
@@ -239,8 +281,11 @@ services:
         target: tls.key
       - source: call_svc_app_password
         target: db_password
+      - source: call_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,event-svc,group-svc,identity-svc
       CIRCLEUP_DB_NAME: call_db
       CIRCLEUP_DB_USER: call_svc_app
       CIRCLEUP_DB_SCHEMA: call_svc
@@ -260,8 +305,11 @@ services:
         target: tls.key
       - source: event_svc_app_password
         target: db_password
+      - source: event_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway
       CIRCLEUP_DB_NAME: event_db
       CIRCLEUP_DB_USER: event_svc_app
       CIRCLEUP_DB_SCHEMA: event_svc
@@ -281,10 +329,146 @@ services:
         target: tls.key
       - source: notification_svc_app_password
         target: db_password
+      - source: notification_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,call-svc,event-svc,expense-svc,group-svc,identity-svc
       CIRCLEUP_DB_NAME: notification_db
       CIRCLEUP_DB_USER: notification_svc_app
+      CIRCLEUP_DB_SCHEMA: notification_svc
+
+  # CU-018: the only entry to the domain services. Reached through the edge proxy;
+  # no host port and no database access.
+  api-gateway:
+    profiles: [services]
+    image: circleup/api-gateway:dev
+    build:
+      context: ../..
+      dockerfile: gateway/Dockerfile
+    user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    stop_grace_period: 15s
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: api-gateway_tls_cert
+        target: tls.crt
+      - source: api-gateway_tls_key
+        target: tls.key
+    environment:
+      CIRCLEUP_LOG_LEVEL: INFO
+    networks:
+      - edge_net
+      - svc_net
+    restart: unless-stopped
+
+  identity-svc-migrate:
+    <<: *migration-job
+    image: circleup/identity-svc:dev
+    secrets:
+      - source: identity_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: identity_db
+      CIRCLEUP_DB_USER: identity_svc_migrator
+      CIRCLEUP_DB_SCHEMA: identity_svc
+
+  group-svc-migrate:
+    <<: *migration-job
+    image: circleup/group-svc:dev
+    secrets:
+      - source: group_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: group_db
+      CIRCLEUP_DB_USER: group_svc_migrator
+      CIRCLEUP_DB_SCHEMA: group_svc
+
+  expense-svc-migrate:
+    <<: *migration-job
+    image: circleup/expense-svc:dev
+    secrets:
+      - source: expense_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: expense_db
+      CIRCLEUP_DB_USER: expense_svc_migrator
+      CIRCLEUP_DB_SCHEMA: expense_svc
+
+  location-svc-migrate:
+    <<: *migration-job
+    image: circleup/location-svc:dev
+    secrets:
+      - source: location_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_migrator
+      CIRCLEUP_DB_SCHEMA: location_svc
+
+  media-svc-migrate:
+    <<: *migration-job
+    image: circleup/media-svc:dev
+    secrets:
+      - source: media_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: media_db
+      CIRCLEUP_DB_USER: media_svc_migrator
+      CIRCLEUP_DB_SCHEMA: media_svc
+
+  call-svc-migrate:
+    <<: *migration-job
+    image: circleup/call-svc:dev
+    secrets:
+      - source: call_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: call_db
+      CIRCLEUP_DB_USER: call_svc_migrator
+      CIRCLEUP_DB_SCHEMA: call_svc
+
+  event-svc-migrate:
+    <<: *migration-job
+    image: circleup/event-svc:dev
+    secrets:
+      - source: event_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: event_db
+      CIRCLEUP_DB_USER: event_svc_migrator
+      CIRCLEUP_DB_SCHEMA: event_svc
+
+  notification-svc-migrate:
+    <<: *migration-job
+    image: circleup/notification-svc:dev
+    secrets:
+      - source: notification_svc_migrator_password
+        target: db_password
+    environment:
+      CIRCLEUP_DB_HOST: postgres
+      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      CIRCLEUP_DB_NAME: notification_db
+      CIRCLEUP_DB_USER: notification_svc_migrator
       CIRCLEUP_DB_SCHEMA: notification_svc
 
 networks:
@@ -322,6 +506,23 @@ secrets:
     file: ./secrets/redis_password.txt
   rabbitmq_password:
     file: ./secrets/rabbitmq_password.txt
+  # CU-016: one broker user per service; see scripts/infra/provision-broker.mjs.
+  identity_svc_broker_password:
+    file: ./secrets/identity_svc_broker_password.txt
+  group_svc_broker_password:
+    file: ./secrets/group_svc_broker_password.txt
+  expense_svc_broker_password:
+    file: ./secrets/expense_svc_broker_password.txt
+  location_svc_broker_password:
+    file: ./secrets/location_svc_broker_password.txt
+  media_svc_broker_password:
+    file: ./secrets/media_svc_broker_password.txt
+  call_svc_broker_password:
+    file: ./secrets/call_svc_broker_password.txt
+  event_svc_broker_password:
+    file: ./secrets/event_svc_broker_password.txt
+  notification_svc_broker_password:
+    file: ./secrets/notification_svc_broker_password.txt
   rabbitmq_server_cert:
     file: ./secrets/pki/runtime/rabbitmq/tls.crt
   rabbitmq_server_key:
@@ -378,3 +579,23 @@ secrets:
     file: ./secrets/event_svc_app_password.txt
   notification_svc_app_password:
     file: ./secrets/notification_svc_app_password.txt
+  identity_svc_migrator_password:
+    file: ./secrets/identity_svc_migrator_password.txt
+  group_svc_migrator_password:
+    file: ./secrets/group_svc_migrator_password.txt
+  expense_svc_migrator_password:
+    file: ./secrets/expense_svc_migrator_password.txt
+  location_svc_migrator_password:
+    file: ./secrets/location_svc_migrator_password.txt
+  media_svc_migrator_password:
+    file: ./secrets/media_svc_migrator_password.txt
+  call_svc_migrator_password:
+    file: ./secrets/call_svc_migrator_password.txt
+  event_svc_migrator_password:
+    file: ./secrets/event_svc_migrator_password.txt
+  notification_svc_migrator_password:
+    file: ./secrets/notification_svc_migrator_password.txt
+  api-gateway_tls_cert:
+    file: ./secrets/pki/runtime/api-gateway/tls.crt
+  api-gateway_tls_key:
+    file: ./secrets/pki/runtime/api-gateway/tls.key

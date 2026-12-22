@@ -1,5 +1,7 @@
-# Runtime dependencies for the shared CircleUp gRPC platform (CU-012).
-# Edit here, then regenerate requirements.lock.txt (see README.md).
+# Runtime dependencies for the shared CircleUp gRPC platform (CU-012, CU-019).
+# Edit here, then run: node scripts/deps/lock.mjs
 grpcio
 grpcio-health-checking
+opentelemetry-exporter-otlp-proto-grpc
+opentelemetry-sdk
 protobuf

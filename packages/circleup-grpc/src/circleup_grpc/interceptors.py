@@ -7,9 +7,12 @@ For every RPC, in order:
 2. Workload authorization: the transport has already required a client
    certificate signed by the CircleUp CA. Domain methods additionally require
    the peer's ``spiffe://circleup.local/<workload>`` URI SAN to be in the
-   service allowlist. Certificate trust alone is not authorization. Health
+   service allowlist, and to be a caller of that method in its contract: only
+   the gateway for public methods, only the ``callers`` option for internal
+   ones. Certificate trust alone is not authorization. Health
    methods are open to any CA-verified workload so probes can use their own
-   identity. Actor/job authorization remains the handler's responsibility.
+   identity. Actor/job authorization remains the handler's responsibility. A method whose contract
+   requires an idempotency key is refused without one.
 3. Error mapping: :class:`~circleup_grpc.errors.ServiceError` becomes its
    status code with a public message and a machine-readable reason. Any other
    exception becomes ``INTERNAL`` with a generic message, logged server-side.
@@ -18,19 +21,27 @@ For every RPC, in order:
 from __future__ import annotations
 
 import asyncio
+import functools
 import inspect
 import logging
 import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable
+from contextvars import Token
+from typing import Any, TypeGuard
 
 import grpc
+from google.protobuf import descriptor_pool
 from grpc import aio
+from opentelemetry.trace import Span
 
+from .context import bind as bind_context
+from .context import idempotency_key_var
 from .errors import ERROR_REASON_KEY, INTERNAL_MESSAGE, INTERNAL_REASON, ServiceError
 from .observability import request_id_var
 from .registry import workload_from_spiffe_id
+from .tracing import end_span, start_server_span
 
 REQUEST_ID_KEY = "x-request-id"
 HEALTH_SERVICE_PREFIX = "/grpc.health.v1.Health/"
@@ -40,6 +51,10 @@ _PEER_URI_PROPERTIES = ("x509_uri", "peer_spiffe_id", "x509_subject_alternative_
 _STATUS_BY_VALUE = {status.value[0]: status for status in grpc.StatusCode}
 
 log = logging.getLogger("circleup_grpc.rpc")
+
+
+def valid_request_id(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and _REQUEST_ID_PATTERN.fullmatch(value) is not None
 
 
 def peer_workloads(context: aio.ServicerContext) -> frozenset[str]:
@@ -57,6 +72,36 @@ def peer_workloads(context: aio.ServicerContext) -> frozenset[str]:
     return frozenset(w for w in map(workload_from_spiffe_id, uris) if w)
 
 
+@functools.cache
+def method_callers(method: str) -> frozenset[str] | None:
+    """Workloads that may call ``/package.Service/Method``, or None if it is not a CircleUp contract."""
+    service, _, name = method.lstrip("/").partition("/")
+    try:
+        rpc = descriptor_pool.Default().FindServiceByName(service).methods_by_name[name]
+    except KeyError:
+        return None
+    try:
+        from circleup.common.v1 import options_pb2
+    except ImportError:
+        return None  # no contracts are installed, so none can be served
+    options: Any = rpc.GetOptions()
+    if options.HasExtension(options_pb2.http):
+        return frozenset({"api-gateway"})
+    return frozenset(options.Extensions[options_pb2.callers])
+
+
+@functools.cache
+def requires_idempotency_key(method: str) -> bool:
+    """True if the contract of ``/package.Service/Method`` refuses calls without an idempotency key."""
+    if method_callers(method) is None:
+        return False
+    from circleup.common.v1 import options_pb2
+
+    service, _, name = method.lstrip("/").partition("/")
+    options: Any = descriptor_pool.Default().FindServiceByName(service).methods_by_name[name].GetOptions()
+    return options.Extensions[options_pb2.http].idempotency_key_required
+
+
 class _RpcRejected(Exception):
     def __init__(self, code: grpc.StatusCode, message: str, reason: str) -> None:
         super().__init__(message)
@@ -69,21 +114,23 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
 
     async def intercept_service(
         self,
-        continuation: Callable[[grpc.HandlerCallDetails], Awaitable[grpc.RpcMethodHandler]],
+        continuation: Callable[[grpc.HandlerCallDetails], Awaitable[Any]],
         handler_call_details: grpc.HandlerCallDetails,
-    ) -> grpc.RpcMethodHandler:
+    ) -> Any:
         handler = await continuation(handler_call_details)
         if handler is None:
             return None  # grpc reports UNIMPLEMENTED
         method = handler_call_details.method
         incoming = dict(handler_call_details.invocation_metadata or ())
         supplied_id = incoming.get(REQUEST_ID_KEY)
-        if isinstance(supplied_id, bytes) or not supplied_id or not _REQUEST_ID_PATTERN.fullmatch(supplied_id):
-            supplied_id = None
+        supplied = supplied_id if isinstance(supplied_id, str) and valid_request_id(supplied_id) else None
 
         def begin(context: aio.ServicerContext) -> _Call:
-            call = _Call(method, supplied_id or uuid.uuid4().hex)
+            call = _Call(method, supplied or uuid.uuid4().hex)
             call.token = request_id_var.set(call.request_id)
+            text = {k: v for k, v in incoming.items() if isinstance(v, str)}
+            bind_context(text, context.time_remaining())
+            call.span = start_server_span(method.lstrip("/"), text)
             workloads = peer_workloads(context)
             call.peer = ",".join(sorted(workloads)) or None
             if not method.startswith(HEALTH_SERVICE_PREFIX):
@@ -98,6 +145,19 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
                         grpc.StatusCode.PERMISSION_DENIED,
                         "Workload is not authorized for this service",
                         "PEER_NOT_AUTHORIZED",
+                    )
+                callers = method_callers(method)
+                if callers is not None and not workloads <= callers:
+                    raise _RpcRejected(
+                        grpc.StatusCode.PERMISSION_DENIED,
+                        "Workload is not authorized for this method",
+                        "PEER_NOT_AUTHORIZED",
+                    )
+                if requires_idempotency_key(method) and not valid_request_id(idempotency_key_var.get()):
+                    raise _RpcRejected(
+                        grpc.StatusCode.INVALID_ARGUMENT,
+                        "An idempotency key is required",
+                        "IDEMPOTENCY_KEY_REQUIRED",
                     )
             return call
 
@@ -172,16 +232,17 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
 
 
 class _Call:
-    __slots__ = ("method", "request_id", "peer", "started", "token", "reason", "logged")
+    __slots__ = ("method", "request_id", "peer", "started", "token", "reason", "logged", "span")
 
     def __init__(self, method: str, request_id: str) -> None:
         self.method = method
         self.request_id = request_id
         self.peer: str | None = None
         self.started = time.perf_counter()
-        self.token = None
+        self.token: Token[str | None] | None = None
         self.reason: str | None = None
         self.logged = False
+        self.span: Span | None = None
 
 
 async def _as_async_iter(result):
@@ -204,6 +265,9 @@ async def _fail(call: _Call | None, method: str, context: aio.ServicerContext, e
         code, message, reason = exc.code, exc.message, exc.reason
     elif isinstance(exc, ServiceError):
         code, message, reason = exc.status_code, exc.message, exc.reason
+    elif isinstance(exc, NotImplementedError) and _status(context) == grpc.StatusCode.UNIMPLEMENTED:
+        # Raised by the generated base servicer for a method that is not built yet.
+        code, message, reason = grpc.StatusCode.UNIMPLEMENTED, "Not implemented", "NOT_IMPLEMENTED"
     elif isinstance(exc, Exception):
         code, message, reason = grpc.StatusCode.INTERNAL, INTERNAL_MESSAGE, INTERNAL_REASON
         log.error(
@@ -222,17 +286,21 @@ async def _fail(call: _Call | None, method: str, context: aio.ServicerContext, e
     )
 
 
+def _status(context: aio.ServicerContext) -> grpc.StatusCode:
+    code = context.code()
+    # grpc.aio's Cython context may report the status as a raw integer.
+    return _STATUS_BY_VALUE.get(code, grpc.StatusCode.UNKNOWN) if isinstance(code, int) else code or grpc.StatusCode.OK
+
+
 def _finish(call: _Call | None, context: aio.ServicerContext) -> None:
     if call is None or call.logged:
         return
     call.logged = True
-    code = context.code()
-    # grpc.aio's Cython context may report the status as a raw integer.
-    code = _STATUS_BY_VALUE.get(code, code) if isinstance(code, int) else code or grpc.StatusCode.OK
+    code = _status(context)
     if code == grpc.StatusCode.OK:
         # Error paths already sent the request ID with context.abort().
         context.set_trailing_metadata(((REQUEST_ID_KEY, call.request_id),))
-    name = code.name if isinstance(code, grpc.StatusCode) else str(code)
+    name = code.name
     log.log(
         logging.WARNING if name == "INTERNAL" else logging.INFO,
         "rpc completed",
@@ -244,6 +312,9 @@ def _finish(call: _Call | None, context: aio.ServicerContext) -> None:
             "error_reason": call.reason,
         },
     )
+    if call.span is not None:
+        call.span.set_attribute("circleup.peer", call.peer or "")
+        end_span(call.span, name)
     if call.token is not None:
         try:
             request_id_var.reset(call.token)

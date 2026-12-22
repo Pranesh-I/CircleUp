@@ -9,6 +9,8 @@ import json
 import re
 from pathlib import Path
 
+import yaml
+
 from circleup_grpc.registry import SERVICE_PORTS
 
 REPO = Path(__file__).resolve().parents[3]
@@ -48,9 +50,9 @@ def test_connection_limits_fit_default_server_capacity():
 
 def test_compose_services_use_only_their_own_app_role():
     text = (REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8")
-    assert "migrator" not in text, "migration credentials are never mounted into services"
     for service, entry in ENTRIES.items():
         block = re.search(rf"^  {service}:\n(.*?)(?=^  \S|^\S)", text, re.MULTILINE | re.DOTALL).group(1)
+        assert "migrator" not in block, "migration credentials are never mounted into services"
         assert f"source: {entry['app_role']}_password" in block
         assert f"CIRCLEUP_DB_NAME: {entry['database']}" in block
         assert f"CIRCLEUP_DB_USER: {entry['app_role']}" in block
@@ -58,6 +60,20 @@ def test_compose_services_use_only_their_own_app_role():
         assert len(re.findall(r"_app_password", block)) == 1
         assert f"./secrets/{entry['app_role']}_password.txt" in text
     assert "    - data_net\n" in text.split("services:\n", 1)[0], "domain services join data_net"
+
+
+def test_migration_jobs_get_only_their_own_migrator_role():
+    compose = yaml.safe_load((REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8"))
+    jobs = {name: job for name, job in compose["services"].items() if name.endswith("-migrate")}
+    assert set(jobs) == {f"{service}-migrate" for service in ENTRIES}
+    for service, entry in ENTRIES.items():
+        job = jobs[f"{service}-migrate"]
+        assert job["profiles"] == ["migrate"] and job["networks"] == ["data_net"] and job["restart"] == "no"
+        assert job["image"] == f"circleup/{service}:dev"
+        assert job["secrets"] == [{"source": f"{entry['migrator_role']}_password", "target": "db_password"}]
+        env = job["environment"]
+        assert (env["CIRCLEUP_DB_NAME"], env["CIRCLEUP_DB_USER"], env["CIRCLEUP_DB_SCHEMA"]) == (
+            entry["database"], entry["migrator_role"], entry["schema"])
 
 
 def test_provisioner_never_drops_anything():

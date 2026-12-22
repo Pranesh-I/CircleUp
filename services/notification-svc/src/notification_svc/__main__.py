@@ -1,20 +1,20 @@
-"""Process entrypoint: `python -m notification_svc` (CU-013 scaffold).
+"""Process entrypoint: `python -m notification_svc`.
 
-The shared CU-012 platform provides mTLS, workload authorization, health,
-error mapping, logging and graceful shutdown. Domain servicers are added to
-REGISTRARS / SERVICE_NAMES once their protobuf contracts exist (CU-016), e.g.::
-
-    REGISTRARS = (lambda server: add_FooServicer_to_server(FooServicer(), server),)
-    SERVICE_NAMES = ("circleup.foo.v1.FooService",)
+The shared platform provides mTLS, workload authorization, health, error
+mapping, logging and graceful shutdown.
 """
 from __future__ import annotations
 
+from circleup.notification.v1 import notification_pb2_grpc
 from circleup_grpc import run
 
 from . import SERVICE_NAME
+from .service import NotificationService
 
-REGISTRARS = ()
-SERVICE_NAMES: tuple[str, ...] = ()
+REGISTRARS = (
+    lambda server: notification_pb2_grpc.add_NotificationServiceServicer_to_server(NotificationService(), server),
+)
+SERVICE_NAMES = ("circleup.notification.v1.NotificationService",)
 
 
 def main() -> None:

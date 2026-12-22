@@ -1,0 +1,328 @@
+syntax = "proto3";
+
+package circleup.expense.v1;
+
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum SplitMethod {
+  SPLIT_METHOD_UNSPECIFIED = 0;
+  SPLIT_METHOD_EQUAL = 1;
+  SPLIT_METHOD_EXACT = 2;
+  SPLIT_METHOD_PERCENTAGE = 3;
+}
+
+enum ExpenseStatus {
+  EXPENSE_STATUS_UNSPECIFIED = 0;
+  EXPENSE_STATUS_ACTIVE = 1;
+  EXPENSE_STATUS_VOIDED = 2;
+}
+
+enum SettlementStatus {
+  SETTLEMENT_STATUS_UNSPECIFIED = 0;
+  SETTLEMENT_STATUS_PROPOSED = 1;
+  SETTLEMENT_STATUS_CONFIRMED = 2;
+  SETTLEMENT_STATUS_REJECTED = 3;
+  // By the proposer, or because a participant deleted their account.
+  SETTLEMENT_STATUS_CANCELLED = 4;
+}
+
+// Expenses, balances and settlement tracking (FR-05). Amounts are integer minor units; no money moves.
+service ExpenseService {
+  // The first expense fixes the group's ledger currency.
+  rpc CreateExpense(CreateExpenseRequest) returns (CreateExpenseResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/expenses"
+      success_status: 201
+      idempotency_key_required: true
+    };
+  }
+  rpc ListExpenses(ListExpensesRequest) returns (ListExpensesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/expenses"
+    };
+  }
+  rpc GetExpense(GetExpenseRequest) returns (GetExpenseResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/expenses/{expense_id}"
+    };
+  }
+  // Only the creator. Replace the expense with balanced correcting entries.
+  rpc UpdateExpense(UpdateExpenseRequest) returns (UpdateExpenseResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/groups/{group_id}/expenses/{expense_id}"
+    };
+  }
+  // Only the creator. Reverse the expense. Ledger history is kept.
+  rpc VoidExpense(VoidExpenseRequest) returns (VoidExpenseResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/expenses/{expense_id}"
+    };
+  }
+  rpc GetBalances(GetBalancesRequest) returns (GetBalancesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/balances"
+    };
+  }
+  // A smaller set of payments that gives the same balances.
+  rpc GetSimplifiedDebts(GetSimplifiedDebtsRequest) returns (GetSimplifiedDebtsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/debts"
+    };
+  }
+  // A former member may propose, confirm, reject and cancel settlements of their own debts, also after the
+  // group has closed. This gives no other access to the group.
+  rpc ProposeSettlement(ProposeSettlementRequest) returns (ProposeSettlementResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/settlements"
+      success_status: 201
+      idempotency_key_required: true
+    };
+  }
+  // A former member sees only settlements they are part of.
+  rpc ListSettlements(ListSettlementsRequest) returns (ListSettlementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/settlements"
+    };
+  }
+  // Only the participant who did not propose it may confirm.
+  rpc ConfirmSettlement(ConfirmSettlementRequest) returns (ConfirmSettlementResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/settlements/{settlement_id}/confirm"
+    };
+  }
+  rpc RejectSettlement(RejectSettlementRequest) returns (RejectSettlementResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/settlements/{settlement_id}/reject"
+    };
+  }
+  // Only the proposer, before confirmation.
+  rpc CancelSettlement(CancelSettlementRequest) returns (CancelSettlementResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/settlements/{settlement_id}/cancel"
+    };
+  }
+  // The caller's own debts, including groups they have left and groups that have closed.
+  rpc GetMyObligations(GetMyObligationsRequest) returns (GetMyObligationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/me/obligations"
+    };
+  }
+}
+
+message Share {
+  string account_id = 1;
+  int64 amount_minor = 2;
+  // PERCENTAGE only. All shares total 10000.
+  int32 basis_points = 3;
+}
+
+message Expense {
+  string expense_id = 1;
+  string group_id = 2;
+  string description = 3;
+  string payer_account_id = 4;
+  // ISO 4217.
+  string currency_code = 5;
+  int64 amount_minor = 6;
+  SplitMethod split_method = 7;
+  // Exact amounts whose sum equals amount_minor.
+  repeated Share shares = 8;
+  ExpenseStatus status = 9;
+  string creator_account_id = 10;
+  google.protobuf.Timestamp expense_time = 11;
+  google.protobuf.Timestamp create_time = 12;
+  int64 version = 13;
+}
+
+message Balance {
+  string account_id = 1;
+  // Positive when the group owes this account. Balances sum to zero.
+  int64 net_minor = 2;
+}
+
+message Debt {
+  string debtor_account_id = 1;
+  string creditor_account_id = 2;
+  int64 amount_minor = 3;
+}
+
+message Settlement {
+  string settlement_id = 1;
+  string group_id = 2;
+  string payer_account_id = 3;
+  string payee_account_id = 4;
+  string currency_code = 5;
+  int64 amount_minor = 6;
+  SettlementStatus status = 7;
+  string proposer_account_id = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp decide_time = 10;
+  // The participant who is not the caller. Empty if the caller is not a participant.
+  string counterparty_display_name = 11;
+}
+
+message Obligation {
+  string group_id = 1;
+  string currency_code = 2;
+  // A pseudonymous reference if that account was deleted.
+  string counterparty_account_id = 3;
+  // Positive when the counterparty owes the caller.
+  int64 net_minor = 4;
+  // Empty if that account was deleted.
+  string counterparty_display_name = 5;
+}
+
+message CreateExpenseRequest {
+  string group_id = 1;
+  string description = 2;
+  string payer_account_id = 3;
+  string currency_code = 4;
+  int64 amount_minor = 5;
+  SplitMethod split_method = 6;
+  // For EQUAL, only account_id is read.
+  repeated Share shares = 7;
+  google.protobuf.Timestamp expense_time = 8;
+}
+
+message CreateExpenseResponse {
+  Expense expense = 1;
+}
+
+message ListExpensesRequest {
+  string group_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListExpensesResponse {
+  repeated Expense expenses = 1;
+  string next_page_token = 2;
+}
+
+message GetExpenseRequest {
+  string group_id = 1;
+  string expense_id = 2;
+}
+
+message GetExpenseResponse {
+  Expense expense = 1;
+}
+
+message UpdateExpenseRequest {
+  string group_id = 1;
+  string expense_id = 2;
+  string description = 3;
+  string payer_account_id = 4;
+  int64 amount_minor = 5;
+  SplitMethod split_method = 6;
+  repeated Share shares = 7;
+  google.protobuf.Timestamp expense_time = 8;
+  int64 expected_version = 9;
+}
+
+message UpdateExpenseResponse {
+  Expense expense = 1;
+}
+
+message VoidExpenseRequest {
+  string group_id = 1;
+  string expense_id = 2;
+}
+
+message VoidExpenseResponse {
+  Expense expense = 1;
+}
+
+message GetBalancesRequest {
+  string group_id = 1;
+}
+
+message GetBalancesResponse {
+  string currency_code = 1;
+  repeated Balance balances = 2;
+}
+
+message GetSimplifiedDebtsRequest {
+  string group_id = 1;
+}
+
+message GetSimplifiedDebtsResponse {
+  string currency_code = 1;
+  repeated Debt debts = 2;
+}
+
+message ProposeSettlementRequest {
+  string group_id = 1;
+  string payer_account_id = 2;
+  string payee_account_id = 3;
+  int64 amount_minor = 4;
+}
+
+message ProposeSettlementResponse {
+  Settlement settlement = 1;
+}
+
+message ListSettlementsRequest {
+  string group_id = 1;
+  SettlementStatus status = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListSettlementsResponse {
+  repeated Settlement settlements = 1;
+  string next_page_token = 2;
+}
+
+message ConfirmSettlementRequest {
+  string group_id = 1;
+  string settlement_id = 2;
+}
+
+message ConfirmSettlementResponse {
+  Settlement settlement = 1;
+}
+
+message RejectSettlementRequest {
+  string group_id = 1;
+  string settlement_id = 2;
+}
+
+message RejectSettlementResponse {
+  Settlement settlement = 1;
+}
+
+message CancelSettlementRequest {
+  string group_id = 1;
+  string settlement_id = 2;
+}
+
+message CancelSettlementResponse {
+  Settlement settlement = 1;
+}
+
+message GetMyObligationsRequest {}
+
+message GetMyObligationsResponse {
+  repeated Obligation obligations = 1;
+}

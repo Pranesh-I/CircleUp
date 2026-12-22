@@ -1,0 +1,203 @@
+syntax = "proto3";
+
+package circleup.notification.v1;
+
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum NotificationKind {
+  NOTIFICATION_KIND_UNSPECIFIED = 0;
+  NOTIFICATION_KIND_GROUP_INVITATION = 1;
+  NOTIFICATION_KIND_ORGANIZATION_INVITATION = 2;
+  NOTIFICATION_KIND_CONTACT_VERIFICATION = 3;
+  NOTIFICATION_KIND_MEMBERSHIP_CHANGED = 4;
+  NOTIFICATION_KIND_INCOMING_CALL = 5;
+  NOTIFICATION_KIND_CALL_ENDED = 6;
+  NOTIFICATION_KIND_EVENT_CREATED = 7;
+  // Changed or cancelled.
+  NOTIFICATION_KIND_EVENT_CHANGED = 8;
+  NOTIFICATION_KIND_EVENT_REMINDER = 9;
+  NOTIFICATION_KIND_EVENT_STARTED = 10;
+  NOTIFICATION_KIND_EXPENSE_CHANGED = 11;
+  NOTIFICATION_KIND_SETTLEMENT_CHANGED = 12;
+  NOTIFICATION_KIND_ACCOUNT_NOTICE = 13;
+}
+
+enum DevicePlatform {
+  DEVICE_PLATFORM_UNSPECIFIED = 0;
+  DEVICE_PLATFORM_ANDROID = 1;
+  DEVICE_PLATFORM_IOS = 2;
+  DEVICE_PLATFORM_WEB = 3;
+}
+
+// Push, email, SMS and in-app delivery (FR-02, FR-06, FR-07).
+service NotificationService {
+  // Internal. Store one notification per account, then answer. Accepting it does not mean it was delivered. The caller
+  // keeps the request in its own database and repeats it until it is accepted or has expired.
+  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse) {
+    option (circleup.common.v1.callers) = "call-svc";
+    option (circleup.common.v1.callers) = "event-svc";
+    option (circleup.common.v1.callers) = "expense-svc";
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "identity-svc";
+  }
+  // Internal. Email or text an address that may have no account, for invitations and verification codes.
+  rpc SendDirectMessage(SendDirectMessageRequest) returns (SendDirectMessageResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "identity-svc";
+  }
+  // Internal. New in-app notifications for the acting account.
+  rpc WatchNotifications(WatchNotificationsRequest) returns (stream WatchNotificationsResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
+  }
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/me/notifications"
+    };
+  }
+  rpc MarkNotificationRead(MarkNotificationReadRequest) returns (MarkNotificationReadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/notifications/{notification_id}/read"
+    };
+  }
+  rpc MarkAllNotificationsRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/notifications/read-all"
+    };
+  }
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/me/notification-preferences"
+    };
+  }
+  rpc UpdatePreferences(UpdatePreferencesRequest) returns (UpdatePreferencesResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/me/notification-preferences"
+    };
+  }
+  // Register or refresh a push token.
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/devices"
+      success_status: 201
+    };
+  }
+  rpc UnregisterDevice(UnregisterDeviceRequest) returns (UnregisterDeviceResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/me/devices/{device_id}"
+    };
+  }
+}
+
+message Notification {
+  string notification_id = 1;
+  NotificationKind kind = 2;
+  string title = 3;
+  string body = 4;
+  // Identifiers for navigation. Never coordinates, amounts or tokens.
+  map<string, string> data = 5;
+  bool read = 6;
+  google.protobuf.Timestamp create_time = 7;
+}
+
+message Preferences {
+  bool push_enabled = 1;
+  bool email_enabled = 2;
+  bool sms_enabled = 3;
+  repeated NotificationKind muted_kinds = 4;
+}
+
+message SendNotificationRequest {
+  // Unique per business event. Repeats are ignored.
+  string deduplication_id = 1;
+  repeated string account_ids = 2;
+  NotificationKind kind = 3;
+  map<string, string> data = 4;
+  // Do not deliver after this, for example when a call stops ringing.
+  google.protobuf.Timestamp expire_time = 5;
+  // When set, recipients who are no longer members at delivery are skipped.
+  string group_id = 6;
+}
+
+message SendNotificationResponse {
+  int32 accepted_count = 1;
+}
+
+message SendDirectMessageRequest {
+  string deduplication_id = 1;
+  NotificationKind kind = 2;
+  oneof recipient {
+    string email = 3;
+    string phone = 4;
+  }
+  map<string, string> data = 5;
+  google.protobuf.Timestamp expire_time = 6;
+}
+
+message SendDirectMessageResponse {}
+
+message WatchNotificationsRequest {}
+
+message WatchNotificationsResponse {
+  Notification notification = 1;
+}
+
+message ListNotificationsRequest {
+  bool unread_only = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  int32 unread_count = 2;
+  string next_page_token = 3;
+}
+
+message MarkNotificationReadRequest {
+  string notification_id = 1;
+}
+
+message MarkNotificationReadResponse {}
+
+message MarkAllNotificationsReadRequest {}
+
+message MarkAllNotificationsReadResponse {}
+
+message GetPreferencesRequest {}
+
+message GetPreferencesResponse {
+  Preferences preferences = 1;
+}
+
+message UpdatePreferencesRequest {
+  Preferences preferences = 1;
+}
+
+message UpdatePreferencesResponse {
+  Preferences preferences = 1;
+}
+
+message RegisterDeviceRequest {
+  DevicePlatform platform = 1;
+  string push_token = 2;
+}
+
+message RegisterDeviceResponse {
+  string device_id = 1;
+}
+
+message UnregisterDeviceRequest {
+  string device_id = 1;
+}
+
+message UnregisterDeviceResponse {}

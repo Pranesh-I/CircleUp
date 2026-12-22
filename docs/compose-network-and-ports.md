@@ -109,6 +109,9 @@ distinction, credential handling and outstanding mobile/media validation.
 All ports below are private TCP gRPC listeners on `svc_net`, with no
 host publication.
 
+CU-018 implements `api-gateway` in the same `services` profile; see the
+[gateway guide](gateway.md).
+
 CU-013 implements these eight services in Compose behind the opt-in
 `services` profile; see [domain service images](domain-service-images.md).
 

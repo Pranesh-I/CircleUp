@@ -1,20 +1,20 @@
-"""Process entrypoint: `python -m location_svc` (CU-013 scaffold).
+"""Process entrypoint: `python -m location_svc`.
 
-The shared CU-012 platform provides mTLS, workload authorization, health,
-error mapping, logging and graceful shutdown. Domain servicers are added to
-REGISTRARS / SERVICE_NAMES once their protobuf contracts exist (CU-016), e.g.::
-
-    REGISTRARS = (lambda server: add_FooServicer_to_server(FooServicer(), server),)
-    SERVICE_NAMES = ("circleup.foo.v1.FooService",)
+The shared platform provides mTLS, workload authorization, health, error
+mapping, logging and graceful shutdown.
 """
 from __future__ import annotations
 
+from circleup.location.v1 import location_pb2_grpc
 from circleup_grpc import run
 
 from . import SERVICE_NAME
+from .service import LocationService
 
-REGISTRARS = ()
-SERVICE_NAMES: tuple[str, ...] = ()
+REGISTRARS = (
+    lambda server: location_pb2_grpc.add_LocationServiceServicer_to_server(LocationService(), server),
+)
+SERVICE_NAMES = ("circleup.location.v1.LocationService",)
 
 
 def main() -> None:

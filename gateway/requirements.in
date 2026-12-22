@@ -1,0 +1,5 @@
+# Runtime dependencies for the API gateway, on top of the gRPC platform lock.
+-c ../packages/circleup-grpc/requirements.lock.txt
+fastapi
+uvicorn
+websockets

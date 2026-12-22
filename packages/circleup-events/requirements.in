@@ -1,0 +1,4 @@
+# Event delivery shared by the eight domain services (CU-016).
+-c ../circleup-grpc/requirements.lock.txt
+-c ../circleup-db/requirements.lock.txt
+aio-pika

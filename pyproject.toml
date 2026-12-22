@@ -1,0 +1,38 @@
+# Shared tool configuration for the Python backend. Packages keep their own metadata.
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers --tb=short"
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+src = ["packages/*/src", "services/*/src", "gateway/src"]
+extend-exclude = ["packages/circleup-proto/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S"]
+ignore = ["B904", "UP017"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "ASYNC110"]
+"tests/**" = ["S"]
+"scripts/**" = ["S"]
+"scripts/platform/check-services.py" = ["E501"]
+"scripts/providers/*.py" = ["B007", "S"]
+"**/versions/*.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+ignore_missing_imports = true
+explicit_package_bases = true
+namespace_packages = true
+
+[[tool.mypy.overrides]]
+# Generated stubs: messages are typed by their .pyi files, services are not typed.
+module = "circleup.*"
+ignore_errors = true

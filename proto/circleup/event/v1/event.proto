@@ -1,0 +1,241 @@
+syntax = "proto3";
+
+package circleup.event.v1;
+
+import "circleup/call/v1/call.proto";
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum EventStatus {
+  EVENT_STATUS_UNSPECIFIED = 0;
+  EVENT_STATUS_SCHEDULED = 1;
+  EVENT_STATUS_STARTED = 2;
+  EVENT_STATUS_CANCELLED = 3;
+  EVENT_STATUS_ENDED = 4;
+}
+
+enum RsvpAnswer {
+  RSVP_ANSWER_UNSPECIFIED = 0;
+  RSVP_ANSWER_YES = 1;
+  RSVP_ANSWER_NO = 2;
+  RSVP_ANSWER_MAYBE = 3;
+}
+
+enum StartAction {
+  START_ACTION_UNSPECIFIED = 0;
+  START_ACTION_NOTIFY = 1;
+  START_ACTION_CALL = 2;
+}
+
+// Events, RSVPs, reminders and start actions (FR-07).
+service EventService {
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/events"
+      success_status: 201
+    };
+  }
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/events"
+    };
+  }
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/events/{event_id}"
+    };
+  }
+  // The creator or the group owner. Moving the start time reschedules reminders. A changed time, place or start
+  // action, or a cancellation, notifies the creator and everyone who answered yes or maybe, except the person who did it.
+  rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PATCH
+      path: "/v1/groups/{group_id}/events/{event_id}"
+    };
+  }
+  // The creator or the group owner. Start the group call or notify the members now, instead of waiting for the
+  // start time. Also notifies the creator if the owner did it.
+  rpc CallOrNotify(CallOrNotifyRequest) returns (CallOrNotifyResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/events/{event_id}/call-or-notify"
+    };
+  }
+  // The creator or the group owner. Notifies like UpdateEvent.
+  rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/events/{event_id}/cancel"
+    };
+  }
+  // The caller's own answer.
+  rpc SetRsvp(SetRsvpRequest) returns (SetRsvpResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/groups/{group_id}/events/{event_id}/rsvp"
+    };
+  }
+  rpc ListRsvps(ListRsvpsRequest) returns (ListRsvpsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/events/{event_id}/rsvps"
+    };
+  }
+}
+
+message Place {
+  string name = 1;
+  string address = 2;
+  optional double latitude = 3;
+  optional double longitude = 4;
+}
+
+message RsvpCounts {
+  int32 yes = 1;
+  int32 no = 2;
+  int32 maybe = 3;
+}
+
+message Event {
+  string event_id = 1;
+  string group_id = 2;
+  string title = 3;
+  string description = 4;
+  Place place = 5;
+  google.protobuf.Timestamp start_time = 6;
+  google.protobuf.Timestamp end_time = 7;
+  // IANA name, for display.
+  string time_zone = 8;
+  EventStatus status = 9;
+  StartAction start_action = 10;
+  repeated int32 reminder_minutes_before = 11;
+  // Empty after the creator deleted their account.
+  string creator_account_id = 12;
+  RsvpCounts rsvp_counts = 13;
+  RsvpAnswer my_rsvp = 14;
+  int64 version = 15;
+  // Set when start_action is CALL.
+  circleup.call.v1.CallKind call_kind = 16;
+}
+
+message Rsvp {
+  string account_id = 1;
+  RsvpAnswer answer = 2;
+  google.protobuf.Timestamp answer_time = 3;
+}
+
+message CreateEventRequest {
+  string group_id = 1;
+  string title = 2;
+  string description = 3;
+  Place place = 4;
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  string time_zone = 7;
+  StartAction start_action = 8;
+  repeated int32 reminder_minutes_before = 9;
+  // For CALL only. AUDIO when omitted.
+  circleup.call.v1.CallKind call_kind = 10;
+}
+
+message CreateEventResponse {
+  Event event = 1;
+}
+
+message ListEventsRequest {
+  string group_id = 1;
+  google.protobuf.Timestamp start_after = 2;
+  google.protobuf.Timestamp start_before = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListEventsResponse {
+  repeated Event events = 1;
+  string next_page_token = 2;
+}
+
+message GetEventRequest {
+  string group_id = 1;
+  string event_id = 2;
+}
+
+message GetEventResponse {
+  Event event = 1;
+}
+
+message ReminderSchedule {
+  repeated int32 minutes_before = 1;
+}
+
+message UpdateEventRequest {
+  string group_id = 1;
+  string event_id = 2;
+  optional string title = 3;
+  optional string description = 4;
+  // Omit to keep the current place.
+  Place place = 5;
+  google.protobuf.Timestamp start_time = 6;
+  google.protobuf.Timestamp end_time = 7;
+  optional string time_zone = 8;
+  optional StartAction start_action = 9;
+  // Omit to keep. Send empty to remove all.
+  ReminderSchedule reminders = 10;
+  int64 expected_version = 11;
+  // Omit to keep.
+  optional circleup.call.v1.CallKind call_kind = 12;
+}
+
+message UpdateEventResponse {
+  Event event = 1;
+}
+
+message CallOrNotifyRequest {
+  string group_id = 1;
+  string event_id = 2;
+  StartAction action = 3;
+  // For CALL only. AUDIO when omitted.
+  circleup.call.v1.CallKind call_kind = 4;
+}
+
+message CallOrNotifyResponse {
+  // Set for CALL.
+  string call_id = 1;
+}
+
+message CancelEventRequest {
+  string group_id = 1;
+  string event_id = 2;
+}
+
+message CancelEventResponse {
+  Event event = 1;
+}
+
+message SetRsvpRequest {
+  string group_id = 1;
+  string event_id = 2;
+  RsvpAnswer answer = 3;
+}
+
+message SetRsvpResponse {
+  Rsvp rsvp = 1;
+}
+
+message ListRsvpsRequest {
+  string group_id = 1;
+  string event_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListRsvpsResponse {
+  repeated Rsvp rsvps = 1;
+  string next_page_token = 2;
+}

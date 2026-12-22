@@ -1,0 +1,2 @@
+# Deliberately wrong password used to test that PostgreSQL rejects it (CU-014).
+30f04fba6c9e35b0fd580252e44eda92d909dee8:scripts/infra/check-databases.sh:generic-api-key:41

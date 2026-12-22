@@ -79,6 +79,10 @@ export function buildSql(entries, limits, verifierFor) {
       // Re-apply to objects that already exist, so re-runs converge.
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${e.schema} TO ${e.app_role};`,
       `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${e.schema} TO ${e.app_role};`,
+      `REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA ${e.schema} FROM PUBLIC;`,
+      `GRANT EXECUTE ON ALL ROUTINES IN SCHEMA ${e.schema} TO ${e.app_role};`,
+      // CU-015: the app may read its migration version but never change it.
+      `SELECT 'REVOKE INSERT, UPDATE, DELETE ON ${e.schema}.alembic_version FROM ${e.app_role}' WHERE to_regclass('${e.schema}.alembic_version') IS NOT NULL \\gexec`,
       `ALTER ROLE ${e.app_role} IN DATABASE ${e.database} SET search_path = ${e.schema};`,
       `ALTER ROLE ${e.migrator_role} IN DATABASE ${e.database} SET search_path = ${e.schema};`,
       '\\connect postgres',

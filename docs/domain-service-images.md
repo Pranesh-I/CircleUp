@@ -20,6 +20,11 @@ its servicer to `REGISTRARS` and its full gRPC service name to `SERVICE_NAMES`.
 The second step gives the servicer its own health status. Nothing else in the
 entrypoint changes.
 
+A Python dependency that only one service needs goes in its own
+`requirements.in`; run `node scripts/deps/lock.mjs <service>` afterwards. Tests go
+in `services/<service>/tests` and are found automatically by
+`node scripts/test/run.mjs`.
+
 Each entrypoint calls `run(..., expected_service=SERVICE_NAME)`, which pins the
 image to one service. A container started with another `CIRCLEUP_SERVICE_NAME`
 exits with status 2 and prints one line. The same happens for missing TLS
@@ -30,8 +35,8 @@ files or any other configuration error; no traceback is printed.
 | Property | Value |
 | --- | --- |
 | Base | `python:3.13-alpine@sha256:2dafa4c9…a06e` (the CU-011 pin), used in both stages |
-| Dependencies | `packages/circleup-grpc/requirements.lock.txt`, installed `--require-hashes --only-binary=:all:` into `/opt/venv` |
-| Contents of `/app` | `circleup_grpc` and the service's own package only, precompiled |
+| Dependencies | The lock files of `circleup-grpc`, `circleup-db`, `circleup-events` and the service, installed `--require-hashes --only-binary=:all:` into `/opt/venv` |
+| Contents of `/app` | `circleup`, `circleup_db`, `circleup_events`, `circleup_grpc` and the service's own package only, precompiled |
 | User | `10001:10001` (non-root, no shell) |
 | Port | `EXPOSE` the registry port only; `50053` is never used |
 | Environment | `CIRCLEUP_SERVICE_NAME=<service>`, `CIRCLEUP_TLS_DIR=/run/secrets` |
@@ -72,7 +77,9 @@ Each service container:
   database password at `/run/secrets/db_password`
   (see [service databases](service-databases.md));
 - publishes no host ports;
-- accepts domain RPCs from `api-gateway` only (`CIRCLEUP_ALLOWED_PEERS`);
+- accepts domain RPCs only from the callers listed for it in `SERVICE_PEERS`
+  ([registry.py](../packages/circleup-grpc/src/circleup_grpc/registry.py)), set
+  through `CIRCLEUP_ALLOWED_PEERS`;
 - has `stop_grace_period: 15s`, longer than the 10s drain.
 
 On Linux, file-backed secrets keep the host file owner, as described for

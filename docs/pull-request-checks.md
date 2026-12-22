@@ -1,0 +1,35 @@
+# Pull request checks (CU-147)
+
+[ci-pull-request.yml](../.github/workflows/ci-pull-request.yml) runs on every pull
+request into `release/*` or `main`, and after each merge.
+
+| Check | Run it locally |
+| --- | --- |
+| `lint`: Python, shell and workflow lint | `node scripts/ci/check.mjs lint` |
+| `types`: mypy | `node scripts/ci/check.mjs types` |
+| `contracts`: generated files, protobuf lint, breaking changes | `node scripts/ci/check.mjs contracts` |
+| `secrets`: gitleaks over the Git history | `node scripts/ci/check.mjs secrets` |
+| `deps`: known vulnerabilities in the lock files | `node scripts/ci/check.mjs deps` |
+| `unit-tests`: every Python target, on 3.12 and 3.13 | `node scripts/test/run.mjs` |
+| `compose-build-and-scan`: build, migrate, run, scan images | `node scripts/platform/verify-stack.mjs`, then `node scripts/ci/check.mjs images` |
+
+`node scripts/ci/check.mjs` without arguments runs all its checks in parallel. The
+local commands need Docker and Node.js only.
+
+`pr-checks` succeeds only if every job above succeeded. Add it as a required status
+check for `release/*` and `main` next to `repository-smoke-checks`; until then these
+checks report but do not block a merge.
+
+## When a scan fails
+
+- **Dependency:** any known vulnerability fails. Run
+  `node scripts/deps/lock.mjs --upgrade`, or upgrade the one package.
+- **Image:** HIGH and CRITICAL findings that have a fix fail. Update the base image
+  digest in every Dockerfile. If upstream has not rebuilt yet, raise the minimum
+  package versions in the `apk add` line instead.
+- **Secret:** revoke the credential first; removing the commit is not enough. For a
+  false positive, add its exact fingerprint to `.gitleaksignore` with a reason.
+- **Breaking contract:** see [API contracts](api-contracts.md#compatibility).
+
+New vulnerabilities can appear without a code change, so an unchanged branch can
+start failing.

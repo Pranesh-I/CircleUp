@@ -15,10 +15,12 @@ if (tracked.trim()) throw new Error('Secret files are tracked; resolve this befo
 // CU-014: one runtime (app) and one migration role per domain service database.
 const registry = JSON.parse(fs.readFileSync(path.join(root, 'infra/postgres/service-databases.json'), 'utf8'));
 const databaseRoles = registry.services.flatMap(entry => [entry.app_role, entry.migrator_role]);
+// CU-016: one RabbitMQ user per domain service.
+const brokerUsers = registry.services.map(entry => `${entry.schema}_broker`);
 
 // Exclusive creation preserves existing passwords. Raw ASCII avoids the CRLF/BOM
 // produced by some Windows text writers; validation never prints the password.
-for (const service of ['postgres', 'redis', 'rabbitmq', ...databaseRoles]) {
+for (const service of ['postgres', 'redis', 'rabbitmq', ...databaseRoles, ...brokerUsers]) {
   const target = path.join(secrets, `${service}_password.txt`);
   if (!fs.existsSync(target)) {
     fs.writeFileSync(target, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });

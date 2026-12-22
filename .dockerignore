@@ -6,7 +6,15 @@
 # Domain service images: shared gRPC platform, its hash lock, service sources.
 !packages/circleup-grpc/requirements.lock.txt
 !packages/circleup-grpc/src/
+!packages/circleup-db/requirements.lock.txt
+!packages/circleup-db/src/
+!packages/circleup-events/requirements.lock.txt
+!packages/circleup-events/src/
+!packages/circleup-proto/src/
 !services/*/src/
+!services/*/requirements.lock.txt
+!gateway/requirements.lock.txt
+!gateway/src/
 
 # Never ship local bytecode caches.
 **/__pycache__

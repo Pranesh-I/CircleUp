@@ -87,7 +87,8 @@ The provisioner is idempotent and additive:
 
 - It never drops a database, schema, table, role or volume, and never touches
   data.
-- Re-running it re-applies grants and converges any drift.
+- Re-running it re-applies grants on existing tables, sequences and functions,
+  which repairs drift. The app keeps read-only access to `alembic_version`.
 - Each run re-applies every password from its secret file, with a new salt.
 
 It does not rely on `docker-entrypoint-initdb.d`, because that runs only on an

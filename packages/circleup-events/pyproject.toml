@@ -1,0 +1,13 @@
+[project]
+name = "circleup-events"
+version = "0.1.0"
+description = "Durable domain events over RabbitMQ with an outbox and inbox for CircleUp domain services (CU-016)"
+requires-python = ">=3.12"
+dependencies = ["aio-pika>=10.2,<11", "circleup-db", "circleup-grpc", "circleup-proto"]
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

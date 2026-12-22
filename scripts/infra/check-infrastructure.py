@@ -1,11 +1,11 @@
 """CU-008 disposable-client checks. Pika is installed only in the test image."""
 
 import logging
-from pathlib import Path
 import re
 import socket
 import ssl
 import sys
+from pathlib import Path
 
 import pika
 
