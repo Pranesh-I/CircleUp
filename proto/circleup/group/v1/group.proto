@@ -3,6 +3,7 @@ syntax = "proto3";
 package circleup.group.v1;
 
 import "circleup/common/v1/actions.proto";
+import "circleup/common/v1/audit.proto";
 import "circleup/common/v1/options.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -70,10 +71,25 @@ enum ImageType {
 service GroupService {
   // Internal. Decide whether an account may perform an action in a group under the current committed rules. A failed call means denied.
   rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
+    option (circleup.common.v1.callers) = "call-svc";
+    option (circleup.common.v1.callers) = "event-svc";
+    option (circleup.common.v1.callers) = "expense-svc";
+    option (circleup.common.v1.callers) = "location-svc";
+    option (circleup.common.v1.callers) = "location-worker";
+    option (circleup.common.v1.callers) = "media-svc";
+    option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Internal. Effective age rules for registration. Identity service only.
+  // Internal. Effective age rules for registration and for joining another organization. Never calls Identity.
   rpc GetRegistrationRules(GetRegistrationRulesRequest) returns (GetRegistrationRulesResponse) {
+    option (circleup.common.v1.callers) = "identity-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. Decide whether an account may moderate the photo named by a report. Allowed only for an administrator
+  // of the organization that owns the group, and only while the report is open. Membership is not required.
+  rpc AuthorizeReportedPhoto(AuthorizeReportedPhotoRequest) returns (AuthorizeReportedPhotoResponse) {
+    option (circleup.common.v1.callers) = "media-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // The caller becomes the owner. The group is PENDING until it has the minimum members.
@@ -190,6 +206,7 @@ service GroupService {
       path: "/v1/invitations/decline"
     };
   }
+  // A photo or event can be reported only by a current member of its group.
   rpc CreateReport(CreateReportRequest) returns (CreateReportResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -298,6 +315,7 @@ message RuleSet {
 
 message RuleRevision {
   string revision_id = 1;
+  // From one increasing sequence shared by all scopes.
   int64 revision = 2;
   RuleScope scope = 3;
   // Region code or organization ID. Empty for GLOBAL.
@@ -355,10 +373,15 @@ message Report {
 message AuditEntry {
   string entry_id = 1;
   string actor_account_id = 2;
-  string operation = 3;
+  circleup.common.v1.AuditOperation operation = 3;
   string target_id = 4;
   string reason = 5;
+  // When the action happened.
   google.protobuf.Timestamp create_time = 6;
+  // The service that performed the action.
+  string producer = 7;
+  // Set for reported photos.
+  string report_id = 8;
 }
 
 message AuthorizeRequest {
@@ -376,9 +399,25 @@ message AuthorizeResponse {
   MemberRole role = 4;
   // Effective rules, always fully populated.
   RuleSet rules = 5;
+  // The highest revision number among the applicable scopes. All scopes share one sequence.
   int64 rules_revision = 6;
   // Active members, for fan-out and split validation.
   repeated string member_account_ids = 7;
+}
+
+message AuthorizeReportedPhotoRequest {
+  string account_id = 1;
+  string report_id = 2;
+}
+
+message AuthorizeReportedPhotoResponse {
+  bool allowed = 1;
+  // An ErrorReason name without its prefix. Empty when allowed.
+  string denial_reason = 2;
+  // Set only when allowed. Media also checks that the photo belongs to this group.
+  string group_id = 3;
+  string photo_id = 4;
+  string organization_id = 5;
 }
 
 message GetRegistrationRulesRequest {
@@ -395,8 +434,8 @@ message GetRegistrationRulesResponse {
 message CreateGroupRequest {
   string name = 1;
   string description = 2;
+  // The caller must be a member. The group takes its region from trusted data, not from the client.
   string organization_id = 3;
-  string region = 4;
 }
 
 message CreateGroupResponse {

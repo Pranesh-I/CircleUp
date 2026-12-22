@@ -97,7 +97,7 @@ class CallServiceServicer:
     """
 
     def StartEventCall(self, request, context):
-        """Internal. Start a call for a scheduled event. Event service only; idempotent per event.
+        """Internal. Ring the group for an event. Nobody is joined and no microphone or camera is turned on. Repeats with the same trigger_id return the same call.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

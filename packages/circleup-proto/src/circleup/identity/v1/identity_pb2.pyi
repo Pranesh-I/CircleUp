@@ -57,12 +57,14 @@ AGE_ASSURANCE_UNSPECIFIED: AgeAssurance
 AGE_ASSURANCE_SELF_DECLARED: AgeAssurance
 
 class OrganizationMembership(_message.Message):
-    __slots__ = ("organization_id", "role")
+    __slots__ = ("organization_id", "role", "region")
     ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
     ROLE_FIELD_NUMBER: _ClassVar[int]
+    REGION_FIELD_NUMBER: _ClassVar[int]
     organization_id: str
     role: OrganizationRole
-    def __init__(self, organization_id: _Optional[str] = ..., role: _Optional[_Union[OrganizationRole, str]] = ...) -> None: ...
+    region: str
+    def __init__(self, organization_id: _Optional[str] = ..., role: _Optional[_Union[OrganizationRole, str]] = ..., region: _Optional[str] = ...) -> None: ...
 
 class Principal(_message.Message):
     __slots__ = ("subject", "account_id", "status", "platform_role", "organizations")
@@ -101,18 +103,22 @@ class CheckEligibilityRequest(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., minimum_age: _Optional[int] = ..., maximum_age: _Optional[int] = ...) -> None: ...
 
 class CheckEligibilityResponse(_message.Message):
-    __slots__ = ("age_eligible", "contact_verified", "status", "age_assurance", "organizations")
+    __slots__ = ("age_eligible", "contact_verified", "status", "age_assurance", "organizations", "platform_role", "region")
     AGE_ELIGIBLE_FIELD_NUMBER: _ClassVar[int]
     CONTACT_VERIFIED_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     AGE_ASSURANCE_FIELD_NUMBER: _ClassVar[int]
     ORGANIZATIONS_FIELD_NUMBER: _ClassVar[int]
+    PLATFORM_ROLE_FIELD_NUMBER: _ClassVar[int]
+    REGION_FIELD_NUMBER: _ClassVar[int]
     age_eligible: bool
     contact_verified: bool
     status: AccountStatus
     age_assurance: AgeAssurance
     organizations: _containers.RepeatedCompositeFieldContainer[OrganizationMembership]
-    def __init__(self, age_eligible: _Optional[bool] = ..., contact_verified: _Optional[bool] = ..., status: _Optional[_Union[AccountStatus, str]] = ..., age_assurance: _Optional[_Union[AgeAssurance, str]] = ..., organizations: _Optional[_Iterable[_Union[OrganizationMembership, _Mapping]]] = ...) -> None: ...
+    platform_role: PlatformRole
+    region: str
+    def __init__(self, age_eligible: _Optional[bool] = ..., contact_verified: _Optional[bool] = ..., status: _Optional[_Union[AccountStatus, str]] = ..., age_assurance: _Optional[_Union[AgeAssurance, str]] = ..., organizations: _Optional[_Iterable[_Union[OrganizationMembership, _Mapping]]] = ..., platform_role: _Optional[_Union[PlatformRole, str]] = ..., region: _Optional[str] = ...) -> None: ...
 
 class GetDeliveryContactsRequest(_message.Message):
     __slots__ = ("account_ids",)
@@ -423,6 +429,60 @@ class CreateOrganizationInvitationResponse(_message.Message):
     invitation_id: str
     expire_time: _timestamp_pb2.Timestamp
     def __init__(self, invitation_id: _Optional[str] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class OrganizationInvitation(_message.Message):
+    __slots__ = ("invitation_id", "organization_id", "organization_name", "expire_time")
+    INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
+    ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
+    ORGANIZATION_NAME_FIELD_NUMBER: _ClassVar[int]
+    EXPIRE_TIME_FIELD_NUMBER: _ClassVar[int]
+    invitation_id: str
+    organization_id: str
+    organization_name: str
+    expire_time: _timestamp_pb2.Timestamp
+    def __init__(self, invitation_id: _Optional[str] = ..., organization_id: _Optional[str] = ..., organization_name: _Optional[str] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class ListMyOrganizationInvitationsRequest(_message.Message):
+    __slots__ = ("page_size", "page_token")
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    page_size: int
+    page_token: str
+    def __init__(self, page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+
+class ListMyOrganizationInvitationsResponse(_message.Message):
+    __slots__ = ("invitations", "next_page_token")
+    INVITATIONS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    invitations: _containers.RepeatedCompositeFieldContainer[OrganizationInvitation]
+    next_page_token: str
+    def __init__(self, invitations: _Optional[_Iterable[_Union[OrganizationInvitation, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+
+class AcceptOrganizationInvitationRequest(_message.Message):
+    __slots__ = ("invitation_id", "token")
+    INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
+    TOKEN_FIELD_NUMBER: _ClassVar[int]
+    invitation_id: str
+    token: str
+    def __init__(self, invitation_id: _Optional[str] = ..., token: _Optional[str] = ...) -> None: ...
+
+class AcceptOrganizationInvitationResponse(_message.Message):
+    __slots__ = ("membership",)
+    MEMBERSHIP_FIELD_NUMBER: _ClassVar[int]
+    membership: OrganizationMembership
+    def __init__(self, membership: _Optional[_Union[OrganizationMembership, _Mapping]] = ...) -> None: ...
+
+class DeclineOrganizationInvitationRequest(_message.Message):
+    __slots__ = ("invitation_id", "token")
+    INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
+    TOKEN_FIELD_NUMBER: _ClassVar[int]
+    invitation_id: str
+    token: str
+    def __init__(self, invitation_id: _Optional[str] = ..., token: _Optional[str] = ...) -> None: ...
+
+class DeclineOrganizationInvitationResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class AdminListAccountsRequest(_message.Message):
     __slots__ = ("organization_id", "status", "query", "page_size", "page_token")

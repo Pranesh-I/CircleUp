@@ -34,4 +34,19 @@ message HttpRoute {
 extend google.protobuf.MethodOptions {
   // An RPC without this option is internal and has no public route.
   HttpRoute http = 50001;
+  // Workloads that may call an internal RPC. The server refuses all others. A public
+  // RPC has none, because only the gateway may call it.
+  repeated string callers = 50002;
+}
+
+// How a DomainEvent payload is routed.
+message EventRoute {
+  string routing_key = 1;
+  repeated string producers = 2;
+  // Each consumer has its own durable queue.
+  repeated string consumers = 3;
+}
+
+extend google.protobuf.MessageOptions {
+  EventRoute event = 50001;
 }

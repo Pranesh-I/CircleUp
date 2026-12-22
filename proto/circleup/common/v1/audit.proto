@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package circleup.common.v1;
+
+// A privileged action that is written to Group's audit log.
+enum AuditOperation {
+  AUDIT_OPERATION_UNSPECIFIED = 0;
+  // Reported by Identity.
+  AUDIT_OPERATION_ACCOUNT_SUSPENDED = 1;
+  AUDIT_OPERATION_ACCOUNT_REINSTATED = 2;
+  // Written by Group itself.
+  AUDIT_OPERATION_GROUP_SUSPENDED = 3;
+  AUDIT_OPERATION_GROUP_REINSTATED = 4;
+  AUDIT_OPERATION_RULES_PUBLISHED = 5;
+  AUDIT_OPERATION_REPORT_RESOLVED = 6;
+  // Reported by Media.
+  AUDIT_OPERATION_REPORTED_PHOTO_VIEWED = 7;
+  AUDIT_OPERATION_REPORTED_PHOTO_DELETED = 8;
+}

@@ -184,6 +184,32 @@ class DeletePhotoResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
+class ViewReportedPhotoRequest(_message.Message):
+    __slots__ = ("report_id",)
+    REPORT_ID_FIELD_NUMBER: _ClassVar[int]
+    report_id: str
+    def __init__(self, report_id: _Optional[str] = ...) -> None: ...
+
+class ViewReportedPhotoResponse(_message.Message):
+    __slots__ = ("photo", "download")
+    PHOTO_FIELD_NUMBER: _ClassVar[int]
+    DOWNLOAD_FIELD_NUMBER: _ClassVar[int]
+    photo: Photo
+    download: SignedRequest
+    def __init__(self, photo: _Optional[_Union[Photo, _Mapping]] = ..., download: _Optional[_Union[SignedRequest, _Mapping]] = ...) -> None: ...
+
+class DeleteReportedPhotoRequest(_message.Message):
+    __slots__ = ("report_id", "reason")
+    REPORT_ID_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    report_id: str
+    reason: str
+    def __init__(self, report_id: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class DeleteReportedPhotoResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
 class GetStorageUsageRequest(_message.Message):
     __slots__ = ("group_id",)
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]

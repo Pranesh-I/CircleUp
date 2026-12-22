@@ -16,6 +16,7 @@ import yaml
 
 import circleup_grpc.server as server_module
 from circleup_grpc import GrpcService, ServiceSettings, TlsMaterial, error_reason
+from circleup_grpc.interceptors import method_callers
 from circleup_grpc.registry import CALLER_WORKLOADS, SERVICE_PEERS, SERVICE_PORTS
 from circleup_grpc.tls import channel_credentials
 
@@ -88,7 +89,9 @@ async def test_contract_is_served_and_unbuilt_methods_are_unimplemented(service,
     descriptor = importlib.import_module(f"circleup.{name}.v1.{name}_pb2").DESCRIPTOR.services_by_name[
         f"{name.capitalize()}Service"]
     handler = getattr(importlib.import_module(f"{package(service)}.service"), descriptor.name)
-    unbuilt = [m for m in descriptor.methods if m.name not in vars(handler)]
+    # The test calls as the gateway, so it can only reach methods that accept the gateway.
+    unbuilt = [m for m in descriptor.methods if m.name not in vars(handler)
+               and "api-gateway" in (method_callers(f"/{descriptor.full_name}/{m.name}") or ())]
     settings = ServiceSettings(service_name=service, port=0, bind_host="127.0.0.1", tls_dir=pki["group-svc"])
     server = GrpcService(settings, main.REGISTRARS, service_names=main.SERVICE_NAMES)
     port = await server.start()

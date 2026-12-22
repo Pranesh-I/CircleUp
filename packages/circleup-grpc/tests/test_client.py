@@ -186,6 +186,31 @@ async def test_channel_rejects_another_services_certificate(pki, handler):
     assert info.value.code() in (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED) and not handler.calls
 
 
+@pytest.mark.parametrize(("workload", "method", "allowed"), [
+    ("api-gateway", "GetGroup", True),
+    ("media-svc", "GetGroup", False),
+    ("media-svc", "Authorize", True),
+    ("media-svc", "GetRegistrationRules", False),
+    ("api-gateway", "GetRegistrationRules", False),
+    ("expense-svc", "AuthorizeReportedPhoto", False),
+])
+async def test_each_method_accepts_only_its_declared_callers(pki, handler, workload, method, allowed):
+    """All of these workloads are on group-svc's allowlist; the contract narrows it per method."""
+    register = [lambda s: group_pb2_grpc.add_GroupServiceServicer_to_server(handler, s)]
+    request = group_pb2.DESCRIPTOR.message_types_by_name[f"{method}Request"]._concrete_class()
+    async with serve("group-svc", register, pki) as port:
+        async with secure_channel("group-svc", client_tls(workload, pki), host="127.0.0.1", port=port) as channel:
+            call = getattr(group_pb2_grpc.GroupServiceStub(channel), method)
+            if allowed:
+                actor_var.set(Actor("a1"))
+                await call(request)
+                return
+            with pytest.raises(grpc.aio.AioRpcError) as info:
+                await call(request)
+    assert info.value.code() == grpc.StatusCode.PERMISSION_DENIED and error_reason(info.value) == "PEER_NOT_AUTHORIZED"
+    assert not handler.calls
+
+
 def test_logs_carry_the_trace_id():
     record = logging.LogRecord("x", logging.INFO, "f", 1, "hello", None, None)
     with trace.get_tracer("test").start_as_current_span("s") as span:

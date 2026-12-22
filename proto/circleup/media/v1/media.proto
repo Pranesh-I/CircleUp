@@ -69,6 +69,21 @@ service MediaService {
       path: "/v1/groups/{group_id}/photos/{photo_id}"
     };
   }
+  // For administrators of the group's organization, while the report is open. Reaches only the reported photo,
+  // through its report. The audit event is committed before the link is returned. Without it there is no link.
+  rpc ViewReportedPhoto(ViewReportedPhotoRequest) returns (ViewReportedPhotoResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/reports/{report_id}/photo/view"
+    };
+  }
+  // Same access rule. Deletes the photo and records the audit event in one transaction. Does not resolve the report.
+  rpc DeleteReportedPhoto(DeleteReportedPhotoRequest) returns (DeleteReportedPhotoResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/reports/{report_id}/photo/delete"
+    };
+  }
   rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -165,6 +180,24 @@ message DeletePhotoRequest {
 }
 
 message DeletePhotoResponse {}
+
+message ViewReportedPhotoRequest {
+  string report_id = 1;
+}
+
+message ViewReportedPhotoResponse {
+  Photo photo = 1;
+  // Signed for at most 60 seconds. Do not cache.
+  SignedRequest download = 2;
+}
+
+message DeleteReportedPhotoRequest {
+  string report_id = 1;
+  // Required. Written to the audit log.
+  string reason = 2;
+}
+
+message DeleteReportedPhotoResponse {}
 
 message GetStorageUsageRequest {
   string group_id = 1;

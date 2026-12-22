@@ -39,14 +39,18 @@ enum AgeAssurance {
 service IdentityService {
   // Internal. Validate an access token and return current account state. Called by the gateway on every request.
   rpc ResolvePrincipal(ResolvePrincipalRequest) returns (ResolvePrincipalResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Internal. Answer an age-range question without revealing the birth date or age.
+  // Internal. Trusted account facts, and an answer to an age-range question that does not reveal the birth date or age. Never calls Group.
   rpc CheckEligibility(CheckEligibilityRequest) returns (CheckEligibilityResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Internal. Verified addresses for message delivery. Notification service only.
+  // Internal. Verified addresses for message delivery. Active accounts only.
   rpc GetDeliveryContacts(GetDeliveryContactsRequest) returns (GetDeliveryContactsResponse) {
+    option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Create the account for a verified sign-in. The server derives the registration scope from the invitation.
@@ -71,7 +75,7 @@ service IdentityService {
       path: "/v1/me"
     };
   }
-  // Disable access immediately and start personal-data deletion.
+  // Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone.
   rpc DeleteMyAccount(DeleteMyAccountRequest) returns (DeleteMyAccountResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_DELETE
@@ -161,7 +165,29 @@ service IdentityService {
       success_status: 201
     };
   }
-  // Limited to the caller's admin scope.
+  // Pending invitations addressed to the caller's verified contacts.
+  rpc ListMyOrganizationInvitations(ListMyOrganizationInvitationsRequest) returns (ListMyOrganizationInvitationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/organization-invitations"
+    };
+  }
+  // Join another organization with the existing account. The invited address must be a verified contact
+  // of the caller, who must meet the organization's current age rules. Repeats return the same membership.
+  rpc AcceptOrganizationInvitation(AcceptOrganizationInvitationRequest) returns (AcceptOrganizationInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/organization-invitations/accept"
+    };
+  }
+  rpc DeclineOrganizationInvitation(DeclineOrganizationInvitationRequest) returns (DeclineOrganizationInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/organization-invitations/decline"
+    };
+  }
+  // Limited to the caller's admin scope. Contacts and memberships outside it are omitted.
   rpc AdminListAccounts(AdminListAccountsRequest) returns (AdminListAccountsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -176,13 +202,15 @@ service IdentityService {
       path: "/v1/admin/accounts/{account_id}"
     };
   }
-  // Also revokes active sessions, calls and location sharing within 5 seconds.
+  // Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the
+  // same transaction.
   rpc SuspendAccount(SuspendAccountRequest) returns (SuspendAccountResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
       path: "/v1/admin/accounts/{account_id}/suspend"
     };
   }
+  // Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.
   rpc ReinstateAccount(ReinstateAccountRequest) returns (ReinstateAccountResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -194,6 +222,8 @@ service IdentityService {
 message OrganizationMembership {
   string organization_id = 1;
   OrganizationRole role = 2;
+  // The organization's region.
+  string region = 3;
 }
 
 message Principal {
@@ -226,6 +256,9 @@ message CheckEligibilityResponse {
   AccountStatus status = 3;
   AgeAssurance age_assurance = 4;
   repeated OrganizationMembership organizations = 5;
+  PlatformRole platform_role = 6;
+  // Trusted region of the account, never chosen by the client. Empty when unknown (OPEN-19).
+  string region = 7;
 }
 
 message GetDeliveryContactsRequest {
@@ -418,6 +451,43 @@ message CreateOrganizationInvitationResponse {
   string invitation_id = 1;
   google.protobuf.Timestamp expire_time = 2;
 }
+
+message OrganizationInvitation {
+  string invitation_id = 1;
+  string organization_id = 2;
+  string organization_name = 3;
+  google.protobuf.Timestamp expire_time = 4;
+}
+
+message ListMyOrganizationInvitationsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListMyOrganizationInvitationsResponse {
+  repeated OrganizationInvitation invitations = 1;
+  string next_page_token = 2;
+}
+
+message AcceptOrganizationInvitationRequest {
+  oneof credential {
+    string invitation_id = 1;
+    string token = 2;
+  }
+}
+
+message AcceptOrganizationInvitationResponse {
+  OrganizationMembership membership = 1;
+}
+
+message DeclineOrganizationInvitationRequest {
+  oneof credential {
+    string invitation_id = 1;
+    string token = 2;
+  }
+}
+
+message DeclineOrganizationInvitationResponse {}
 
 message AdminListAccountsRequest {
   string organization_id = 1;

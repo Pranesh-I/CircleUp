@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package circleup.common.v1;
+
+import "circleup/common/v1/audit.proto";
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// A durable message between services, sent through RabbitMQ. Delivery is at least once and unordered.
+// docs/domain-events.md defines publishing, deduplication, retries and dead letters.
+message DomainEvent {
+  // UUID. The same on every redelivery and republication. Consumers process it once.
+  string event_id = 1;
+  google.protobuf.Timestamp occur_time = 2;
+  // Workload name. Must match the authenticated broker user.
+  string producer = 3;
+  // The X-Request-ID of the request that caused the event.
+  string correlation_id = 4;
+  // Never contains contact details, birth dates, coordinates, tokens or image data.
+  oneof payload {
+    AccountDeleted account_deleted = 10;
+    AccountDataErased account_data_erased = 11;
+    AuditRecorded audit_recorded = 12;
+    RulesChanged rules_changed = 13;
+  }
+}
+
+// An account was deleted and its access is already disabled. Each consumer erases the
+// personal data it owns, then publishes AccountDataErased. Safe to process again, also after a restore.
+message AccountDeleted {
+  option (event) = {
+    routing_key: "identity.account_deleted"
+    producers: ["identity-svc"]
+    consumers: [
+      "group-svc",
+      "expense-svc",
+      "location-svc",
+      "media-svc",
+      "call-svc",
+      "event-svc",
+      "notification-svc"
+    ]
+  };
+  string account_id = 1;
+  google.protobuf.Timestamp delete_time = 2;
+  // At most 30 days after delete_time.
+  google.protobuf.Timestamp erase_due_time = 3;
+}
+
+enum ErasureOutcome {
+  ERASURE_OUTCOME_UNSPECIFIED = 0;
+  // No personal data of the account remains in the service.
+  ERASURE_OUTCOME_ERASED = 1;
+  // Only records needed for a consistent ledger remain, under a pseudonymous
+  // reference. Approved for Expense only.
+  ERASURE_OUTCOME_PSEUDONYMIZED = 2;
+}
+
+// One service finished erasing a deleted account. Identity republishes AccountDeleted
+// until every consumer has reported.
+message AccountDataErased {
+  option (event) = {
+    routing_key: "account.data_erased"
+    producers: [
+      "group-svc",
+      "expense-svc",
+      "location-svc",
+      "media-svc",
+      "call-svc",
+      "event-svc",
+      "notification-svc"
+    ]
+    consumers: ["identity-svc"]
+  };
+  string account_id = 1;
+  // The event_id of the AccountDeleted event.
+  string deletion_event_id = 2;
+  ErasureOutcome outcome = 3;
+  google.protobuf.Timestamp erase_time = 4;
+}
+
+// A privileged action outside Group, committed together with the action itself.
+// Group stores one audit entry per event_id.
+message AuditRecorded {
+  option (event) = {
+    routing_key: "audit.recorded"
+    producers: [
+      "identity-svc",
+      "media-svc"
+    ]
+    consumers: ["group-svc"]
+  };
+  AuditOperation operation = 1;
+  string actor_account_id = 2;
+  // The account or photo acted on.
+  string target_id = 3;
+  // As entered by the administrator.
+  string reason = 4;
+  // Organizations whose administrators may read the entry. Platform administrators always may.
+  repeated string organization_ids = 5;
+  // Set for reported photos.
+  string report_id = 6;
+}
+
+// A rule revision was published. Consumers ask Group again about every active session,
+// then end or trim those that are no longer allowed.
+message RulesChanged {
+  option (event) = {
+    routing_key: "group.rules_changed"
+    producers: ["group-svc"]
+    consumers: [
+      "location-svc",
+      "call-svc"
+    ]
+  };
+  int64 rules_revision = 1;
+}

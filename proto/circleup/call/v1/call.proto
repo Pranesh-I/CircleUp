@@ -29,12 +29,19 @@ enum ParticipantStatus {
 
 // Group audio and video calls (FR-06, ADR-005). Media flows through LiveKit, never through this service.
 service CallService {
-  // Internal. Start a call for a scheduled event. Event service only; idempotent per event.
-  rpc StartEventCall(StartEventCallRequest) returns (StartEventCallResponse) {}
+  // Internal. Ring the group for an event. Nobody is joined and no microphone or camera is turned on. Repeats with the same trigger_id return the same call.
+  rpc StartEventCall(StartEventCallRequest) returns (StartEventCallResponse) {
+    option (circleup.common.v1.callers) = "event-svc";
+  }
   // Internal. Remove participants after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
-  rpc RevokeParticipants(RevokeParticipantsRequest) returns (RevokeParticipantsResponse) {}
+  rpc RevokeParticipants(RevokeParticipantsRequest) returns (RevokeParticipantsResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "identity-svc";
+  }
   // Internal. A signed LiveKit webhook, forwarded unchanged so that this service can verify it.
-  rpc HandleProviderEvent(HandleProviderEventRequest) returns (HandleProviderEventResponse) {}
+  rpc HandleProviderEvent(HandleProviderEventRequest) returns (HandleProviderEventResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
+  }
   // Ring the group. Returns the existing call if one is active.
   rpc StartCall(StartCallRequest) returns (StartCallResponse) {
     option (circleup.common.v1.http) = {
@@ -120,6 +127,8 @@ message StartEventCallRequest {
   string event_id = 2;
   string account_id = 3;
   CallKind kind = 4;
+  // Unique per start time or manual trigger of the event.
+  string trigger_id = 5;
 }
 
 message StartEventCallResponse {
@@ -185,6 +194,9 @@ message JoinCallResponse {
   string server_url = 2;
   string access_token = 3;
   google.protobuf.Timestamp token_expire_time = 4;
+  // Always true for a call started by an event. The client joins with microphone and camera off and
+  // turns each on only when the user does so.
+  bool join_with_media_off = 5;
 }
 
 message DeclineCallRequest {

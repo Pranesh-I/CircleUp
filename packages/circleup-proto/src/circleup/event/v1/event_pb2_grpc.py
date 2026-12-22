@@ -55,6 +55,11 @@ class EventServiceStub:
                 request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.UpdateEventRequest.SerializeToString,
                 response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.UpdateEventResponse.FromString,
                 _registered_method=True)
+        self.CallOrNotify = channel.unary_unary(
+                '/circleup.event.v1.EventService/CallOrNotify',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.CallOrNotifyRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.CallOrNotifyResponse.FromString,
+                _registered_method=True)
         self.CancelEvent = channel.unary_unary(
                 '/circleup.event.v1.EventService/CancelEvent',
                 request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.CancelEventRequest.SerializeToString,
@@ -101,6 +106,13 @@ class EventServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def CallOrNotify(self, request, context):
+        """Start the group call or notify the members now, instead of waiting for the start time.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def CancelEvent(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
@@ -142,6 +154,11 @@ def add_EventServiceServicer_to_server(servicer, server):
                     servicer.UpdateEvent,
                     request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.UpdateEventRequest.FromString,
                     response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.UpdateEventResponse.SerializeToString,
+            ),
+            'CallOrNotify': grpc.unary_unary_rpc_method_handler(
+                    servicer.CallOrNotify,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.CallOrNotifyRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.CallOrNotifyResponse.SerializeToString,
             ),
             'CancelEvent': grpc.unary_unary_rpc_method_handler(
                     servicer.CancelEvent,
@@ -268,6 +285,33 @@ class EventService:
             '/circleup.event.v1.EventService/UpdateEvent',
             circleup_dot_event_dot_v1_dot_event__pb2.UpdateEventRequest.SerializeToString,
             circleup_dot_event_dot_v1_dot_event__pb2.UpdateEventResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CallOrNotify(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/CallOrNotify',
+            circleup_dot_event_dot_v1_dot_event__pb2.CallOrNotifyRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.CallOrNotifyResponse.FromString,
             options,
             channel_credentials,
             insecure,

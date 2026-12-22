@@ -50,6 +50,7 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_CALL_FULL: _ClassVar[ErrorReason]
     ERROR_REASON_CALL_ENDED: _ClassVar[ErrorReason]
     ERROR_REASON_EVENT_NOT_OPEN: _ClassVar[ErrorReason]
+    ERROR_REASON_REPORT_NOT_OPEN: _ClassVar[ErrorReason]
 ERROR_REASON_UNSPECIFIED: ErrorReason
 ERROR_REASON_INTERNAL: ErrorReason
 ERROR_REASON_UNKNOWN: ErrorReason
@@ -94,3 +95,4 @@ ERROR_REASON_STORAGE_QUOTA_EXCEEDED: ErrorReason
 ERROR_REASON_CALL_FULL: ErrorReason
 ERROR_REASON_CALL_ENDED: ErrorReason
 ERROR_REASON_EVENT_NOT_OPEN: ErrorReason
+ERROR_REASON_REPORT_NOT_OPEN: ErrorReason

@@ -7,7 +7,9 @@ For every RPC, in order:
 2. Workload authorization: the transport has already required a client
    certificate signed by the CircleUp CA. Domain methods additionally require
    the peer's ``spiffe://circleup.local/<workload>`` URI SAN to be in the
-   service allowlist. Certificate trust alone is not authorization. Health
+   service allowlist, and to be a caller of that method in its contract: only
+   the gateway for public methods, only the ``callers`` option for internal
+   ones. Certificate trust alone is not authorization. Health
    methods are open to any CA-verified workload so probes can use their own
    identity. Actor/job authorization remains the handler's responsibility.
 3. Error mapping: :class:`~circleup_grpc.errors.ServiceError` becomes its
@@ -18,6 +20,7 @@ For every RPC, in order:
 from __future__ import annotations
 
 import asyncio
+import functools
 import inspect
 import logging
 import re
@@ -28,6 +31,7 @@ from contextvars import Token
 from typing import Any, TypeGuard
 
 import grpc
+from google.protobuf import descriptor_pool
 from grpc import aio
 from opentelemetry.trace import Span
 
@@ -64,6 +68,24 @@ def peer_workloads(context: aio.ServicerContext) -> frozenset[str]:
         # A URI outside the CircleUp trust domain makes the identity ambiguous.
         return frozenset()
     return frozenset(w for w in map(workload_from_spiffe_id, uris) if w)
+
+
+@functools.cache
+def method_callers(method: str) -> frozenset[str] | None:
+    """Workloads that may call ``/package.Service/Method``, or None if it is not a CircleUp contract."""
+    service, _, name = method.lstrip("/").partition("/")
+    try:
+        rpc = descriptor_pool.Default().FindServiceByName(service).methods_by_name[name]
+    except KeyError:
+        return None
+    try:
+        from circleup.common.v1 import options_pb2
+    except ImportError:
+        return None  # no contracts are installed, so none can be served
+    options: Any = rpc.GetOptions()
+    if options.HasExtension(options_pb2.http):
+        return frozenset({"api-gateway"})
+    return frozenset(options.Extensions[options_pb2.callers])
 
 
 class _RpcRejected(Exception):
@@ -108,6 +130,13 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
                     raise _RpcRejected(
                         grpc.StatusCode.PERMISSION_DENIED,
                         "Workload is not authorized for this service",
+                        "PEER_NOT_AUTHORIZED",
+                    )
+                callers = method_callers(method)
+                if callers is not None and not workloads <= callers:
+                    raise _RpcRejected(
+                        grpc.StatusCode.PERMISSION_DENIED,
+                        "Workload is not authorized for this method",
                         "PEER_NOT_AUTHORIZED",
                     )
             return call

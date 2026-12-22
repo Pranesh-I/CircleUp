@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package circleup.event.v1;
 
+import "circleup/call/v1/call.proto";
 import "circleup/common/v1/options.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -56,6 +57,13 @@ service EventService {
       path: "/v1/groups/{group_id}/events/{event_id}"
     };
   }
+  // Start the group call or notify the members now, instead of waiting for the start time.
+  rpc CallOrNotify(CallOrNotifyRequest) returns (CallOrNotifyResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/events/{event_id}/call-or-notify"
+    };
+  }
   rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -108,6 +116,8 @@ message Event {
   RsvpCounts rsvp_counts = 13;
   RsvpAnswer my_rsvp = 14;
   int64 version = 15;
+  // Set when start_action is CALL.
+  circleup.call.v1.CallKind call_kind = 16;
 }
 
 message Rsvp {
@@ -126,6 +136,8 @@ message CreateEventRequest {
   string time_zone = 7;
   StartAction start_action = 8;
   repeated int32 reminder_minutes_before = 9;
+  // For CALL only. AUDIO when omitted.
+  circleup.call.v1.CallKind call_kind = 10;
 }
 
 message CreateEventResponse {
@@ -172,10 +184,25 @@ message UpdateEventRequest {
   // Omit to keep. Send empty to remove all.
   ReminderSchedule reminders = 10;
   int64 expected_version = 11;
+  // Omit to keep.
+  optional circleup.call.v1.CallKind call_kind = 12;
 }
 
 message UpdateEventResponse {
   Event event = 1;
+}
+
+message CallOrNotifyRequest {
+  string group_id = 1;
+  string event_id = 2;
+  StartAction action = 3;
+  // For CALL only. AUDIO when omitted.
+  circleup.call.v1.CallKind call_kind = 4;
+}
+
+message CallOrNotifyResponse {
+  // Set for CALL.
+  string call_id = 1;
 }
 
 message CancelEventRequest {

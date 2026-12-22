@@ -87,16 +87,18 @@ class Call(_message.Message):
     def __init__(self, call_id: _Optional[str] = ..., group_id: _Optional[str] = ..., initiator_account_id: _Optional[str] = ..., kind: _Optional[_Union[CallKind, str]] = ..., status: _Optional[_Union[CallStatus, str]] = ..., participants: _Optional[_Iterable[_Union[Participant, _Mapping]]] = ..., maximum_participants: _Optional[int] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_deadline: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., event_id: _Optional[str] = ...) -> None: ...
 
 class StartEventCallRequest(_message.Message):
-    __slots__ = ("group_id", "event_id", "account_id", "kind")
+    __slots__ = ("group_id", "event_id", "account_id", "kind", "trigger_id")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
+    TRIGGER_ID_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     event_id: str
     account_id: str
     kind: CallKind
-    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ..., account_id: _Optional[str] = ..., kind: _Optional[_Union[CallKind, str]] = ...) -> None: ...
+    trigger_id: str
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ..., account_id: _Optional[str] = ..., kind: _Optional[_Union[CallKind, str]] = ..., trigger_id: _Optional[str] = ...) -> None: ...
 
 class StartEventCallResponse(_message.Message):
     __slots__ = ("call",)
@@ -189,16 +191,18 @@ class JoinCallRequest(_message.Message):
     def __init__(self, group_id: _Optional[str] = ..., call_id: _Optional[str] = ...) -> None: ...
 
 class JoinCallResponse(_message.Message):
-    __slots__ = ("call", "server_url", "access_token", "token_expire_time")
+    __slots__ = ("call", "server_url", "access_token", "token_expire_time", "join_with_media_off")
     CALL_FIELD_NUMBER: _ClassVar[int]
     SERVER_URL_FIELD_NUMBER: _ClassVar[int]
     ACCESS_TOKEN_FIELD_NUMBER: _ClassVar[int]
     TOKEN_EXPIRE_TIME_FIELD_NUMBER: _ClassVar[int]
+    JOIN_WITH_MEDIA_OFF_FIELD_NUMBER: _ClassVar[int]
     call: Call
     server_url: str
     access_token: str
     token_expire_time: _timestamp_pb2.Timestamp
-    def __init__(self, call: _Optional[_Union[Call, _Mapping]] = ..., server_url: _Optional[str] = ..., access_token: _Optional[str] = ..., token_expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    join_with_media_off: bool
+    def __init__(self, call: _Optional[_Union[Call, _Mapping]] = ..., server_url: _Optional[str] = ..., access_token: _Optional[str] = ..., token_expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., join_with_media_off: _Optional[bool] = ...) -> None: ...
 
 class DeclineCallRequest(_message.Message):
     __slots__ = ("group_id", "call_id")

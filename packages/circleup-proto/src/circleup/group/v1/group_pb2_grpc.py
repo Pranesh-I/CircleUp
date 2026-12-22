@@ -45,6 +45,11 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesResponse.FromString,
                 _registered_method=True)
+        self.AuthorizeReportedPhoto = channel.unary_unary(
+                '/circleup.group.v1.GroupService/AuthorizeReportedPhoto',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoResponse.FromString,
+                _registered_method=True)
         self.CreateGroup = channel.unary_unary(
                 '/circleup.group.v1.GroupService/CreateGroup',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.CreateGroupRequest.SerializeToString,
@@ -204,7 +209,15 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def GetRegistrationRules(self, request, context):
-        """Internal. Effective age rules for registration. Identity service only.
+        """Internal. Effective age rules for registration and for joining another organization. Never calls Identity.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def AuthorizeReportedPhoto(self, request, context):
+        """Internal. Decide whether an account may moderate the photo named by a report. Allowed only for an administrator
+        of the organization that owns the group, and only while the report is open. Membership is not required.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -317,7 +330,8 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def CreateReport(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """A photo or event can be reported only by a current member of its group.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -403,6 +417,11 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.GetRegistrationRules,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesResponse.SerializeToString,
+            ),
+            'AuthorizeReportedPhoto': grpc.unary_unary_rpc_method_handler(
+                    servicer.AuthorizeReportedPhoto,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoResponse.SerializeToString,
             ),
             'CreateGroup': grpc.unary_unary_rpc_method_handler(
                     servicer.CreateGroup,
@@ -605,6 +624,33 @@ class GroupService:
             '/circleup.group.v1.GroupService/GetRegistrationRules',
             circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def AuthorizeReportedPhoto(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/AuthorizeReportedPhoto',
+            circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoResponse.FromString,
             options,
             channel_credentials,
             insecure,

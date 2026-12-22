@@ -32,11 +32,22 @@ enum DevicePlatform {
 // Push, email, SMS and in-app delivery (FR-02, FR-06, FR-07).
 service NotificationService {
   // Internal. Queue one notification per account. Accepting it does not mean it was delivered.
-  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse) {}
+  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse) {
+    option (circleup.common.v1.callers) = "call-svc";
+    option (circleup.common.v1.callers) = "event-svc";
+    option (circleup.common.v1.callers) = "expense-svc";
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "identity-svc";
+  }
   // Internal. Email or text an address that may have no account, for invitations and verification codes.
-  rpc SendDirectMessage(SendDirectMessageRequest) returns (SendDirectMessageResponse) {}
+  rpc SendDirectMessage(SendDirectMessageRequest) returns (SendDirectMessageResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "identity-svc";
+  }
   // Internal. New in-app notifications for the acting account.
-  rpc WatchNotifications(WatchNotificationsRequest) returns (stream WatchNotificationsResponse) {}
+  rpc WatchNotifications(WatchNotificationsRequest) returns (stream WatchNotificationsResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
+  }
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -111,6 +122,8 @@ message SendNotificationRequest {
   map<string, string> data = 4;
   // Do not deliver after this, for example when a call stops ringing.
   google.protobuf.Timestamp expire_time = 5;
+  // When set, recipients who are no longer members at delivery are skipped.
+  string group_id = 6;
 }
 
 message SendNotificationResponse {

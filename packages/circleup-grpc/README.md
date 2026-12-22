@@ -82,6 +82,9 @@ print its content.
      reason `PEER_IDENTITY_MISSING`.
    - A URI SAN for a workload not on the allowlist: `PERMISSION_DENIED` with
      reason `PEER_NOT_AUTHORIZED`.
+   - A workload that the contract does not name for this method: the same error.
+     Public methods accept only the gateway. An internal method accepts only the
+     workloads in its `(circleup.common.v1.callers)` option.
 3. **Health methods.** Open to any CA-verified workload, so a container can probe
    itself with its own identity.
 4. **Actor and job authorization.** This layer does not check them. Each handler
@@ -145,7 +148,7 @@ The channel applies this policy to every call (CU-019):
 | Streams | No default deadline; set `timeout` if the stream should end |
 
 The caller must be listed for the target in `SERVICE_PEERS`
-([registry.py](src/circleup_grpc/registry.py)).
+([registry.py](src/circleup_grpc/registry.py)) and for the method in its contract.
 
 `current_actor()` returns the account a request acts for and raises
 `Unauthenticated` if there is none. Work that must outlive the RPC inherits its

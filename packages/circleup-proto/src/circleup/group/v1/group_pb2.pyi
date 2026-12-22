@@ -1,6 +1,7 @@
 import datetime
 
 from circleup.common.v1 import actions_pb2 as _actions_pb2
+from circleup.common.v1 import audit_pb2 as _audit_pb2
 from circleup.common.v1 import options_pb2 as _options_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
@@ -241,20 +242,24 @@ class Report(_message.Message):
     def __init__(self, report_id: _Optional[str] = ..., subject: _Optional[_Union[ReportSubject, str]] = ..., subject_id: _Optional[str] = ..., group_id: _Optional[str] = ..., reporter_account_id: _Optional[str] = ..., details: _Optional[str] = ..., status: _Optional[_Union[ReportStatus, str]] = ..., resolution: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolve_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class AuditEntry(_message.Message):
-    __slots__ = ("entry_id", "actor_account_id", "operation", "target_id", "reason", "create_time")
+    __slots__ = ("entry_id", "actor_account_id", "operation", "target_id", "reason", "create_time", "producer", "report_id")
     ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
     ACTOR_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     OPERATION_FIELD_NUMBER: _ClassVar[int]
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_FIELD_NUMBER: _ClassVar[int]
+    REPORT_ID_FIELD_NUMBER: _ClassVar[int]
     entry_id: str
     actor_account_id: str
-    operation: str
+    operation: _audit_pb2.AuditOperation
     target_id: str
     reason: str
     create_time: _timestamp_pb2.Timestamp
-    def __init__(self, entry_id: _Optional[str] = ..., actor_account_id: _Optional[str] = ..., operation: _Optional[str] = ..., target_id: _Optional[str] = ..., reason: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    producer: str
+    report_id: str
+    def __init__(self, entry_id: _Optional[str] = ..., actor_account_id: _Optional[str] = ..., operation: _Optional[_Union[_audit_pb2.AuditOperation, str]] = ..., target_id: _Optional[str] = ..., reason: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., producer: _Optional[str] = ..., report_id: _Optional[str] = ...) -> None: ...
 
 class AuthorizeRequest(_message.Message):
     __slots__ = ("account_id", "group_id", "action")
@@ -284,6 +289,28 @@ class AuthorizeResponse(_message.Message):
     member_account_ids: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, allowed: _Optional[bool] = ..., denial_reason: _Optional[str] = ..., group_status: _Optional[_Union[GroupStatus, str]] = ..., role: _Optional[_Union[MemberRole, str]] = ..., rules: _Optional[_Union[RuleSet, _Mapping]] = ..., rules_revision: _Optional[int] = ..., member_account_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
+class AuthorizeReportedPhotoRequest(_message.Message):
+    __slots__ = ("account_id", "report_id")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    REPORT_ID_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    report_id: str
+    def __init__(self, account_id: _Optional[str] = ..., report_id: _Optional[str] = ...) -> None: ...
+
+class AuthorizeReportedPhotoResponse(_message.Message):
+    __slots__ = ("allowed", "denial_reason", "group_id", "photo_id", "organization_id")
+    ALLOWED_FIELD_NUMBER: _ClassVar[int]
+    DENIAL_REASON_FIELD_NUMBER: _ClassVar[int]
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
+    ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
+    allowed: bool
+    denial_reason: str
+    group_id: str
+    photo_id: str
+    organization_id: str
+    def __init__(self, allowed: _Optional[bool] = ..., denial_reason: _Optional[str] = ..., group_id: _Optional[str] = ..., photo_id: _Optional[str] = ..., organization_id: _Optional[str] = ...) -> None: ...
+
 class GetRegistrationRulesRequest(_message.Message):
     __slots__ = ("region", "organization_ids")
     REGION_FIELD_NUMBER: _ClassVar[int]
@@ -301,16 +328,14 @@ class GetRegistrationRulesResponse(_message.Message):
     def __init__(self, rules: _Optional[_Union[RuleSet, _Mapping]] = ..., rules_revision: _Optional[int] = ...) -> None: ...
 
 class CreateGroupRequest(_message.Message):
-    __slots__ = ("name", "description", "organization_id", "region")
+    __slots__ = ("name", "description", "organization_id")
     NAME_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
     ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
-    REGION_FIELD_NUMBER: _ClassVar[int]
     name: str
     description: str
     organization_id: str
-    region: str
-    def __init__(self, name: _Optional[str] = ..., description: _Optional[str] = ..., organization_id: _Optional[str] = ..., region: _Optional[str] = ...) -> None: ...
+    def __init__(self, name: _Optional[str] = ..., description: _Optional[str] = ..., organization_id: _Optional[str] = ...) -> None: ...
 
 class CreateGroupResponse(_message.Message):
     __slots__ = ("group",)

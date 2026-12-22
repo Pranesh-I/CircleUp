@@ -22,11 +22,12 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from circleup.call.v1 import call_pb2 as circleup_dot_call_dot_v1_dot_call__pb2
 from circleup.common.v1 import options_pb2 as circleup_dot_common_dot_v1_dot_options__pb2
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1d\x63ircleup/event/v1/event.proto\x12\x11\x63ircleup.event.v1\x1a circleup/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"p\n\x05Place\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x0f\n\x07\x61\x64\x64ress\x18\x02 \x01(\t\x12\x15\n\x08latitude\x18\x03 \x01(\x01H\x00\x88\x01\x01\x12\x16\n\tlongitude\x18\x04 \x01(\x01H\x01\x88\x01\x01\x42\x0b\n\t_latitudeB\x0c\n\n_longitude\"4\n\nRsvpCounts\x12\x0b\n\x03yes\x18\x01 \x01(\x05\x12\n\n\x02no\x18\x02 \x01(\x05\x12\r\n\x05maybe\x18\x03 \x01(\x05\"\x81\x04\n\x05\x45vent\x12\x10\n\x08\x65vent_id\x18\x01 \x01(\t\x12\x10\n\x08group_id\x18\x02 \x01(\t\x12\r\n\x05title\x18\x03 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x04 \x01(\t\x12\'\n\x05place\x18\x05 \x01(\x0b\x32\x18.circleup.event.v1.Place\x12.\n\nstart_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12,\n\x08\x65nd_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\ttime_zone\x18\x08 \x01(\t\x12.\n\x06status\x18\t \x01(\x0e\x32\x1e.circleup.event.v1.EventStatus\x12\x34\n\x0cstart_action\x18\n \x01(\x0e\x32\x1e.circleup.event.v1.StartAction\x12\x1f\n\x17reminder_minutes_before\x18\x0b \x03(\x05\x12\x1a\n\x12\x63reator_account_id\x18\x0c \x01(\t\x12\x32\n\x0brsvp_counts\x18\r \x01(\x0b\x32\x1d.circleup.event.v1.RsvpCounts\x12.\n\x07my_rsvp\x18\x0e \x01(\x0e\x32\x1d.circleup.event.v1.RsvpAnswer\x12\x0f\n\x07version\x18\x0f \x01(\x03\"z\n\x04Rsvp\x12\x12\n\naccount_id\x18\x01 \x01(\t\x12-\n\x06\x61nswer\x18\x02 \x01(\x0e\x32\x1d.circleup.event.v1.RsvpAnswer\x12/\n\x0b\x61nswer_time\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"\xbb\x02\n\x12\x43reateEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\'\n\x05place\x18\x04 \x01(\x0b\x32\x18.circleup.event.v1.Place\x12.\n\nstart_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12,\n\x08\x65nd_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\ttime_zone\x18\x07 \x01(\t\x12\x34\n\x0cstart_action\x18\x08 \x01(\x0e\x32\x1e.circleup.event.v1.StartAction\x12\x1f\n\x17reminder_minutes_before\x18\t \x03(\x05\">\n\x13\x43reateEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"\xaf\x01\n\x11ListEventsRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12/\n\x0bstart_after\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x30\n\x0cstart_before\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\tpage_size\x18\x04 \x01(\x05\x12\x12\n\npage_token\x18\x05 \x01(\t\"W\n\x12ListEventsResponse\x12(\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x18.circleup.event.v1.Event\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\"5\n\x0fGetEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\";\n\x10GetEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"*\n\x10ReminderSchedule\x12\x16\n\x0eminutes_before\x18\x01 \x03(\x05\"\xcb\x03\n\x12UpdateEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12\x12\n\x05title\x18\x03 \x01(\tH\x00\x88\x01\x01\x12\x18\n\x0b\x64\x65scription\x18\x04 \x01(\tH\x01\x88\x01\x01\x12\'\n\x05place\x18\x05 \x01(\x0b\x32\x18.circleup.event.v1.Place\x12.\n\nstart_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12,\n\x08\x65nd_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x16\n\ttime_zone\x18\x08 \x01(\tH\x02\x88\x01\x01\x12\x39\n\x0cstart_action\x18\t \x01(\x0e\x32\x1e.circleup.event.v1.StartActionH\x03\x88\x01\x01\x12\x36\n\treminders\x18\n \x01(\x0b\x32#.circleup.event.v1.ReminderSchedule\x12\x18\n\x10\x65xpected_version\x18\x0b \x01(\x03\x42\x08\n\x06_titleB\x0e\n\x0c_descriptionB\x0c\n\n_time_zoneB\x0f\n\r_start_action\">\n\x13UpdateEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"8\n\x12\x43\x61ncelEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\">\n\x13\x43\x61ncelEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"c\n\x0eSetRsvpRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12-\n\x06\x61nswer\x18\x03 \x01(\x0e\x32\x1d.circleup.event.v1.RsvpAnswer\"8\n\x0fSetRsvpResponse\x12%\n\x04rsvp\x18\x01 \x01(\x0b\x32\x17.circleup.event.v1.Rsvp\"]\n\x10ListRsvpsRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12\x11\n\tpage_size\x18\x03 \x01(\x05\x12\x12\n\npage_token\x18\x04 \x01(\t\"T\n\x11ListRsvpsResponse\x12&\n\x05rsvps\x18\x01 \x03(\x0b\x32\x17.circleup.event.v1.Rsvp\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t*\x95\x01\n\x0b\x45ventStatus\x12\x1c\n\x18\x45VENT_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n\x16\x45VENT_STATUS_SCHEDULED\x10\x01\x12\x18\n\x14\x45VENT_STATUS_STARTED\x10\x02\x12\x1a\n\x16\x45VENT_STATUS_CANCELLED\x10\x03\x12\x16\n\x12\x45VENT_STATUS_ENDED\x10\x04*i\n\nRsvpAnswer\x12\x1b\n\x17RSVP_ANSWER_UNSPECIFIED\x10\x00\x12\x13\n\x0fRSVP_ANSWER_YES\x10\x01\x12\x12\n\x0eRSVP_ANSWER_NO\x10\x02\x12\x15\n\x11RSVP_ANSWER_MAYBE\x10\x03*[\n\x0bStartAction\x12\x1c\n\x18START_ACTION_UNSPECIFIED\x10\x00\x12\x17\n\x13START_ACTION_NOTIFY\x10\x01\x12\x15\n\x11START_ACTION_CALL\x10\x02\x32\xe8\x07\n\x0c\x45ventService\x12\x85\x01\n\x0b\x43reateEvent\x12%.circleup.event.v1.CreateEventRequest\x1a&.circleup.event.v1.CreateEventResponse\"\'\x8a\xb5\x18#\x08\x02\x12\x1c/v1/groups/{group_id}/events\x18\xc9\x01\x12\x82\x01\n\nListEvents\x12$.circleup.event.v1.ListEventsRequest\x1a%.circleup.event.v1.ListEventsResponse\"\'\x90\x02\x01\x8a\xb5\x18 \x08\x01\x12\x1c/v1/groups/{group_id}/events\x12\x87\x01\n\x08GetEvent\x12\".circleup.event.v1.GetEventRequest\x1a#.circleup.event.v1.GetEventResponse\"2\x90\x02\x01\x8a\xb5\x18+\x08\x01\x12\'/v1/groups/{group_id}/events/{event_id}\x12\x8d\x01\n\x0bUpdateEvent\x12%.circleup.event.v1.UpdateEventRequest\x1a&.circleup.event.v1.UpdateEventResponse\"/\x8a\xb5\x18+\x08\x04\x12\'/v1/groups/{group_id}/events/{event_id}\x12\x94\x01\n\x0b\x43\x61ncelEvent\x12%.circleup.event.v1.CancelEventRequest\x1a&.circleup.event.v1.CancelEventResponse\"6\x8a\xb5\x18\x32\x08\x02\x12./v1/groups/{group_id}/events/{event_id}/cancel\x12\x86\x01\n\x07SetRsvp\x12!.circleup.event.v1.SetRsvpRequest\x1a\".circleup.event.v1.SetRsvpResponse\"4\x8a\xb5\x18\x30\x08\x03\x12,/v1/groups/{group_id}/events/{event_id}/rsvp\x12\x90\x01\n\tListRsvps\x12#.circleup.event.v1.ListRsvpsRequest\x1a$.circleup.event.v1.ListRsvpsResponse\"8\x90\x02\x01\x8a\xb5\x18\x31\x08\x01\x12-/v1/groups/{group_id}/events/{event_id}/rsvpsb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1d\x63ircleup/event/v1/event.proto\x12\x11\x63ircleup.event.v1\x1a\x1b\x63ircleup/call/v1/call.proto\x1a circleup/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"p\n\x05Place\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x0f\n\x07\x61\x64\x64ress\x18\x02 \x01(\t\x12\x15\n\x08latitude\x18\x03 \x01(\x01H\x00\x88\x01\x01\x12\x16\n\tlongitude\x18\x04 \x01(\x01H\x01\x88\x01\x01\x42\x0b\n\t_latitudeB\x0c\n\n_longitude\"4\n\nRsvpCounts\x12\x0b\n\x03yes\x18\x01 \x01(\x05\x12\n\n\x02no\x18\x02 \x01(\x05\x12\r\n\x05maybe\x18\x03 \x01(\x05\"\xb0\x04\n\x05\x45vent\x12\x10\n\x08\x65vent_id\x18\x01 \x01(\t\x12\x10\n\x08group_id\x18\x02 \x01(\t\x12\r\n\x05title\x18\x03 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x04 \x01(\t\x12\'\n\x05place\x18\x05 \x01(\x0b\x32\x18.circleup.event.v1.Place\x12.\n\nstart_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12,\n\x08\x65nd_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\ttime_zone\x18\x08 \x01(\t\x12.\n\x06status\x18\t \x01(\x0e\x32\x1e.circleup.event.v1.EventStatus\x12\x34\n\x0cstart_action\x18\n \x01(\x0e\x32\x1e.circleup.event.v1.StartAction\x12\x1f\n\x17reminder_minutes_before\x18\x0b \x03(\x05\x12\x1a\n\x12\x63reator_account_id\x18\x0c \x01(\t\x12\x32\n\x0brsvp_counts\x18\r \x01(\x0b\x32\x1d.circleup.event.v1.RsvpCounts\x12.\n\x07my_rsvp\x18\x0e \x01(\x0e\x32\x1d.circleup.event.v1.RsvpAnswer\x12\x0f\n\x07version\x18\x0f \x01(\x03\x12-\n\tcall_kind\x18\x10 \x01(\x0e\x32\x1a.circleup.call.v1.CallKind\"z\n\x04Rsvp\x12\x12\n\naccount_id\x18\x01 \x01(\t\x12-\n\x06\x61nswer\x18\x02 \x01(\x0e\x32\x1d.circleup.event.v1.RsvpAnswer\x12/\n\x0b\x61nswer_time\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"\xea\x02\n\x12\x43reateEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\'\n\x05place\x18\x04 \x01(\x0b\x32\x18.circleup.event.v1.Place\x12.\n\nstart_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12,\n\x08\x65nd_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\ttime_zone\x18\x07 \x01(\t\x12\x34\n\x0cstart_action\x18\x08 \x01(\x0e\x32\x1e.circleup.event.v1.StartAction\x12\x1f\n\x17reminder_minutes_before\x18\t \x03(\x05\x12-\n\tcall_kind\x18\n \x01(\x0e\x32\x1a.circleup.call.v1.CallKind\">\n\x13\x43reateEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"\xaf\x01\n\x11ListEventsRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12/\n\x0bstart_after\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x30\n\x0cstart_before\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\tpage_size\x18\x04 \x01(\x05\x12\x12\n\npage_token\x18\x05 \x01(\t\"W\n\x12ListEventsResponse\x12(\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x18.circleup.event.v1.Event\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\"5\n\x0fGetEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\";\n\x10GetEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"*\n\x10ReminderSchedule\x12\x16\n\x0eminutes_before\x18\x01 \x03(\x05\"\x8d\x04\n\x12UpdateEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12\x12\n\x05title\x18\x03 \x01(\tH\x00\x88\x01\x01\x12\x18\n\x0b\x64\x65scription\x18\x04 \x01(\tH\x01\x88\x01\x01\x12\'\n\x05place\x18\x05 \x01(\x0b\x32\x18.circleup.event.v1.Place\x12.\n\nstart_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12,\n\x08\x65nd_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x16\n\ttime_zone\x18\x08 \x01(\tH\x02\x88\x01\x01\x12\x39\n\x0cstart_action\x18\t \x01(\x0e\x32\x1e.circleup.event.v1.StartActionH\x03\x88\x01\x01\x12\x36\n\treminders\x18\n \x01(\x0b\x32#.circleup.event.v1.ReminderSchedule\x12\x18\n\x10\x65xpected_version\x18\x0b \x01(\x03\x12\x32\n\tcall_kind\x18\x0c \x01(\x0e\x32\x1a.circleup.call.v1.CallKindH\x04\x88\x01\x01\x42\x08\n\x06_titleB\x0e\n\x0c_descriptionB\x0c\n\n_time_zoneB\x0f\n\r_start_actionB\x0c\n\n_call_kind\">\n\x13UpdateEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"\x98\x01\n\x13\x43\x61llOrNotifyRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12.\n\x06\x61\x63tion\x18\x03 \x01(\x0e\x32\x1e.circleup.event.v1.StartAction\x12-\n\tcall_kind\x18\x04 \x01(\x0e\x32\x1a.circleup.call.v1.CallKind\"\'\n\x14\x43\x61llOrNotifyResponse\x12\x0f\n\x07\x63\x61ll_id\x18\x01 \x01(\t\"8\n\x12\x43\x61ncelEventRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\">\n\x13\x43\x61ncelEventResponse\x12\'\n\x05\x65vent\x18\x01 \x01(\x0b\x32\x18.circleup.event.v1.Event\"c\n\x0eSetRsvpRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12-\n\x06\x61nswer\x18\x03 \x01(\x0e\x32\x1d.circleup.event.v1.RsvpAnswer\"8\n\x0fSetRsvpResponse\x12%\n\x04rsvp\x18\x01 \x01(\x0b\x32\x17.circleup.event.v1.Rsvp\"]\n\x10ListRsvpsRequest\x12\x10\n\x08group_id\x18\x01 \x01(\t\x12\x10\n\x08\x65vent_id\x18\x02 \x01(\t\x12\x11\n\tpage_size\x18\x03 \x01(\x05\x12\x12\n\npage_token\x18\x04 \x01(\t\"T\n\x11ListRsvpsResponse\x12&\n\x05rsvps\x18\x01 \x03(\x0b\x32\x17.circleup.event.v1.Rsvp\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t*\x95\x01\n\x0b\x45ventStatus\x12\x1c\n\x18\x45VENT_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n\x16\x45VENT_STATUS_SCHEDULED\x10\x01\x12\x18\n\x14\x45VENT_STATUS_STARTED\x10\x02\x12\x1a\n\x16\x45VENT_STATUS_CANCELLED\x10\x03\x12\x16\n\x12\x45VENT_STATUS_ENDED\x10\x04*i\n\nRsvpAnswer\x12\x1b\n\x17RSVP_ANSWER_UNSPECIFIED\x10\x00\x12\x13\n\x0fRSVP_ANSWER_YES\x10\x01\x12\x12\n\x0eRSVP_ANSWER_NO\x10\x02\x12\x15\n\x11RSVP_ANSWER_MAYBE\x10\x03*[\n\x0bStartAction\x12\x1c\n\x18START_ACTION_UNSPECIFIED\x10\x00\x12\x17\n\x13START_ACTION_NOTIFY\x10\x01\x12\x15\n\x11START_ACTION_CALL\x10\x02\x32\x8a\t\n\x0c\x45ventService\x12\x85\x01\n\x0b\x43reateEvent\x12%.circleup.event.v1.CreateEventRequest\x1a&.circleup.event.v1.CreateEventResponse\"\'\x8a\xb5\x18#\x08\x02\x12\x1c/v1/groups/{group_id}/events\x18\xc9\x01\x12\x82\x01\n\nListEvents\x12$.circleup.event.v1.ListEventsRequest\x1a%.circleup.event.v1.ListEventsResponse\"\'\x90\x02\x01\x8a\xb5\x18 \x08\x01\x12\x1c/v1/groups/{group_id}/events\x12\x87\x01\n\x08GetEvent\x12\".circleup.event.v1.GetEventRequest\x1a#.circleup.event.v1.GetEventResponse\"2\x90\x02\x01\x8a\xb5\x18+\x08\x01\x12\'/v1/groups/{group_id}/events/{event_id}\x12\x8d\x01\n\x0bUpdateEvent\x12%.circleup.event.v1.UpdateEventRequest\x1a&.circleup.event.v1.UpdateEventResponse\"/\x8a\xb5\x18+\x08\x04\x12\'/v1/groups/{group_id}/events/{event_id}\x12\x9f\x01\n\x0c\x43\x61llOrNotify\x12&.circleup.event.v1.CallOrNotifyRequest\x1a\'.circleup.event.v1.CallOrNotifyResponse\">\x8a\xb5\x18:\x08\x02\x12\x36/v1/groups/{group_id}/events/{event_id}/call-or-notify\x12\x94\x01\n\x0b\x43\x61ncelEvent\x12%.circleup.event.v1.CancelEventRequest\x1a&.circleup.event.v1.CancelEventResponse\"6\x8a\xb5\x18\x32\x08\x02\x12./v1/groups/{group_id}/events/{event_id}/cancel\x12\x86\x01\n\x07SetRsvp\x12!.circleup.event.v1.SetRsvpRequest\x1a\".circleup.event.v1.SetRsvpResponse\"4\x8a\xb5\x18\x30\x08\x03\x12,/v1/groups/{group_id}/events/{event_id}/rsvp\x12\x90\x01\n\tListRsvps\x12#.circleup.event.v1.ListRsvpsRequest\x1a$.circleup.event.v1.ListRsvpsResponse\"8\x90\x02\x01\x8a\xb5\x18\x31\x08\x01\x12-/v1/groups/{group_id}/events/{event_id}/rsvpsb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -41,56 +42,62 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_EVENTSERVICE'].methods_by_name['GetEvent']._serialized_options = b'\220\002\001\212\265\030+\010\001\022\'/v1/groups/{group_id}/events/{event_id}'
   _globals['_EVENTSERVICE'].methods_by_name['UpdateEvent']._loaded_options = None
   _globals['_EVENTSERVICE'].methods_by_name['UpdateEvent']._serialized_options = b'\212\265\030+\010\004\022\'/v1/groups/{group_id}/events/{event_id}'
+  _globals['_EVENTSERVICE'].methods_by_name['CallOrNotify']._loaded_options = None
+  _globals['_EVENTSERVICE'].methods_by_name['CallOrNotify']._serialized_options = b'\212\265\030:\010\002\0226/v1/groups/{group_id}/events/{event_id}/call-or-notify'
   _globals['_EVENTSERVICE'].methods_by_name['CancelEvent']._loaded_options = None
   _globals['_EVENTSERVICE'].methods_by_name['CancelEvent']._serialized_options = b'\212\265\0302\010\002\022./v1/groups/{group_id}/events/{event_id}/cancel'
   _globals['_EVENTSERVICE'].methods_by_name['SetRsvp']._loaded_options = None
   _globals['_EVENTSERVICE'].methods_by_name['SetRsvp']._serialized_options = b'\212\265\0300\010\003\022,/v1/groups/{group_id}/events/{event_id}/rsvp'
   _globals['_EVENTSERVICE'].methods_by_name['ListRsvps']._loaded_options = None
   _globals['_EVENTSERVICE'].methods_by_name['ListRsvps']._serialized_options = b'\220\002\001\212\265\0301\010\001\022-/v1/groups/{group_id}/events/{event_id}/rsvps'
-  _globals['_EVENTSTATUS']._serialized_start=2725
-  _globals['_EVENTSTATUS']._serialized_end=2874
-  _globals['_RSVPANSWER']._serialized_start=2876
-  _globals['_RSVPANSWER']._serialized_end=2981
-  _globals['_STARTACTION']._serialized_start=2983
-  _globals['_STARTACTION']._serialized_end=3074
-  _globals['_PLACE']._serialized_start=119
-  _globals['_PLACE']._serialized_end=231
-  _globals['_RSVPCOUNTS']._serialized_start=233
-  _globals['_RSVPCOUNTS']._serialized_end=285
-  _globals['_EVENT']._serialized_start=288
-  _globals['_EVENT']._serialized_end=801
-  _globals['_RSVP']._serialized_start=803
-  _globals['_RSVP']._serialized_end=925
-  _globals['_CREATEEVENTREQUEST']._serialized_start=928
-  _globals['_CREATEEVENTREQUEST']._serialized_end=1243
-  _globals['_CREATEEVENTRESPONSE']._serialized_start=1245
-  _globals['_CREATEEVENTRESPONSE']._serialized_end=1307
-  _globals['_LISTEVENTSREQUEST']._serialized_start=1310
-  _globals['_LISTEVENTSREQUEST']._serialized_end=1485
-  _globals['_LISTEVENTSRESPONSE']._serialized_start=1487
-  _globals['_LISTEVENTSRESPONSE']._serialized_end=1574
-  _globals['_GETEVENTREQUEST']._serialized_start=1576
-  _globals['_GETEVENTREQUEST']._serialized_end=1629
-  _globals['_GETEVENTRESPONSE']._serialized_start=1631
-  _globals['_GETEVENTRESPONSE']._serialized_end=1690
-  _globals['_REMINDERSCHEDULE']._serialized_start=1692
-  _globals['_REMINDERSCHEDULE']._serialized_end=1734
-  _globals['_UPDATEEVENTREQUEST']._serialized_start=1737
-  _globals['_UPDATEEVENTREQUEST']._serialized_end=2196
-  _globals['_UPDATEEVENTRESPONSE']._serialized_start=2198
-  _globals['_UPDATEEVENTRESPONSE']._serialized_end=2260
-  _globals['_CANCELEVENTREQUEST']._serialized_start=2262
-  _globals['_CANCELEVENTREQUEST']._serialized_end=2318
-  _globals['_CANCELEVENTRESPONSE']._serialized_start=2320
-  _globals['_CANCELEVENTRESPONSE']._serialized_end=2382
-  _globals['_SETRSVPREQUEST']._serialized_start=2384
-  _globals['_SETRSVPREQUEST']._serialized_end=2483
-  _globals['_SETRSVPRESPONSE']._serialized_start=2485
-  _globals['_SETRSVPRESPONSE']._serialized_end=2541
-  _globals['_LISTRSVPSREQUEST']._serialized_start=2543
-  _globals['_LISTRSVPSREQUEST']._serialized_end=2636
-  _globals['_LISTRSVPSRESPONSE']._serialized_start=2638
-  _globals['_LISTRSVPSRESPONSE']._serialized_end=2722
-  _globals['_EVENTSERVICE']._serialized_start=3077
-  _globals['_EVENTSERVICE']._serialized_end=4077
+  _globals['_EVENTSTATUS']._serialized_start=3110
+  _globals['_EVENTSTATUS']._serialized_end=3259
+  _globals['_RSVPANSWER']._serialized_start=3261
+  _globals['_RSVPANSWER']._serialized_end=3366
+  _globals['_STARTACTION']._serialized_start=3368
+  _globals['_STARTACTION']._serialized_end=3459
+  _globals['_PLACE']._serialized_start=148
+  _globals['_PLACE']._serialized_end=260
+  _globals['_RSVPCOUNTS']._serialized_start=262
+  _globals['_RSVPCOUNTS']._serialized_end=314
+  _globals['_EVENT']._serialized_start=317
+  _globals['_EVENT']._serialized_end=877
+  _globals['_RSVP']._serialized_start=879
+  _globals['_RSVP']._serialized_end=1001
+  _globals['_CREATEEVENTREQUEST']._serialized_start=1004
+  _globals['_CREATEEVENTREQUEST']._serialized_end=1366
+  _globals['_CREATEEVENTRESPONSE']._serialized_start=1368
+  _globals['_CREATEEVENTRESPONSE']._serialized_end=1430
+  _globals['_LISTEVENTSREQUEST']._serialized_start=1433
+  _globals['_LISTEVENTSREQUEST']._serialized_end=1608
+  _globals['_LISTEVENTSRESPONSE']._serialized_start=1610
+  _globals['_LISTEVENTSRESPONSE']._serialized_end=1697
+  _globals['_GETEVENTREQUEST']._serialized_start=1699
+  _globals['_GETEVENTREQUEST']._serialized_end=1752
+  _globals['_GETEVENTRESPONSE']._serialized_start=1754
+  _globals['_GETEVENTRESPONSE']._serialized_end=1813
+  _globals['_REMINDERSCHEDULE']._serialized_start=1815
+  _globals['_REMINDERSCHEDULE']._serialized_end=1857
+  _globals['_UPDATEEVENTREQUEST']._serialized_start=1860
+  _globals['_UPDATEEVENTREQUEST']._serialized_end=2385
+  _globals['_UPDATEEVENTRESPONSE']._serialized_start=2387
+  _globals['_UPDATEEVENTRESPONSE']._serialized_end=2449
+  _globals['_CALLORNOTIFYREQUEST']._serialized_start=2452
+  _globals['_CALLORNOTIFYREQUEST']._serialized_end=2604
+  _globals['_CALLORNOTIFYRESPONSE']._serialized_start=2606
+  _globals['_CALLORNOTIFYRESPONSE']._serialized_end=2645
+  _globals['_CANCELEVENTREQUEST']._serialized_start=2647
+  _globals['_CANCELEVENTREQUEST']._serialized_end=2703
+  _globals['_CANCELEVENTRESPONSE']._serialized_start=2705
+  _globals['_CANCELEVENTRESPONSE']._serialized_end=2767
+  _globals['_SETRSVPREQUEST']._serialized_start=2769
+  _globals['_SETRSVPREQUEST']._serialized_end=2868
+  _globals['_SETRSVPRESPONSE']._serialized_start=2870
+  _globals['_SETRSVPRESPONSE']._serialized_end=2926
+  _globals['_LISTRSVPSREQUEST']._serialized_start=2928
+  _globals['_LISTRSVPSREQUEST']._serialized_end=3021
+  _globals['_LISTRSVPSRESPONSE']._serialized_start=3023
+  _globals['_LISTRSVPSRESPONSE']._serialized_end=3107
+  _globals['_EVENTSERVICE']._serialized_start=3462
+  _globals['_EVENTSERVICE']._serialized_end=4624
 # @@protoc_insertion_point(module_scope)

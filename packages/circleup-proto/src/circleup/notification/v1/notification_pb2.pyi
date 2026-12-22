@@ -91,7 +91,7 @@ class Preferences(_message.Message):
     def __init__(self, push_enabled: _Optional[bool] = ..., email_enabled: _Optional[bool] = ..., sms_enabled: _Optional[bool] = ..., muted_kinds: _Optional[_Iterable[_Union[NotificationKind, str]]] = ...) -> None: ...
 
 class SendNotificationRequest(_message.Message):
-    __slots__ = ("deduplication_id", "account_ids", "kind", "data", "expire_time")
+    __slots__ = ("deduplication_id", "account_ids", "kind", "data", "expire_time", "group_id")
     class DataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -104,12 +104,14 @@ class SendNotificationRequest(_message.Message):
     KIND_FIELD_NUMBER: _ClassVar[int]
     DATA_FIELD_NUMBER: _ClassVar[int]
     EXPIRE_TIME_FIELD_NUMBER: _ClassVar[int]
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     deduplication_id: str
     account_ids: _containers.RepeatedScalarFieldContainer[str]
     kind: NotificationKind
     data: _containers.ScalarMap[str, str]
     expire_time: _timestamp_pb2.Timestamp
-    def __init__(self, deduplication_id: _Optional[str] = ..., account_ids: _Optional[_Iterable[str]] = ..., kind: _Optional[_Union[NotificationKind, str]] = ..., data: _Optional[_Mapping[str, str]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    group_id: str
+    def __init__(self, deduplication_id: _Optional[str] = ..., account_ids: _Optional[_Iterable[str]] = ..., kind: _Optional[_Union[NotificationKind, str]] = ..., data: _Optional[_Mapping[str, str]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., group_id: _Optional[str] = ...) -> None: ...
 
 class SendNotificationResponse(_message.Message):
     __slots__ = ("accepted_count",)

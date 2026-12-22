@@ -14,8 +14,8 @@ checks ran and passed.
 | CU-013 | DONE | Four gaps fixed: service folders were locked by a test, only the gateway could call services, no per-service dependencies, tests wired for one package. `verify-service-images.mjs` passes |
 | CU-014 | DONE | One gap fixed: function grants did not converge on re-run. `verify-databases.mjs` passes on a fresh server and fails without the fix |
 | CU-015 | DONE | `packages/circleup-db` tests; migration step of `verify-stack.mjs` |
-| CU-016 | DONE | `packages/circleup-proto` tests; `check.mjs contracts` |
-| CU-017 | DONE | `gateway/tests/test_openapi.py`; `check-compat.mjs --self-test` |
+| CU-016 | OPEN | Reopened 22 December 2026 after a coverage review. Criteria 1 to 11 are met and tested. Criterion 12 is open: Pranesh has not yet approved the [coverage report](../contract-coverage.md) and its decisions D1 to D12 |
+| CU-017 | OPEN | Reviewed with CU-016. All criteria are met and tested. Closes with CU-016, because D6 and D10 would add routes |
 | CU-018 | DONE | `gateway/tests/test_gateway.py`; gateway step of `verify-stack.mjs` |
 | CU-019 | DONE | `packages/circleup-grpc/tests/test_client.py` |
 | CU-147 | DONE | First GitHub run: [all jobs passed](https://github.com/Pranesh-I/CircleUp/actions/runs/51113465267) |
@@ -28,7 +28,9 @@ checks ran and passed.
   cannot reach the gateway yet.
 - WebSocket routes and the LiveKit webhook have a contract and a module per track in
   the gateway, but no implementation.
-- Open decisions OPEN-17 to OPEN-20 may still need contract additions.
+- The contracts are not frozen. OPEN-17 to OPEN-20 are covered by decisions D3 and D5 to D8.
+- [Domain events](../domain-events.md) are a contract only. Nothing publishes or consumes them yet, and
+  RabbitMQ has no user per service (D9).
 - Trace export is tested up to the exporter. No collector is deployed.
 - PostgreSQL inside Compose still uses the local-only exception without TLS.
 
@@ -77,6 +79,21 @@ checks ran and passed.
 4. Every service registers its contract. Unbuilt methods return `UNIMPLEMENTED`,
    never `INTERNAL`.
 
+Added when the task was reopened:
+
+5. Every approved requirement and rule is traced to an RPC, event or stated
+   non-contract mechanism, or is listed as partial or missing with its open decision.
+6. An existing account can accept or decline an organization invitation.
+7. Account deletion reaches the seven other services through a durable, idempotent
+   event, and each one reports back so that Identity can prove completion.
+8. Suspension, reinstatement and moderation of a reported photo reach Group's audit
+   log through a durable, idempotent event.
+9. An event creator chooses audio or video, with audio as the default. No microphone
+   or camera starts automatically.
+10. An organization administrator can reach a reported photo only through its report.
+11. Every internal method names its callers, and the server refuses all others.
+12. Pranesh has approved the coverage report. Until then the task stays open.
+
 ### CU-017: gateway OpenAPI, request IDs and compatibility
 
 1. Every public method of all eight services has one REST route, declared next to
@@ -85,6 +102,8 @@ checks ran and passed.
 3. Every response carries `X-Request-ID`. A well-formed client ID is kept, any
    other is replaced, and the ID reaches the domain service.
 4. Breaking protobuf and OpenAPI changes against the base branch are detected.
+5. (Added on review) The new public methods have routes, no internal method or event
+   appears in the document, and no reported-photo route accepts a photo ID.
 
 ### CU-018: FastAPI gateway
 

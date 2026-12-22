@@ -8,9 +8,9 @@ import pytest
 from google.protobuf.descriptor import FieldDescriptor
 from google.protobuf.descriptor_pb2 import MethodOptions
 
-from circleup.common.v1 import errors_pb2, options_pb2
+from circleup.common.v1 import audit_pb2, errors_pb2, events_pb2, options_pb2
 from circleup_grpc import errors
-from circleup_grpc.registry import SERVICE_PORTS
+from circleup_grpc.registry import SERVICE_PEERS, SERVICE_PORTS
 
 DOMAINS = [service.removesuffix("-svc") for service in SERVICE_PORTS]
 FILES = {d: importlib.import_module(f"circleup.{d}.v1.{d}_pb2").DESCRIPTOR for d in DOMAINS}
@@ -99,3 +99,94 @@ def test_platform_reasons_are_in_the_shared_enum():
     reasons = {v.removeprefix("ERROR_REASON_") for v in errors_pb2.ErrorReason.keys()}
     platform = {c.default_reason for c in errors.ServiceError.__subclasses__()}
     assert platform | {"INTERNAL", "UNKNOWN", "NOT_IMPLEMENTED", "PEER_IDENTITY_MISSING", "PEER_NOT_AUTHORIZED"} <= reasons
+
+
+def callers(method):
+    return set(method.GetOptions().Extensions[options_pb2.callers])
+
+
+def rpc(domain, name):
+    return FILES[domain].services_by_name[f"{domain.capitalize()}Service"].methods_by_name[name]
+
+
+def message(domain, name):
+    return FILES[domain].message_types_by_name[name].fields_by_name
+
+
+def test_declared_callers_are_the_whole_dependency_graph():
+    """Every internal method names its callers, and together they equal the service allowlists."""
+    for domain in DOMAINS:
+        methods = FILES[domain].services_by_name[f"{domain.capitalize()}Service"].methods
+        graph = {"api-gateway"}
+        for method in methods:
+            assert bool(callers(method)) == (method not in PUBLIC), method.full_name
+            graph |= callers(method)
+        assert graph == SERVICE_PEERS[f"{domain}-svc"], domain
+
+
+EVENTS = {f.message_type.name: f.message_type.GetOptions().Extensions[options_pb2.event]
+          for f in events_pb2.DomainEvent.DESCRIPTOR.oneofs_by_name["payload"].fields}
+
+
+def test_every_event_is_routed_between_known_services():
+    keys = [e.routing_key for e in EVENTS.values()]
+    assert len(keys) == len(set(keys)) and all(re.fullmatch(r"[a-z]+\.[a-z_]+", k) for k in keys)
+    for name, event in EVENTS.items():
+        producers, consumers = set(event.producers), set(event.consumers)
+        assert producers and consumers and producers | consumers <= set(SERVICE_PORTS), name
+        assert not producers & consumers, name
+
+
+def test_account_deletion_reaches_every_other_service_and_is_confirmed():
+    others = set(SERVICE_PORTS) - {"identity-svc"}
+    assert set(EVENTS["AccountDeleted"].consumers) == others
+    assert set(EVENTS["AccountDataErased"].producers) == others
+    assert list(EVENTS["AccountDataErased"].consumers) == ["identity-svc"]
+    assert "deletion_event_id" in events_pb2.AccountDataErased.DESCRIPTOR.fields_by_name
+
+
+def test_audit_events_reach_group_only():
+    event = EVENTS["AuditRecorded"]
+    assert set(event.producers) == {"identity-svc", "media-svc"} and list(event.consumers) == ["group-svc"]
+    entry = message("group", "AuditEntry")
+    assert entry["operation"].enum_type == audit_pb2.AuditOperation.DESCRIPTOR
+    assert {"producer", "report_id"} <= set(entry)
+
+
+def test_events_carry_no_personal_data():
+    fields = {f.name for m in events_pb2.DESCRIPTOR.message_types_by_name.values() for f in m.fields}
+    assert not {f for f in fields if re.search(r"birth|email|phone|address|name$|latitude|longitude|token|url|contact", f)}
+
+
+def test_reported_photo_is_reachable_only_through_its_report():
+    for name in ("ViewReportedPhoto", "DeleteReportedPhoto"):
+        method = rpc("media", name)
+        route = method.GetOptions().Extensions[options_pb2.http]
+        assert route.path.startswith("/v1/admin/reports/{report_id}/")
+        assert set(method.input_type.fields_by_name) <= {"report_id", "reason"}, "no photo or group can be chosen"
+        assert method.GetOptions().idempotency_level != MethodOptions.NO_SIDE_EFFECTS, "each call is audited"
+    assert "reason" in message("media", "DeleteReportedPhotoRequest")
+    assert callers(rpc("group", "AuthorizeReportedPhoto")) == {"media-svc"}
+
+
+def test_existing_accounts_can_answer_organization_invitations():
+    for name in ("AcceptOrganizationInvitation", "DeclineOrganizationInvitation"):
+        method = rpc("identity", name)
+        route = method.GetOptions().Extensions[options_pb2.http]
+        assert route.auth == options_pb2.AUTH_POLICY_UNSPECIFIED, "an active account is required"
+        assert {f.name for f in method.input_type.oneofs_by_name["credential"].fields} == {"invitation_id", "token"}
+
+
+def test_event_calls_choose_a_kind_and_never_start_media():
+    kind = FILES["call"].enum_types_by_name["CallKind"]
+    for name in ("Event", "CreateEventRequest", "UpdateEventRequest", "CallOrNotifyRequest"):
+        assert message("event", name)["call_kind"].enum_type == kind, name
+    assert "join_with_media_off" in message("call", "JoinCallResponse")
+    assert "trigger_id" in message("call", "StartEventCallRequest")
+
+
+def test_scope_comes_from_trusted_data():
+    assert "region" not in message("group", "CreateGroupRequest")
+    assert "organization_id" not in message("identity", "RegisterAccountRequest")
+    assert "region" not in message("identity", "RegisterAccountRequest")
+    assert {"platform_role", "region", "organizations"} <= set(message("identity", "CheckEligibilityResponse"))

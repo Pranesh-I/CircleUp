@@ -70,6 +70,16 @@ class MediaServiceStub:
                 request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.DeletePhotoRequest.SerializeToString,
                 response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.DeletePhotoResponse.FromString,
                 _registered_method=True)
+        self.ViewReportedPhoto = channel.unary_unary(
+                '/circleup.media.v1.MediaService/ViewReportedPhoto',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.ViewReportedPhotoRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.ViewReportedPhotoResponse.FromString,
+                _registered_method=True)
+        self.DeleteReportedPhoto = channel.unary_unary(
+                '/circleup.media.v1.MediaService/DeleteReportedPhoto',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteReportedPhotoRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteReportedPhotoResponse.FromString,
+                _registered_method=True)
         self.GetStorageUsage = channel.unary_unary(
                 '/circleup.media.v1.MediaService/GetStorageUsage',
                 request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.GetStorageUsageRequest.SerializeToString,
@@ -127,6 +137,21 @@ class MediaServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ViewReportedPhoto(self, request, context):
+        """For administrators of the group's organization, while the report is open. Reaches only the reported photo,
+        through its report. The audit event is committed before the link is returned. Without it there is no link.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeleteReportedPhoto(self, request, context):
+        """Same access rule. Deletes the photo and records the audit event in one transaction. Does not resolve the report.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def GetStorageUsage(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
@@ -170,6 +195,16 @@ def add_MediaServiceServicer_to_server(servicer, server):
                     servicer.DeletePhoto,
                     request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.DeletePhotoRequest.FromString,
                     response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.DeletePhotoResponse.SerializeToString,
+            ),
+            'ViewReportedPhoto': grpc.unary_unary_rpc_method_handler(
+                    servicer.ViewReportedPhoto,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.ViewReportedPhotoRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.ViewReportedPhotoResponse.SerializeToString,
+            ),
+            'DeleteReportedPhoto': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeleteReportedPhoto,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteReportedPhotoRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteReportedPhotoResponse.SerializeToString,
             ),
             'GetStorageUsage': grpc.unary_unary_rpc_method_handler(
                     servicer.GetStorageUsage,
@@ -367,6 +402,60 @@ class MediaService:
             '/circleup.media.v1.MediaService/DeletePhoto',
             circleup_dot_media_dot_v1_dot_media__pb2.DeletePhotoRequest.SerializeToString,
             circleup_dot_media_dot_v1_dot_media__pb2.DeletePhotoResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ViewReportedPhoto(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/ViewReportedPhoto',
+            circleup_dot_media_dot_v1_dot_media__pb2.ViewReportedPhotoRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.ViewReportedPhotoResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeleteReportedPhoto(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/DeleteReportedPhoto',
+            circleup_dot_media_dot_v1_dot_media__pb2.DeleteReportedPhotoRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.DeleteReportedPhotoResponse.FromString,
             options,
             channel_credentials,
             insecure,

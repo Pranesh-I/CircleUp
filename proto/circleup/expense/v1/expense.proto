@@ -86,6 +86,7 @@ service ExpenseService {
       success_status: 201
     };
   }
+  // A former member sees only settlements they are part of.
   rpc ListSettlements(ListSettlementsRequest) returns (ListSettlementsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {

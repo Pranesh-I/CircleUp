@@ -12,12 +12,15 @@ node scripts/contracts/generate.mjs                    # after editing a .proto 
 node scripts/contracts/check-compat.mjs                # compare with origin/release/v1.0.0
 ```
 
-These files are shared and frozen after Wave 0. Ask before changing them.
+These files are shared. They freeze after Wave 0, once the
+[coverage report](contract-coverage.md) is approved. Ask before changing them.
+Messages sent between services through RabbitMQ are in [domain events](domain-events.md).
 
 ## Public and internal methods
 
 A method with the `(circleup.common.v1.http)` option has exactly one REST route. A
-method without it is internal: other services can call it, clients cannot. Fields
+method without it is internal: clients cannot call it, and only the services named in
+its `callers` option can. Fields
 named in the path come from the path. `GET` and `DELETE` take the other fields from
 the query, other methods from a JSON body.
 

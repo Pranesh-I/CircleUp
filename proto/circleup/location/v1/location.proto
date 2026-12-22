@@ -23,9 +23,14 @@ enum SharingStatus {
 // Consent-based live location and one-time pins (FR-03, ADR-004). Only the latest position is kept.
 service LocationService {
   // Internal. End sharing after a removal, suspension or rule change. Must take effect within 5 seconds of the commit.
-  rpc RevokeSharing(RevokeSharingRequest) returns (RevokeSharingResponse) {}
+  rpc RevokeSharing(RevokeSharingRequest) returns (RevokeSharingResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "identity-svc";
+  }
   // Internal. Current positions, then changes. Ends when the caller's access is revoked.
-  rpc WatchLiveLocations(WatchLiveLocationsRequest) returns (stream WatchLiveLocationsResponse) {}
+  rpc WatchLiveLocations(WatchLiveLocationsRequest) returns (stream WatchLiveLocationsResponse) {
+    option (circleup.common.v1.callers) = "api-gateway";
+  }
   rpc StartSharing(StartSharingRequest) returns (StartSharingResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -53,6 +58,7 @@ service LocationService {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
       path: "/v1/groups/{group_id}/location/sessions/{session_id}/positions"
+      success_status: 202
     };
   }
   rpc GetLiveLocations(GetLiveLocationsRequest) returns (GetLiveLocationsResponse) {

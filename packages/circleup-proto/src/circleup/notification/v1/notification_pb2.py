@@ -26,7 +26,7 @@ from circleup.common.v1 import options_pb2 as circleup_dot_common_dot_v1_dot_opt
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n+circleup/notification/v1/notification.proto\x12\x18\x63ircleup.notification.v1\x1a circleup/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaa\x02\n\x0cNotification\x12\x17\n\x0fnotification_id\x18\x01 \x01(\t\x12\x38\n\x04kind\x18\x02 \x01(\x0e\x32*.circleup.notification.v1.NotificationKind\x12\r\n\x05title\x18\x03 \x01(\t\x12\x0c\n\x04\x62ody\x18\x04 \x01(\t\x12>\n\x04\x64\x61ta\x18\x05 \x03(\x0b\x32\x30.circleup.notification.v1.Notification.DataEntry\x12\x0c\n\x04read\x18\x06 \x01(\x08\x12/\n\x0b\x63reate_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x1a+\n\tDataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x90\x01\n\x0bPreferences\x12\x14\n\x0cpush_enabled\x18\x01 \x01(\x08\x12\x15\n\remail_enabled\x18\x02 \x01(\x08\x12\x13\n\x0bsms_enabled\x18\x03 \x01(\x08\x12?\n\x0bmuted_kinds\x18\x04 \x03(\x0e\x32*.circleup.notification.v1.NotificationKind\"\xab\x02\n\x17SendNotificationRequest\x12\x18\n\x10\x64\x65\x64uplication_id\x18\x01 \x01(\t\x12\x13\n\x0b\x61\x63\x63ount_ids\x18\x02 \x03(\t\x12\x38\n\x04kind\x18\x03 \x01(\x0e\x32*.circleup.notification.v1.NotificationKind\x12I\n\x04\x64\x61ta\x18\x04 \x03(\x0b\x32;.circleup.notification.v1.SendNotificationRequest.DataEntry\x12/\n\x0b\x65xpire_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x1a+\n\tDataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"2\n\x18SendNotificationResponse\x12\x16\n\x0e\x61\x63\x63\x65pted_count\x18\x01 \x01(\x05\"\xc7\x02\n\x18SendDirectMessageRequest\x12\x18\n\x10\x64\x65\x64uplication_id\x18\x01 \x01(\t\x12\x38\n\x04kind\x18\x02 \x01(\x0e\x32*.circleup.notification.v1.NotificationKind\x12\x0f\n\x05\x65mail\x18\x03 \x01(\tH\x00\x12\x0f\n\x05phone\x18\x04 \x01(\tH\x00\x12J\n\x04\x64\x61ta\x18\x05 \x03(\x0b\x32<.circleup.notification.v1.SendDirectMessageRequest.DataEntry\x12/\n\x0b\x65xpire_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x1a+\n\tDataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x42\x0b\n\trecipient\"\x1b\n\x19SendDirectMessageResponse\"\x1b\n\x19WatchNotificationsRequest\"Z\n\x1aWatchNotificationsResponse\x12<\n\x0cnotification\x18\x01 \x01(\x0b\x32&.circleup.notification.v1.Notification\"V\n\x18ListNotificationsRequest\x12\x13\n\x0bunread_only\x18\x01 \x01(\x08\x12\x11\n\tpage_size\x18\x02 \x01(\x05\x12\x12\n\npage_token\x18\x03 \x01(\t\"\x89\x01\n\x19ListNotificationsResponse\x12=\n\rnotifications\x18\x01 \x03(\x0b\x32&.circleup.notification.v1.Notification\x12\x14\n\x0cunread_count\x18\x02 \x01(\x05\x12\x17\n\x0fnext_page_token\x18\x03 \x01(\t\"6\n\x1bMarkNotificationReadRequest\x12\x17\n\x0fnotification_id\x18\x01 \x01(\t\"\x1e\n\x1cMarkNotificationReadResponse\"!\n\x1fMarkAllNotificationsReadRequest\"\"\n MarkAllNotificationsReadResponse\"\x17\n\x15GetPreferencesRequest\"T\n\x16GetPreferencesResponse\x12:\n\x0bpreferences\x18\x01 \x01(\x0b\x32%.circleup.notification.v1.Preferences\"V\n\x18UpdatePreferencesRequest\x12:\n\x0bpreferences\x18\x01 \x01(\x0b\x32%.circleup.notification.v1.Preferences\"W\n\x19UpdatePreferencesResponse\x12:\n\x0bpreferences\x18\x01 \x01(\x0b\x32%.circleup.notification.v1.Preferences\"g\n\x15RegisterDeviceRequest\x12:\n\x08platform\x18\x01 \x01(\x0e\x32(.circleup.notification.v1.DevicePlatform\x12\x12\n\npush_token\x18\x02 \x01(\t\"+\n\x16RegisterDeviceResponse\x12\x11\n\tdevice_id\x18\x01 \x01(\t\",\n\x17UnregisterDeviceRequest\x12\x11\n\tdevice_id\x18\x01 \x01(\t\"\x1a\n\x18UnregisterDeviceResponse*\xb5\x04\n\x10NotificationKind\x12!\n\x1dNOTIFICATION_KIND_UNSPECIFIED\x10\x00\x12&\n\"NOTIFICATION_KIND_GROUP_INVITATION\x10\x01\x12-\n)NOTIFICATION_KIND_ORGANIZATION_INVITATION\x10\x02\x12*\n&NOTIFICATION_KIND_CONTACT_VERIFICATION\x10\x03\x12(\n$NOTIFICATION_KIND_MEMBERSHIP_CHANGED\x10\x04\x12#\n\x1fNOTIFICATION_KIND_INCOMING_CALL\x10\x05\x12 \n\x1cNOTIFICATION_KIND_CALL_ENDED\x10\x06\x12#\n\x1fNOTIFICATION_KIND_EVENT_CREATED\x10\x07\x12#\n\x1fNOTIFICATION_KIND_EVENT_CHANGED\x10\x08\x12$\n NOTIFICATION_KIND_EVENT_REMINDER\x10\t\x12#\n\x1fNOTIFICATION_KIND_EVENT_STARTED\x10\n\x12%\n!NOTIFICATION_KIND_EXPENSE_CHANGED\x10\x0b\x12(\n$NOTIFICATION_KIND_SETTLEMENT_CHANGED\x10\x0c\x12$\n NOTIFICATION_KIND_ACCOUNT_NOTICE\x10\r*\x80\x01\n\x0e\x44\x65vicePlatform\x12\x1f\n\x1b\x44\x45VICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x1b\n\x17\x44\x45VICE_PLATFORM_ANDROID\x10\x01\x12\x17\n\x13\x44\x45VICE_PLATFORM_IOS\x10\x02\x12\x17\n\x13\x44\x45VICE_PLATFORM_WEB\x10\x03\x32\xab\x0c\n\x13NotificationService\x12{\n\x10SendNotification\x12\x31.circleup.notification.v1.SendNotificationRequest\x1a\x32.circleup.notification.v1.SendNotificationResponse\"\x00\x12~\n\x11SendDirectMessage\x12\x32.circleup.notification.v1.SendDirectMessageRequest\x1a\x33.circleup.notification.v1.SendDirectMessageResponse\"\x00\x12\x83\x01\n\x12WatchNotifications\x12\x33.circleup.notification.v1.WatchNotificationsRequest\x1a\x34.circleup.notification.v1.WatchNotificationsResponse\"\x00\x30\x01\x12\x9d\x01\n\x11ListNotifications\x12\x32.circleup.notification.v1.ListNotificationsRequest\x1a\x33.circleup.notification.v1.ListNotificationsResponse\"\x1f\x90\x02\x01\x8a\xb5\x18\x18\x08\x01\x12\x14/v1/me/notifications\x12\xba\x01\n\x14MarkNotificationRead\x12\x35.circleup.notification.v1.MarkNotificationReadRequest\x1a\x36.circleup.notification.v1.MarkNotificationReadResponse\"3\x8a\xb5\x18/\x08\x02\x12+/v1/me/notifications/{notification_id}/read\x12\xb8\x01\n\x18MarkAllNotificationsRead\x12\x39.circleup.notification.v1.MarkAllNotificationsReadRequest\x1a:.circleup.notification.v1.MarkAllNotificationsReadResponse\"%\x8a\xb5\x18!\x08\x02\x12\x1d/v1/me/notifications/read-all\x12\x9f\x01\n\x0eGetPreferences\x12/.circleup.notification.v1.GetPreferencesRequest\x1a\x30.circleup.notification.v1.GetPreferencesResponse\"*\x90\x02\x01\x8a\xb5\x18#\x08\x01\x12\x1f/v1/me/notification-preferences\x12\xa5\x01\n\x11UpdatePreferences\x12\x32.circleup.notification.v1.UpdatePreferencesRequest\x1a\x33.circleup.notification.v1.UpdatePreferencesResponse\"\'\x8a\xb5\x18#\x08\x03\x12\x1f/v1/me/notification-preferences\x12\x8e\x01\n\x0eRegisterDevice\x12/.circleup.notification.v1.RegisterDeviceRequest\x1a\x30.circleup.notification.v1.RegisterDeviceResponse\"\x19\x8a\xb5\x18\x15\x08\x02\x12\x0e/v1/me/devices\x18\xc9\x01\x12\x9d\x01\n\x10UnregisterDevice\x12\x31.circleup.notification.v1.UnregisterDeviceRequest\x1a\x32.circleup.notification.v1.UnregisterDeviceResponse\"\"\x8a\xb5\x18\x1e\x08\x05\x12\x1a/v1/me/devices/{device_id}b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n+circleup/notification/v1/notification.proto\x12\x18\x63ircleup.notification.v1\x1a circleup/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaa\x02\n\x0cNotification\x12\x17\n\x0fnotification_id\x18\x01 \x01(\t\x12\x38\n\x04kind\x18\x02 \x01(\x0e\x32*.circleup.notification.v1.NotificationKind\x12\r\n\x05title\x18\x03 \x01(\t\x12\x0c\n\x04\x62ody\x18\x04 \x01(\t\x12>\n\x04\x64\x61ta\x18\x05 \x03(\x0b\x32\x30.circleup.notification.v1.Notification.DataEntry\x12\x0c\n\x04read\x18\x06 \x01(\x08\x12/\n\x0b\x63reate_time\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x1a+\n\tDataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x90\x01\n\x0bPreferences\x12\x14\n\x0cpush_enabled\x18\x01 \x01(\x08\x12\x15\n\remail_enabled\x18\x02 \x01(\x08\x12\x13\n\x0bsms_enabled\x18\x03 \x01(\x08\x12?\n\x0bmuted_kinds\x18\x04 \x03(\x0e\x32*.circleup.notification.v1.NotificationKind\"\xbd\x02\n\x17SendNotificationRequest\x12\x18\n\x10\x64\x65\x64uplication_id\x18\x01 \x01(\t\x12\x13\n\x0b\x61\x63\x63ount_ids\x18\x02 \x03(\t\x12\x38\n\x04kind\x18\x03 \x01(\x0e\x32*.circleup.notification.v1.NotificationKind\x12I\n\x04\x64\x61ta\x18\x04 \x03(\x0b\x32;.circleup.notification.v1.SendNotificationRequest.DataEntry\x12/\n\x0b\x65xpire_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x10\n\x08group_id\x18\x06 \x01(\t\x1a+\n\tDataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"2\n\x18SendNotificationResponse\x12\x16\n\x0e\x61\x63\x63\x65pted_count\x18\x01 \x01(\x05\"\xc7\x02\n\x18SendDirectMessageRequest\x12\x18\n\x10\x64\x65\x64uplication_id\x18\x01 \x01(\t\x12\x38\n\x04kind\x18\x02 \x01(\x0e\x32*.circleup.notification.v1.NotificationKind\x12\x0f\n\x05\x65mail\x18\x03 \x01(\tH\x00\x12\x0f\n\x05phone\x18\x04 \x01(\tH\x00\x12J\n\x04\x64\x61ta\x18\x05 \x03(\x0b\x32<.circleup.notification.v1.SendDirectMessageRequest.DataEntry\x12/\n\x0b\x65xpire_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x1a+\n\tDataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x42\x0b\n\trecipient\"\x1b\n\x19SendDirectMessageResponse\"\x1b\n\x19WatchNotificationsRequest\"Z\n\x1aWatchNotificationsResponse\x12<\n\x0cnotification\x18\x01 \x01(\x0b\x32&.circleup.notification.v1.Notification\"V\n\x18ListNotificationsRequest\x12\x13\n\x0bunread_only\x18\x01 \x01(\x08\x12\x11\n\tpage_size\x18\x02 \x01(\x05\x12\x12\n\npage_token\x18\x03 \x01(\t\"\x89\x01\n\x19ListNotificationsResponse\x12=\n\rnotifications\x18\x01 \x03(\x0b\x32&.circleup.notification.v1.Notification\x12\x14\n\x0cunread_count\x18\x02 \x01(\x05\x12\x17\n\x0fnext_page_token\x18\x03 \x01(\t\"6\n\x1bMarkNotificationReadRequest\x12\x17\n\x0fnotification_id\x18\x01 \x01(\t\"\x1e\n\x1cMarkNotificationReadResponse\"!\n\x1fMarkAllNotificationsReadRequest\"\"\n MarkAllNotificationsReadResponse\"\x17\n\x15GetPreferencesRequest\"T\n\x16GetPreferencesResponse\x12:\n\x0bpreferences\x18\x01 \x01(\x0b\x32%.circleup.notification.v1.Preferences\"V\n\x18UpdatePreferencesRequest\x12:\n\x0bpreferences\x18\x01 \x01(\x0b\x32%.circleup.notification.v1.Preferences\"W\n\x19UpdatePreferencesResponse\x12:\n\x0bpreferences\x18\x01 \x01(\x0b\x32%.circleup.notification.v1.Preferences\"g\n\x15RegisterDeviceRequest\x12:\n\x08platform\x18\x01 \x01(\x0e\x32(.circleup.notification.v1.DevicePlatform\x12\x12\n\npush_token\x18\x02 \x01(\t\"+\n\x16RegisterDeviceResponse\x12\x11\n\tdevice_id\x18\x01 \x01(\t\",\n\x17UnregisterDeviceRequest\x12\x11\n\tdevice_id\x18\x01 \x01(\t\"\x1a\n\x18UnregisterDeviceResponse*\xb5\x04\n\x10NotificationKind\x12!\n\x1dNOTIFICATION_KIND_UNSPECIFIED\x10\x00\x12&\n\"NOTIFICATION_KIND_GROUP_INVITATION\x10\x01\x12-\n)NOTIFICATION_KIND_ORGANIZATION_INVITATION\x10\x02\x12*\n&NOTIFICATION_KIND_CONTACT_VERIFICATION\x10\x03\x12(\n$NOTIFICATION_KIND_MEMBERSHIP_CHANGED\x10\x04\x12#\n\x1fNOTIFICATION_KIND_INCOMING_CALL\x10\x05\x12 \n\x1cNOTIFICATION_KIND_CALL_ENDED\x10\x06\x12#\n\x1fNOTIFICATION_KIND_EVENT_CREATED\x10\x07\x12#\n\x1fNOTIFICATION_KIND_EVENT_CHANGED\x10\x08\x12$\n NOTIFICATION_KIND_EVENT_REMINDER\x10\t\x12#\n\x1fNOTIFICATION_KIND_EVENT_STARTED\x10\n\x12%\n!NOTIFICATION_KIND_EXPENSE_CHANGED\x10\x0b\x12(\n$NOTIFICATION_KIND_SETTLEMENT_CHANGED\x10\x0c\x12$\n NOTIFICATION_KIND_ACCOUNT_NOTICE\x10\r*\x80\x01\n\x0e\x44\x65vicePlatform\x12\x1f\n\x1b\x44\x45VICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x1b\n\x17\x44\x45VICE_PLATFORM_ANDROID\x10\x01\x12\x17\n\x13\x44\x45VICE_PLATFORM_IOS\x10\x02\x12\x17\n\x13\x44\x45VICE_PLATFORM_WEB\x10\x03\x32\x9e\r\n\x13NotificationService\x12\xc0\x01\n\x10SendNotification\x12\x31.circleup.notification.v1.SendNotificationRequest\x1a\x32.circleup.notification.v1.SendNotificationResponse\"E\x92\xb5\x18\x08\x63\x61ll-svc\x92\xb5\x18\tevent-svc\x92\xb5\x18\x0b\x65xpense-svc\x92\xb5\x18\tgroup-svc\x92\xb5\x18\x0cidentity-svc\x12\x9b\x01\n\x11SendDirectMessage\x12\x32.circleup.notification.v1.SendDirectMessageRequest\x1a\x33.circleup.notification.v1.SendDirectMessageResponse\"\x1d\x92\xb5\x18\tgroup-svc\x92\xb5\x18\x0cidentity-svc\x12\x92\x01\n\x12WatchNotifications\x12\x33.circleup.notification.v1.WatchNotificationsRequest\x1a\x34.circleup.notification.v1.WatchNotificationsResponse\"\x0f\x92\xb5\x18\x0b\x61pi-gateway0\x01\x12\x9d\x01\n\x11ListNotifications\x12\x32.circleup.notification.v1.ListNotificationsRequest\x1a\x33.circleup.notification.v1.ListNotificationsResponse\"\x1f\x90\x02\x01\x8a\xb5\x18\x18\x08\x01\x12\x14/v1/me/notifications\x12\xba\x01\n\x14MarkNotificationRead\x12\x35.circleup.notification.v1.MarkNotificationReadRequest\x1a\x36.circleup.notification.v1.MarkNotificationReadResponse\"3\x8a\xb5\x18/\x08\x02\x12+/v1/me/notifications/{notification_id}/read\x12\xb8\x01\n\x18MarkAllNotificationsRead\x12\x39.circleup.notification.v1.MarkAllNotificationsReadRequest\x1a:.circleup.notification.v1.MarkAllNotificationsReadResponse\"%\x8a\xb5\x18!\x08\x02\x12\x1d/v1/me/notifications/read-all\x12\x9f\x01\n\x0eGetPreferences\x12/.circleup.notification.v1.GetPreferencesRequest\x1a\x30.circleup.notification.v1.GetPreferencesResponse\"*\x90\x02\x01\x8a\xb5\x18#\x08\x01\x12\x1f/v1/me/notification-preferences\x12\xa5\x01\n\x11UpdatePreferences\x12\x32.circleup.notification.v1.UpdatePreferencesRequest\x1a\x33.circleup.notification.v1.UpdatePreferencesResponse\"\'\x8a\xb5\x18#\x08\x03\x12\x1f/v1/me/notification-preferences\x12\x8e\x01\n\x0eRegisterDevice\x12/.circleup.notification.v1.RegisterDeviceRequest\x1a\x30.circleup.notification.v1.RegisterDeviceResponse\"\x19\x8a\xb5\x18\x15\x08\x02\x12\x0e/v1/me/devices\x18\xc9\x01\x12\x9d\x01\n\x10UnregisterDevice\x12\x31.circleup.notification.v1.UnregisterDeviceRequest\x1a\x32.circleup.notification.v1.UnregisterDeviceResponse\"\"\x8a\xb5\x18\x1e\x08\x05\x12\x1a/v1/me/devices/{device_id}b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -39,6 +39,12 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_SENDNOTIFICATIONREQUEST_DATAENTRY']._serialized_options = b'8\001'
   _globals['_SENDDIRECTMESSAGEREQUEST_DATAENTRY']._loaded_options = None
   _globals['_SENDDIRECTMESSAGEREQUEST_DATAENTRY']._serialized_options = b'8\001'
+  _globals['_NOTIFICATIONSERVICE'].methods_by_name['SendNotification']._loaded_options = None
+  _globals['_NOTIFICATIONSERVICE'].methods_by_name['SendNotification']._serialized_options = b'\222\265\030\010call-svc\222\265\030\tevent-svc\222\265\030\013expense-svc\222\265\030\tgroup-svc\222\265\030\014identity-svc'
+  _globals['_NOTIFICATIONSERVICE'].methods_by_name['SendDirectMessage']._loaded_options = None
+  _globals['_NOTIFICATIONSERVICE'].methods_by_name['SendDirectMessage']._serialized_options = b'\222\265\030\tgroup-svc\222\265\030\014identity-svc'
+  _globals['_NOTIFICATIONSERVICE'].methods_by_name['WatchNotifications']._loaded_options = None
+  _globals['_NOTIFICATIONSERVICE'].methods_by_name['WatchNotifications']._serialized_options = b'\222\265\030\013api-gateway'
   _globals['_NOTIFICATIONSERVICE'].methods_by_name['ListNotifications']._loaded_options = None
   _globals['_NOTIFICATIONSERVICE'].methods_by_name['ListNotifications']._serialized_options = b'\220\002\001\212\265\030\030\010\001\022\024/v1/me/notifications'
   _globals['_NOTIFICATIONSERVICE'].methods_by_name['MarkNotificationRead']._loaded_options = None
@@ -53,10 +59,10 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_NOTIFICATIONSERVICE'].methods_by_name['RegisterDevice']._serialized_options = b'\212\265\030\025\010\002\022\016/v1/me/devices\030\311\001'
   _globals['_NOTIFICATIONSERVICE'].methods_by_name['UnregisterDevice']._loaded_options = None
   _globals['_NOTIFICATIONSERVICE'].methods_by_name['UnregisterDevice']._serialized_options = b'\212\265\030\036\010\005\022\032/v1/me/devices/{device_id}'
-  _globals['_NOTIFICATIONKIND']._serialized_start=2322
-  _globals['_NOTIFICATIONKIND']._serialized_end=2887
-  _globals['_DEVICEPLATFORM']._serialized_start=2890
-  _globals['_DEVICEPLATFORM']._serialized_end=3018
+  _globals['_NOTIFICATIONKIND']._serialized_start=2340
+  _globals['_NOTIFICATIONKIND']._serialized_end=2905
+  _globals['_DEVICEPLATFORM']._serialized_start=2908
+  _globals['_DEVICEPLATFORM']._serialized_end=3036
   _globals['_NOTIFICATION']._serialized_start=141
   _globals['_NOTIFICATION']._serialized_end=439
   _globals['_NOTIFICATION_DATAENTRY']._serialized_start=396
@@ -64,49 +70,49 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_PREFERENCES']._serialized_start=442
   _globals['_PREFERENCES']._serialized_end=586
   _globals['_SENDNOTIFICATIONREQUEST']._serialized_start=589
-  _globals['_SENDNOTIFICATIONREQUEST']._serialized_end=888
+  _globals['_SENDNOTIFICATIONREQUEST']._serialized_end=906
   _globals['_SENDNOTIFICATIONREQUEST_DATAENTRY']._serialized_start=396
   _globals['_SENDNOTIFICATIONREQUEST_DATAENTRY']._serialized_end=439
-  _globals['_SENDNOTIFICATIONRESPONSE']._serialized_start=890
-  _globals['_SENDNOTIFICATIONRESPONSE']._serialized_end=940
-  _globals['_SENDDIRECTMESSAGEREQUEST']._serialized_start=943
-  _globals['_SENDDIRECTMESSAGEREQUEST']._serialized_end=1270
+  _globals['_SENDNOTIFICATIONRESPONSE']._serialized_start=908
+  _globals['_SENDNOTIFICATIONRESPONSE']._serialized_end=958
+  _globals['_SENDDIRECTMESSAGEREQUEST']._serialized_start=961
+  _globals['_SENDDIRECTMESSAGEREQUEST']._serialized_end=1288
   _globals['_SENDDIRECTMESSAGEREQUEST_DATAENTRY']._serialized_start=396
   _globals['_SENDDIRECTMESSAGEREQUEST_DATAENTRY']._serialized_end=439
-  _globals['_SENDDIRECTMESSAGERESPONSE']._serialized_start=1272
-  _globals['_SENDDIRECTMESSAGERESPONSE']._serialized_end=1299
-  _globals['_WATCHNOTIFICATIONSREQUEST']._serialized_start=1301
-  _globals['_WATCHNOTIFICATIONSREQUEST']._serialized_end=1328
-  _globals['_WATCHNOTIFICATIONSRESPONSE']._serialized_start=1330
-  _globals['_WATCHNOTIFICATIONSRESPONSE']._serialized_end=1420
-  _globals['_LISTNOTIFICATIONSREQUEST']._serialized_start=1422
-  _globals['_LISTNOTIFICATIONSREQUEST']._serialized_end=1508
-  _globals['_LISTNOTIFICATIONSRESPONSE']._serialized_start=1511
-  _globals['_LISTNOTIFICATIONSRESPONSE']._serialized_end=1648
-  _globals['_MARKNOTIFICATIONREADREQUEST']._serialized_start=1650
-  _globals['_MARKNOTIFICATIONREADREQUEST']._serialized_end=1704
-  _globals['_MARKNOTIFICATIONREADRESPONSE']._serialized_start=1706
-  _globals['_MARKNOTIFICATIONREADRESPONSE']._serialized_end=1736
-  _globals['_MARKALLNOTIFICATIONSREADREQUEST']._serialized_start=1738
-  _globals['_MARKALLNOTIFICATIONSREADREQUEST']._serialized_end=1771
-  _globals['_MARKALLNOTIFICATIONSREADRESPONSE']._serialized_start=1773
-  _globals['_MARKALLNOTIFICATIONSREADRESPONSE']._serialized_end=1807
-  _globals['_GETPREFERENCESREQUEST']._serialized_start=1809
-  _globals['_GETPREFERENCESREQUEST']._serialized_end=1832
-  _globals['_GETPREFERENCESRESPONSE']._serialized_start=1834
-  _globals['_GETPREFERENCESRESPONSE']._serialized_end=1918
-  _globals['_UPDATEPREFERENCESREQUEST']._serialized_start=1920
-  _globals['_UPDATEPREFERENCESREQUEST']._serialized_end=2006
-  _globals['_UPDATEPREFERENCESRESPONSE']._serialized_start=2008
-  _globals['_UPDATEPREFERENCESRESPONSE']._serialized_end=2095
-  _globals['_REGISTERDEVICEREQUEST']._serialized_start=2097
-  _globals['_REGISTERDEVICEREQUEST']._serialized_end=2200
-  _globals['_REGISTERDEVICERESPONSE']._serialized_start=2202
-  _globals['_REGISTERDEVICERESPONSE']._serialized_end=2245
-  _globals['_UNREGISTERDEVICEREQUEST']._serialized_start=2247
-  _globals['_UNREGISTERDEVICEREQUEST']._serialized_end=2291
-  _globals['_UNREGISTERDEVICERESPONSE']._serialized_start=2293
-  _globals['_UNREGISTERDEVICERESPONSE']._serialized_end=2319
-  _globals['_NOTIFICATIONSERVICE']._serialized_start=3021
-  _globals['_NOTIFICATIONSERVICE']._serialized_end=4600
+  _globals['_SENDDIRECTMESSAGERESPONSE']._serialized_start=1290
+  _globals['_SENDDIRECTMESSAGERESPONSE']._serialized_end=1317
+  _globals['_WATCHNOTIFICATIONSREQUEST']._serialized_start=1319
+  _globals['_WATCHNOTIFICATIONSREQUEST']._serialized_end=1346
+  _globals['_WATCHNOTIFICATIONSRESPONSE']._serialized_start=1348
+  _globals['_WATCHNOTIFICATIONSRESPONSE']._serialized_end=1438
+  _globals['_LISTNOTIFICATIONSREQUEST']._serialized_start=1440
+  _globals['_LISTNOTIFICATIONSREQUEST']._serialized_end=1526
+  _globals['_LISTNOTIFICATIONSRESPONSE']._serialized_start=1529
+  _globals['_LISTNOTIFICATIONSRESPONSE']._serialized_end=1666
+  _globals['_MARKNOTIFICATIONREADREQUEST']._serialized_start=1668
+  _globals['_MARKNOTIFICATIONREADREQUEST']._serialized_end=1722
+  _globals['_MARKNOTIFICATIONREADRESPONSE']._serialized_start=1724
+  _globals['_MARKNOTIFICATIONREADRESPONSE']._serialized_end=1754
+  _globals['_MARKALLNOTIFICATIONSREADREQUEST']._serialized_start=1756
+  _globals['_MARKALLNOTIFICATIONSREADREQUEST']._serialized_end=1789
+  _globals['_MARKALLNOTIFICATIONSREADRESPONSE']._serialized_start=1791
+  _globals['_MARKALLNOTIFICATIONSREADRESPONSE']._serialized_end=1825
+  _globals['_GETPREFERENCESREQUEST']._serialized_start=1827
+  _globals['_GETPREFERENCESREQUEST']._serialized_end=1850
+  _globals['_GETPREFERENCESRESPONSE']._serialized_start=1852
+  _globals['_GETPREFERENCESRESPONSE']._serialized_end=1936
+  _globals['_UPDATEPREFERENCESREQUEST']._serialized_start=1938
+  _globals['_UPDATEPREFERENCESREQUEST']._serialized_end=2024
+  _globals['_UPDATEPREFERENCESRESPONSE']._serialized_start=2026
+  _globals['_UPDATEPREFERENCESRESPONSE']._serialized_end=2113
+  _globals['_REGISTERDEVICEREQUEST']._serialized_start=2115
+  _globals['_REGISTERDEVICEREQUEST']._serialized_end=2218
+  _globals['_REGISTERDEVICERESPONSE']._serialized_start=2220
+  _globals['_REGISTERDEVICERESPONSE']._serialized_end=2263
+  _globals['_UNREGISTERDEVICEREQUEST']._serialized_start=2265
+  _globals['_UNREGISTERDEVICEREQUEST']._serialized_end=2309
+  _globals['_UNREGISTERDEVICERESPONSE']._serialized_start=2311
+  _globals['_UNREGISTERDEVICERESPONSE']._serialized_end=2337
+  _globals['_NOTIFICATIONSERVICE']._serialized_start=3039
+  _globals['_NOTIFICATIONSERVICE']._serialized_end=4733
 # @@protoc_insertion_point(module_scope)

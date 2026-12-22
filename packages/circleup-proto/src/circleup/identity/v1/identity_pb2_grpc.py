@@ -130,6 +130,21 @@ class IdentityServiceStub:
                 request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CreateOrganizationInvitationRequest.SerializeToString,
                 response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CreateOrganizationInvitationResponse.FromString,
                 _registered_method=True)
+        self.ListMyOrganizationInvitations = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/ListMyOrganizationInvitations',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.ListMyOrganizationInvitationsRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.ListMyOrganizationInvitationsResponse.FromString,
+                _registered_method=True)
+        self.AcceptOrganizationInvitation = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/AcceptOrganizationInvitation',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.AcceptOrganizationInvitationRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.AcceptOrganizationInvitationResponse.FromString,
+                _registered_method=True)
+        self.DeclineOrganizationInvitation = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/DeclineOrganizationInvitation',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.DeclineOrganizationInvitationRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.DeclineOrganizationInvitationResponse.FromString,
+                _registered_method=True)
         self.AdminListAccounts = channel.unary_unary(
                 '/circleup.identity.v1.IdentityService/AdminListAccounts',
                 request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.AdminListAccountsRequest.SerializeToString,
@@ -164,14 +179,14 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def CheckEligibility(self, request, context):
-        """Internal. Answer an age-range question without revealing the birth date or age.
+        """Internal. Trusted account facts, and an answer to an age-range question that does not reveal the birth date or age. Never calls Group.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def GetDeliveryContacts(self, request, context):
-        """Internal. Verified addresses for message delivery. Notification service only.
+        """Internal. Verified addresses for message delivery. Active accounts only.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -197,7 +212,7 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def DeleteMyAccount(self, request, context):
-        """Disable access immediately and start personal-data deletion.
+        """Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -279,8 +294,29 @@ class IdentityServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListMyOrganizationInvitations(self, request, context):
+        """Pending invitations addressed to the caller's verified contacts.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def AcceptOrganizationInvitation(self, request, context):
+        """Join another organization with the existing account. The invited address must be a verified contact
+        of the caller, who must meet the organization's current age rules. Repeats return the same membership.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeclineOrganizationInvitation(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def AdminListAccounts(self, request, context):
-        """Limited to the caller's admin scope.
+        """Limited to the caller's admin scope. Contacts and memberships outside it are omitted.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -293,14 +329,16 @@ class IdentityServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def SuspendAccount(self, request, context):
-        """Also revokes active sessions, calls and location sharing within 5 seconds.
+        """Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the
+        same transaction.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def ReinstateAccount(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -402,6 +440,21 @@ def add_IdentityServiceServicer_to_server(servicer, server):
                     servicer.CreateOrganizationInvitation,
                     request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CreateOrganizationInvitationRequest.FromString,
                     response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.CreateOrganizationInvitationResponse.SerializeToString,
+            ),
+            'ListMyOrganizationInvitations': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListMyOrganizationInvitations,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.ListMyOrganizationInvitationsRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.ListMyOrganizationInvitationsResponse.SerializeToString,
+            ),
+            'AcceptOrganizationInvitation': grpc.unary_unary_rpc_method_handler(
+                    servicer.AcceptOrganizationInvitation,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.AcceptOrganizationInvitationRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.AcceptOrganizationInvitationResponse.SerializeToString,
+            ),
+            'DeclineOrganizationInvitation': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeclineOrganizationInvitation,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.DeclineOrganizationInvitationRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.DeclineOrganizationInvitationResponse.SerializeToString,
             ),
             'AdminListAccounts': grpc.unary_unary_rpc_method_handler(
                     servicer.AdminListAccounts,
@@ -938,6 +991,87 @@ class IdentityService:
             '/circleup.identity.v1.IdentityService/CreateOrganizationInvitation',
             circleup_dot_identity_dot_v1_dot_identity__pb2.CreateOrganizationInvitationRequest.SerializeToString,
             circleup_dot_identity_dot_v1_dot_identity__pb2.CreateOrganizationInvitationResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListMyOrganizationInvitations(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/ListMyOrganizationInvitations',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.ListMyOrganizationInvitationsRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.ListMyOrganizationInvitationsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def AcceptOrganizationInvitation(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/AcceptOrganizationInvitation',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.AcceptOrganizationInvitationRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.AcceptOrganizationInvitationResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeclineOrganizationInvitation(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/DeclineOrganizationInvitation',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.DeclineOrganizationInvitationRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.DeclineOrganizationInvitationResponse.FromString,
             options,
             channel_credentials,
             insecure,
