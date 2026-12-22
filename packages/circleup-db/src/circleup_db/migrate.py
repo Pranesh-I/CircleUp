@@ -57,6 +57,9 @@ def run_env(metadata: MetaData) -> None:
             # DDL must not queue behind live traffic for long.
             connection.execute(text("SET lock_timeout = '10s'"))
             connection.commit()
+            # Alembic reports the connection's default schema as None, which would hide
+            # this service's tables from autogenerate and check. Use their real name.
+            connection.dialect.default_schema_name = "public"
             context.configure(
                 connection=connection,
                 target_metadata=metadata,

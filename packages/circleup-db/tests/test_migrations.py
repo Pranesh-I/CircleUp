@@ -82,6 +82,14 @@ def test_model_without_migration_is_detected():
         base.metadata.remove(table)
 
 
+def test_schema_change_without_a_model_is_detected():
+    with disposable_database("event_svc", admin_url()) as db:
+        migrate.upgrade("event_svc", db.migrator)
+        query(db.migrator, "ALTER TABLE outbox ADD COLUMN stray int")
+        with pytest.raises(Exception, match="remove_column.*stray"):
+            migrate.check("event_svc", db.migrator)
+
+
 def test_databases_are_isolated_and_removed():
     url = admin_url()
     with disposable_database("group_svc", url) as one, disposable_database("group_svc", url) as two:
