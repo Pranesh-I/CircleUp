@@ -1,0 +1,31 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+// Resolve paths from this script so setup also works outside the repository root.
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const secrets = path.join(root, 'infra/compose/secrets');
+fs.mkdirSync(secrets, { recursive: true, mode: 0o700 });
+execFileSync('git', ['check-ignore', '--quiet', 'infra/compose/secrets/probe'], { cwd: root });
+const tracked = execFileSync('git', ['ls-files', '--', 'infra/compose/secrets'], { cwd: root, encoding: 'utf8' });
+if (tracked.trim()) throw new Error('Secret files are tracked; resolve this before setup.');
+
+// Exclusive creation preserves existing passwords. Raw ASCII avoids the CRLF/BOM
+// produced by some Windows text writers; validation never prints the password.
+for (const service of ['postgres', 'redis', 'rabbitmq']) {
+  const target = path.join(secrets, `${service}_password.txt`);
+  if (!fs.existsSync(target)) {
+    fs.writeFileSync(target, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });
+  }
+  const content = fs.readFileSync(target);
+  if (content.length !== 64 || !/^[0-9a-f]{64}$/.test(content.toString('utf8'))) {
+    throw new Error(`${service}: password must be exactly 64 lowercase hex bytes, without CR/LF/BOM; existing file unchanged.`);
+  }
+  console.log(`PASS: ${service} password format; existing credentials preserved`);
+}
+
+// CU-011 generates/validates the offline CA and unique workload identities.
+// Legacy self-signed files are retained but no longer mounted or trusted.
+execFileSync(process.execPath, [path.join(root, 'scripts/infra/pki.mjs'), 'generate'], { cwd: root, stdio: 'inherit' });

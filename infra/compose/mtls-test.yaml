@@ -1,0 +1,222 @@
+# CU-011 isolated TLS probes. Never starts or recreates CU-008 data services.
+name: circleup-mtls
+
+x-probe: &probe
+  image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+  # The verifier supplies the invoking user's UID/GID on Linux; Docker Desktop
+  # on Windows uses 0:0. Keep private keys at 0600 and capabilities dropped.
+  user: "${CIRCLEUP_MTLS_UID:-0}:${CIRCLEUP_MTLS_GID:-0}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 64m
+  networks: [svc_net]
+  volumes:
+    - ../../scripts/infra/check-mtls.py:/checks.py:ro
+
+services:
+  identity-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "identity-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "identity-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: identity-svc_cert
+        target: tls.crt
+      - source: identity-svc_key
+        target: tls.key
+
+  group-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "group-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "group-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: group-svc_cert
+        target: tls.crt
+      - source: group-svc_key
+        target: tls.key
+
+  expense-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "expense-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "expense-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: expense-svc_cert
+        target: tls.crt
+      - source: expense-svc_key
+        target: tls.key
+
+  location-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "location-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "location-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: location-svc_cert
+        target: tls.crt
+      - source: location-svc_key
+        target: tls.key
+
+  media-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "media-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "media-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: media-svc_cert
+        target: tls.crt
+      - source: media-svc_key
+        target: tls.key
+
+  call-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "call-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "call-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: call-svc_cert
+        target: tls.crt
+      - source: call-svc_key
+        target: tls.key
+
+  event-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "event-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "event-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: event-svc_cert
+        target: tls.crt
+      - source: event-svc_key
+        target: tls.key
+
+  notification-svc:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "server", "--identity", "notification-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "notification-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: notification-svc_cert
+        target: tls.crt
+      - source: notification-svc_key
+        target: tls.key
+
+  client:
+    <<: *probe
+    command: ["python", "-B", "/checks.py", "client"]
+    depends_on:
+      - identity-svc
+      - group-svc
+      - expense-svc
+      - location-svc
+      - media-svc
+      - call-svc
+      - event-svc
+      - notification-svc
+    secrets:
+      - source: ca_cert
+        target: ca.crt
+      - source: api-gateway_cert
+        target: gateway.crt
+      - source: api-gateway_key
+        target: gateway.key
+      # Trusted but unauthorized identity and untrusted fixtures are test-only.
+      - source: group-svc_cert
+        target: unauthorized.crt
+      - source: group-svc_key
+        target: unauthorized.key
+      - source: untrusted_cert
+        target: untrusted.crt
+      - source: untrusted_key
+        target: untrusted.key
+
+networks:
+  svc_net:
+    internal: true
+
+secrets:
+  ca_cert:
+    file: ./secrets/pki/runtime/ca.crt
+  untrusted_cert:
+    file: ./secrets/pki/fixtures/untrusted.crt
+  untrusted_key:
+    file: ./secrets/pki/fixtures/untrusted.key
+  api-gateway_cert:
+    file: ./secrets/pki/runtime/api-gateway/tls.crt
+  api-gateway_key:
+    file: ./secrets/pki/runtime/api-gateway/tls.key
+  identity-svc_cert:
+    file: ./secrets/pki/runtime/identity-svc/tls.crt
+  identity-svc_key:
+    file: ./secrets/pki/runtime/identity-svc/tls.key
+  group-svc_cert:
+    file: ./secrets/pki/runtime/group-svc/tls.crt
+  group-svc_key:
+    file: ./secrets/pki/runtime/group-svc/tls.key
+  expense-svc_cert:
+    file: ./secrets/pki/runtime/expense-svc/tls.crt
+  expense-svc_key:
+    file: ./secrets/pki/runtime/expense-svc/tls.key
+  location-svc_cert:
+    file: ./secrets/pki/runtime/location-svc/tls.crt
+  location-svc_key:
+    file: ./secrets/pki/runtime/location-svc/tls.key
+  media-svc_cert:
+    file: ./secrets/pki/runtime/media-svc/tls.crt
+  media-svc_key:
+    file: ./secrets/pki/runtime/media-svc/tls.key
+  call-svc_cert:
+    file: ./secrets/pki/runtime/call-svc/tls.crt
+  call-svc_key:
+    file: ./secrets/pki/runtime/call-svc/tls.key
+  event-svc_cert:
+    file: ./secrets/pki/runtime/event-svc/tls.crt
+  event-svc_key:
+    file: ./secrets/pki/runtime/event-svc/tls.key
+  notification-svc_cert:
+    file: ./secrets/pki/runtime/notification-svc/tls.crt
+  notification-svc_key:
+    file: ./secrets/pki/runtime/notification-svc/tls.key

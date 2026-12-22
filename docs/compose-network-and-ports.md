@@ -5,9 +5,11 @@ Status: local development contract aligned with CircleUp Architecture V2.0.
 The eight domain ports and database names come from the approved
 [ADR register](adr/README.md#boundary-and-port-contract).
 
-Runtime images, Dockerfiles, certificates, credentials and service startup
-remain follow-up work. All allocations below describe planned infrastructure,
-not currently running services.
+CU-008 implements local PostgreSQL, Redis and RabbitMQ. Their pinned images,
+secrets, startup and reproducible checks are documented in the
+[infrastructure bootstrap guide](infrastructure-bootstrap.md). Application,
+media and observability runtimes remain follow-up work. This registry defines
+the network/port contract; it does not by itself establish runtime health.
 
 ## Network and naming
 
@@ -24,8 +26,8 @@ and infrastructure trust boundaries.
 | `data_net` | `circleup_data_net` | Yes | Databases, caches, brokers and authorized data-access workloads |
 | `media_net` | `circleup_media_net` | No | LiveKit, TURN and approved media ingress |
 
-The empty `services` map is intentional. This foundation does not start
-containers or create networks until real services use them.
+PostgreSQL, Redis and RabbitMQ attach exclusively to `data_net`. Other networks
+remain declared for future workloads and are created only when used.
 
 Use Compose-generated container names: `<project>-<service>-<replica>`,
 such as `circleup-identity-svc-1`.
@@ -94,6 +96,13 @@ for convenience.
 Exact worker, media and observability network attachments must be
 reviewed when their runtime configurations are implemented.
 
+The registry's `livekit`/`turn` memberships describe the self-hosted deployment
+option.
+The existing managed `circleup-dev` Cloud project is an optional external
+development target, not a Compose container or an additional domain service.
+See [CU-010 LiveKit development access](livekit-development.md) for the mode
+distinction, credential handling and outstanding mobile/media validation.
+
 ## Domain service registry
 
 All ports below are private TCP gRPC listeners on `svc_net`, with no
@@ -123,12 +132,18 @@ Group owns rules under ADR-006.
 
 ## Supporting deployment units and port allocations
 
-These are planned listeners and publications, not active bindings.
+These are listener and publication allocations. Local infrastructure implements
+the PostgreSQL, Redis and RabbitMQ rows; other workloads remain planned.
 
 Each unit uses `circleup-<service>-1` as its default container name.
 
 Host bindings below apply only to local development once the unit
 is implemented.
+
+LiveKit/TURN rows reserve ports for a future self-hosted runtime. Connecting to
+LiveKit Cloud does not require publishing those ports on the development host;
+Cloud connectivity follows the provider's endpoints and firewall requirements.
+No local LiveKit/TURN service or port publication is implemented by CU-010.
 
 | Compose service / DNS | Container listener | Planned local host binding | Purpose |
 | --- | --- | --- | --- |
@@ -170,10 +185,14 @@ the runtime.
 
 PostgreSQL and Redis require TLS outside local-only tests.
 
-LiveKit must use the registered UDP media range of 50000-60000.
+Self-hosted LiveKit must use the registered UDP media range of 50000-60000.
 
 Configure its RTC port range accordingly when implementing the runtime.
 Do not enable single-port UDP mux on port 7882 under this contract.
+
+These local listener settings do not configure or prove the managed provider's
+media region, TURN routing or connectivity. Do not open the local UDP/TURN port
+range merely to use the existing Cloud project.
 
 LiveKit advertised addresses, TLS, firewall rules and connectivity
 require runtime verification.
@@ -235,12 +254,9 @@ because no service references them yet.
 The `--all-resources` option includes unused resources when supported
 by the installed Compose version.
 
-If a Compose version rejects the empty application, record its exact
-error. Do not add placeholder services to make validation pass.
-
-Actual startup, network/DNS checks, private-port checks, mTLS negative
-cases and LiveKit media checks become meaningful after runtime services
-are implemented.
+CU-008 infrastructure startup, authentication, persistence and network checks
+are covered by the bootstrap guide. Domain gRPC/mTLS and LiveKit media checks
+remain dependent on their future runtime implementations.
 
 T-10 remains NOT RUN. Defining this registry does not prove runtime
 topology or isolation.
@@ -252,3 +268,12 @@ topology or isolation.
 - [Compose networks](https://docs.docker.com/reference/compose-file/networks/)
 - [Compose services](https://docs.docker.com/reference/compose-file/services/)
 - [LiveKit ports and firewall](https://docs.livekit.io/transport/self-hosting/ports-firewall/)
+
+## CU-011 certificate and transport verification
+
+[Local mTLS](local-mtls.md) now supplies unique workload certificates and required
+RabbitMQ client-certificate authentication on the existing private 5671 listener.
+The separate [mTLS probe stack](../infra/compose/mtls-test.yaml) creates only an
+isolated internal test network with the eight service ports and no host bindings.
+Its Python TLS probes do not implement application gRPC services or alter this
+registry's deployment memberships. No CA signing key is mounted in either stack.

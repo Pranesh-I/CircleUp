@@ -1,0 +1,29 @@
+name: CircleUp mTLS
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+  push:
+    branches: [main, 'release/*']
+
+permissions:
+  contents: read
+
+jobs:
+  mtls:
+    name: mtls-transport-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate isolated development certificates
+        run: node scripts/infra/pki.mjs generate
+      - name: Pull pinned TLS test runtime
+        run: docker pull python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+      - name: Verify workload secret mounts and mTLS positive and negative cases
+        run: node scripts/infra/verify-mtls.mjs
+      - name: Verify Linux private-key ownership regression
+        run: node scripts/infra/test-mtls-permissions.mjs

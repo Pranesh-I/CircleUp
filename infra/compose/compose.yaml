@@ -3,9 +3,93 @@
 # Use `-p circleup-other` for a second checkout.
 name: circleup
 
-# This task defines the network contract only.
-# Real service definitions will be added in subsequent tasks.
-services: {}
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+
+    environment:
+      POSTGRES_USER: circleup_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+
+    secrets:
+      - postgres_password
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - data_net
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U circleup_admin -d postgres
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+
+  redis:
+    # Verified Redis 7.4.12 Alpine, pinned to the pulled official-image digest.
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    entrypoint: ["/bin/sh", "/etc/circleup/redis-entrypoint.sh"]
+    secrets:
+      - redis_password
+    volumes:
+      - redis_data:/data
+      - ./runtime:/etc/circleup:ro
+    # Generated ACL material stays in memory rather than the container layer.
+    tmpfs:
+      - /tmp/circleup-redis:rw,noexec,nosuid,size=1m,mode=0700
+    # No ports mapping: cache/Streams access stays on the private data network.
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/etc/circleup/redis-healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  rabbitmq:
+    # Non-management image; AMQPS is enabled and plaintext AMQP is disabled.
+    image: rabbitmq:4.4.2-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
+    hostname: rabbitmq
+    entrypoint: ["/bin/sh", "/etc/circleup/rabbitmq-entrypoint.sh"]
+    environment:
+      # Stable single-node identity preserves the broker database on recreation.
+      # Local CLI distribution uses loopback; no clustering is configured here.
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +A 4"
+      RABBITMQ_CTL_ERL_ARGS: "+S 1:1 +A 2"
+    secrets:
+      - rabbitmq_password
+      - rabbitmq_server_cert
+      - rabbitmq_server_key
+      - rabbitmq_ca_cert
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./runtime:/etc/circleup:ro
+    # Runtime configuration includes the bootstrap password and private key.
+    tmpfs:
+      - /tmp/circleup-rabbitmq:rw,noexec,nosuid,size=1m,mode=0700
+    networks:
+      - data_net
+    healthcheck:
+      # Cookie-authenticated local diagnostics verifies the application/listener.
+      # Client trust, hostname and password checks are covered by the verifier.
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
 networks:
   # Public-facing edge, web applications and API gateway.
@@ -29,3 +113,22 @@ networks:
   media_net:
     driver: bridge
     internal: false
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  redis_password:
+    file: ./secrets/redis_password.txt
+  rabbitmq_password:
+    file: ./secrets/rabbitmq_password.txt
+  rabbitmq_server_cert:
+    file: ./secrets/pki/runtime/rabbitmq/tls.crt
+  rabbitmq_server_key:
+    file: ./secrets/pki/runtime/rabbitmq/tls.key
+  rabbitmq_ca_cert:
+    file: ./secrets/pki/runtime/ca.crt

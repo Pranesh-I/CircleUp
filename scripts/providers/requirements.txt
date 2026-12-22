@@ -1,0 +1,2 @@
+# Official server SDK used only by the CU-010 development access probe.
+livekit-api==2.1.0
