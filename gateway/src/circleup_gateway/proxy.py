@@ -16,7 +16,7 @@ from circleup_grpc.context import idempotency_key_var
 from circleup_grpc.interceptors import valid_request_id
 
 from .auth import authenticate
-from .errors import from_rpc_error, invalid
+from .errors import ApiError, from_rpc_error, invalid
 from .routes import Route
 
 
@@ -92,6 +92,8 @@ def endpoint(route: Route, limit: int) -> Callable[[Request], Awaitable[Response
         key = request.headers.get("idempotency-key")
         if key is not None and not valid_request_id(key):
             raise invalid("Idempotency-Key must be 1 to 128 letters, digits, '.', '_' or '-'")
+        if key is None and route.requires_idempotency_key:
+            raise ApiError(400, "INVALID_ARGUMENT", "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key is required")
         idempotency_key_var.set(key)
         message = await build_request(request, route, limit)
         reply = await request.app.state.backends.call(route.service, route.grpc_path, message, route.response_class)

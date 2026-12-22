@@ -763,7 +763,7 @@
         "tags": [
           "media"
         ],
-        "description": "For the administrators who handle the report, while the report is open. Reaches only the reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.",
+        "description": "For the administrators who handle the report, while the report is open. Reaches only the reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link. No link is issued once the report is closed. A link expires at most 60 seconds after the access check, so one issued just before the report closed can outlive it by that long.",
         "parameters": [
           {
             "name": "reportId",
@@ -808,7 +808,7 @@
         "tags": [
           "group"
         ],
-        "description": "Close a report as RESOLVED or DISMISSED. It cannot be reopened, and access to its photo ends.",
+        "description": "Close a report as RESOLVED or DISMISSED. It cannot be reopened. No new link to its photo is issued from then on; a link issued before still works until it expires, at most 60 seconds.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1507,6 +1507,7 @@
         "tags": [
           "call"
         ],
+        "description": "For everybody. The person who started the call or the group owner. An owner who ends another member's call is audited in the same transaction.",
         "parameters": [
           {
             "name": "groupId",
@@ -1728,7 +1729,7 @@
         "tags": [
           "group"
         ],
-        "description": "Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS.",
+        "description": "Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS. Debts stay and can still be settled by the people they concern.",
         "parameters": [
           {
             "name": "groupId",
@@ -1986,7 +1987,7 @@
         "tags": [
           "event"
         ],
-        "description": "Moving the start time reschedules reminders.",
+        "description": "The creator or the group owner. Moving the start time reschedules reminders. A changed time, place or start action, or a cancellation, notifies the creator and everyone who answered yes or maybe, except the person who did it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2049,7 +2050,7 @@
         "tags": [
           "event"
         ],
-        "description": "Start the group call or notify the members now, instead of waiting for the start time.",
+        "description": "The creator or the group owner. Start the group call or notify the members now, instead of waiting for the start time. Also notifies the creator if the owner did it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2112,6 +2113,7 @@
         "tags": [
           "event"
         ],
+        "description": "The creator or the group owner. Notifies like UpdateEvent.",
         "parameters": [
           {
             "name": "groupId",
@@ -2315,7 +2317,7 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
+            "$ref": "#/components/parameters/RequiredIdempotencyKey"
           }
         ],
         "responses": {
@@ -2447,7 +2449,7 @@
         "tags": [
           "expense"
         ],
-        "description": "Replace the expense with balanced correcting entries.",
+        "description": "Only the creator. Replace the expense with balanced correcting entries.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2508,7 +2510,7 @@
         "tags": [
           "expense"
         ],
-        "description": "Reverse the expense. Ledger history is kept.",
+        "description": "Only the creator. Reverse the expense. Ledger history is kept.",
         "parameters": [
           {
             "name": "groupId",
@@ -3185,6 +3187,7 @@
         "tags": [
           "group"
         ],
+        "description": "Only the owner. Administrators cannot remove group members.",
         "parameters": [
           {
             "name": "groupId",
@@ -3340,6 +3343,7 @@
         "tags": [
           "media"
         ],
+        "description": "The uploader or the group owner. An owner who deletes another member's photo is audited in the same transaction.",
         "parameters": [
           {
             "name": "groupId",
@@ -3496,7 +3500,7 @@
         "tags": [
           "expense"
         ],
-        "description": "A former member may propose, confirm, reject and cancel settlements of their own debts. This gives no other access to the group.",
+        "description": "A former member may propose, confirm, reject and cancel settlements of their own debts, also after the group has closed. This gives no other access to the group.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3520,7 +3524,7 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
+            "$ref": "#/components/parameters/RequiredIdempotencyKey"
           }
         ],
         "responses": {
@@ -4290,7 +4294,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone.",
+        "description": "Disable access immediately and publish AccountDeleted, in one transaction. Cannot be undone. Never refused because the caller is an organization's last administrator.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -4764,7 +4768,7 @@
         "tags": [
           "expense"
         ],
-        "description": "The caller's own debts, including groups they have left.",
+        "description": "The caller's own debts, including groups they have left and groups that have closed.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -5164,6 +5168,7 @@
         "tags": [
           "identity"
         ],
+        "description": "Administrators of the organization and platform administrators.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5333,7 +5338,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Ends the caller's membership and role. Group memberships stay.",
+        "description": "Like RemoveOrganizationMember, for the caller. Refused for the last administrator until another eligible member is appointed: LAST_ORGANIZATION_ADMIN.",
         "parameters": [
           {
             "name": "organizationId",
@@ -5378,6 +5383,7 @@
         "tags": [
           "identity"
         ],
+        "description": "Administrators of the organization and platform administrators only.",
         "parameters": [
           {
             "name": "organizationId",
@@ -5434,6 +5440,7 @@
         "tags": [
           "identity"
         ],
+        "description": "Administrators of the organization. Platform administrators too, to restore an organization that lost its administrators; this needs a reason and publishes AuditRecorded in the same transaction. A new administrator must be a member with an active account. The last administrator cannot step down: LAST_ORGANIZATION_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5494,7 +5501,7 @@
         "tags": [
           "identity"
         ],
-        "description": "The account and its group memberships stay. Publishes AuditRecorded in the same transaction.",
+        "description": "Ends the membership, the administrator role and every right that comes from them, from the next request on. The platform account and its group memberships stay. Publishes AuditRecorded in the same transaction. The last administrator cannot remove themselves: LAST_ORGANIZATION_ADMIN.",
         "parameters": [
           {
             "name": "organizationId",
@@ -5547,7 +5554,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Display names and avatars for account IDs the caller already knows. Deleted accounts are omitted.",
+        "description": "Display names and avatars of the caller, and of current and former members of a group the caller currently belongs to. Knowing an ID is not enough. All other IDs are omitted without saying why. Fails if membership cannot be checked.",
         "parameters": [
           {
             "name": "accountIds",
@@ -5658,6 +5665,16 @@
           "pattern": "^[A-Za-z0-9._-]{1,128}$"
         },
         "description": "Reuse the same key when retrying the same operation."
+      },
+      "RequiredIdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,128}$"
+        },
+        "description": "Required. Reuse the same key when retrying the same operation. The same key with a different request fails with 409 IDEMPOTENCY_KEY_REUSED."
       }
     },
     "headers": {
@@ -5885,6 +5902,10 @@
           "reportId": {
             "type": "string",
             "description": "Set for reported photos."
+          },
+          "groupId": {
+            "type": "string",
+            "description": "Set for an action of a group owner."
           }
         },
         "required": [
@@ -5894,7 +5915,8 @@
           "targetId",
           "reason",
           "producer",
-          "reportId"
+          "reportId",
+          "groupId"
         ]
       },
       "AuditOperation": {
@@ -5909,7 +5931,10 @@
           "AUDIT_OPERATION_REPORT_RESOLVED",
           "AUDIT_OPERATION_REPORTED_PHOTO_VIEWED",
           "AUDIT_OPERATION_REPORTED_PHOTO_DELETED",
-          "AUDIT_OPERATION_ORGANIZATION_MEMBER_REMOVED"
+          "AUDIT_OPERATION_ORGANIZATION_MEMBER_REMOVED",
+          "AUDIT_OPERATION_PHOTO_DELETED_BY_OWNER",
+          "AUDIT_OPERATION_CALL_ENDED_BY_OWNER",
+          "AUDIT_OPERATION_ORGANIZATION_ADMIN_APPOINTED"
         ]
       },
       "Balance": {
@@ -7030,6 +7055,9 @@
           "addressHint": {
             "type": "string",
             "description": "Masked, for example a***@example.com. Empty for a link."
+          },
+          "inviterDisplayName": {
+            "type": "string"
           }
         },
         "required": [
@@ -7039,7 +7067,8 @@
           "inviterAccountId",
           "channel",
           "status",
-          "addressHint"
+          "addressHint",
+          "inviterDisplayName"
         ]
       },
       "InvitationChannel": {
@@ -7589,13 +7618,18 @@
             "type": "string",
             "format": "int64",
             "description": "Positive when the counterparty owes the caller."
+          },
+          "counterpartyDisplayName": {
+            "type": "string",
+            "description": "Empty if that account was deleted."
           }
         },
         "required": [
           "groupId",
           "currencyCode",
           "counterpartyAccountId",
-          "netMinor"
+          "netMinor",
+          "counterpartyDisplayName"
         ]
       },
       "Organization": {
@@ -8424,6 +8458,10 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/OrganizationRole"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required from a platform administrator. Written to the audit log."
           }
         }
       },
@@ -8486,6 +8524,10 @@
           "decideTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "counterpartyDisplayName": {
+            "type": "string",
+            "description": "The participant who is not the caller. Empty if the caller is not a participant."
           }
         },
         "required": [
@@ -8496,7 +8538,8 @@
           "currencyCode",
           "amountMinor",
           "status",
-          "proposerAccountId"
+          "proposerAccountId",
+          "counterpartyDisplayName"
         ]
       },
       "SettlementStatus": {

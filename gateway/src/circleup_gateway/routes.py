@@ -25,6 +25,7 @@ class Route:
     path: str
     status: int
     allows_unregistered: bool
+    requires_idempotency_key: bool
 
     @property
     def domain(self) -> str:
@@ -81,6 +82,7 @@ def load_routes() -> tuple[Route, ...]:
                     path=path,
                     status=option.success_status or 200,
                     allows_unregistered=option.auth == options_pb2.AUTH_POLICY_SUBJECT,
+                    requires_idempotency_key=option.idempotency_key_required,
                 ))
     # Literal segments win over parameters, whatever the declaration order.
     return tuple(sorted(routes, key=lambda r: [(s.startswith("{"), s) for s in r.path.split("/")]))

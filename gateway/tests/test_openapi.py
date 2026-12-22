@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -37,12 +38,26 @@ def test_internal_rpcs_are_not_routed():
     assert {"Authorize", "ResolvePrincipal", "SendNotification", "RevokeSharing"} <= {m.name for m in internal}
     for method in internal:
         assert method.input_type.name not in text and method.output_type.name not in text
+        assert not re.search(rf"\b{method.name}\b", text), f"a public comment names {method.name}"
 
 
 def test_events_and_caller_lists_stay_private():
     text = json.dumps(DOCUMENT)
     for name in ("DomainEvent", "AccountDeleted\"", "AccountDataErased", "AuditRecorded\"", "AuthorizeReportedPhoto"):
         assert name not in text
+
+
+def test_idempotency_key_is_required_exactly_where_the_contract_says():
+    required = set()
+    for key, operation in OPERATIONS.items():
+        parameters = [p["$ref"].rsplit("/", 1)[1] for p in operation["parameters"] if "$ref" in p]
+        assert sum("IdempotencyKey" in p for p in parameters) == (key[0] != "GET"), key
+        if "RequiredIdempotencyKey" in parameters:
+            required.add(operation["operationId"])
+    assert required == {"createExpense", "proposeSettlement"}
+    header = DOCUMENT["components"]["parameters"]["RequiredIdempotencyKey"]
+    assert header["name"] == "Idempotency-Key" and header["required"] is True
+    assert "required" not in DOCUMENT["components"]["parameters"]["IdempotencyKey"]
 
 
 def test_moderation_and_invitation_routes_are_public():

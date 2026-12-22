@@ -102,7 +102,8 @@ def build_openapi(routes: Iterable[Route], comments: Mapping[str, str] | None = 
             parameters += [{"name": n, "in": "query", "schema": build.field(f)} for n, f in route.free_fields.items()]
         parameters.append({"$ref": "#/components/parameters/RequestId"})
         if route.http_method != "GET":
-            parameters.append({"$ref": "#/components/parameters/IdempotencyKey"})
+            name = "RequiredIdempotencyKey" if route.requires_idempotency_key else "IdempotencyKey"
+            parameters.append({"$ref": f"#/components/parameters/{name}"})
         operation["parameters"] = parameters
         operation["responses"] = {
             str(route.status): {"description": "Success", "headers": _REQUEST_ID_HEADER, "content": {
@@ -117,6 +118,7 @@ def build_openapi(routes: Iterable[Route], comments: Mapping[str, str] | None = 
                                                         "New reasons may be added."},
             "message": {"type": "string"},
             "requestId": {"type": "string"}}}}}
+    key_help = "Reuse the same key when retrying the same operation."
     request_id = {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$"}
     return {
         "openapi": "3.0.3",
@@ -133,7 +135,11 @@ def build_openapi(routes: Iterable[Route], comments: Mapping[str, str] | None = 
                 "RequestId": {"name": "X-Request-ID", "in": "header", "schema": request_id,
                               "description": "Optional. An invalid value is replaced."},
                 "IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "schema": request_id,
-                                   "description": "Reuse the same key when retrying the same operation."}},
+                                   "description": key_help},
+                "RequiredIdempotencyKey": {
+                    "name": "Idempotency-Key", "in": "header", "required": True, "schema": request_id,
+                    "description": f"Required. {key_help} The same key with a different request fails with 409 "
+                                   "IDEMPOTENCY_KEY_REUSED."}},
             "headers": {"RequestId": {"schema": request_id, "description": "Identifies this request in logs."}},
             "responses": {"Error": {"description": "Failure", "headers": _REQUEST_ID_HEADER, "content": {
                 "application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}},

@@ -34,10 +34,24 @@ async def test_every_documented_route_is_served(client):
     for route in load_routes():
         path = route.path.replace("{", "x").replace("}", "x")
         kwargs = {"json": {}} if route.has_body else {}
-        response = await client.request(route.http_method, path, **kwargs)
+        headers = {"Idempotency-Key": "k1"} if route.requires_idempotency_key else {}
+        response = await client.request(route.http_method, path, headers=headers, **kwargs)
         assert response.status_code in (200, 201, 202, 501, 503), (route.path, response.text)
         anonymous = await client.request(route.http_method, path, headers={"Authorization": ""})
         assert anonymous.status_code == 401, route.path
+
+
+@pytest.mark.parametrize("path", ["/v1/groups/g1/expenses", "/v1/groups/g1/settlements"])
+async def test_money_writes_need_an_idempotency_key(client, path):
+    missing = await client.post(path, json={})
+    assert (missing.status_code, missing.json()["error"]["reason"]) == (400, "IDEMPOTENCY_KEY_REQUIRED")
+    empty = await client.post(path, json={}, headers={"Idempotency-Key": ""})
+    assert empty.status_code == 400
+    # Expense is down in this test, so an accepted request fails later.
+    accepted = await client.post(path, json={}, headers={"Idempotency-Key": "k1"})
+    assert accepted.status_code == 503
+    anonymous = await client.post(path, json={}, headers={"Authorization": ""})
+    assert anonymous.status_code == 401, "strangers learn nothing about the operation"
 
 
 @pytest.mark.parametrize(("header", "status", "reason"), [
