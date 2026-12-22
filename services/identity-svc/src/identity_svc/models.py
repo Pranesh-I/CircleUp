@@ -70,3 +70,52 @@ class Contact(Base):
     code_expire_time: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     code_attempts: Mapped[int] = mapped_column(server_default="0")
     create_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=_NOW)
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+    __table_args__ = (CheckConstraint("region <> ''", name="region"), Index(None, "create_time", "id"))
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(Text)
+    #: Fixed at creation: accounts, groups and rules derive their region from it.
+    region: Mapped[str] = mapped_column(Text)
+    create_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=_NOW)
+
+
+class Membership(Base):
+    """A role that counts in one organization only. Leaving deletes the row."""
+
+    __tablename__ = "organization_members"
+    __table_args__ = (_one_of("role", "MEMBER", "ADMIN"),)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("identity_svc.organizations.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("identity_svc.accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(Text, server_default="MEMBER")
+    join_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=_NOW)
+
+
+class Invitation(Base):
+    """An invitation to one address. The token is stored only as a hash."""
+
+    __tablename__ = "organization_invitations"
+    __table_args__ = (
+        _one_of("kind", "EMAIL", "PHONE"),
+        _one_of("status", "PENDING", "ACCEPTED", "DECLINED", "REVOKED"),
+        Index("uq_organization_invitations_pending", "organization_id", "kind", "address", unique=True,
+              postgresql_where=text("status = 'PENDING'")),
+        Index(None, "kind", "address"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_svc.organizations.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    #: An expired invitation stays PENDING here; ``expire_time`` decides.
+    status: Mapped[str] = mapped_column(Text, server_default="PENDING")
+    #: Empty when an operator created it on the command line.
+    inviter_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("identity_svc.accounts.id", ondelete="SET NULL"))
+    accepted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("identity_svc.accounts.id", ondelete="SET NULL"))
+    expire_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    create_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=_NOW)
