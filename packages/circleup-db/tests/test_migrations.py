@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -11,12 +12,14 @@ import pytest
 from sqlalchemy import Column, Integer, create_engine, pool, text
 from sqlalchemy.exc import ProgrammingError
 
-from circleup_db import migrate
+from circleup_db import migrate, testing
 from circleup_db.config import DatabaseConfigurationError, DatabaseSettings
 from circleup_db.testing import admin_url, disposable_database
 
 REPO = Path(__file__).resolve().parents[3]
-PACKAGES = [e["schema"] for e in json.loads((REPO / "infra/postgres/service-databases.json").read_text())["services"]]
+REGISTRY = json.loads((REPO / "infra/postgres/service-databases.json").read_text())["services"]
+PACKAGES = [e["schema"] for e in REGISTRY]
+DATABASES = [e["database"] for e in REGISTRY]
 
 
 def query(settings: DatabaseSettings, sql: str):
@@ -105,17 +108,21 @@ def test_databases_are_isolated_and_removed():
         assert connection.scalar(text("SELECT count(*) FROM pg_roles WHERE rolname LIKE :n"), {"n": f"{names[0]}%"}) == 0
 
 
-def test_harness_refuses_a_server_with_service_databases():
-    url = admin_url()
+def test_harness_refuses_a_server_with_service_databases(monkeypatch):
+    # Other suites use this server at the same time, so the planted name must not match their check.
+    url, planted = admin_url(), f"cu_refused_{secrets.token_hex(6)}"
     engine = create_engine(url.replace("postgresql://", "postgresql+psycopg://"), poolclass=pool.NullPool,
                            isolation_level="AUTOCOMMIT")
     with engine.connect() as connection:
-        connection.execute(text("CREATE DATABASE refused_db"))
+        for name in DATABASES:
+            assert connection.scalar(text("SELECT :n LIKE :p"), {"n": name, "p": testing.SERVICE_DATABASES}), name
+        connection.execute(text(f"CREATE DATABASE {planted}"))
         try:
+            monkeypatch.setattr(testing, "SERVICE_DATABASES", planted)
             with pytest.raises(RuntimeError, match="disposable"), disposable_database("group_svc", url):
                 pass
         finally:
-            connection.execute(text("DROP DATABASE refused_db"))
+            connection.execute(text(f"DROP DATABASE {planted}"))
 
 
 FIXTURE_SUITE = '''

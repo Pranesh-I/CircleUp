@@ -29,6 +29,8 @@ from . import migrate
 from .config import DatabaseSettings
 
 URL_VARIABLE = "CIRCLEUP_TEST_DB_URL"
+#: LIKE pattern of real service databases. A server that has one is refused.
+SERVICE_DATABASES = r"%\_db"
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ def disposable_database(package: str, admin_url: str) -> Iterator[TestDatabase]:
     app, migrator = f"{name}_app", f"{name}_migrator"
     server = create_sync_engine(url, poolclass=pool.NullPool, isolation_level="AUTOCOMMIT")
     with server.connect() as admin:
-        if admin.scalar(text(r"SELECT count(*) FROM pg_database WHERE datname LIKE '%\_db'")):
+        if admin.scalar(text("SELECT count(*) FROM pg_database WHERE datname LIKE :p"), {"p": SERVICE_DATABASES}):
             raise RuntimeError(f"{URL_VARIABLE} points at a server with service databases; use a disposable one")
         try:
             for role in (app, migrator):
