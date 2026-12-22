@@ -1,0 +1,251 @@
+"""Server interceptor applying CircleUp's cross-cutting RPC policy.
+
+For every RPC, in order:
+
+1. Request correlation: accept a well-formed ``x-request-id`` or generate one,
+   bind it for logging and echo it in trailing metadata.
+2. Workload authorization: the transport has already required a client
+   certificate signed by the CircleUp CA. Domain methods additionally require
+   the peer's ``spiffe://circleup.local/<workload>`` URI SAN to be in the
+   service allowlist. Certificate trust alone is not authorization. Health
+   methods are open to any CA-verified workload so probes can use their own
+   identity. Actor/job authorization remains the handler's responsibility.
+3. Error mapping: :class:`~circleup_grpc.errors.ServiceError` becomes its
+   status code with a public message and a machine-readable reason. Any other
+   exception becomes ``INTERNAL`` with a generic message, logged server-side.
+4. Access logging: method, peer workload, status code and duration only.
+"""
+from __future__ import annotations
+
+import asyncio
+import inspect
+import logging
+import re
+import time
+import uuid
+from collections.abc import Awaitable, Callable, Iterable
+
+import grpc
+from grpc import aio
+
+from .errors import ERROR_REASON_KEY, INTERNAL_MESSAGE, INTERNAL_REASON, ServiceError
+from .observability import request_id_var
+from .registry import workload_from_spiffe_id
+
+REQUEST_ID_KEY = "x-request-id"
+HEALTH_SERVICE_PREFIX = "/grpc.health.v1.Health/"
+
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_PEER_URI_PROPERTIES = ("x509_uri", "peer_spiffe_id", "x509_subject_alternative_name")
+_STATUS_BY_VALUE = {status.value[0]: status for status in grpc.StatusCode}
+
+log = logging.getLogger("circleup_grpc.rpc")
+
+
+def peer_workloads(context: aio.ServicerContext) -> frozenset[str]:
+    """Return the CircleUp workloads named by the peer certificate's URI SANs."""
+    auth = context.auth_context() or {}
+    uris: set[str] = set()
+    for key in _PEER_URI_PROPERTIES:
+        for value in auth.get(key, ()):
+            text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+            if text.startswith("spiffe://"):
+                uris.add(text)
+    if any(workload_from_spiffe_id(uri) is None for uri in uris):
+        # A URI outside the CircleUp trust domain makes the identity ambiguous.
+        return frozenset()
+    return frozenset(w for w in map(workload_from_spiffe_id, uris) if w)
+
+
+class _RpcRejected(Exception):
+    def __init__(self, code: grpc.StatusCode, message: str, reason: str) -> None:
+        super().__init__(message)
+        self.code, self.message, self.reason = code, message, reason
+
+
+class ServerPolicyInterceptor(aio.ServerInterceptor):
+    def __init__(self, allowed_peers: Iterable[str]) -> None:
+        self._allowed = frozenset(allowed_peers)
+
+    async def intercept_service(
+        self,
+        continuation: Callable[[grpc.HandlerCallDetails], Awaitable[grpc.RpcMethodHandler]],
+        handler_call_details: grpc.HandlerCallDetails,
+    ) -> grpc.RpcMethodHandler:
+        handler = await continuation(handler_call_details)
+        if handler is None:
+            return None  # grpc reports UNIMPLEMENTED
+        method = handler_call_details.method
+        incoming = dict(handler_call_details.invocation_metadata or ())
+        supplied_id = incoming.get(REQUEST_ID_KEY)
+        if isinstance(supplied_id, bytes) or not supplied_id or not _REQUEST_ID_PATTERN.fullmatch(supplied_id):
+            supplied_id = None
+
+        def begin(context: aio.ServicerContext) -> _Call:
+            call = _Call(method, supplied_id or uuid.uuid4().hex)
+            call.token = request_id_var.set(call.request_id)
+            workloads = peer_workloads(context)
+            call.peer = ",".join(sorted(workloads)) or None
+            if not method.startswith(HEALTH_SERVICE_PREFIX):
+                if len(workloads) != 1:
+                    raise _RpcRejected(
+                        grpc.StatusCode.UNAUTHENTICATED,
+                        "Workload identity required",
+                        "PEER_IDENTITY_MISSING",
+                    )
+                if not workloads <= self._allowed:
+                    raise _RpcRejected(
+                        grpc.StatusCode.PERMISSION_DENIED,
+                        "Workload is not authorized for this service",
+                        "PEER_NOT_AUTHORIZED",
+                    )
+            return call
+
+        if handler.unary_unary:
+            inner = handler.unary_unary
+
+            async def unary_unary(request, context):
+                call = None
+                try:
+                    call = begin(context)
+                    return await inner(request, context)
+                except BaseException as exc:  # noqa: BLE001 - mapped or re-raised below
+                    await _fail(call, method, context, exc)
+                finally:
+                    _finish(call, context)
+
+            return grpc.unary_unary_rpc_method_handler(
+                unary_unary, handler.request_deserializer, handler.response_serializer
+            )
+
+        if handler.unary_stream:
+            inner_stream = handler.unary_stream
+
+            async def unary_stream(request, context):
+                call = None
+                try:
+                    call = begin(context)
+                    async for item in _as_async_iter(inner_stream(request, context)):
+                        yield item
+                except BaseException as exc:  # noqa: BLE001
+                    await _fail(call, method, context, exc)
+                finally:
+                    _finish(call, context)
+
+            return grpc.unary_stream_rpc_method_handler(
+                unary_stream, handler.request_deserializer, handler.response_serializer
+            )
+
+        if handler.stream_unary:
+            inner_su = handler.stream_unary
+
+            async def stream_unary(request_iterator, context):
+                call = None
+                try:
+                    call = begin(context)
+                    return await inner_su(request_iterator, context)
+                except BaseException as exc:  # noqa: BLE001
+                    await _fail(call, method, context, exc)
+                finally:
+                    _finish(call, context)
+
+            return grpc.stream_unary_rpc_method_handler(
+                stream_unary, handler.request_deserializer, handler.response_serializer
+            )
+
+        inner_ss = handler.stream_stream
+
+        async def stream_stream(request_iterator, context):
+            call = None
+            try:
+                call = begin(context)
+                async for item in _as_async_iter(inner_ss(request_iterator, context)):
+                    yield item
+            except BaseException as exc:  # noqa: BLE001
+                await _fail(call, method, context, exc)
+            finally:
+                _finish(call, context)
+
+        return grpc.stream_stream_rpc_method_handler(
+            stream_stream, handler.request_deserializer, handler.response_serializer
+        )
+
+
+class _Call:
+    __slots__ = ("method", "request_id", "peer", "started", "token", "reason", "logged")
+
+    def __init__(self, method: str, request_id: str) -> None:
+        self.method = method
+        self.request_id = request_id
+        self.peer: str | None = None
+        self.started = time.perf_counter()
+        self.token = None
+        self.reason: str | None = None
+        self.logged = False
+
+
+async def _as_async_iter(result):
+    """Support async-generator handlers and coroutine handlers using context.write."""
+    if inspect.isasyncgen(result) or hasattr(result, "__aiter__"):
+        async for item in result:
+            yield item
+    elif inspect.isawaitable(result):
+        await result
+    else:
+        for item in result:
+            yield item
+
+
+async def _fail(call: _Call | None, method: str, context: aio.ServicerContext, exc: BaseException) -> None:
+    if isinstance(exc, (asyncio.CancelledError, aio.AbortError, GeneratorExit)):
+        raise exc  # client cancellation or an explicit context.abort()
+    request_id = call.request_id if call else uuid.uuid4().hex
+    if isinstance(exc, _RpcRejected):
+        code, message, reason = exc.code, exc.message, exc.reason
+    elif isinstance(exc, ServiceError):
+        code, message, reason = exc.status_code, exc.message, exc.reason
+    elif isinstance(exc, Exception):
+        code, message, reason = grpc.StatusCode.INTERNAL, INTERNAL_MESSAGE, INTERNAL_REASON
+        log.error(
+            "unhandled exception in RPC handler",
+            exc_info=exc,
+            extra={"rpc_method": method, "peer_workload": call.peer if call else None},
+        )
+    else:
+        raise exc  # KeyboardInterrupt / SystemExit
+    if call:
+        call.reason = reason
+    await context.abort(
+        code,
+        f"{message} (request_id={request_id})",
+        trailing_metadata=((REQUEST_ID_KEY, request_id), (ERROR_REASON_KEY, reason)),
+    )
+
+
+def _finish(call: _Call | None, context: aio.ServicerContext) -> None:
+    if call is None or call.logged:
+        return
+    call.logged = True
+    code = context.code()
+    # grpc.aio's Cython context may report the status as a raw integer.
+    code = _STATUS_BY_VALUE.get(code, code) if isinstance(code, int) else code or grpc.StatusCode.OK
+    if code == grpc.StatusCode.OK:
+        # Error paths already sent the request ID with context.abort().
+        context.set_trailing_metadata(((REQUEST_ID_KEY, call.request_id),))
+    name = code.name if isinstance(code, grpc.StatusCode) else str(code)
+    log.log(
+        logging.WARNING if name == "INTERNAL" else logging.INFO,
+        "rpc completed",
+        extra={
+            "rpc_method": call.method,
+            "grpc_code": name,
+            "duration_ms": round((time.perf_counter() - call.started) * 1000, 2),
+            "peer_workload": call.peer,
+            "error_reason": call.reason,
+        },
+    )
+    if call.token is not None:
+        try:
+            request_id_var.reset(call.token)
+        except ValueError:
+            pass  # a streaming handler resumed in a different context; nothing to restore

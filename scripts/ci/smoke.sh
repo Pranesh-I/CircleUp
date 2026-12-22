@@ -17,6 +17,9 @@ required_files=(
     "docs/requirements/business-rules-v1.md"
     "docs/requirements/mvp-v1.md"
     "docs/adr/README.md"
+    "packages/circleup-grpc/pyproject.toml"
+    "packages/circleup-grpc/requirements.lock.txt"
+    "packages/circleup-grpc/requirements-dev.lock.txt"
 )
 
 for file in "${required_files[@]}"; do

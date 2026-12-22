@@ -29,6 +29,8 @@ Under active development.
 - [LiveKit development access and mobile build prerequisites (CU-010)](docs/livekit-development.md)
 - [Offline local CA, workload certificates and tested mTLS (CU-011)](docs/local-mtls.md)
 - [CU-010/CU-011 verification results and access blockers](docs/cu-010-011-validation.md)
+- [Shared Python gRPC platform: mTLS server skeleton, health checks, errors (CU-012)](packages/circleup-grpc/README.md)
+- [CU-012 verification results](docs/cu-012-validation.md)
 
 These records trace to `CircleUp_Architecture_V2_Detailed.pdf` and Pranesh's
 21 December 2026 approval of OPEN-01 through OPEN-12 for application V1.
