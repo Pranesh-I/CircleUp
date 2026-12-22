@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { contentSecurityPolicy } from "@/lib/security-headers";
+import { readConfig } from "@/server/config";
+
+const env = {
+  NODE_ENV: "production",
+  APP_ORIGIN: "https://app.example.com",
+  GATEWAY_URL: "https://api-gateway:8080/",
+  OIDC_ISSUER: "https://issuer.example.com/pool",
+  OIDC_CLIENT_ID: "web",
+} as const;
+
+describe("configuration", () => {
+  it("reads values and applies defaults", () => {
+    expect(readConfig(env)).toMatchObject({
+      appOrigin: "https://app.example.com", gatewayUrl: "https://api-gateway:8080",
+      oidc: { issuer: "https://issuer.example.com/pool", clientId: "web", clientSecret: undefined },
+      sessionIdleMs: 3_600_000, sessionMaxMs: 43_200_000,
+    });
+  });
+
+  it.each([
+    [{ APP_ORIGIN: undefined }, "APP_ORIGIN"],
+    [{ OIDC_CLIENT_ID: "" }, "OIDC_CLIENT_ID"],
+    [{ APP_ORIGIN: "http://app.example.com" }, "https"],
+    [{ GATEWAY_URL: "http://api-gateway:8080" }, "https"],
+    [{ OIDC_ISSUER: "http://localhost.evil.example" }, "https"],
+    [{ APP_ORIGIN: "https://app.example.com/base" }, "path"],
+    [{ SESSION_IDLE_MINUTES: "0" }, "SESSION_IDLE_MINUTES"],
+  ])("refuses %j", (change, message) => {
+    expect(() => readConfig({ ...env, ...change })).toThrow(message);
+  });
+
+  it("allows http on loopback", () => {
+    expect(readConfig({ ...env, APP_ORIGIN: "http://localhost:3000" }).appOrigin).toBe("http://localhost:3000");
+  });
+});
+
+it("the production policy allows no inline or evaluated code without the nonce", () => {
+  const policy = contentSecurityPolicy("abc", false);
+  expect(policy).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(policy).not.toContain("unsafe");
+});
