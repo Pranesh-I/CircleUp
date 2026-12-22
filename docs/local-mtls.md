@@ -69,10 +69,24 @@ Python 3.13 Alpine image and their own `circleup-mtls` project/internal network.
 Pull the exact image in that file if it is not cached. No host port or data
 volume is created. Each server mounts only its own leaf/key and the public CA,
 read-only. The test client alone mounts the gateway and negative-test identities.
-The CA signing directory is never mounted. Root is used in these short-lived
-probes so Docker Compose file-backed secrets retain restrictive host file modes;
-the containers have read-only roots, no capabilities and no-new-privileges.
+The CA signing directory is never mounted. On Linux the verifier runs probes as
+the invoking user's UID/GID because
+file-backed secrets retain the host file owner. This lets non-root CI runners
+read their own 0600 private keys with all capabilities dropped. Windows Docker
+Desktop uses 0:0. Read-only roots/mounts and no-new-privileges remain enabled.
 Production workload users/secret delivery remain a deployment concern.
+
+Every server has a readiness check; the verifier waits for healthy listeners
+before inspecting mounts or starting the client. On failure it captures probe
+status and startup logs before cleanup, including exited containers. It never
+passes an empty container ID to Docker inspect.
+
+`node scripts/infra/test-mtls-permissions.mjs` reproduces the Linux ownership
+case in a disposable native Linux volume, including on Windows. A 1001-owned
+0600 leaf key must fail for capability-free root and load for UID 1001 with
+capabilities still dropped. Only a leaf certificate/key is copied; the volume is
+removed in `finally`. CI runs this regression alongside the full handshake suite.
+See [Docker's file-backed secret behavior](https://docs.docker.com/reference/compose-file/container-spec/#secrets).
 
 For every domain service the suite checks:
 

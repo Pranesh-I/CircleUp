@@ -3,7 +3,9 @@ name: circleup-mtls
 
 x-probe: &probe
   image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
-  user: "0:0"
+  # The verifier supplies the invoking user's UID/GID on Linux; Docker Desktop
+  # on Windows uses 0:0. Keep private keys at 0600 and capabilities dropped.
+  user: "${CIRCLEUP_MTLS_UID:-0}:${CIRCLEUP_MTLS_GID:-0}"
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -17,6 +19,11 @@ services:
   identity-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "identity-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "identity-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -28,6 +35,11 @@ services:
   group-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "group-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "group-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -39,6 +51,11 @@ services:
   expense-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "expense-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "expense-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -50,6 +67,11 @@ services:
   location-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "location-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "location-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -61,6 +83,11 @@ services:
   media-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "media-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "media-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -72,6 +99,11 @@ services:
   call-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "call-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "call-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -83,6 +115,11 @@ services:
   event-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "event-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "event-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt
@@ -94,6 +131,11 @@ services:
   notification-svc:
     <<: *probe
     command: ["python", "-B", "/checks.py", "server", "--identity", "notification-svc"]
+    healthcheck:
+      test: ["CMD", "python", "-B", "/checks.py", "ready", "--identity", "notification-svc"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
     secrets:
       - source: ca_cert
         target: ca.crt

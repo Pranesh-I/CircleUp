@@ -25,3 +25,5 @@ jobs:
         run: docker pull python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
       - name: Verify workload secret mounts and mTLS positive and negative cases
         run: node scripts/infra/verify-mtls.mjs
+      - name: Verify Linux private-key ownership regression
+        run: node scripts/infra/test-mtls-permissions.mjs

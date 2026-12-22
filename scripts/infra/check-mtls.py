@@ -93,12 +93,16 @@ def client():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["server", "client"])
+    parser.add_argument("mode", choices=["server", "client", "ready"])
     parser.add_argument("--identity", choices=IDENTITIES)
     args = parser.parse_args()
-    if args.mode == "server":
+    if args.mode in {"server", "ready"}:
         if not args.identity:
-            parser.error("server requires --identity")
-        server(args.identity, IDENTITIES[args.identity])
+            parser.error("server/ready requires --identity")
+        if args.mode == "ready":
+            with socket.create_connection(("127.0.0.1", IDENTITIES[args.identity]), timeout=2):
+                pass
+        else:
+            server(args.identity, IDENTITIES[args.identity])
     else:
         client()

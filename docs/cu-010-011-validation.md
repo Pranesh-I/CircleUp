@@ -82,3 +82,18 @@ CU-012 still owns actual shared Python gRPC servers, dependency pins and health
 checks; domain actor/job authorization remains future work. No production PKI,
 runtime revocation system, T-01 through T-11 acceptance, commit, push, deployment
 or remote CI success is claimed. See [the mTLS operating guide](local-mtls.md).
+
+## CI Linux ownership correction
+
+The first GitHub mTLS run failed because Linux-generated private keys belonged
+to the runner (0600) while the probes ran as UID 0 with all capabilities dropped.
+A stopped probe disappeared from `compose ps -q`, producing the secondary
+`invalid container name or ID: value is empty` error. Windows bind-mount behavior
+had hidden this portability bug during the initial local verification.
+
+The verifier now supplies the invoking Linux UID/GID to every probe, waits for
+healthy server listeners, and inspects stopped containers safely. Probe status
+and startup logs are captured before cleanup on failure. Private-key permissions,
+capability restrictions, TLS verification and certificate policies are preserved.
+A new CI regression reproduces both the failure and the owner-UID fix using a
+Linux volume; it does not depend on the host's bind-mount permission behavior.
