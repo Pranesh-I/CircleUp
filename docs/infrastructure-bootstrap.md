@@ -5,14 +5,15 @@ This guide covers the local PostgreSQL, Redis and RabbitMQ runtimes in
 [network/port registry](compose-network-and-ports.md) and
 [approved ADRs](adr/README.md). This is a development setup, not a deployment,
 backup, availability or application acceptance claim. CU-009/CU-010 provider
-setup and CU-011's CA/service mTLS remain separate tasks.
+setup remains separate. [CU-011](local-mtls.md) now supplies the offline CA,
+unique workload certificates and required RabbitMQ client certificates.
 See the [CU-008 validation record](cu-008-validation.md) for the executed results,
 resolved findings and manual-review handoff.
 
 ## Prerequisites and image pins
 
 Use Docker Desktop with its Linux Engine running, Docker Compose, Node.js 22
-and Git Bash. OpenSSL 3 is required only for first-time RabbitMQ certificate
+and Git Bash. OpenSSL 3 is required for first-time local CA/workload certificate
 generation; Git for Windows includes it. `OPENSSL_BIN` may specify another
 OpenSSL executable. `DOCKER_BIN` may specify the Docker executable for the
 verifier, which also detects the per-user Docker Desktop installation on Windows.
@@ -99,10 +100,10 @@ Keep this directory outside Git; never force-add it. Generated certificate and
 key files are ignored too. Local Compose file secrets are read-only mounts, not
 an encrypted vault. Unix file modes are requested, but Windows bind mounts may
 not honor those modes; restrict the host directory with Windows ACLs and protect
-Docker access. Private keys remain unencrypted on local disk for unattended
-startup. Do not copy this setup to a remote environment.
+Docker access. Runtime leaf keys remain unencrypted on local disk for unattended
+startup; the offline CA signing key is encrypted and never mounted. Do not copy this setup to a remote environment.
 
-## Authentication and limited RabbitMQ TLS bootstrap
+## Authentication and RabbitMQ mutual TLS
 
 PostgreSQL retains the existing `circleup_admin`, file secret, SCRAM-SHA-256 TCP
 authentication, volume and health check. Its bootstrap administrator is not an
@@ -130,20 +131,20 @@ Do not use this account in future application clients. Passwords are read from
 secret files into private generated configuration, never Compose YAML, container
 environment or process arguments.
 
-Setup generates a 30-day self-signed RSA server certificate with SAN
-`DNS:rabbitmq`, server-auth usage and `CA:FALSE`. It creates no CA key and issues
-no client certificates. Test clients explicitly trust this certificate and
-verify the hostname using normal TLS verification. Tests require both untrusted
-certificates and an incorrect hostname to fail. Nothing adds this certificate
-to the host's global trust store.
+CU-011 replaces the original self-signed server-only trust anchor with the
+[offline local CA and unique certificates](local-mtls.md). RabbitMQ requires a
+trusted client certificate and verifies its chain, in addition to the existing
+password/vhost authentication. Clients must trust `pki/runtime/ca.crt`, present
+their own certificate/key and verify the hostname `rabbitmq`. No certificate or
+CA is added to the host's global trust store.
 
-This server-only local TLS prerequisite is within CU-008's permitted scope;
-it does not satisfy CU-011. CU-011 must replace it with the approved offline CA,
-unique service certificates, trust distribution and required mutual-TLS policy.
-Do not disable client certificate verification to work around a trust failure.
-An expired or incomplete certificate/key pair fails setup; certificate rotation
-is a deliberate replacement of the pair and RabbitMQ recreation, not an automatic
-password/volume reset.
+`bootstrap-secrets.mjs` now generates/validates the PKI while preserving existing
+passwords. Existing `rabbitmq-server.crt/key` files are retained but unused. To
+apply the new secret mounts to an existing container, run
+`docker compose -f infra/compose/compose.yaml up -d --no-deps rabbitmq`.
+Do not delete its persistent volume or reset passwords. The verifier uses a
+dedicated `infra-verifier` identity and tests both missing and untrusted client
+certificate rejection. CA signing credentials never enter containers.
 
 ## Startup, health and shutdown
 

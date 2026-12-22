@@ -1,0 +1,14 @@
+[
+  "api-gateway",
+  "identity-svc",
+  "group-svc",
+  "expense-svc",
+  "location-svc",
+  "media-svc",
+  "call-svc",
+  "event-svc",
+  "notification-svc",
+  "location-worker",
+  "rabbitmq",
+  "infra-verifier"
+]

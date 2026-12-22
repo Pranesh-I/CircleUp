@@ -104,9 +104,13 @@ def redis_check(mode, token):
         client.close()
 
 
-def tls_context(trusted=True):
+def tls_context(trusted=True, client='client'):
     # create_default_context retains CERT_REQUIRED and hostname verification.
-    return ssl.create_default_context(cafile=str(SECRETS / 'rabbitmq-server.crt') if trusted else None)
+    context = ssl.create_default_context(cafile=str(SECRETS / 'ca.crt') if trusted else None)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    if client:
+        context.load_cert_chain(SECRETS / f'{client}.crt', SECRETS / f'{client}.key')
+    return context
 
 
 def rabbit_connection(secret=None, user='circleup_bootstrap'):
@@ -120,6 +124,17 @@ def rabbit_connection(secret=None, user='circleup_bootstrap'):
 def rabbit_check(mode, token):
     queue = f'{token}_persistent'
     if mode == 'rabbit':
+        for client in [None, 'untrusted']:
+            try:
+                with socket.create_connection(('rabbitmq', 5671), timeout=8) as raw:
+                    with tls_context(client=client).wrap_socket(raw, server_hostname='rabbitmq') as secured:
+                        secured.sendall(b'AMQP\x00\x00\x09\x01')
+                        response = secured.recv(32)
+                        assert not response, 'RabbitMQ accepted a missing/untrusted client certificate'
+            except (ssl.SSLError, ConnectionResetError):
+                pass
+            print('PASS: RabbitMQ missing client certificate rejected' if client is None
+                  else 'PASS: RabbitMQ untrusted client certificate rejected')
         for trusted, hostname in [(False, 'rabbitmq'), (True, 'wrong-host.invalid')]:
             try:
                 with socket.create_connection(('rabbitmq', 5671), timeout=8) as raw:
@@ -159,7 +174,7 @@ def rabbit_check(mode, token):
             assert method and body == b'cu008-persistent' and properties.delivery_mode == 2
             channel.basic_ack(method.delivery_tag)
             channel.queue_delete(queue)
-            print('PASS: RabbitMQ trusted hostname-verified AMQPS, durable publish/consume and queue cleanup'
+            print('PASS: RabbitMQ CA-verified mutual TLS, password authentication, durable publish/consume and queue cleanup'
                   if mode == 'rabbit' else 'PASS: RabbitMQ persistent message survived recreation and was removed')
         if mode == 'rabbit-seed':
             print('PASS: RabbitMQ durable queue and publisher-confirmed persistent message seeded')

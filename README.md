@@ -26,6 +26,9 @@ Under active development.
 - [Local Compose network, container names and port registry](docs/compose-network-and-ports.md)
 - [Local infrastructure bootstrap and validation (CU-008)](docs/infrastructure-bootstrap.md)
 - [AWS development configuration, MFA sessions and CU-009 evidence](docs/aws-development.md)
+- [LiveKit development access and mobile build prerequisites (CU-010)](docs/livekit-development.md)
+- [Offline local CA, workload certificates and tested mTLS (CU-011)](docs/local-mtls.md)
+- [CU-010/CU-011 verification results and access blockers](docs/cu-010-011-validation.md)
 
 These records trace to `CircleUp_Architecture_V2_Detailed.pdf` and Pranesh's
 21 December 2026 approval of OPEN-01 through OPEN-12 for application V1.

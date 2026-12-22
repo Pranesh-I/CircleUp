@@ -96,6 +96,13 @@ for convenience.
 Exact worker, media and observability network attachments must be
 reviewed when their runtime configurations are implemented.
 
+The registry's `livekit`/`turn` memberships describe the self-hosted deployment
+option.
+The existing managed `circleup-dev` Cloud project is an optional external
+development target, not a Compose container or an additional domain service.
+See [CU-010 LiveKit development access](livekit-development.md) for the mode
+distinction, credential handling and outstanding mobile/media validation.
+
 ## Domain service registry
 
 All ports below are private TCP gRPC listeners on `svc_net`, with no
@@ -132,6 +139,11 @@ Each unit uses `circleup-<service>-1` as its default container name.
 
 Host bindings below apply only to local development once the unit
 is implemented.
+
+LiveKit/TURN rows reserve ports for a future self-hosted runtime. Connecting to
+LiveKit Cloud does not require publishing those ports on the development host;
+Cloud connectivity follows the provider's endpoints and firewall requirements.
+No local LiveKit/TURN service or port publication is implemented by CU-010.
 
 | Compose service / DNS | Container listener | Planned local host binding | Purpose |
 | --- | --- | --- | --- |
@@ -173,10 +185,14 @@ the runtime.
 
 PostgreSQL and Redis require TLS outside local-only tests.
 
-LiveKit must use the registered UDP media range of 50000-60000.
+Self-hosted LiveKit must use the registered UDP media range of 50000-60000.
 
 Configure its RTC port range accordingly when implementing the runtime.
 Do not enable single-port UDP mux on port 7882 under this contract.
+
+These local listener settings do not configure or prove the managed provider's
+media region, TURN routing or connectivity. Do not open the local UDP/TURN port
+range merely to use the existing Cloud project.
 
 LiveKit advertised addresses, TLS, firewall rules and connectivity
 require runtime verification.
@@ -252,3 +268,12 @@ topology or isolation.
 - [Compose networks](https://docs.docker.com/reference/compose-file/networks/)
 - [Compose services](https://docs.docker.com/reference/compose-file/services/)
 - [LiveKit ports and firewall](https://docs.livekit.io/transport/self-hosting/ports-firewall/)
+
+## CU-011 certificate and transport verification
+
+[Local mTLS](local-mtls.md) now supplies unique workload certificates and required
+RabbitMQ client-certificate authentication on the existing private 5671 listener.
+The separate [mTLS probe stack](../infra/compose/mtls-test.yaml) creates only an
+isolated internal test network with the eight service ports and no host bindings.
+Its Python TLS probes do not implement application gRPC services or alter this
+registry's deployment memberships. No CA signing key is mounted in either stack.

@@ -44,12 +44,18 @@ async function healthy(service) {
 
 function client(mode, network, extra = []) {
   const mounted = mode.startsWith('redis') ? ['redis_password.txt']
-    : mode.startsWith('rabbit') ? ['rabbitmq_password.txt', 'rabbitmq-server.crt'] : [];
+    : mode.startsWith('rabbit') ? ['rabbitmq_password.txt', 'pki/runtime/ca.crt',
+      'pki/runtime/infra-verifier/tls.crt', 'pki/runtime/infra-verifier/tls.key',
+      'pki/fixtures/untrusted.crt', 'pki/fixtures/untrusted.key'] : [];
   const args = ['run', '--rm', '--name', clientName, '--network', network,
     '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only',
     '--mount', `type=bind,src=${path.join(root, 'scripts/infra/check-infrastructure.py')},dst=/checks.py,readonly`];
   for (const file of mounted) {
-    args.push('--mount', `type=bind,src=${path.join(secrets, file)},dst=/run/circleup-secrets/${file},readonly`);
+    const target = file === 'pki/runtime/ca.crt' ? 'ca.crt'
+      : file === 'pki/runtime/infra-verifier/tls.crt' ? 'client.crt'
+      : file === 'pki/runtime/infra-verifier/tls.key' ? 'client.key'
+      : file.startsWith('pki/fixtures/') ? path.basename(file) : file;
+    args.push('--mount', `type=bind,src=${path.join(secrets, file)},dst=/run/circleup-secrets/${target},readonly`);
   }
   const output = run([...args, image, 'python', '-B', '/checks.py', mode, token, ...extra]);
   if (output) console.log(output);

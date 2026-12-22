@@ -13,6 +13,7 @@ printf '\ndefault_user = circleup_bootstrap\ndefault_pass = %s\ndefault_vhost = 
 unset password
 cp /run/secrets/rabbitmq_server_cert /tmp/circleup-rabbitmq/server.crt
 cp /run/secrets/rabbitmq_server_key /tmp/circleup-rabbitmq/server.key
+cp /run/secrets/rabbitmq_ca_cert /tmp/circleup-rabbitmq/ca.crt
 chown -R rabbitmq:rabbitmq /tmp/circleup-rabbitmq
 
 # Local CLI tools use the persisted Erlang cookie. The official entrypoint still
