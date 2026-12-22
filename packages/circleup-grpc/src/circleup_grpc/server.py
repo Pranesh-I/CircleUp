@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+import sys
 from collections.abc import Callable, Iterable, Sequence
 
 from grpc import aio
@@ -11,6 +12,7 @@ from grpc_health.v1 import health_pb2, health_pb2_grpc
 from grpc_health.v1.health import aio as health_aio
 
 from .config import ServiceSettings
+from .errors import ConfigurationError
 from .interceptors import ServerPolicyInterceptor
 from .observability import configure_logging
 from .tls import TlsMaterial, server_credentials
@@ -133,9 +135,24 @@ def run(
     *,
     service_names: Iterable[str] = (),
     settings: ServiceSettings | None = None,
+    expected_service: str | None = None,
 ) -> None:
-    """Process entrypoint for a domain service: configure, serve, exit cleanly."""
-    settings = settings or ServiceSettings.from_env()
-    configure_logging(settings.service_name, settings.log_level, json_format=settings.log_json)
-    service = GrpcService(settings, registrars, service_names=service_names)
+    """Process entrypoint for a domain service: configure, serve, exit cleanly.
+
+    ``expected_service`` pins the entrypoint to one service so an image cannot
+    be started under another service's name, port or identity. Configuration
+    errors exit with status 2 and a single line on stderr (no traceback).
+    """
+    try:
+        settings = settings or ServiceSettings.from_env()
+        if expected_service is not None and settings.service_name != expected_service:
+            raise ConfigurationError(
+                f"this entrypoint serves {expected_service!r}, "
+                f"not CIRCLEUP_SERVICE_NAME={settings.service_name!r}"
+            )
+        configure_logging(settings.service_name, settings.log_level, json_format=settings.log_json)
+        service = GrpcService(settings, registrars, service_names=service_names)
+    except ConfigurationError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr, flush=True)
+        raise SystemExit(2) from None
     asyncio.run(service.serve())

@@ -3,6 +3,29 @@
 # Use `-p circleup-other` for a second checkout.
 name: circleup
 
+# CU-013 domain services. Opt-in: `docker compose --profile services up -d --build`.
+# Default `up` and the CU-008 verifiers are unaffected. Each container mounts
+# only its own CU-011 key/certificate and the public CA, read-only.
+x-domain-service: &domain-service
+  profiles: [services]
+  # Image user is 10001. On Linux, file-backed secrets keep the host owner, so
+  # set CIRCLEUP_SERVICE_UID/GID to the owner of infra/compose/secrets/pki.
+  user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  mem_limit: 256m
+  # Longer than CIRCLEUP_GRPC_SHUTDOWN_GRACE_SECONDS (10s) so in-flight RPCs drain.
+  stop_grace_period: 15s
+  environment:
+    CIRCLEUP_ALLOWED_PEERS: api-gateway
+    CIRCLEUP_LOG_LEVEL: INFO
+  # Private gRPC only; no ports mapping. data_net is attached with CU-014.
+  networks:
+    - svc_net
+  restart: unless-stopped
+
 services:
   postgres:
     image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
@@ -91,6 +114,118 @@ services:
       start_period: 40s
     restart: unless-stopped
 
+  identity-svc:
+    <<: *domain-service
+    image: circleup/identity-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/identity-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: identity-svc_tls_cert
+        target: tls.crt
+      - source: identity-svc_tls_key
+        target: tls.key
+
+  group-svc:
+    <<: *domain-service
+    image: circleup/group-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/group-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: group-svc_tls_cert
+        target: tls.crt
+      - source: group-svc_tls_key
+        target: tls.key
+
+  expense-svc:
+    <<: *domain-service
+    image: circleup/expense-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/expense-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: expense-svc_tls_cert
+        target: tls.crt
+      - source: expense-svc_tls_key
+        target: tls.key
+
+  location-svc:
+    <<: *domain-service
+    image: circleup/location-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/location-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: location-svc_tls_cert
+        target: tls.crt
+      - source: location-svc_tls_key
+        target: tls.key
+
+  media-svc:
+    <<: *domain-service
+    image: circleup/media-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/media-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: media-svc_tls_cert
+        target: tls.crt
+      - source: media-svc_tls_key
+        target: tls.key
+
+  call-svc:
+    <<: *domain-service
+    image: circleup/call-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/call-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: call-svc_tls_cert
+        target: tls.crt
+      - source: call-svc_tls_key
+        target: tls.key
+
+  event-svc:
+    <<: *domain-service
+    image: circleup/event-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/event-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: event-svc_tls_cert
+        target: tls.crt
+      - source: event-svc_tls_key
+        target: tls.key
+
+  notification-svc:
+    <<: *domain-service
+    image: circleup/notification-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/notification-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: notification-svc_tls_cert
+        target: tls.crt
+      - source: notification-svc_tls_key
+        target: tls.key
+
 networks:
   # Public-facing edge, web applications and API gateway.
   edge_net:
@@ -132,3 +267,37 @@ secrets:
     file: ./secrets/pki/runtime/rabbitmq/tls.key
   rabbitmq_ca_cert:
     file: ./secrets/pki/runtime/ca.crt
+  circleup_ca_cert:
+    file: ./secrets/pki/runtime/ca.crt
+  identity-svc_tls_cert:
+    file: ./secrets/pki/runtime/identity-svc/tls.crt
+  identity-svc_tls_key:
+    file: ./secrets/pki/runtime/identity-svc/tls.key
+  group-svc_tls_cert:
+    file: ./secrets/pki/runtime/group-svc/tls.crt
+  group-svc_tls_key:
+    file: ./secrets/pki/runtime/group-svc/tls.key
+  expense-svc_tls_cert:
+    file: ./secrets/pki/runtime/expense-svc/tls.crt
+  expense-svc_tls_key:
+    file: ./secrets/pki/runtime/expense-svc/tls.key
+  location-svc_tls_cert:
+    file: ./secrets/pki/runtime/location-svc/tls.crt
+  location-svc_tls_key:
+    file: ./secrets/pki/runtime/location-svc/tls.key
+  media-svc_tls_cert:
+    file: ./secrets/pki/runtime/media-svc/tls.crt
+  media-svc_tls_key:
+    file: ./secrets/pki/runtime/media-svc/tls.key
+  call-svc_tls_cert:
+    file: ./secrets/pki/runtime/call-svc/tls.crt
+  call-svc_tls_key:
+    file: ./secrets/pki/runtime/call-svc/tls.key
+  event-svc_tls_cert:
+    file: ./secrets/pki/runtime/event-svc/tls.crt
+  event-svc_tls_key:
+    file: ./secrets/pki/runtime/event-svc/tls.key
+  notification-svc_tls_cert:
+    file: ./secrets/pki/runtime/notification-svc/tls.crt
+  notification-svc_tls_key:
+    file: ./secrets/pki/runtime/notification-svc/tls.key
