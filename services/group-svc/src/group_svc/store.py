@@ -1,0 +1,137 @@
+"""Queries on Group's own database."""
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from collections.abc import Collection
+from dataclasses import dataclass
+
+from sqlalchemy import Select, func, select, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from circleup.group.v1 import group_pb2
+
+from .models import Group, Membership
+from .policy import Relation, group_status
+from .rules import EffectiveRules, RuleSource
+
+Position = tuple[dt.datetime, uuid.UUID]
+#: Written exactly like the condition of the partial index, which PostgreSQL would not use for ``active``.
+CURRENT = Membership.end_time.is_(None)
+
+
+@dataclass(frozen=True)
+class State:
+    """One group as committed, with the rules that apply to it."""
+
+    group: Group
+    owner_account_id: str
+    member_count: int
+    current: EffectiveRules
+
+    @property
+    def status(self) -> group_pb2.GroupStatus:
+        group = self.group
+        return group_status(member_count=self.member_count, minimum=self.current.rules.group_minimum_size,
+                            activated=group.activate_time is not None, suspended=group.suspend_time is not None,
+                            closed=group.close_time is not None)
+
+    def message(self) -> group_pb2.Group:
+        """For members. Leaves out the region, which could reveal where the creator is from."""
+        group = self.group
+        return group_pb2.Group(
+            group_id=str(group.group_id), name=group.name, description=group.description, status=self.status,
+            organization_id=group.organization_id or "", owner_account_id=self.owner_account_id,
+            member_count=self.member_count, create_time=group.create_time, version=group.version)
+
+
+def parse_id(value: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        return None
+
+
+def storable(value: str) -> bool:
+    """PostgreSQL text cannot hold NUL, so such a value matches nothing."""
+    return "\x00" not in value
+
+
+def _states() -> Select[Group, str, int]:
+    owner = aliased(Membership)
+    count = (select(func.count()).select_from(Membership).where(Membership.group_id == Group.group_id, CURRENT)
+             .correlate(Group).scalar_subquery())
+    return select(Group, owner.account_id, count).join(owner, owner.membership_id == Group.owner_membership_id)
+
+
+class Store:
+    def __init__(self, rules: RuleSource) -> None:
+        self._rules = rules
+
+    async def _with_rules(self, session: AsyncSession, query: Select[Group, str, int]) -> list[State]:
+        scopes: dict[tuple[str, str | None], EffectiveRules] = {}
+        states = []
+        for group, owner, count in await session.execute(query):
+            scope = (group.region, group.organization_id)
+            if scope not in scopes:
+                scopes[scope] = await self._rules.effective(session, *scope)
+            states.append(State(group, owner, count, scopes[scope]))
+        return states
+
+    async def states(self, session: AsyncSession, group_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, State]:
+        found = await self._with_rules(session, _states().where(Group.group_id.in_(group_ids)))
+        return {s.group.group_id: s for s in found}
+
+    async def state(self, session: AsyncSession, group_id: uuid.UUID | None, *, lock: bool = False) -> State | None:
+        """``lock`` makes changes to one group wait for each other until the transaction ends."""
+        if group_id is None:
+            return None
+        if lock:
+            # A statement of its own: the next one then sees what the previous holder committed.
+            await session.execute(select(Group.group_id).where(Group.group_id == group_id).with_for_update())
+        return (await self.states(session, [group_id])).get(group_id)
+
+    async def groups_of(self, session: AsyncSession, account_id: str, after: Position | None,
+                        limit: int) -> list[tuple[State, Position]]:
+        """Open groups of a current member, last joined first. Includes suspended ones, so that they can be left."""
+        mine = select(Membership.group_id, Membership.join_time, Membership.membership_id).join(
+            Group, Group.group_id == Membership.group_id).where(
+            Membership.account_id == account_id, CURRENT, Group.close_time.is_(None))
+        if after:
+            mine = mine.where(tuple_(Membership.join_time, Membership.membership_id) < after)
+        rows = (await session.execute(
+            mine.order_by(Membership.join_time.desc(), Membership.membership_id.desc()).limit(limit))).all()
+        states = await self.states(session, [r.group_id for r in rows])
+        return [(states[r.group_id], (r.join_time, r.membership_id)) for r in rows if r.group_id in states]
+
+    async def relations(self, session: AsyncSession, states: Collection[State],
+                        account_ids: Collection[str]) -> dict[tuple[uuid.UUID, str], Relation]:
+        """How each account stands to each group. Missing pairs never were members."""
+        owners = {s.group.group_id: s.owner_account_id for s in states}
+        rows = await session.execute(
+            select(Membership.group_id, Membership.account_id, func.bool_or(CURRENT))
+            .where(Membership.group_id.in_(owners), Membership.account_id.in_([i for i in account_ids if storable(i)]))
+            .group_by(Membership.group_id, Membership.account_id))
+        return {(group_id, account_id): Relation.FORMER if not active
+                else Relation.OWNER if owners[group_id] == account_id else Relation.MEMBER
+                for group_id, account_id, active in rows}
+
+    async def relation(self, session: AsyncSession, state: State | None, account_id: str) -> Relation:
+        if state is None:
+            return Relation.NONE
+        return (await self.relations(session, [state], [account_id])).get((state.group.group_id, account_id), Relation.NONE)
+
+    async def members(self, session: AsyncSession, group_id: uuid.UUID, after: Position | None = None,
+                      limit: int | None = None) -> list[Membership]:
+        """Current members, longest-standing first."""
+        query = select(Membership).where(Membership.group_id == group_id, CURRENT)
+        if after:
+            query = query.where(tuple_(Membership.join_time, Membership.membership_id) > after)
+        return list(await session.scalars(query.order_by(Membership.join_time, Membership.membership_id).limit(limit)))
+
+    async def visible_profiles(self, session: AsyncSession, account_id: str, targets: Collection[str]) -> set[str]:
+        """Targets that are or were in a group to which ``account_id`` belongs now."""
+        mine = select(Membership.group_id).where(Membership.account_id == account_id, CURRENT)
+        return set(await session.scalars(select(Membership.account_id).distinct().where(
+            Membership.group_id.in_(mine), Membership.account_id.in_([i for i in targets if storable(i)]))))

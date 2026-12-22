@@ -5,20 +5,25 @@ mapping, logging and graceful shutdown.
 """
 from __future__ import annotations
 
-from circleup.group.v1 import group_pb2_grpc
-from circleup_grpc import run
+import sys
+
+from circleup_db.config import DatabaseConfigurationError
+from circleup_grpc import ConfigurationError, run
 
 from . import SERVICE_NAME
-from .service import GroupService
+from .app import Application
 
-REGISTRARS = (
-    lambda server: group_pb2_grpc.add_GroupServiceServicer_to_server(GroupService(), server),
-)
+application = Application()
+REGISTRARS = (application.register,)
 SERVICE_NAMES = ("circleup.group.v1.GroupService",)
 
 
 def main() -> None:
-    run(REGISTRARS, service_names=SERVICE_NAMES, expected_service=SERVICE_NAME)
+    try:
+        run(REGISTRARS, service_names=SERVICE_NAMES, expected_service=SERVICE_NAME, lifespan=application.lifespan)
+    except (ConfigurationError, DatabaseConfigurationError) as error:
+        print(f"configuration error: {error}", file=sys.stderr, flush=True)
+        raise SystemExit(2) from None
 
 
 if __name__ == "__main__":

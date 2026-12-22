@@ -2,11 +2,151 @@
 
 Override a method to implement it. Methods that are not overridden return
 UNIMPLEMENTED. Raise circleup_grpc errors for expected failures.
-"""
-from __future__ import annotations
 
-from circleup.group.v1 import group_pb2_grpc
+Pattern for changes: ask Identity first, then open a transaction, lock the group and decide again. The lock is
+never held during a network call, and a decision is never based on something that changed meanwhile.
+"""
+
+import uuid
+from dataclasses import dataclass
+
+from sqlalchemy import func
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from circleup.group.v1 import group_pb2, group_pb2_grpc
+from circleup_grpc import Conflict, FailedPrecondition, InvalidArgument, PermissionDenied, Unavailable, current_actor
+
+from . import policy
+from .app import Dependencies
+from .identity import Eligibility, is_active
+from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Membership
+from .policy import Relation
+from .store import State, Store, parse_id, storable
+
+#: Tries when the age rules change between the Identity check and the commit.
+RULE_RETRIES = 3
+BATCH_LIMIT = 500
+
+
+@dataclass(frozen=True)
+class Decision:
+    #: An ErrorReason name without its prefix. Empty when allowed.
+    reason: str
+    relation: Relation = Relation.NONE
+    state: State | None = None
+
+
+def _clean_name(value: str) -> str:
+    name = value.strip()
+    if not 1 <= len(name) <= NAME_LENGTH or not name.isprintable():
+        raise InvalidArgument(f"name must be 1 to {NAME_LENGTH} printable characters")
+    return name
+
+
+def _clean_description(value: str) -> str:
+    description = value.strip()
+    if len(description) > DESCRIPTION_LENGTH or not storable(description):
+        raise InvalidArgument(f"description must be at most {DESCRIPTION_LENGTH} characters")
+    return description
+
+
+def _require_joinable(eligibility: Eligibility) -> None:
+    """What creating and joining a group both need from the account."""
+    if not is_active(eligibility):
+        raise policy.denied("ACCOUNT_NOT_ACTIVE")
+    if not eligibility.contact_verified:
+        raise policy.denied("CONTACT_NOT_VERIFIED")
+    if not eligibility.age_eligible:
+        raise policy.denied("AGE_NOT_ELIGIBLE")
+
+
+def _rules_changed() -> Conflict:
+    return Conflict("The rules changed at the same moment. Try again")
 
 
 class GroupService(group_pb2_grpc.GroupServiceServicer):
-    pass
+    def __init__(self, dependencies: Dependencies | None = None) -> None:
+        self._dependencies = dependencies
+        self._store = Store(dependencies.rules) if dependencies else None
+
+    @property
+    def _deps(self) -> Dependencies:
+        if self._dependencies is None:
+            raise Unavailable("The service is starting")
+        return self._dependencies
+
+    @property
+    def _groups(self) -> Store:
+        if self._store is None:
+            raise Unavailable("The service is starting")
+        return self._store
+
+    # --- decisions ---
+
+    async def _decide(self, account_id: str, group_id: str, action: int) -> Decision:
+        async with self._deps.sessions() as session:
+            state = await self._groups.state(session, parse_id(group_id))
+            relation = await self._groups.relation(session, state, account_id)
+        if state is None or relation is Relation.NONE:
+            return Decision("NOT_A_MEMBER")  # does not reveal whether the group exists
+        reason = policy.denial(action, relation, state.status, state.member_count, state.current.rules)
+        if not reason:
+            eligibility = await self._deps.identity.check(account_id, state.current.join_ages)
+            reason = policy.account_denial(action, active=is_active(eligibility), age_eligible=eligibility.age_eligible)
+        return Decision(reason, relation, state)
+
+    async def _require(self, group_id: str, action: int) -> tuple[str, State]:
+        """The acting account and the group, or the error that says why the action is refused."""
+        account_id = current_actor().account_id
+        decision = await self._decide(account_id, group_id, action)
+        if decision.reason or decision.state is None:
+            raise policy.denied(decision.reason)
+        return account_id, decision.state
+
+    async def _lock(self, session: AsyncSession, group_id: uuid.UUID, account_id: str, action: int) -> State:
+        """Lock the group and decide again, now that nothing can change until the commit."""
+        state = await self._groups.state(session, group_id, lock=True)
+        relation = await self._groups.relation(session, state, account_id)
+        if state is None:
+            raise policy.denied("NOT_A_MEMBER")
+        reason = policy.denial(action, relation, state.status, state.member_count, state.current.rules)
+        if reason:
+            raise policy.denied(reason)
+        return state
+
+    # --- CU-033: create ---
+
+    async def CreateGroup(self, request, context):
+        account_id = current_actor().account_id
+        name, description = _clean_name(request.name), _clean_description(request.description)
+        identity = self._deps.identity
+        account = await identity.check(account_id)
+        if not is_active(account):
+            raise policy.denied("ACCOUNT_NOT_ACTIVE")
+        region, organization_id = account.region, None
+        if request.organization_id:
+            organization = next((o for o in account.organizations if o.organization_id == request.organization_id), None)
+            if organization is None:
+                raise PermissionDenied("You are not a member of this organization")
+            region, organization_id = organization.region, organization.organization_id
+        if not region:
+            raise FailedPrecondition("The region is not known", reason="REGION_UNKNOWN")
+
+        for _ in range(RULE_RETRIES):
+            async with self._deps.sessions() as session:
+                checked = await self._deps.rules.effective(session, region, organization_id)
+            _require_joinable(await identity.check(account_id, checked.join_ages))
+            async with self._deps.sessions.begin() as session:
+                current = await self._deps.rules.effective(session, region, organization_id)
+                if current.join_ages != checked.join_ages:
+                    continue
+                group = Group(group_id=uuid.uuid4(), name=name, description=description, region=region,
+                              organization_id=organization_id, owner_membership_id=uuid.uuid4(),
+                              activate_time=func.now() if current.rules.group_minimum_size <= 1 else None)
+                session.add(group)
+                await session.flush()
+                session.add(Membership(membership_id=group.owner_membership_id, group_id=group.group_id, account_id=account_id))
+                await session.flush()
+                await session.refresh(group)
+                return group_pb2.CreateGroupResponse(group=State(group, account_id, 1, current).message())
+        raise _rules_changed()
