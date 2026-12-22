@@ -5,7 +5,8 @@ Durable messages between services. The contract is
 with one payload. Each payload names its routing key, producers and consumers, and a
 test checks them.
 
-**This is a contract. No publisher or consumer exists yet.** Each track builds its own.
+The shared code is in [circleup-events](../packages/circleup-events). It is tested against
+a real broker, but **no service uses it yet**. Each track adds its own handlers.
 
 | Event | Routing key | From | To |
 | --- | --- | --- | --- |
@@ -16,7 +17,35 @@ test checks them.
 
 Exchange: `circleup.domain.v1`, durable, topic. Body: a binary `DomainEvent`, content
 type `application/x-protobuf`. Each consumer has its own durable queue,
-`<service>.<routing key>`.
+`<service>.<routing key>`, and a dead-letter queue with `.dead` at the end.
+
+## Use it in a service
+
+```python
+from circleup_events import BrokerSettings, Handler, event_workers
+
+async with sessions.begin() as session:      # the change and its event commit together
+    ...
+    await messaging.publish(session, AccountDeleted(account_id=account_id))
+
+# In the service's lifespan. Handlers run in the transaction that records the event.
+async with event_workers(BrokerSettings.from_env(), messaging, sessions,
+                         {"account_deleted": Handler(apply=erase, repeat=report_again)}):
+    ...
+```
+
+`messaging` is in each service's `models.py`. `repeat` is optional and runs when the same
+event arrives again. A handler changes only its own database.
+
+## Broker access
+
+`node scripts/infra/provision-broker.mjs` creates one user, its permissions and the
+queues per service. It is safe to run again and deletes nothing. Its input,
+`infra/rabbitmq/topology.json`, is generated from `events.proto`, and CI checks it.
+
+A service may publish only its own event types, read only its own queues and create
+nothing. RabbitMQ refuses a message that names another sender. The bootstrap user is for
+administration only.
 
 ## Delivery rules
 
@@ -27,7 +56,8 @@ Delivery is at least once and in no particular order.
 1. Write the event to the `outbox` table in the same transaction as the change. If the
    event cannot be written, the change must not happen.
 2. A relay publishes it as a persistent message and marks it sent only after the broker
-   confirms it. The relay keeps trying until then.
+   confirms it. The relay keeps trying until then,
+   also while the broker is down.
 3. `event_id` never changes on a retry or republication.
 
 **Consuming**
@@ -35,11 +65,16 @@ Delivery is at least once and in no particular order.
 1. In one transaction, insert `event_id` into the `inbox` table and apply the change.
    If the ID is already there, do nothing.
 2. Acknowledge only after the commit.
-3. On failure, retry with increasing delays. After the last try the message goes to the
-   dead-letter queue, never to nowhere. Alert on any message there.
+3. On failure, retry with increasing delays. After 6 failures the message goes to the
+   dead-letter queue, never to nowhere. Outages of the database, Group or Identity do not
+   count as failures.
 4. Check that the authenticated broker user equals `producer` and is allowed to send
    that payload. Reject the message otherwise.
-5. Ignore a payload that this version does not know, and unknown fields.
+5. A payload that this version does not know goes to the dead-letter queue, so that it is
+   not lost. Unknown fields are ignored.
+
+Not built yet: an alert on dead-letter queues, a tool to send their messages again, and a
+schedule that calls `prune` to delete sent events. They belong to the operations tasks.
 
 Events tell a consumer to act; they do not grant access. Permission always comes from
 Group at the time of the action.
@@ -66,21 +101,27 @@ restored data is served. How the list of deletions survives a restore is still o
 
 | Service | What it does | Report |
 | --- | --- | --- |
-| Group | Ends memberships, withdraws pending invitations | `ERASED` |
+| Group | Passes on owned groups, ends memberships, withdraws pending invitations | `ERASED` |
 | Expense | Replaces the account in ledger records with a pseudonymous reference. Keeps nothing else | `PSEUDONYMIZED`, or `ERASED` if there were none |
 | Location | Deletes sessions, positions, pins and queued samples | `ERASED` |
-| Media | Deletes the account's photos, if you accept decision D4 in the [coverage report](contract-coverage.md) | `ERASED` |
+| Media | Deletes the account's photos | `ERASED` |
 | Call | Removes the account from call records | `ERASED` |
 | Event | Removes answers and reminders, and the creator reference | `ERASED` |
 | Notification | Deletes devices, preferences and notifications | `ERASED` |
 
-`PSEUDONYMIZED` is approved for Expense only. Which financial fields are kept, and for
-how long, is OPEN-18. No retention period may be invented.
+`PSEUDONYMIZED` is approved for Expense only. It keeps amounts, currency, dates and the
+reference while the group exists, and cancels open settlement proposals. Legal retention
+is OPEN-13. No retention period may be invented.
+
+**Owned groups.** Group passes each one to the longest-standing eligible member, as defined
+in the [business rules](requirements/business-rules-v1.md#lifecycle-region-moderation-and-storage-open-17-to-open-20).
+If no member is eligible, the group closes. If Identity cannot be asked, the event is
+retried later and nothing is decided.
 
 ## Audit
 
-Identity writes `AuditRecorded` in the transaction that suspends or reinstates the
-account. Media does the same for a reported photo:
+Identity writes `AuditRecorded` in the transaction that suspends or reinstates an
+account, or removes an organization member. Media does the same for a reported photo:
 
 - **View:** commit the event, then return the link. No event, no link.
 - **Delete:** delete the photo and write the event in one transaction. A repeated
@@ -91,13 +132,3 @@ administrator reads only entries for their own organization. If Group is down, t
 event waits in the outbox and the audit entry appears later.
 
 The `reason` is free text. The admin portal must warn against entering personal data.
-
-## Before the first event is used
-
-- **Broker users.** RabbitMQ has one bootstrap user with wide permissions. Each service
-  needs its own user, limited to its routing keys, for the `producer` check to mean
-  anything.
-- **Shared outbox and inbox code.** None exists. Eight tracks would otherwise each
-  write their own.
-
-Both change shared files, so they need approval (decision D9 in the coverage report).

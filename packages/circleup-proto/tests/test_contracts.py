@@ -190,3 +190,29 @@ def test_scope_comes_from_trusted_data():
     assert "organization_id" not in message("identity", "RegisterAccountRequest")
     assert "region" not in message("identity", "RegisterAccountRequest")
     assert {"platform_role", "region", "organizations"} <= set(message("identity", "CheckEligibilityResponse"))
+
+
+def test_organization_membership_can_be_managed_and_ended():
+    for name in ("ListOrganizationInvitations", "RevokeOrganizationInvitation", "LeaveOrganization"):
+        assert rpc("identity", name) in PUBLIC
+    assert not set(message("identity", "LeaveOrganizationRequest")) - {"organization_id"}, "only the caller can leave"
+    assert "address" not in message("identity", "OrganizationInvitation")
+
+
+def test_reports_have_a_category_and_a_review_step():
+    group = FILES["group"].enum_types_by_name
+    assert {"REPORT_STATUS_OPEN", "REPORT_STATUS_REVIEWING", "REPORT_STATUS_RESOLVED", "REPORT_STATUS_DISMISSED"} <= set(
+        group["ReportStatus"].values_by_name)
+    assert len(group["ReportCategory"].values) == 6
+    assert "category" in message("group", "CreateReportRequest") and "category" in message("group", "Report")
+    assert rpc("group", "StartReportReview") in PUBLIC
+
+
+def test_audit_covers_every_removal_and_suspension():
+    names = {n.removeprefix("AUDIT_OPERATION_") for n in audit_pb2.AuditOperation.keys()}
+    assert {"ACCOUNT_SUSPENDED", "ACCOUNT_REINSTATED", "GROUP_SUSPENDED", "GROUP_REINSTATED", "ORGANIZATION_MEMBER_REMOVED",
+            "REPORTED_PHOTO_VIEWED", "REPORTED_PHOTO_DELETED"} <= names
+
+
+def test_region_is_not_shown_to_other_members():
+    assert "region" not in message("identity", "Profile") and "region" not in message("group", "Member")

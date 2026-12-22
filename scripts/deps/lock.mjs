@@ -17,8 +17,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const args = process.argv.slice(2);
 const upgrade = args.includes('--upgrade') ? ['--upgrade'] : [];
 const only = args.filter(a => !a.startsWith('--'));
-const shared = ['packages/circleup-grpc', 'packages/circleup-db', 'gateway'].filter(d => fs.existsSync(path.join(root, d, 'requirements.in')));
-const runtime = ['packages/circleup-grpc', 'packages/circleup-db'].filter(d => shared.includes(d)).map(d => `${d}/requirements.lock.txt`);
+const shared = ['packages/circleup-grpc', 'packages/circleup-db', 'packages/circleup-events', 'gateway'].filter(d => fs.existsSync(path.join(root, d, 'requirements.in')));
+const runtime = ['packages/circleup-grpc', 'packages/circleup-db', 'packages/circleup-events'].filter(d => shared.includes(d)).map(d => `${d}/requirements.lock.txt`);
 
 function compile(input, output, extra = []) {
   // --system-certs keeps verification on while honouring the host trust store.

@@ -153,7 +153,9 @@ class ExpenseServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ProposeSettlement(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """A former member may propose, confirm, reject and cancel settlements of their own debts. This gives
+        no other access to the group.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')

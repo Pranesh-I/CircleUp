@@ -18,6 +18,7 @@ const project = `circleup-verify-${randomBytes(3).toString('hex')}`;
 const compose = ['compose', '-p', project, '-f', path.join(root, 'infra/compose/compose.yaml')];
 const user = process.getuid ? [process.getuid(), process.getgid()] : [10001, 10001];
 const env = { ...process.env, CIRCLEUP_SERVICE_UID: String(user[0]), CIRCLEUP_SERVICE_GID: String(user[1]) };
+const bind = (source, target) => ['--mount', `type=bind,source=${path.join(root, source)},target=${target},readonly`];
 const pass = message => console.log(`PASS: ${message}`);
 
 function run(command, args, { input, allowFailure = false } = {}) {
@@ -38,6 +39,12 @@ const psql = async (role, database, sql) => (await docker([...compose, 'exec', '
 { input: fs.readFileSync(path.join(root, `infra/compose/secrets/${role}_password.txt`)), allowFailure: true }));
 const provision = () => run(process.execPath, ['scripts/infra/provision-databases.mjs', '--project', project]);
 
+const provisionBroker = () => run(process.execPath, ['scripts/infra/provision-broker.mjs', '--project', project]);
+/** Run one phase of check-broker.py with every service's credentials, from data_net only. */
+const broker = phase => docker(['run', '--rm', '--network', `${project}_data_net`, '--read-only', '--tmpfs', '/tmp:mode=1777', '--cap-drop', 'ALL', '--user', user.join(':'),
+  ...bind('infra/compose/secrets', '/secrets'), ...bind('scripts/platform/check-broker.py', '/checks/check_broker.py'),
+  '--entrypoint', 'python', 'circleup/identity-svc:dev', '-B', '/checks/check_broker.py', phase]);
+
 async function migrateAll() {
   const jobs = services.map(s => `${s}-migrate`);
   await docker([...compose, '--profile', 'migrate', 'up', '-d', '--no-build', '--force-recreate', ...jobs]);
@@ -54,8 +61,10 @@ try {
     await docker([...compose, '--profile', 'services', 'build', '--pull=false']);
     pass('all service images build');
   }
-  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'postgres']);
+  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'postgres', 'rabbitmq']);
   await provision();
+  await provisionBroker();
+  await provisionBroker(); // must converge, not fail
   await migrateAll();
   await provision(); // must not hand the version table back to the app role
   await migrateAll();
@@ -75,7 +84,6 @@ try {
   pass('all eight services and the gateway are healthy; gateway is read-only, on edge_net and svc_net, with no host port or database settings');
 
   const requestId = `verify-${randomBytes(6).toString('hex')}`;
-  const bind = (source, target) => ['--mount', `type=bind,source=${path.join(root, source)},target=${target},readonly`];
   console.log((await docker(['run', '--rm', '--network', `${project}_edge_net`, '--read-only', '--cap-drop', 'ALL',
     '--user', user.join(':'), ...bind('infra/compose/secrets/pki/runtime/ca.crt', '/run/secrets/ca.crt'),
     ...bind('scripts/platform/check-gateway.py', '/checks/check_gateway.py'),
@@ -86,6 +94,20 @@ try {
     assert.ok(!logs.includes('Bearer'), `${name}: credentials in logs`);
   }
   pass('one request ID links the gateway and Identity logs; no credentials logged');
+
+  console.log((await broker('access')).stdout);
+  console.log((await broker('deliver')).stdout);
+  const queues = (await docker([...compose, 'exec', '-T', 'rabbitmq', 'rabbitmqctl', '-q', 'list_queues', '-p', 'circleup', 'name', 'messages'])).stdout;
+  assert.match(queues, /^group-svc\.audit\.recorded\.dead\s+1$/m, queues);
+  pass('an event that keeps failing is kept in the dead-letter queue');
+  await docker([...compose, 'stop', 'rabbitmq']);
+  const stored = broker('store');
+  await new Promise(resolve => { setTimeout(resolve, 5000); });
+  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'rabbitmq']);
+  console.log((await stored).stdout);
+  await docker([...compose, 'restart', 'rabbitmq']);
+  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'rabbitmq']);
+  console.log((await broker('recover')).stdout);
 } catch (error) {
   const logs = await docker([...compose, '--profile', '*', 'logs', '--no-color', '--tail', '30'], { allowFailure: true });
   console.error(logs.stdout.slice(-8000));

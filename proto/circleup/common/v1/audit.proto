@@ -16,4 +16,6 @@ enum AuditOperation {
   // Reported by Media.
   AUDIT_OPERATION_REPORTED_PHOTO_VIEWED = 7;
   AUDIT_OPERATION_REPORTED_PHOTO_DELETED = 8;
+  // Reported by Identity. Has no reason.
+  AUDIT_OPERATION_ORGANIZATION_MEMBER_REMOVED = 9;
 }

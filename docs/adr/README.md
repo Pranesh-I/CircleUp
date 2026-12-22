@@ -19,7 +19,7 @@ OPEN-01 through OPEN-12 are approved. ADR identifiers and eight-service boundari
 
 Business defaults and behavior are authoritative in [business-rules-v1.md](../requirements/business-rules-v1.md): 18+ invitation-only pilot, strict scoped composition, 2–20 members, 10,000,000-byte files, 1 GB storage, eight-seat/60-minute calls, <=5-second active revocation, <=60-second signed download access, bounded location retention and two-party settlement confirmation. Do not embed conflicting defaults in contracts or service implementations.
 
-First-release RPO 15 min/RTO 2 h and seven-day encrypted backup retention are approved objectives, requiring an isolated drill. Location cleanup and deletion/expiry replay across restore must be resolved under OPEN-16 before claiming compliance with these product rules. Remaining public-launch, provider, test-profile and lifecycle decisions are OPEN-13 through OPEN-20, not a reopening of the twelve approvals.
+First-release RPO 15 min/RTO 2 h and seven-day encrypted backup retention are approved objectives, requiring an isolated drill. Location cleanup and deletion/expiry replay across restore must be resolved under OPEN-16 before claiming compliance with these product rules. Remaining public-launch, provider, test-profile and lifecycle decisions are OPEN-13 through OPEN-16, not a reopening of the twelve approvals.
 
 ## Boundary and port contract
 

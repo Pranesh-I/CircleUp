@@ -30,6 +30,15 @@ class OrganizationRole(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ORGANIZATION_ROLE_MEMBER: _ClassVar[OrganizationRole]
     ORGANIZATION_ROLE_ADMIN: _ClassVar[OrganizationRole]
 
+class OrganizationInvitationStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ORGANIZATION_INVITATION_STATUS_UNSPECIFIED: _ClassVar[OrganizationInvitationStatus]
+    ORGANIZATION_INVITATION_STATUS_PENDING: _ClassVar[OrganizationInvitationStatus]
+    ORGANIZATION_INVITATION_STATUS_ACCEPTED: _ClassVar[OrganizationInvitationStatus]
+    ORGANIZATION_INVITATION_STATUS_DECLINED: _ClassVar[OrganizationInvitationStatus]
+    ORGANIZATION_INVITATION_STATUS_REVOKED: _ClassVar[OrganizationInvitationStatus]
+    ORGANIZATION_INVITATION_STATUS_EXPIRED: _ClassVar[OrganizationInvitationStatus]
+
 class PlatformRole(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     PLATFORM_ROLE_UNSPECIFIED: _ClassVar[PlatformRole]
@@ -50,6 +59,12 @@ CONTACT_KIND_PHONE: ContactKind
 ORGANIZATION_ROLE_UNSPECIFIED: OrganizationRole
 ORGANIZATION_ROLE_MEMBER: OrganizationRole
 ORGANIZATION_ROLE_ADMIN: OrganizationRole
+ORGANIZATION_INVITATION_STATUS_UNSPECIFIED: OrganizationInvitationStatus
+ORGANIZATION_INVITATION_STATUS_PENDING: OrganizationInvitationStatus
+ORGANIZATION_INVITATION_STATUS_ACCEPTED: OrganizationInvitationStatus
+ORGANIZATION_INVITATION_STATUS_DECLINED: OrganizationInvitationStatus
+ORGANIZATION_INVITATION_STATUS_REVOKED: OrganizationInvitationStatus
+ORGANIZATION_INVITATION_STATUS_EXPIRED: OrganizationInvitationStatus
 PLATFORM_ROLE_UNSPECIFIED: PlatformRole
 PLATFORM_ROLE_NONE: PlatformRole
 PLATFORM_ROLE_ADMIN: PlatformRole
@@ -431,16 +446,62 @@ class CreateOrganizationInvitationResponse(_message.Message):
     def __init__(self, invitation_id: _Optional[str] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class OrganizationInvitation(_message.Message):
-    __slots__ = ("invitation_id", "organization_id", "organization_name", "expire_time")
+    __slots__ = ("invitation_id", "organization_id", "organization_name", "expire_time", "status", "address_hint")
     INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
     ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
     ORGANIZATION_NAME_FIELD_NUMBER: _ClassVar[int]
     EXPIRE_TIME_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    ADDRESS_HINT_FIELD_NUMBER: _ClassVar[int]
     invitation_id: str
     organization_id: str
     organization_name: str
     expire_time: _timestamp_pb2.Timestamp
-    def __init__(self, invitation_id: _Optional[str] = ..., organization_id: _Optional[str] = ..., organization_name: _Optional[str] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    status: OrganizationInvitationStatus
+    address_hint: str
+    def __init__(self, invitation_id: _Optional[str] = ..., organization_id: _Optional[str] = ..., organization_name: _Optional[str] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[OrganizationInvitationStatus, str]] = ..., address_hint: _Optional[str] = ...) -> None: ...
+
+class ListOrganizationInvitationsRequest(_message.Message):
+    __slots__ = ("organization_id", "status", "page_size", "page_token")
+    ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    organization_id: str
+    status: OrganizationInvitationStatus
+    page_size: int
+    page_token: str
+    def __init__(self, organization_id: _Optional[str] = ..., status: _Optional[_Union[OrganizationInvitationStatus, str]] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+
+class ListOrganizationInvitationsResponse(_message.Message):
+    __slots__ = ("invitations", "next_page_token")
+    INVITATIONS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    invitations: _containers.RepeatedCompositeFieldContainer[OrganizationInvitation]
+    next_page_token: str
+    def __init__(self, invitations: _Optional[_Iterable[_Union[OrganizationInvitation, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+
+class RevokeOrganizationInvitationRequest(_message.Message):
+    __slots__ = ("organization_id", "invitation_id")
+    ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
+    INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
+    organization_id: str
+    invitation_id: str
+    def __init__(self, organization_id: _Optional[str] = ..., invitation_id: _Optional[str] = ...) -> None: ...
+
+class RevokeOrganizationInvitationResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class LeaveOrganizationRequest(_message.Message):
+    __slots__ = ("organization_id",)
+    ORGANIZATION_ID_FIELD_NUMBER: _ClassVar[int]
+    organization_id: str
+    def __init__(self, organization_id: _Optional[str] = ...) -> None: ...
+
+class LeaveOrganizationResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class ListMyOrganizationInvitationsRequest(_message.Message):
     __slots__ = ("page_size", "page_token")

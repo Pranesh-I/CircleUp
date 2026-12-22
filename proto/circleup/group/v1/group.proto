@@ -50,6 +50,16 @@ enum ReportStatus {
   REPORT_STATUS_OPEN = 1;
   REPORT_STATUS_RESOLVED = 2;
   REPORT_STATUS_DISMISSED = 3;
+  REPORT_STATUS_REVIEWING = 4;
+}
+
+enum ReportCategory {
+  REPORT_CATEGORY_UNSPECIFIED = 0;
+  REPORT_CATEGORY_HARASSMENT = 1;
+  REPORT_CATEGORY_INAPPROPRIATE_CONTENT = 2;
+  REPORT_CATEGORY_SPAM = 3;
+  REPORT_CATEGORY_SAFETY = 4;
+  REPORT_CATEGORY_OTHER = 5;
 }
 
 enum ReportSubject {
@@ -86,8 +96,9 @@ service GroupService {
     option (circleup.common.v1.callers) = "identity-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Internal. Decide whether an account may moderate the photo named by a report. Allowed only for an administrator
-  // of the organization that owns the group, and only while the report is open. Membership is not required.
+  // Internal. Decide whether an account may moderate the photo named by a report. For a group in
+  // an organization, only that organization's administrators. For an independent group, only platform administrators.
+  // Only while the report is OPEN or REVIEWING. Membership is not required.
   rpc AuthorizeReportedPhoto(AuthorizeReportedPhotoRequest) returns (AuthorizeReportedPhotoResponse) {
     option (circleup.common.v1.callers) = "media-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -120,6 +131,7 @@ service GroupService {
       path: "/v1/groups/{group_id}"
     };
   }
+  // Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS.
   rpc CloseGroup(CloseGroupRequest) returns (CloseGroupResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -264,6 +276,7 @@ service GroupService {
       success_status: 201
     };
   }
+  // Organization administrators see reports from their organization's groups. Platform administrators see all others.
   rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -278,6 +291,14 @@ service GroupService {
       path: "/v1/admin/reports/{report_id}"
     };
   }
+  // Mark an OPEN report as REVIEWING. The same administrators as ListReports.
+  rpc StartReportReview(StartReportReviewRequest) returns (StartReportReviewResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/reports/{report_id}/review"
+    };
+  }
+  // Close a report as RESOLVED or DISMISSED. It cannot be reopened, and access to its photo ends.
   rpc ResolveReport(ResolveReportRequest) returns (ResolveReportResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -331,7 +352,8 @@ message Group {
   string name = 2;
   string description = 3;
   GroupStatus status = 4;
-  // Fixed at creation.
+  // The organization's region, or the creator's for an independent group. Fixed at creation. Returned to
+  // administrators only, because it can reveal the creator's region.
   string region = 5;
   // Empty when the group belongs to no organization.
   string organization_id = 6;
@@ -355,6 +377,8 @@ message Invitation {
   InvitationChannel channel = 5;
   InvitationStatus status = 6;
   google.protobuf.Timestamp expire_time = 7;
+  // Masked, for example a***@example.com. Empty for a link.
+  string address_hint = 8;
 }
 
 message Report {
@@ -368,6 +392,7 @@ message Report {
   string resolution = 8;
   google.protobuf.Timestamp create_time = 9;
   google.protobuf.Timestamp resolve_time = 10;
+  ReportCategory category = 11;
 }
 
 message AuditEntry {
@@ -417,6 +442,7 @@ message AuthorizeReportedPhotoResponse {
   // Set only when allowed. Media also checks that the photo belongs to this group.
   string group_id = 3;
   string photo_id = 4;
+  // Empty for an independent group.
   string organization_id = 5;
 }
 
@@ -597,6 +623,7 @@ message CreateReportRequest {
   string subject_id = 2;
   string group_id = 3;
   string details = 4;
+  ReportCategory category = 5;
 }
 
 message CreateReportResponse {
@@ -700,6 +727,14 @@ message GetReportRequest {
 }
 
 message GetReportResponse {
+  Report report = 1;
+}
+
+message StartReportReviewRequest {
+  string report_id = 1;
+}
+
+message StartReportReviewResponse {
   Report report = 1;
 }
 

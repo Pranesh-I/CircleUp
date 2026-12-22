@@ -112,6 +112,7 @@ message Event {
   EventStatus status = 9;
   StartAction start_action = 10;
   repeated int32 reminder_minutes_before = 11;
+  // Empty after the creator deleted their account.
   string creator_account_id = 12;
   RsvpCounts rsvp_counts = 13;
   RsvpAnswer my_rsvp = 14;

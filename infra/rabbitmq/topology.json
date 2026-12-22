@@ -1,0 +1,610 @@
+{
+  "vhosts": [
+    {
+      "name": "circleup"
+    }
+  ],
+  "users": [
+    {
+      "name": "call-svc",
+      "tags": []
+    },
+    {
+      "name": "event-svc",
+      "tags": []
+    },
+    {
+      "name": "expense-svc",
+      "tags": []
+    },
+    {
+      "name": "group-svc",
+      "tags": []
+    },
+    {
+      "name": "identity-svc",
+      "tags": []
+    },
+    {
+      "name": "location-svc",
+      "tags": []
+    },
+    {
+      "name": "media-svc",
+      "tags": []
+    },
+    {
+      "name": "notification-svc",
+      "tags": []
+    }
+  ],
+  "permissions": [
+    {
+      "user": "call-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(call-svc\\.group\\.rules_changed|call-svc\\.identity\\.account_deleted)$"
+    },
+    {
+      "user": "event-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(event-svc\\.identity\\.account_deleted)$"
+    },
+    {
+      "user": "expense-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(expense-svc\\.identity\\.account_deleted)$"
+    },
+    {
+      "user": "group-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(group-svc\\.audit\\.recorded|group-svc\\.identity\\.account_deleted)$"
+    },
+    {
+      "user": "identity-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(identity-svc\\.account\\.data_erased)$"
+    },
+    {
+      "user": "location-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(location-svc\\.group\\.rules_changed|location-svc\\.identity\\.account_deleted)$"
+    },
+    {
+      "user": "media-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(media-svc\\.identity\\.account_deleted)$"
+    },
+    {
+      "user": "notification-svc",
+      "vhost": "circleup",
+      "configure": "^$",
+      "write": "^(circleup\\.domain\\.v1)$",
+      "read": "^(notification-svc\\.identity\\.account_deleted)$"
+    }
+  ],
+  "topic_permissions": [
+    {
+      "user": "call-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased)$",
+      "read": "^$"
+    },
+    {
+      "user": "event-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased)$",
+      "read": "^$"
+    },
+    {
+      "user": "expense-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased)$",
+      "read": "^$"
+    },
+    {
+      "user": "group-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased|group\\.rules_changed)$",
+      "read": "^$"
+    },
+    {
+      "user": "identity-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(audit\\.recorded|identity\\.account_deleted)$",
+      "read": "^$"
+    },
+    {
+      "user": "location-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased)$",
+      "read": "^$"
+    },
+    {
+      "user": "media-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased|audit\\.recorded)$",
+      "read": "^$"
+    },
+    {
+      "user": "notification-svc",
+      "vhost": "circleup",
+      "exchange": "circleup.domain.v1",
+      "write": "^(account\\.data_erased)$",
+      "read": "^$"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "circleup.domain.v1",
+      "type": "topic",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "circleup.dead.v1",
+      "type": "direct",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "call-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "call-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "call-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "event-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "event-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "event-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "expense-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "expense-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "expense-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "group-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "group-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "group-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "location-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "location-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "location-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "media-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "media-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "media-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "notification-svc.identity.account_deleted",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "notification-svc.identity.account_deleted",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "notification-svc.identity.account_deleted.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "identity-svc.account.data_erased",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "identity-svc.account.data_erased",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "identity-svc.account.data_erased.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "group-svc.audit.recorded",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "group-svc.audit.recorded",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "group-svc.audit.recorded.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "call-svc.group.rules_changed",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "call-svc.group.rules_changed",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "call-svc.group.rules_changed.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "location-svc.group.rules_changed",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 20,
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "circleup.dead.v1",
+        "x-dead-letter-routing-key": "location-svc.group.rules_changed",
+        "x-dead-letter-strategy": "at-least-once"
+      }
+    },
+    {
+      "name": "location-svc.group.rules_changed.dead",
+      "vhost": "circleup",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "call-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "call-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "call-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "event-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "event-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "event-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "expense-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "expense-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "expense-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "group-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "group-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "group-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "location-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "location-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "location-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "media-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "media-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "media-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "notification-svc.identity.account_deleted",
+      "destination_type": "queue",
+      "routing_key": "identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "notification-svc.identity.account_deleted.dead",
+      "destination_type": "queue",
+      "routing_key": "notification-svc.identity.account_deleted",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "identity-svc.account.data_erased",
+      "destination_type": "queue",
+      "routing_key": "account.data_erased",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "identity-svc.account.data_erased.dead",
+      "destination_type": "queue",
+      "routing_key": "identity-svc.account.data_erased",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "group-svc.audit.recorded",
+      "destination_type": "queue",
+      "routing_key": "audit.recorded",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "group-svc.audit.recorded.dead",
+      "destination_type": "queue",
+      "routing_key": "group-svc.audit.recorded",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "call-svc.group.rules_changed",
+      "destination_type": "queue",
+      "routing_key": "group.rules_changed",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "call-svc.group.rules_changed.dead",
+      "destination_type": "queue",
+      "routing_key": "call-svc.group.rules_changed",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.domain.v1",
+      "vhost": "circleup",
+      "destination": "location-svc.group.rules_changed",
+      "destination_type": "queue",
+      "routing_key": "group.rules_changed",
+      "arguments": {}
+    },
+    {
+      "source": "circleup.dead.v1",
+      "vhost": "circleup",
+      "destination": "location-svc.group.rules_changed.dead",
+      "destination_type": "queue",
+      "routing_key": "location-svc.group.rules_changed",
+      "arguments": {}
+    }
+  ]
+}

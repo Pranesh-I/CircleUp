@@ -128,7 +128,10 @@ and EPMD are restricted to loopback for cookie-authenticated local CLI tools.
 
 The RabbitMQ bootstrap user is `circleup_bootstrap`, with broad bootstrap
 permissions in vhost `circleup`. Fresh initialization creates no `guest` user.
-Do not use this account in future application clients. Passwords are read from
+Do not use this account in application clients. Each service has its own user and
+password file, `<service>_broker_password.txt`, created by the same setup script and
+applied with `node scripts/infra/provision-broker.mjs` once RabbitMQ runs. See
+[broker access](domain-events.md#broker-access). Passwords are read from
 secret files into private generated configuration, never Compose YAML, container
 environment or process arguments.
 
@@ -225,7 +228,8 @@ cache flush, delete unrelated queues or remove a whole data volume as cleanup.
 - **Redis auth fails:** validate the unchanged 64-byte file and disabled-default
   ACL behavior. Never paste passwords into CLI arguments or diagnostic reports.
 - **RabbitMQ auth fails after file replacement:** the broker persists users;
-  changing a secret file is not password rotation. Restore the matching secret
+  changing a secret file is not password rotation. For a service's user, run
+  `provision-broker.mjs` again. For the bootstrap user, restore the matching secret
   or perform an explicitly reviewed credential rotation; retain the volume.
 - **TLS fails:** check certificate validity, `rabbitmq` SAN, correct trust file
   and matching key. Connect using service DNS, not an IP with an unmatched name.

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROTO = ROOT / "proto"
 STUBS = ROOT / "packages/circleup-proto/src"
 OPENAPI = ROOT / "gateway/openapi/openapi.v1.json"
+TOPOLOGY = ROOT / "infra/rabbitmq/topology.json"
 
 
 def files(folder: Path) -> dict[str, bytes]:
@@ -58,11 +59,19 @@ def comments(folder: Path) -> dict[str, str]:
 
 def openapi(out: Path, folder: Path) -> bytes:
     """Build the document from the stubs just generated, not the committed ones."""
-    sys.path[:0] = [str(out), str(ROOT / "packages/circleup-grpc/src"), str(ROOT / "gateway/src")]
+    sys.path[:0] = [str(out), str(ROOT / "packages/circleup-grpc/src"), str(ROOT / "packages/circleup-db/src"),
+                    str(ROOT / "packages/circleup-events/src"), str(ROOT / "gateway/src")]
     from circleup_gateway.openapi import build_openapi
     from circleup_gateway.routes import load_routes
 
     return (json.dumps(build_openapi(load_routes(), comments(folder)), indent=2) + "\n").encode()
+
+
+def topology() -> bytes:
+    """RabbitMQ queues and permissions. Call after openapi(), which puts the new stubs on the path."""
+    from circleup_events.contract import topology as build
+
+    return (json.dumps(build(), indent=2) + "\n").encode()
 
 
 def compare(expected: dict[str, bytes], actual: dict[str, bytes]) -> list[str]:
@@ -75,16 +84,17 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as work:
         out = Path(folder)
         stubs(out)
-        document = openapi(out, Path(work))
+        documents = {OPENAPI: openapi(out, Path(work)), TOPOLOGY: topology()}
         drift = compare(files(out), files(STUBS))
         if not check and drift:
             shutil.rmtree(STUBS, ignore_errors=True)
             shutil.copytree(out, STUBS)
-        if not OPENAPI.exists() or OPENAPI.read_bytes().replace(b"\r\n", b"\n") != document:
-            drift.append(OPENAPI.relative_to(ROOT).as_posix())
-            if not check:
-                OPENAPI.parent.mkdir(parents=True, exist_ok=True)
-                OPENAPI.write_bytes(document)
+        for file, document in documents.items():
+            if not file.exists() or file.read_bytes().replace(b"\r\n", b"\n") != document:
+                drift.append(file.relative_to(ROOT).as_posix())
+                if not check:
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_bytes(document)
     if check and drift:
         print("FAIL: generated files are stale; run node scripts/contracts/generate.mjs", *drift, sep="\n  ")
         return 1

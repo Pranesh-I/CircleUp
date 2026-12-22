@@ -56,9 +56,11 @@ def test_dockerfile_contract(service):
     assert copies == [
         "packages/circleup-grpc/requirements.lock.txt",
         "packages/circleup-db/requirements.lock.txt",
+        "packages/circleup-events/requirements.lock.txt",
         f"services/{service}/requirements.lock.txt",
         "packages/circleup-grpc/src/circleup_grpc",
         "packages/circleup-db/src/circleup_db",
+        "packages/circleup-events/src/circleup_events",
         "packages/circleup-proto/src/circleup",
         f"services/{service}/src/{package(service)}",
     ], "an image copies only the lock, the platform and its own service code"
@@ -145,6 +147,8 @@ def test_dockerignore_is_an_allowlist_excluding_secrets():
         "packages/circleup-grpc/src/",
         "packages/circleup-db/requirements.lock.txt",
         "packages/circleup-db/src/",
+        "packages/circleup-events/requirements.lock.txt",
+        "packages/circleup-events/src/",
         "packages/circleup-proto/src/",
         "services/*/src/",
         "services/*/requirements.lock.txt",

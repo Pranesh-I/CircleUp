@@ -41,9 +41,10 @@ Under active development.
 - [Pull request checks (CU-147)](docs/pull-request-checks.md)
 
 These records trace to `CircleUp_Architecture_V2_Detailed.pdf` and Pranesh's
-21 December 2026 approval of OPEN-01 through OPEN-12 for application V1.
+approvals of OPEN-01 through OPEN-12 (21 December 2026) and OPEN-17 through
+OPEN-20 (22 December 2026) for application V1.
 Pranesh is the solo developer; India is the proposed controlled-pilot country.
 Development deadline: 27 December 2026; review: 28 December 2026 (IST).
 Local Docker Compose comes first; budget is not finalized and paid provisioning
-requires explicit approval. OPEN-13 through OPEN-20 remain unresolved;
+requires explicit approval. OPEN-13 through OPEN-16 remain unresolved;
 implementation and acceptance tests are not complete.

@@ -138,8 +138,8 @@ class MediaServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ViewReportedPhoto(self, request, context):
-        """For administrators of the group's organization, while the report is open. Reaches only the reported photo,
-        through its report. The audit event is committed before the link is returned. Without it there is no link.
+        """For the administrators who handle the report, while the report is open. Reaches only the
+        reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

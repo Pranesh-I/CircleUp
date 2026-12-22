@@ -24,6 +24,10 @@ x-domain-service: &domain-service
     CIRCLEUP_DB_HOST: postgres
     CIRCLEUP_DB_PORT: "5432"
     CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+    # CU-016: domain events over AMQPS. The broker user is the service name and may
+    # only publish its own event types and read its own queues.
+    CIRCLEUP_BROKER_HOST: rabbitmq
+    CIRCLEUP_BROKER_PASSWORD_FILE: /run/secrets/broker_password
   # Private gRPC on svc_net; own database on data_net. No ports mapping.
   networks:
     - svc_net
@@ -132,9 +136,12 @@ services:
     healthcheck:
       # Cookie-authenticated local diagnostics verifies the application/listener.
       # Client trust, hostname and password checks are covered by the verifier.
-      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      # Wait for the broker's own cookie: this check runs as root, and a cookie it
+      # created first would stop the broker from starting.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 15s
-      timeout: 10s
+      # Starts two CLI tools, which alone can take 10 seconds on a busy machine.
+      timeout: 30s
       retries: 5
       start_period: 40s
     restart: unless-stopped
@@ -154,6 +161,8 @@ services:
         target: tls.key
       - source: identity_svc_app_password
         target: db_password
+      - source: identity_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway,group-svc,notification-svc
@@ -176,6 +185,8 @@ services:
         target: tls.key
       - source: group_svc_app_password
         target: db_password
+      - source: group_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway,call-svc,event-svc,expense-svc,identity-svc,location-svc,location-worker,media-svc,notification-svc
@@ -198,6 +209,8 @@ services:
         target: tls.key
       - source: expense_svc_app_password
         target: db_password
+      - source: expense_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway
@@ -220,6 +233,8 @@ services:
         target: tls.key
       - source: location_svc_app_password
         target: db_password
+      - source: location_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway,group-svc,identity-svc
@@ -242,6 +257,8 @@ services:
         target: tls.key
       - source: media_svc_app_password
         target: db_password
+      - source: media_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway
@@ -264,6 +281,8 @@ services:
         target: tls.key
       - source: call_svc_app_password
         target: db_password
+      - source: call_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway,event-svc,group-svc,identity-svc
@@ -286,6 +305,8 @@ services:
         target: tls.key
       - source: event_svc_app_password
         target: db_password
+      - source: event_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway
@@ -308,6 +329,8 @@ services:
         target: tls.key
       - source: notification_svc_app_password
         target: db_password
+      - source: notification_svc_broker_password
+        target: broker_password
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway,call-svc,event-svc,expense-svc,group-svc,identity-svc
@@ -483,6 +506,23 @@ secrets:
     file: ./secrets/redis_password.txt
   rabbitmq_password:
     file: ./secrets/rabbitmq_password.txt
+  # CU-016: one broker user per service; see scripts/infra/provision-broker.mjs.
+  identity_svc_broker_password:
+    file: ./secrets/identity_svc_broker_password.txt
+  group_svc_broker_password:
+    file: ./secrets/group_svc_broker_password.txt
+  expense_svc_broker_password:
+    file: ./secrets/expense_svc_broker_password.txt
+  location_svc_broker_password:
+    file: ./secrets/location_svc_broker_password.txt
+  media_svc_broker_password:
+    file: ./secrets/media_svc_broker_password.txt
+  call_svc_broker_password:
+    file: ./secrets/call_svc_broker_password.txt
+  event_svc_broker_password:
+    file: ./secrets/event_svc_broker_password.txt
+  notification_svc_broker_password:
+    file: ./secrets/notification_svc_broker_password.txt
   rabbitmq_server_cert:
     file: ./secrets/pki/runtime/rabbitmq/tls.crt
   rabbitmq_server_key:

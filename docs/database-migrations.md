@@ -21,6 +21,9 @@ Shared behaviour lives in [circleup-db](../packages/circleup-db).
 If two branches add a revision to the same service, there are two heads and the test
 fails. Renumber the later one and correct its `down_revision`.
 
+Revision `0002` adds the `outbox` and `inbox` tables for [domain events](domain-events.md) to
+every service.
+
 ## Apply migrations
 
 ```sh

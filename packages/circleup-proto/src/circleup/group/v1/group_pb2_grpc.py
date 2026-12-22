@@ -185,6 +185,11 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetReportRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetReportResponse.FromString,
                 _registered_method=True)
+        self.StartReportReview = channel.unary_unary(
+                '/circleup.group.v1.GroupService/StartReportReview',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.StartReportReviewRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.StartReportReviewResponse.FromString,
+                _registered_method=True)
         self.ResolveReport = channel.unary_unary(
                 '/circleup.group.v1.GroupService/ResolveReport',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ResolveReportRequest.SerializeToString,
@@ -216,8 +221,9 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def AuthorizeReportedPhoto(self, request, context):
-        """Internal. Decide whether an account may moderate the photo named by a report. Allowed only for an administrator
-        of the organization that owns the group, and only while the report is open. Membership is not required.
+        """Internal. Decide whether an account may moderate the photo named by a report. For a group in
+        an organization, only that organization's administrators. For an independent group, only platform administrators.
+        Only while the report is OPEN or REVIEWING. Membership is not required.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -249,7 +255,8 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def CloseGroup(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -382,7 +389,8 @@ class GroupServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ListReports(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Organization administrators see reports from their organization's groups. Platform administrators see all others.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -393,8 +401,16 @@ class GroupServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def StartReportReview(self, request, context):
+        """Mark an OPEN report as REVIEWING. The same administrators as ListReports.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def ResolveReport(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """Close a report as RESOLVED or DISMISSED. It cannot be reopened, and access to its photo ends.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -557,6 +573,11 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.GetReport,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetReportRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetReportResponse.SerializeToString,
+            ),
+            'StartReportReview': grpc.unary_unary_rpc_method_handler(
+                    servicer.StartReportReview,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.StartReportReviewRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.StartReportReviewResponse.SerializeToString,
             ),
             'ResolveReport': grpc.unary_unary_rpc_method_handler(
                     servicer.ResolveReport,
@@ -1380,6 +1401,33 @@ class GroupService:
             '/circleup.group.v1.GroupService/GetReport',
             circleup_dot_group_dot_v1_dot_group__pb2.GetReportRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.GetReportResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def StartReportReview(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/StartReportReview',
+            circleup_dot_group_dot_v1_dot_group__pb2.StartReportReviewRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.StartReportReviewResponse.FromString,
             options,
             channel_credentials,
             insecure,

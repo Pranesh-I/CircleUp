@@ -23,6 +23,7 @@ enum SettlementStatus {
   SETTLEMENT_STATUS_PROPOSED = 1;
   SETTLEMENT_STATUS_CONFIRMED = 2;
   SETTLEMENT_STATUS_REJECTED = 3;
+  // By the proposer, or because a participant deleted their account.
   SETTLEMENT_STATUS_CANCELLED = 4;
 }
 
@@ -79,6 +80,8 @@ service ExpenseService {
       path: "/v1/groups/{group_id}/debts"
     };
   }
+  // A former member may propose, confirm, reject and cancel settlements of their own debts. This gives
+  // no other access to the group.
   rpc ProposeSettlement(ProposeSettlementRequest) returns (ProposeSettlementResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST

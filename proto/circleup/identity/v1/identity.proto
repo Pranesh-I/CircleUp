@@ -24,6 +24,15 @@ enum OrganizationRole {
   ORGANIZATION_ROLE_ADMIN = 2;
 }
 
+enum OrganizationInvitationStatus {
+  ORGANIZATION_INVITATION_STATUS_UNSPECIFIED = 0;
+  ORGANIZATION_INVITATION_STATUS_PENDING = 1;
+  ORGANIZATION_INVITATION_STATUS_ACCEPTED = 2;
+  ORGANIZATION_INVITATION_STATUS_DECLINED = 3;
+  ORGANIZATION_INVITATION_STATUS_REVOKED = 4;
+  ORGANIZATION_INVITATION_STATUS_EXPIRED = 5;
+}
+
 enum PlatformRole {
   PLATFORM_ROLE_UNSPECIFIED = 0;
   PLATFORM_ROLE_NONE = 1;
@@ -53,7 +62,8 @@ service IdentityService {
     option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Create the account for a verified sign-in. The server derives the registration scope from the invitation.
+  // Create the account for a verified sign-in. The organization invitation is required. The global rules, the rules
+  // of the organization's region and its own rules apply. The account keeps that region.
   rpc RegisterAccount(RegisterAccountRequest) returns (RegisterAccountResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -102,7 +112,7 @@ service IdentityService {
       path: "/v1/me/contacts/{contact_id}/confirm"
     };
   }
-  // Public profiles visible to the caller. Unknown or hidden IDs are omitted.
+  // Display names and avatars for account IDs the caller already knows. Deleted accounts are omitted.
   rpc BatchGetProfiles(BatchGetProfilesRequest) returns (BatchGetProfilesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -152,6 +162,7 @@ service IdentityService {
       path: "/v1/organizations/{organization_id}/members/{account_id}"
     };
   }
+  // The account and its group memberships stay. Publishes AuditRecorded in the same transaction.
   rpc RemoveOrganizationMember(RemoveOrganizationMemberRequest) returns (RemoveOrganizationMemberResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_DELETE
@@ -163,6 +174,28 @@ service IdentityService {
       method: HTTP_METHOD_POST
       path: "/v1/organizations/{organization_id}/invitations"
       success_status: 201
+    };
+  }
+  // Administrators of the organization only.
+  rpc ListOrganizationInvitations(ListOrganizationInvitationsRequest) returns (ListOrganizationInvitationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/organizations/{organization_id}/invitations"
+    };
+  }
+  // Withdraw a pending invitation. Administrators of the organization only.
+  rpc RevokeOrganizationInvitation(RevokeOrganizationInvitationRequest) returns (RevokeOrganizationInvitationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/organizations/{organization_id}/invitations/{invitation_id}"
+    };
+  }
+  // Ends the caller's membership and role. Group memberships stay.
+  rpc LeaveOrganization(LeaveOrganizationRequest) returns (LeaveOrganizationResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/organizations/{organization_id}/leave"
     };
   }
   // Pending invitations addressed to the caller's verified contacts.
@@ -202,7 +235,7 @@ service IdentityService {
       path: "/v1/admin/accounts/{account_id}"
     };
   }
-  // Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the
+  // Platform administrators only. Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the
   // same transaction.
   rpc SuspendAccount(SuspendAccountRequest) returns (SuspendAccountResponse) {
     option (circleup.common.v1.http) = {
@@ -210,7 +243,7 @@ service IdentityService {
       path: "/v1/admin/accounts/{account_id}/suspend"
     };
   }
-  // Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.
+  // Platform administrators only. Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.
   rpc ReinstateAccount(ReinstateAccountRequest) returns (ReinstateAccountResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -257,7 +290,8 @@ message CheckEligibilityResponse {
   AgeAssurance age_assurance = 4;
   repeated OrganizationMembership organizations = 5;
   PlatformRole platform_role = 6;
-  // Trusted region of the account, never chosen by the client. Empty when unknown (OPEN-19).
+  // Region of the organization that first invited the account. Never chosen by the client, derived from the
+  // device or shown to other members. Empty when unknown.
   string region = 7;
 }
 
@@ -457,7 +491,35 @@ message OrganizationInvitation {
   string organization_id = 2;
   string organization_name = 3;
   google.protobuf.Timestamp expire_time = 4;
+  OrganizationInvitationStatus status = 5;
+  // Masked, for example a***@example.com.
+  string address_hint = 6;
 }
+
+message ListOrganizationInvitationsRequest {
+  string organization_id = 1;
+  OrganizationInvitationStatus status = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListOrganizationInvitationsResponse {
+  repeated OrganizationInvitation invitations = 1;
+  string next_page_token = 2;
+}
+
+message RevokeOrganizationInvitationRequest {
+  string organization_id = 1;
+  string invitation_id = 2;
+}
+
+message RevokeOrganizationInvitationResponse {}
+
+message LeaveOrganizationRequest {
+  string organization_id = 1;
+}
+
+message LeaveOrganizationResponse {}
 
 message ListMyOrganizationInvitationsRequest {
   int32 page_size = 1;

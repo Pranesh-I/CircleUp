@@ -1,6 +1,6 @@
 # CircleUp v2 requirements and scope baseline
 
-Status: APPROVED V1 requirements and business-decision baseline by Pranesh on 21 December 2026. OPEN-01 through OPEN-12 were explicitly approved in the Codex conversation. Remaining uncertainties are OPEN-13 through OPEN-20. Approval does not establish implementation, deployment or passing acceptance evidence.
+Status: APPROVED V1 requirements and business-decision baseline by Pranesh on 21 December 2026. OPEN-01 through OPEN-12 were explicitly approved in the Codex conversation. OPEN-17 through OPEN-20 were approved on 22 December 2026. Remaining uncertainties are OPEN-13 through OPEN-16. Approval does not establish implementation, deployment or passing acceptance evidence.
 
 ## Source and ID convention
 
@@ -17,8 +17,8 @@ Preserve the source namespaces:
 | T-01–T-11 | Planned acceptance tests | p. 37 |
 | CU-001–CU-012 | Implementation epics, not requirement IDs | p. 39 |
 | ADR-001–ADR-008 | Architecture decisions | p. 40; [decision register](../adr/README.md) |
-| OPEN-01–OPEN-12 | Approved business decisions; identifiers retained for history | This document and [business rules](business-rules-v1.md) |
-| OPEN-13–OPEN-20 | Remaining implementation/public-launch uncertainties | This document |
+| OPEN-01–OPEN-12, OPEN-17–OPEN-20 | Approved business decisions; identifiers retained for history | This document and [business rules](business-rules-v1.md) |
+| OPEN-13–OPEN-16 | Remaining implementation/public-launch uncertainties | This document |
 
 Do not renumber source IDs or treat an implementation epic as proof that its requirements passed. Add new requirements under new IDs with a recorded scope change.
 
@@ -53,9 +53,9 @@ Local Docker Compose development comes first. Secured remote staging and product
 
 Detailed approved [business rules](business-rules-v1.md) and [MVP/delivery scope](mvp-v1.md) define the values, lifecycle and constraints. All eight functional requirements remain in scope.
 
-## Approval record: OPEN-01 through OPEN-12
+## Approval record: OPEN-01 through OPEN-12, OPEN-17 through OPEN-20
 
-Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user instruction, "I approve all 12 proposed decisions (OPEN-01 to OPEN-12) for CircleUp V1," followed by the constraints below. This closes the original business decisions without renumbering them.
+Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user instruction, "I approve all 12 proposed decisions (OPEN-01 to OPEN-12) for CircleUp V1," followed by the constraints below. This closes the original business decisions without renumbering them. OPEN-17 through OPEN-20 were approved on 22 December 2026 as D2 to D10 and D12 of the [coverage report](../contract-coverage.md).
 
 | ID | Status | Approved decision | Traceability |
 | --- | --- | --- | --- |
@@ -71,6 +71,10 @@ Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user 
 | OPEN-10 | APPROVED | p95 latency targets; 25/50 Mbps up/down, 100 ms RTT, 1% loss; 30-minute steady mixed load; <1% unexpected failures; no unplanned disconnect in eight-person functional test | NFR-01/02/03/04; T-02/04/05/06/07/11; OPEN-15 |
 | OPEN-11 | APPROVED | Solo Pranesh; India proposed controlled pilot; local Compose first; budget unfinalized, no paid provisioning without approval; development 27 December 2026, review 28 December 2026 IST; full scope retained | NFR-05; T-10/11; ADR-005/007/008; OPEN-13/14 |
 | OPEN-12 | APPROVED | First-release RPO 15 min/RTO 2 h; encrypted backups retained 7 days; isolated restore and deletion/expiry replay before exposure | NFR-05; T-11; ADR-003/008; OPEN-16 |
+| OPEN-17 | APPROVED | Lifecycle edge cases: calls and sharing end within 5 s below minimum or on age-out; tie-break by higher account ID | OPEN-04/05/06, T-02/03/07/09 |
+| OPEN-18 | APPROVED | Retained financial fields, ownership transfer with closing as fallback, unfinished settlements, moderation roles, 24-hour first look. Legal retention periods stay under OPEN-13 | OPEN-09, T-06/09 |
+| OPEN-19 | APPROVED | Region of the first inviting organization, never chosen by the client; unknown region is refused | OPEN-01/03/07, T-01/09 |
+| OPEN-20 | APPROVED | 1 GB is 1,000,000,000 bytes; thumbnails do not count and may appear later | OPEN-05/10, T-05 |
 
 All values above are product choices, not values inferred as approved from PDF examples. The [business rules](business-rules-v1.md) are the detailed behavioral authority; the [MVP scope](mvp-v1.md) records release constraints. Existing FR/NFR/T/CU/ADR IDs retain their meanings.
 
@@ -84,14 +88,10 @@ These follow-ups preserve the 12 approvals. They must be resolved before the aff
 | OPEN-14 | OPEN | Set budget ceiling, approve exact provider/hosting spend, obtain credentials/device access, select managed/self-hosted remote LiveKit, confirm solo work plan and independent reviewer | Before paid provisioning or delivery/review claims; OPEN-11, ADR-005/007/008, T-10/11 |
 | OPEN-15 | OPEN | Fix reproducible API mix/rates, video bitrate/resolution, ramp, user overlap, network shaping, functional call duration and load-call stability metrics; distinguish accepted-sample latency from physical freshness | Before performance test acceptance; OPEN-10, T-02/04/05/07/11 |
 | OPEN-16 | OPEN | Design live-coordinate cleanup, isolated seven-day backups, recoverable deletion/expiry markers and restore replay. Identify coverage for pending stream payloads and prove deletion is not undone by restore | Before retention/recovery acceptance or real location pilot; OPEN-08/12, T-03/11 |
-| OPEN-17 | OPEN | Define active-session behavior below group minimum, membership age-out/tightened range, treatment of active calls when group size is restricted, deterministic seat-removal tie-break and mid-operation changes | Before lifecycle implementation acceptance; OPEN-04/05/06, T-02/03/07/09 |
-| OPEN-18 | OPEN | Specify necessary retained/pseudonymized financial fields and periods, unfinished settlement after deletion, moderation escalation/access roles and response times | Before affected workflows/pilot; OPEN-09, T-06/09 |
-| OPEN-19 | OPEN | Define trusted registration scope for users with multiple organizations or no selected group; avoid client-selected permissive scope | Before registration contract finalization; OPEN-01/03/07, T-01/09 |
-| OPEN-20 | OPEN | Confirm 1 GB exact byte value, whether thumbnails count toward group quota and when thumbnails become ready; the approved photo metric remains validated-original availability | Before quota/measurement contract finalization; OPEN-05/10, T-05 |
 
 ## Acceptance and completion
 
-Business approval for OPEN-01 through OPEN-12 is complete. Follow-up gates above remain open. All T-01 through T-11 remain **NOT RUN**. The repository is a scaffold; documentation approval is not implementation or release acceptance.
+Business approval for OPEN-01 through OPEN-12 and OPEN-17 through OPEN-20 is complete. Follow-up gates above remain open. All T-01 through T-11 remain **NOT RUN**. The repository is a scaffold; documentation approval is not implementation or release acceptance.
 
 For each test record requirement IDs, environment/build SHA, inputs/workload, expected outcome, actual outcome, timestamp, evidence link and PASS/FAIL/NOT RUN. Use PDF p. 37 scenarios and the approved rule/performance refinements, including negative authorization, concurrent last-slot joins, stop/replay, exact rounding, immediate edits, load and restore.
 

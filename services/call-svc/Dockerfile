@@ -7,9 +7,11 @@
 FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e AS deps
 COPY packages/circleup-grpc/requirements.lock.txt /tmp/requirements.lock.txt
 COPY packages/circleup-db/requirements.lock.txt /tmp/requirements-db.lock.txt
+COPY packages/circleup-events/requirements.lock.txt /tmp/requirements-events.lock.txt
 RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir --disable-pip-version-check \
       --only-binary=:all: --require-hashes -r /tmp/requirements.lock.txt -r /tmp/requirements-db.lock.txt \
+      -r /tmp/requirements-events.lock.txt \
  && /opt/venv/bin/pip uninstall --quiet --yes pip
 
 # --- this service's own extra dependencies (usually none), kept out of the
@@ -36,6 +38,7 @@ RUN apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_cl
 COPY --from=deps /opt/venv /opt/venv
 COPY packages/circleup-grpc/src/circleup_grpc /app/circleup_grpc
 COPY packages/circleup-db/src/circleup_db /app/circleup_db
+COPY packages/circleup-events/src/circleup_events /app/circleup_events
 COPY packages/circleup-proto/src/circleup /app/circleup
 # Everything above is identical in all eight images, so it is built and stored once.
 COPY --from=extras /opt/extra /opt/extra

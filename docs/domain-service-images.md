@@ -35,7 +35,7 @@ files or any other configuration error; no traceback is printed.
 | Property | Value |
 | --- | --- |
 | Base | `python:3.13-alpine@sha256:2dafa4c9…a06e` (the CU-011 pin), used in both stages |
-| Dependencies | `packages/circleup-grpc/requirements.lock.txt`, installed `--require-hashes --only-binary=:all:` into `/opt/venv` |
+| Dependencies | The lock files of `circleup-grpc`, `circleup-db`, `circleup-events` and the service, installed `--require-hashes --only-binary=:all:` into `/opt/venv` |
 | Contents of `/app` | `circleup_grpc` and the service's own package only, precompiled |
 | User | `10001:10001` (non-root, no shell) |
 | Port | `EXPOSE` the registry port only; `50053` is never used |

@@ -23,7 +23,7 @@ const node = (...args) => [process.execPath, args];
 const docker = (image, args, options = []) => ['docker', ['run', '--rm', ...options, '-v', `${root}:/repo:ro`, '-w', '/repo', image, ...args]];
 const python = (...args) => node('scripts/ci/python.mjs', ...args);
 const services = fs.readdirSync(path.join(root, 'services'));
-const locks = ['packages/circleup-grpc', 'packages/circleup-db', 'gateway', ...services.map(s => `services/${s}`)]
+const locks = ['packages/circleup-grpc', 'packages/circleup-db', 'packages/circleup-events', 'gateway', ...services.map(s => `services/${s}`)]
   .map(d => `${d}/requirements.lock.txt`).concat('requirements-dev.lock.txt')
   .filter(f => /^[a-z].*==/im.test(fs.readFileSync(path.join(root, f), 'utf8')));
 const images = [...services, 'api-gateway'].map(s => `circleup/${s}:dev`);
@@ -36,7 +36,7 @@ const checks = {
     docker(tools.actionlint, ['-color'], ['--network', 'none']),
     docker(tools.actionlint, ['-c', 'for f in $(find scripts infra -name "*.sh"); do head -1 "$f" | grep -q bash || sh -n "$f" || exit 1; done'], ['--network', 'none', '--entrypoint', 'sh']),
   ],
-  types: [python('mypy', '--cache-dir=/tmp/mypy', ...['packages/circleup-grpc/src', 'packages/circleup-db/src', 'gateway/src', ...services.map(s => `services/${s}/src`)])],
+  types: [python('mypy', '--cache-dir=/tmp/mypy', ...['packages/circleup-grpc/src', 'packages/circleup-db/src', 'packages/circleup-events/src', 'gateway/src', ...services.map(s => `services/${s}/src`)])],
   contracts: [
     node('scripts/contracts/generate.mjs', '--check'),
     docker(tools.buf, ['lint', 'proto'], ['--network', 'none']),

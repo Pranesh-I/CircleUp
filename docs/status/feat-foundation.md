@@ -13,9 +13,9 @@ checks ran and passed.
 | --- | --- | --- |
 | CU-013 | DONE | Four gaps fixed: service folders were locked by a test, only the gateway could call services, no per-service dependencies, tests wired for one package. `verify-service-images.mjs` passes |
 | CU-014 | DONE | One gap fixed: function grants did not converge on re-run. `verify-databases.mjs` passes on a fresh server and fails without the fix |
-| CU-015 | DONE | `packages/circleup-db` tests; migration step of `verify-stack.mjs` |
-| CU-016 | OPEN | Reopened 22 December 2026 after a coverage review. Criteria 1 to 11 are met and tested. Criterion 12 is open: Pranesh has not yet approved the [coverage report](../contract-coverage.md) and its decisions D1 to D12 |
-| CU-017 | OPEN | Reviewed with CU-016. All criteria are met and tested. Closes with CU-016, because D6 and D10 would add routes |
+| CU-015 | DONE | `packages/circleup-db` tests; migration step of `verify-stack.mjs`. Fixed 22 December 2026: the check that models match the database ignored every table |
+| CU-016 | OPEN | Reopened 22 December 2026 after a coverage review. Criteria 1 to 11 and 13 to 17 are met and tested. Criterion 12 is open: D1 and D11 in the [coverage report](../contract-coverage.md) await approval |
+| CU-017 | OPEN | Reviewed with CU-016. All criteria are met and tested. Closes with CU-016, because D11 may make `Idempotency-Key` required on two routes |
 | CU-018 | DONE | `gateway/tests/test_gateway.py`; gateway step of `verify-stack.mjs` |
 | CU-019 | DONE | `packages/circleup-grpc/tests/test_client.py` |
 | CU-147 | DONE | First GitHub run: [all jobs passed](https://github.com/Pranesh-I/CircleUp/actions/runs/51113465267) |
@@ -28,9 +28,11 @@ checks ran and passed.
   cannot reach the gateway yet.
 - WebSocket routes and the LiveKit webhook have a contract and a module per track in
   the gateway, but no implementation.
-- The contracts are not frozen. OPEN-17 to OPEN-20 are covered by decisions D3 and D5 to D8.
-- [Domain events](../domain-events.md) are a contract only. Nothing publishes or consumes them yet, and
-  RabbitMQ has no user per service (D9).
+- The contracts are not frozen. D1 and D11 are open.
+- The [event library](../domain-events.md) is tested against a real broker, but no service uses it yet. There is
+  no alert or resend tool for dead-letter queues, and nothing prunes sent events.
+- The approved rules on ownership transfer, former members, storage and the five-second limit are
+  specified, not built. Each track must implement and test them.
 - Trace export is tested up to the exporter. No collector is deployed.
 - PostgreSQL inside Compose still uses the local-only exception without TLS.
 
@@ -93,6 +95,31 @@ Added when the task was reopened:
 10. An organization administrator can reach a reported photo only through its report.
 11. Every internal method names its callers, and the server refuses all others.
 12. Pranesh has approved the coverage report. Until then the task stays open.
+
+Added with the approval of D2 to D10 and D12:
+
+13. Reports have a category and a reviewing status. Reported photos are open to organization
+    administrators in their organization and to platform administrators for independent
+    groups, only until the report closes.
+14. Organization invitations can be listed and withdrawn, and a member can leave.
+15. Each service has its own broker credentials. The broker refuses other services' event
+    types and queues, a forged sender and any new queue.
+16. An event commits with its change and survives a broker outage and a broker restart. A
+    repeated event is applied once, and one that keeps failing is kept, not lost.
+17. The approved rules, including the fallback when no member can become owner, are in the
+    business rules.
+
+Handed to the tracks as acceptance criteria:
+
+- **Group:** ownership passes to the longest-standing eligible member. No eligible member closes
+  the group. Identity being down delays the decision. A group with other members cannot be closed.
+- **Location and Call:** access ends within 5 seconds of the commit, measured at the server, also with
+  the broker stopped and with a client that ignores the request. An old call token does not
+  let a removed participant back in.
+- **Expense:** a former member settles their own debts and is refused everything else. A deleted
+  account leaves balances unchanged and no personal data.
+- **Media:** access to a reported photo is refused once the report closes. No audit record, no access.
+- **Identity:** an organization administrator cannot suspend an account. An unknown region is refused.
 
 ### CU-017: gateway OpenAPI, request IDs and compatibility
 

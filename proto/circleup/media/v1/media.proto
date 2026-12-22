@@ -69,8 +69,8 @@ service MediaService {
       path: "/v1/groups/{group_id}/photos/{photo_id}"
     };
   }
-  // For administrators of the group's organization, while the report is open. Reaches only the reported photo,
-  // through its report. The audit event is committed before the link is returned. Without it there is no link.
+  // For the administrators who handle the report, while the report is open. Reaches only the
+  // reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.
   rpc ViewReportedPhoto(ViewReportedPhotoRequest) returns (ViewReportedPhotoResponse) {
     option (circleup.common.v1.http) = {
       method: HTTP_METHOD_POST
@@ -204,6 +204,7 @@ message GetStorageUsageRequest {
 }
 
 message GetStorageUsageResponse {
+  // Validated originals. Thumbnails do not count.
   int64 used_bytes = 1;
   int64 reserved_bytes = 2;
   int64 limit_bytes = 3;

@@ -57,6 +57,16 @@ class ReportStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     REPORT_STATUS_OPEN: _ClassVar[ReportStatus]
     REPORT_STATUS_RESOLVED: _ClassVar[ReportStatus]
     REPORT_STATUS_DISMISSED: _ClassVar[ReportStatus]
+    REPORT_STATUS_REVIEWING: _ClassVar[ReportStatus]
+
+class ReportCategory(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REPORT_CATEGORY_UNSPECIFIED: _ClassVar[ReportCategory]
+    REPORT_CATEGORY_HARASSMENT: _ClassVar[ReportCategory]
+    REPORT_CATEGORY_INAPPROPRIATE_CONTENT: _ClassVar[ReportCategory]
+    REPORT_CATEGORY_SPAM: _ClassVar[ReportCategory]
+    REPORT_CATEGORY_SAFETY: _ClassVar[ReportCategory]
+    REPORT_CATEGORY_OTHER: _ClassVar[ReportCategory]
 
 class ReportSubject(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -99,6 +109,13 @@ REPORT_STATUS_UNSPECIFIED: ReportStatus
 REPORT_STATUS_OPEN: ReportStatus
 REPORT_STATUS_RESOLVED: ReportStatus
 REPORT_STATUS_DISMISSED: ReportStatus
+REPORT_STATUS_REVIEWING: ReportStatus
+REPORT_CATEGORY_UNSPECIFIED: ReportCategory
+REPORT_CATEGORY_HARASSMENT: ReportCategory
+REPORT_CATEGORY_INAPPROPRIATE_CONTENT: ReportCategory
+REPORT_CATEGORY_SPAM: ReportCategory
+REPORT_CATEGORY_SAFETY: ReportCategory
+REPORT_CATEGORY_OTHER: ReportCategory
 REPORT_SUBJECT_UNSPECIFIED: ReportSubject
 REPORT_SUBJECT_ACCOUNT: ReportSubject
 REPORT_SUBJECT_GROUP: ReportSubject
@@ -200,7 +217,7 @@ class Member(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., role: _Optional[_Union[MemberRole, str]] = ..., join_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Invitation(_message.Message):
-    __slots__ = ("invitation_id", "group_id", "group_name", "inviter_account_id", "channel", "status", "expire_time")
+    __slots__ = ("invitation_id", "group_id", "group_name", "inviter_account_id", "channel", "status", "expire_time", "address_hint")
     INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -208,6 +225,7 @@ class Invitation(_message.Message):
     CHANNEL_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     EXPIRE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ADDRESS_HINT_FIELD_NUMBER: _ClassVar[int]
     invitation_id: str
     group_id: str
     group_name: str
@@ -215,10 +233,11 @@ class Invitation(_message.Message):
     channel: InvitationChannel
     status: InvitationStatus
     expire_time: _timestamp_pb2.Timestamp
-    def __init__(self, invitation_id: _Optional[str] = ..., group_id: _Optional[str] = ..., group_name: _Optional[str] = ..., inviter_account_id: _Optional[str] = ..., channel: _Optional[_Union[InvitationChannel, str]] = ..., status: _Optional[_Union[InvitationStatus, str]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    address_hint: str
+    def __init__(self, invitation_id: _Optional[str] = ..., group_id: _Optional[str] = ..., group_name: _Optional[str] = ..., inviter_account_id: _Optional[str] = ..., channel: _Optional[_Union[InvitationChannel, str]] = ..., status: _Optional[_Union[InvitationStatus, str]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., address_hint: _Optional[str] = ...) -> None: ...
 
 class Report(_message.Message):
-    __slots__ = ("report_id", "subject", "subject_id", "group_id", "reporter_account_id", "details", "status", "resolution", "create_time", "resolve_time")
+    __slots__ = ("report_id", "subject", "subject_id", "group_id", "reporter_account_id", "details", "status", "resolution", "create_time", "resolve_time", "category")
     REPORT_ID_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -229,6 +248,7 @@ class Report(_message.Message):
     RESOLUTION_FIELD_NUMBER: _ClassVar[int]
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     RESOLVE_TIME_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
     report_id: str
     subject: ReportSubject
     subject_id: str
@@ -239,7 +259,8 @@ class Report(_message.Message):
     resolution: str
     create_time: _timestamp_pb2.Timestamp
     resolve_time: _timestamp_pb2.Timestamp
-    def __init__(self, report_id: _Optional[str] = ..., subject: _Optional[_Union[ReportSubject, str]] = ..., subject_id: _Optional[str] = ..., group_id: _Optional[str] = ..., reporter_account_id: _Optional[str] = ..., details: _Optional[str] = ..., status: _Optional[_Union[ReportStatus, str]] = ..., resolution: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolve_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    category: ReportCategory
+    def __init__(self, report_id: _Optional[str] = ..., subject: _Optional[_Union[ReportSubject, str]] = ..., subject_id: _Optional[str] = ..., group_id: _Optional[str] = ..., reporter_account_id: _Optional[str] = ..., details: _Optional[str] = ..., status: _Optional[_Union[ReportStatus, str]] = ..., resolution: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolve_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., category: _Optional[_Union[ReportCategory, str]] = ...) -> None: ...
 
 class AuditEntry(_message.Message):
     __slots__ = ("entry_id", "actor_account_id", "operation", "target_id", "reason", "create_time", "producer", "report_id")
@@ -576,16 +597,18 @@ class DeclineInvitationResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class CreateReportRequest(_message.Message):
-    __slots__ = ("subject", "subject_id", "group_id", "details")
+    __slots__ = ("subject", "subject_id", "group_id", "details", "category")
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     DETAILS_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
     subject: ReportSubject
     subject_id: str
     group_id: str
     details: str
-    def __init__(self, subject: _Optional[_Union[ReportSubject, str]] = ..., subject_id: _Optional[str] = ..., group_id: _Optional[str] = ..., details: _Optional[str] = ...) -> None: ...
+    category: ReportCategory
+    def __init__(self, subject: _Optional[_Union[ReportSubject, str]] = ..., subject_id: _Optional[str] = ..., group_id: _Optional[str] = ..., details: _Optional[str] = ..., category: _Optional[_Union[ReportCategory, str]] = ...) -> None: ...
 
 class CreateReportResponse(_message.Message):
     __slots__ = ("report",)
@@ -744,6 +767,18 @@ class GetReportRequest(_message.Message):
     def __init__(self, report_id: _Optional[str] = ...) -> None: ...
 
 class GetReportResponse(_message.Message):
+    __slots__ = ("report",)
+    REPORT_FIELD_NUMBER: _ClassVar[int]
+    report: Report
+    def __init__(self, report: _Optional[_Union[Report, _Mapping]] = ...) -> None: ...
+
+class StartReportReviewRequest(_message.Message):
+    __slots__ = ("report_id",)
+    REPORT_ID_FIELD_NUMBER: _ClassVar[int]
+    report_id: str
+    def __init__(self, report_id: _Optional[str] = ...) -> None: ...
+
+class StartReportReviewResponse(_message.Message):
     __slots__ = ("report",)
     REPORT_FIELD_NUMBER: _ClassVar[int]
     report: Report
