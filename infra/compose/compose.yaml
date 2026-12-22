@@ -18,12 +18,17 @@ x-domain-service: &domain-service
   mem_limit: 256m
   # Longer than CIRCLEUP_GRPC_SHUTDOWN_GRACE_SECONDS (10s) so in-flight RPCs drain.
   stop_grace_period: 15s
-  environment:
+  environment: &domain-service-env
     CIRCLEUP_ALLOWED_PEERS: api-gateway
     CIRCLEUP_LOG_LEVEL: INFO
-  # Private gRPC only; no ports mapping. data_net is attached with CU-014.
+    # CU-014: each service reaches only its own database, as its runtime (DML) role.
+    CIRCLEUP_DB_HOST: postgres
+    CIRCLEUP_DB_PORT: "5432"
+    CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+  # Private gRPC on svc_net; own database on data_net. No ports mapping.
   networks:
     - svc_net
+    - data_net
   restart: unless-stopped
 
 services:
@@ -127,6 +132,13 @@ services:
         target: tls.crt
       - source: identity-svc_tls_key
         target: tls.key
+      - source: identity_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: identity_db
+      CIRCLEUP_DB_USER: identity_svc_app
+      CIRCLEUP_DB_SCHEMA: identity_svc
 
   group-svc:
     <<: *domain-service
@@ -141,6 +153,13 @@ services:
         target: tls.crt
       - source: group-svc_tls_key
         target: tls.key
+      - source: group_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: group_db
+      CIRCLEUP_DB_USER: group_svc_app
+      CIRCLEUP_DB_SCHEMA: group_svc
 
   expense-svc:
     <<: *domain-service
@@ -155,6 +174,13 @@ services:
         target: tls.crt
       - source: expense-svc_tls_key
         target: tls.key
+      - source: expense_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: expense_db
+      CIRCLEUP_DB_USER: expense_svc_app
+      CIRCLEUP_DB_SCHEMA: expense_svc
 
   location-svc:
     <<: *domain-service
@@ -169,6 +195,13 @@ services:
         target: tls.crt
       - source: location-svc_tls_key
         target: tls.key
+      - source: location_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_app
+      CIRCLEUP_DB_SCHEMA: location_svc
 
   media-svc:
     <<: *domain-service
@@ -183,6 +216,13 @@ services:
         target: tls.crt
       - source: media-svc_tls_key
         target: tls.key
+      - source: media_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: media_db
+      CIRCLEUP_DB_USER: media_svc_app
+      CIRCLEUP_DB_SCHEMA: media_svc
 
   call-svc:
     <<: *domain-service
@@ -197,6 +237,13 @@ services:
         target: tls.crt
       - source: call-svc_tls_key
         target: tls.key
+      - source: call_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: call_db
+      CIRCLEUP_DB_USER: call_svc_app
+      CIRCLEUP_DB_SCHEMA: call_svc
 
   event-svc:
     <<: *domain-service
@@ -211,6 +258,13 @@ services:
         target: tls.crt
       - source: event-svc_tls_key
         target: tls.key
+      - source: event_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: event_db
+      CIRCLEUP_DB_USER: event_svc_app
+      CIRCLEUP_DB_SCHEMA: event_svc
 
   notification-svc:
     <<: *domain-service
@@ -225,6 +279,13 @@ services:
         target: tls.crt
       - source: notification-svc_tls_key
         target: tls.key
+      - source: notification_svc_app_password
+        target: db_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_DB_NAME: notification_db
+      CIRCLEUP_DB_USER: notification_svc_app
+      CIRCLEUP_DB_SCHEMA: notification_svc
 
 networks:
   # Public-facing edge, web applications and API gateway.
@@ -301,3 +362,19 @@ secrets:
     file: ./secrets/pki/runtime/notification-svc/tls.crt
   notification-svc_tls_key:
     file: ./secrets/pki/runtime/notification-svc/tls.key
+  identity_svc_app_password:
+    file: ./secrets/identity_svc_app_password.txt
+  group_svc_app_password:
+    file: ./secrets/group_svc_app_password.txt
+  expense_svc_app_password:
+    file: ./secrets/expense_svc_app_password.txt
+  location_svc_app_password:
+    file: ./secrets/location_svc_app_password.txt
+  media_svc_app_password:
+    file: ./secrets/media_svc_app_password.txt
+  call_svc_app_password:
+    file: ./secrets/call_svc_app_password.txt
+  event_svc_app_password:
+    file: ./secrets/event_svc_app_password.txt
+  notification_svc_app_password:
+    file: ./secrets/notification_svc_app_password.txt

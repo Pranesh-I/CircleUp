@@ -53,7 +53,7 @@ This image is tooling, not an additional application service.
 
 | Compose service | Responsibility | Private listener | Persistent volume |
 | --- | --- | --- | --- |
-| `postgres` | Initial shared database server; service databases/roles are follow-up work | 5432/TCP | `circleup_postgres_data` |
+| `postgres` | Initial shared database server hosting the eight [service databases](service-databases.md) (CU-014) | 5432/TCP | `circleup_postgres_data` |
 | `redis` | Cache, rate-limit/location state, Streams and live fanout | 6379/TCP | `circleup_redis_data` |
 | `rabbitmq` | Durable asynchronous broker for later outbox publishers/consumers | 5671/TCP, AMQPS | `circleup_rabbitmq_data` |
 
@@ -107,7 +107,8 @@ startup; the offline CA signing key is encrypted and never mounted. Do not copy 
 
 PostgreSQL retains the existing `circleup_admin`, file secret, SCRAM-SHA-256 TCP
 authentication, volume and health check. Its bootstrap administrator is not an
-application role. CU-014 will define isolated service databases/roles.
+application role. [CU-014](service-databases.md) provisions the eight isolated
+service databases with separate migration and runtime roles.
 
 Redis disables the default user and creates `circleup_bootstrap` from a SHA-256
 password hash in a private generated ACL file. The bootstrap account intentionally

@@ -88,7 +88,8 @@ only to networks required by their actual dependencies.
 | `otel-collector` | Authorized telemetry networks only |
 
 Each domain service may access only its owned logical database through
-its restricted database role.
+its restricted database role; CU-014 enforces this with per-database
+`CONNECT` grants (see [service databases](service-databases.md)).
 
 Do not attach unrelated services to `data_net` or `media_net` merely
 for convenience.
