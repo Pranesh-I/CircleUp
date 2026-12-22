@@ -133,6 +133,7 @@ export class FakeGateway {
         },
       );
     });
+    this.#server.keepAliveTimeout = 120_000; // Longer than any pause between a test's requests.
     await new Promise<void>((resolve) => this.#server!.listen(port, "127.0.0.1", resolve));
     this.origin = `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
     return this;

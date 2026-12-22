@@ -15,7 +15,7 @@ and passed.
 | CU-042 | BLOCKED | Built and passing against a fake OIDC provider: `tests/unit/sign-in*.test.ts`, `session-store.test.ts`, `return-to.test.ts`, `tests/e2e/sign-in.spec.ts`. Blocked on criterion 6: Cognito has no web app client and no managed-login domain |
 | CU-043 | DONE | `tests/unit/gateway-access.test.ts`, `use-action.test.tsx`, `tests/e2e/session.spec.ts`. Sign-out at the real Cognito endpoint belongs to the CU-042 blocker |
 | CU-044 | DONE | `tests/e2e/onboarding.spec.ts`, against the fake Identity service. Identity itself is Track A |
-| CU-045 | OPEN | |
+| CU-045 | DONE | `tests/e2e/groups.spec.ts`, against the fake Group service. Group itself is Track B |
 | CU-046 | OPEN | |
 
 ## Acceptance criteria
@@ -67,3 +67,12 @@ and passed.
 4. Refusals appear at the field they concern, and typed text is kept.
 5. The profile shows and changes the name, adds and verifies an email address or phone number,
    and lists organizations. A suspended person gets an explanation and can sign out.
+
+### CU-045: groups and invitation links
+
+1. A member sees a paged list of their groups with status and size, and can create a group,
+   optionally in one of their own organizations.
+2. The owner can create an invitation link, copy it, see open invitations and withdraw one.
+   Other members are told that only the owner can invite.
+3. The link is shown once, because the API returns its token once. The token is in the fragment.
+4. A retry after an unclear outcome does not create a second group.

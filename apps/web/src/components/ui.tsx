@@ -76,3 +76,14 @@ export function Field({ label, hint, error, name, id = name, ...props }: FieldPr
     </div>
   );
 }
+
+/** Lists are paged with the API's opaque token, which only leads forward. */
+export function Pagination({ path, current, next }: { path: string; current?: string; next: string }) {
+  if (!current && !next) return null;
+  return (
+    <nav aria-label="Pages" className="mt-4 flex gap-3">
+      {current && <ButtonLink href={path} variant="secondary">First page</ButtonLink>}
+      {next && <ButtonLink href={`${path}?${new URLSearchParams({ page: next })}`} variant="secondary">Next page</ButtonLink>}
+    </nav>
+  );
+}

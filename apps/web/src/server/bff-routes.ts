@@ -14,6 +14,9 @@ const ALLOWED: readonly Operation[] = [
   "PATCH /v1/me",
   "POST /v1/me/contacts",
   "POST /v1/me/contacts/{contactId}/confirm",
+  "POST /v1/groups",
+  "POST /v1/groups/{groupId}/invitations",
+  "DELETE /v1/groups/{groupId}/invitations/{invitationId}",
 ];
 
 const PATTERNS = ALLOWED.map((operation) => {
