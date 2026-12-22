@@ -48,7 +48,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Create the account for a verified sign-in. The server derives the registration scope from the invitation.",
+        "description": "Create the account for a verified sign-in. The organization invitation is required. The global rules, the rules of the organization's region and its own rules apply. The account keeps that region.",
         "requestBody": {
           "required": true,
           "content": {
@@ -206,7 +206,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.",
+        "description": "Platform administrators only. Publishes AuditRecorded in the same transaction. Ended calls and sharing do not resume.",
         "requestBody": {
           "required": true,
           "content": {
@@ -261,7 +261,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the same transaction.",
+        "description": "Platform administrators only. Also ends active sessions, calls and location sharing within 5 seconds. Publishes AuditRecorded in the same transaction.",
         "requestBody": {
           "required": true,
           "content": {
@@ -604,6 +604,7 @@
         "tags": [
           "group"
         ],
+        "description": "Organization administrators see reports from their organization's groups. Platform administrators see all others.",
         "parameters": [
           {
             "name": "status",
@@ -762,7 +763,7 @@
         "tags": [
           "media"
         ],
-        "description": "For administrators of the group's organization, while the report is open. Reaches only the reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.",
+        "description": "For the administrators who handle the report, while the report is open. Reaches only the reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.",
         "parameters": [
           {
             "name": "reportId",
@@ -807,6 +808,7 @@
         "tags": [
           "group"
         ],
+        "description": "Close a report as RESOLVED or DISMISSED. It cannot be reopened, and access to its photo ends.",
         "requestBody": {
           "required": true,
           "content": {
@@ -845,6 +847,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResolveReportResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/admin/reports/{reportId}/review": {
+      "post": {
+        "operationId": "startReportReview",
+        "tags": [
+          "group"
+        ],
+        "description": "Mark an OPEN report as REVIEWING. The same administrators as ListReports.",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartReportReviewResponse"
                 }
               }
             }
@@ -1681,6 +1728,7 @@
         "tags": [
           "group"
         ],
+        "description": "Only the owner, and only as the last member. Otherwise fails with GROUP_HAS_MEMBERS.",
         "parameters": [
           {
             "name": "groupId",
@@ -3448,6 +3496,7 @@
         "tags": [
           "expense"
         ],
+        "description": "A former member may propose, confirm, reject and cancel settlements of their own debts. This gives no other access to the group.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5161,6 +5210,166 @@
             "$ref": "#/components/responses/Error"
           }
         }
+      },
+      "get": {
+        "operationId": "listOrganizationInvitations",
+        "tags": [
+          "identity"
+        ],
+        "description": "Administrators of the organization only.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/OrganizationInvitationStatus"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOrganizationInvitationsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/organizations/{organizationId}/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "revokeOrganizationInvitation",
+        "tags": [
+          "identity"
+        ],
+        "description": "Withdraw a pending invitation. Administrators of the organization only.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeOrganizationInvitationResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/organizations/{organizationId}/leave": {
+      "post": {
+        "operationId": "leaveOrganization",
+        "tags": [
+          "identity"
+        ],
+        "description": "Ends the caller's membership and role. Group memberships stay.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveOrganizationResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/v1/organizations/{organizationId}/members": {
@@ -5285,6 +5494,7 @@
         "tags": [
           "identity"
         ],
+        "description": "The account and its group memberships stay. Publishes AuditRecorded in the same transaction.",
         "parameters": [
           {
             "name": "organizationId",
@@ -5337,7 +5547,7 @@
         "tags": [
           "identity"
         ],
-        "description": "Public profiles visible to the caller. Unknown or hidden IDs are omitted.",
+        "description": "Display names and avatars for account IDs the caller already knows. Deleted accounts are omitted.",
         "parameters": [
           {
             "name": "accountIds",
@@ -5698,7 +5908,8 @@
           "AUDIT_OPERATION_RULES_PUBLISHED",
           "AUDIT_OPERATION_REPORT_RESOLVED",
           "AUDIT_OPERATION_REPORTED_PHOTO_VIEWED",
-          "AUDIT_OPERATION_REPORTED_PHOTO_DELETED"
+          "AUDIT_OPERATION_REPORTED_PHOTO_DELETED",
+          "AUDIT_OPERATION_ORGANIZATION_MEMBER_REMOVED"
         ]
       },
       "Balance": {
@@ -6155,6 +6366,9 @@
           },
           "details": {
             "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
           }
         }
       },
@@ -6411,7 +6625,8 @@
             }
           },
           "creatorAccountId": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty after the creator deleted their account."
           },
           "rsvpCounts": {
             "$ref": "#/components/schemas/RsvpCounts"
@@ -6698,7 +6913,8 @@
         "properties": {
           "usedBytes": {
             "type": "string",
-            "format": "int64"
+            "format": "int64",
+            "description": "Validated originals. Thumbnails do not count."
           },
           "reservedBytes": {
             "type": "string",
@@ -6732,7 +6948,7 @@
           },
           "region": {
             "type": "string",
-            "description": "Fixed at creation."
+            "description": "The organization's region, or the creator's for an independent group. Fixed at creation. Returned to administrators only, because it can reveal the creator's region."
           },
           "organizationId": {
             "type": "string",
@@ -6810,6 +7026,10 @@
           "expireTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "addressHint": {
+            "type": "string",
+            "description": "Masked, for example a***@example.com. Empty for a link."
           }
         },
         "required": [
@@ -6818,7 +7038,8 @@
           "groupName",
           "inviterAccountId",
           "channel",
-          "status"
+          "status",
+          "addressHint"
         ]
       },
       "InvitationChannel": {
@@ -6873,6 +7094,10 @@
         "properties": {}
       },
       "LeaveGroupResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "LeaveOrganizationResponse": {
         "type": "object",
         "properties": {}
       },
@@ -7072,6 +7297,24 @@
         "required": [
           "notifications",
           "unreadCount",
+          "nextPageToken"
+        ]
+      },
+      "ListOrganizationInvitationsResponse": {
+        "type": "object",
+        "properties": {
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationInvitation"
+            }
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitations",
           "nextPageToken"
         ]
       },
@@ -7398,12 +7641,32 @@
           "expireTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrganizationInvitationStatus"
+          },
+          "addressHint": {
+            "type": "string",
+            "description": "Masked, for example a***@example.com."
           }
         },
         "required": [
           "invitationId",
           "organizationId",
-          "organizationName"
+          "organizationName",
+          "status",
+          "addressHint"
+        ]
+      },
+      "OrganizationInvitationStatus": {
+        "type": "string",
+        "enum": [
+          "ORGANIZATION_INVITATION_STATUS_UNSPECIFIED",
+          "ORGANIZATION_INVITATION_STATUS_PENDING",
+          "ORGANIZATION_INVITATION_STATUS_ACCEPTED",
+          "ORGANIZATION_INVITATION_STATUS_DECLINED",
+          "ORGANIZATION_INVITATION_STATUS_REVOKED",
+          "ORGANIZATION_INVITATION_STATUS_EXPIRED"
         ]
       },
       "OrganizationMember": {
@@ -7868,6 +8131,9 @@
           "resolveTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
           }
         },
         "required": [
@@ -7878,7 +8144,19 @@
           "reporterAccountId",
           "details",
           "status",
-          "resolution"
+          "resolution",
+          "category"
+        ]
+      },
+      "ReportCategory": {
+        "type": "string",
+        "enum": [
+          "REPORT_CATEGORY_UNSPECIFIED",
+          "REPORT_CATEGORY_HARASSMENT",
+          "REPORT_CATEGORY_INAPPROPRIATE_CONTENT",
+          "REPORT_CATEGORY_SPAM",
+          "REPORT_CATEGORY_SAFETY",
+          "REPORT_CATEGORY_OTHER"
         ]
       },
       "ReportStatus": {
@@ -7887,7 +8165,8 @@
           "REPORT_STATUS_UNSPECIFIED",
           "REPORT_STATUS_OPEN",
           "REPORT_STATUS_RESOLVED",
-          "REPORT_STATUS_DISMISSED"
+          "REPORT_STATUS_DISMISSED",
+          "REPORT_STATUS_REVIEWING"
         ]
       },
       "ReportSubject": {
@@ -7947,6 +8226,10 @@
         "properties": {}
       },
       "RevokeMySessionsResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "RevokeOrganizationInvitationResponse": {
         "type": "object",
         "properties": {}
       },
@@ -8372,6 +8655,14 @@
           "codeExpireTime": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "StartReportReviewResponse": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/Report"
           }
         }
       },
