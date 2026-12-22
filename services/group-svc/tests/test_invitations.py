@@ -238,3 +238,42 @@ async def test_unknown_token_or_an_id_is_refused(world, fails):
         await world.call(world.person(), "AcceptInvitation", g.AcceptInvitationRequest())
     with fails("UNAUTHENTICATED"):
         await world.accept(None, token)
+
+
+# --- CU-038: once only, no duplicates, revision ---
+
+async def test_one_link_admits_one_person_even_at_the_same_moment(world):
+    group_id, owner, token = await invited(world)
+    assert await outcomes(*(world.accept(world.person(), token) for _ in range(6))) == [""] + ["INVITATION_INVALID"] * 5
+    group = await world.get(owner, group_id)
+    assert (group.member_count, group.version) == (2, 2)
+
+
+async def test_one_person_with_many_links_joins_once(world):
+    group_id, (owner, _) = await world.group_of(2)
+    guest, tokens = world.person(), [await world.invite(owner, group_id) for _ in range(5)]
+    assert await outcomes(*(world.accept(guest, t) for t in tokens)) == [""] + ["ALREADY_EXISTS"] * 4
+    assert (await world.get(owner, group_id)).member_count == 3
+    assert sorted([(await row(world, t)).status for t in tokens]) == ["ACCEPTED"] + ["PENDING"] * 4, "others are not wasted"
+
+
+async def test_accept_and_decline_at_the_same_moment_have_one_winner(world):
+    group_id, owner, token = await invited(world)
+    result = await outcomes(world.accept(world.person(), token), decline(world, world.person(), token))
+    assert result == ["", "INVITATION_INVALID"]
+    joined = (await row(world, token)).status == "ACCEPTED"
+    assert (await world.get(owner, group_id)).member_count == 1 + joined
+
+
+async def test_repeated_accept_returns_the_group_and_changes_nothing(world, fails):
+    group_id, owner, token = await invited(world)
+    guest = world.person()
+    first = await world.accept(guest, token)
+    assert await world.accept(guest, token) == first and first.version == 2
+    # After the membership ended, the used link does not let the person back in; a new one does.
+    async with world.sessions.begin() as session:
+        await session.execute(update(Membership).where(Membership.account_id == guest).values(end_time=func.now()))
+    with fails("NOT_FOUND", "INVITATION_INVALID"):
+        await world.accept(guest, token)
+    group = await world.accept(guest, await world.invite(owner, group_id))
+    assert (group.member_count, group.version) == (2, 3)
