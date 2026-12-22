@@ -18,7 +18,7 @@ checks ran and passed.
 | CU-017 | DONE | `gateway/tests/test_openapi.py`; `check-compat.mjs --self-test` |
 | CU-018 | DONE | `gateway/tests/test_gateway.py`; gateway step of `verify-stack.mjs` |
 | CU-019 | DONE | `packages/circleup-grpc/tests/test_client.py` |
-| CU-147 | OPEN | Checks pass locally; waiting for the first successful run on GitHub |
+| CU-147 | DONE | First GitHub run: [all jobs passed](https://github.com/Pranesh-I/CircleUp/actions/runs/51113465267) |
 
 ## Known limits
 
