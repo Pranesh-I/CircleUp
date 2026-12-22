@@ -20,6 +20,7 @@ from circleup_grpc import (
     Conflict,
     FailedPrecondition,
     InvalidArgument,
+    NotFound,
     PermissionDenied,
     ResourceExhausted,
     Unavailable,
@@ -283,3 +284,43 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
                 group.activate_time = func.now()
                 await session.flush()
         await session.refresh(group)
+
+    # --- CU-039: members and roles ---
+
+    async def ListMembers(self, request, context):
+        size, after = paging.read(request.page_size, request.page_token)
+        _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        async with self._deps.sessions() as session:
+            found = await self._groups.members(session, state.group.group_id, after, size + 1)
+        page = found[:size]
+        return group_pb2.ListMembersResponse(
+            members=[group_pb2.Member(
+                account_id=m.account_id, join_time=m.join_time,
+                role=(Relation.OWNER if m.membership_id == state.group.owner_membership_id else Relation.MEMBER).role)
+                for m in page],
+            next_page_token=paging.token((page[-1].join_time, page[-1].membership_id)) if len(found) > size else "")
+
+    async def RemoveMember(self, request, context):
+        """Ends the membership and keeps it on record. Stored revocation requests are CU-056."""
+        action = actions_pb2.ACTION_MEMBER_REMOVE
+        account_id, state = await self._require(request.group_id, action)
+        if request.account_id == account_id:
+            raise FailedPrecondition("Transfer the group before leaving it", reason="OWNER_MUST_TRANSFER")
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, action)
+            members = await self._groups.members(session, state.group.group_id)
+            member = next((m for m in members if m.account_id == request.account_id), None)
+            if member is None:
+                raise NotFound("This account is not a member of the group", reason="NOT_A_MEMBER")
+            member.end_time = func.clock_timestamp()
+            await self._changed(session, state)
+        return group_pb2.RemoveMemberResponse()
+
+    async def AuthorizeProfiles(self, request, context):
+        if len(request.target_account_ids) > BATCH_LIMIT:
+            raise InvalidArgument(f"At most {BATCH_LIMIT} accounts per call")
+        if not request.account_id or not storable(request.account_id):
+            return group_pb2.AuthorizeProfilesResponse()
+        async with self._deps.sessions() as session:
+            visible = await self._groups.visible_profiles(session, request.account_id, request.target_account_ids)
+        return group_pb2.AuthorizeProfilesResponse(visible_account_ids=sorted(visible))
