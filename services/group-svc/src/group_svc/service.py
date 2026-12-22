@@ -6,6 +6,7 @@ UNIMPLEMENTED. Raise circleup_grpc errors for expected failures.
 Pattern for changes: ask Identity first, then open a transaction, lock the group and decide again. The lock is
 never held during a network call, and a decision is never based on something that changed meanwhile.
 """
+from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ from circleup_grpc import (
 
 from . import invitations, paging, policy
 from .app import Dependencies
-from .identity import Eligibility, is_active
+from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
 from .policy import Relation
 from .store import State, Store, parse_id, storable
@@ -324,3 +325,50 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         async with self._deps.sessions() as session:
             visible = await self._groups.visible_profiles(session, request.account_id, request.target_account_ids)
         return group_pb2.AuthorizeProfilesResponse(visible_account_ids=sorted(visible))
+
+    # --- CU-040: central authorization ---
+
+    async def Authorize(self, request, context):
+        decision = await self._decide(request.account_id, request.group_id, request.action)
+        reply = group_pb2.AuthorizeResponse(allowed=not decision.reason, denial_reason=decision.reason)
+        state = decision.state
+        if state is None:
+            return reply  # a stranger's request reveals nothing about the group
+        reply.group_status, reply.role = state.status, decision.relation.role
+        reply.rules.CopyFrom(state.current.rules)
+        reply.rules_revision = state.current.revision
+        if reply.allowed and decision.relation.current:
+            async with self._deps.sessions() as session:
+                members = await self._groups.members(session, state.group.group_id)
+            reply.member_account_ids.extend(m.account_id for m in members)
+        return reply
+
+    async def AuthorizeSessions(self, request, context):
+        """Two queries and one Identity call, however many sessions are asked about."""
+        asked = request.sessions
+        if len(asked) > BATCH_LIMIT:
+            raise InvalidArgument(f"At most {BATCH_LIMIT} sessions per call")
+        group_ids = {i for s in asked if (i := parse_id(s.group_id))}
+        async with self._deps.sessions() as session:
+            states = await self._groups.states(session, group_ids)
+            relations = await self._groups.relations(session, states.values(), {s.account_id for s in asked})
+        reasons: list[str] = []
+        checks: dict[tuple[str, int | None, int | None], list[int]] = {}
+        for index, one in enumerate(asked):
+            state = states.get(parse_id(one.group_id) or uuid.UUID(int=0))
+            relation = relations.get((state.group.group_id, one.account_id), Relation.NONE) if state else Relation.NONE
+            if state is None or relation is Relation.NONE:
+                reasons.append("NOT_A_MEMBER")
+                continue
+            reasons.append(policy.denial(one.action, relation, state.status, state.member_count, state.current.rules))
+            if not reasons[-1]:
+                checks.setdefault((one.account_id, *state.current.join_ages), []).append(index)
+        if checks:
+            answers = await self._deps.identity.check_many(
+                [Check(account_id=account, minimum_age=low, maximum_age=high) for account, low, high in checks])
+            for indexes, answer in zip(checks.values(), answers, strict=True):
+                for index in indexes:
+                    reasons[index] = policy.account_denial(
+                        asked[index].action, active=is_active(answer), age_eligible=answer.age_eligible)
+        return group_pb2.AuthorizeSessionsResponse(
+            decisions=[group_pb2.SessionDecision(allowed=not r, denial_reason=r) for r in reasons])
