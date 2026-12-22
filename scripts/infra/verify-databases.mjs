@@ -11,6 +11,7 @@
 // Usage: node scripts/infra/verify-databases.mjs [--project <compose project>]
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,10 +32,11 @@ function docker(args, input) {
   return result.stdout.trim();
 }
 
-function admin(sql) {
+function admin(sql, database = 'postgres') {
   return docker([...compose, 'exec', '-T', 'postgres', 'sh', '-ec',
     'export PGPASSWORD="$(cat /run/secrets/postgres_password)"; '
-    + 'exec psql -X -q -At -F "|" -h 127.0.0.1 -U circleup_admin -d postgres -v ON_ERROR_STOP=1'], sql);
+    + 'exec psql -X -q -At -F "|" -h 127.0.0.1 -U circleup_admin '
+    + `-d ${database} -v ON_ERROR_STOP=1`], sql);
 }
 
 function provision() {
@@ -53,7 +55,24 @@ const before = admin('SELECT datname FROM pg_database ORDER BY 1;').split('\n');
 
 // --- provisioning is idempotent --------------------------------------------------
 provision();
-const output = provision();
+// Drift on existing objects must be repaired by the next run, not only defaults.
+const probe = registry.services[0];
+const drift = `${probe.schema}.cu014_drift_${randomBytes(4).toString('hex')}`;
+let output;
+try {
+  admin(`CREATE FUNCTION ${drift}() RETURNS int LANGUAGE sql AS 'SELECT 1';
+    ALTER FUNCTION ${drift}() OWNER TO ${probe.migrator_role};
+    GRANT EXECUTE ON FUNCTION ${drift}() TO PUBLIC;
+    REVOKE EXECUTE ON FUNCTION ${drift}() FROM ${probe.app_role};`, probe.database);
+  output = provision();
+  assert.equal(admin(`SELECT string_agg(coalesce(nullif(a.grantee, 0)::regrole::text, 'PUBLIC'), ',' ORDER BY a.grantee)
+    FROM pg_proc p, aclexplode(p.proacl) a
+    WHERE p.oid = '${drift}()'::regprocedure AND a.grantee <> p.proowner;`, probe.database), probe.app_role,
+  'function grants on existing objects must converge');
+} finally {
+  admin(`DROP FUNCTION IF EXISTS ${drift}();`, probe.database);
+}
+pass('drifted grants on an existing function were repaired');
 assert.equal(output.match(/^PASS:/gm)?.length, registry.services.length);
 pass('provisioning ran twice without error (idempotent, additive)');
 
