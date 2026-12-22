@@ -1,19 +1,18 @@
-"""Who a request acts for. Set from trusted metadata, never from request fields.
+"""Who a request acts for. Set from a signed principal, never from request fields.
 
-The gateway authenticates the client and sends the actor as call metadata.
-Services pass it on when they call each other. Only allowlisted workloads can
-reach a service, so the metadata is as trustworthy as the caller's certificate.
+Identity signs the principal after checking the client's access token. The gateway
+and the services pass it on as call metadata, and the server interceptor verifies it
+(principal.py) before it sets the actor. No caller can name a user by itself.
 """
 from __future__ import annotations
 
 import contextvars
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import Unauthenticated
 
-ACTOR_ID_KEY = "circleup-actor-id"
-ACTOR_SUBJECT_KEY = "circleup-actor-subject"
+PRINCIPAL_KEY = "circleup-principal"
 IDEMPOTENCY_KEY = "circleup-idempotency-key"
 
 
@@ -27,6 +26,11 @@ class Actor:
     #: Empty while the signed-in subject has not registered an account.
     account_id: str
     subject: str = ""
+    #: The signed principal, passed on unchanged to other services. Never log it.
+    token: str = field(default="", repr=False, compare=False)
+    #: Contacts the identity provider verified, such as ``email:a@example.com``. Personal data, for
+    #: registration only: Identity sets it for a subject without an account.
+    verified_contacts: tuple[str, ...] = field(default=(), repr=False, compare=False)
 
 
 actor_var: contextvars.ContextVar[Actor | None] = contextvars.ContextVar("circleup_actor", default=None)
@@ -43,15 +47,14 @@ def current_actor() -> Actor:
 
 def context_metadata() -> tuple[tuple[str, str], ...]:
     actor, key = actor_var.get(), idempotency_key_var.get()
-    pairs = [(ACTOR_ID_KEY, actor.account_id), (ACTOR_SUBJECT_KEY, actor.subject)] if actor else []
+    pairs = [(PRINCIPAL_KEY, actor.token)] if actor else []
     if key:
         pairs.append((IDEMPOTENCY_KEY, key))
     return tuple((name, value) for name, value in pairs if value)
 
 
 def bind(metadata: dict[str, str], remaining: float | None = None) -> None:
-    """Set the context for one incoming call; absent metadata clears it."""
-    account_id, subject = metadata.get(ACTOR_ID_KEY, ""), metadata.get(ACTOR_SUBJECT_KEY, "")
-    actor_var.set(Actor(account_id, subject) if account_id or subject else None)
+    """Set the context for one incoming call; absent metadata clears it. The interceptor sets the actor."""
+    actor_var.set(None)
     idempotency_key_var.set(metadata.get(IDEMPOTENCY_KEY))
     deadline_var.set(None if remaining is None else time.monotonic() + remaining)

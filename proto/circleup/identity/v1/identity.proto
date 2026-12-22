@@ -299,6 +299,9 @@ message ResolvePrincipalRequest {
 
 message ResolvePrincipalResponse {
   Principal principal = 1;
+  // Short-lived proof of this principal, signed by Identity. The gateway passes it on unchanged as call
+  // metadata, and every service verifies it. Empty unless the account is active or not registered yet.
+  string signed_principal = 2;
 }
 
 message CheckEligibilityRequest {
