@@ -5,7 +5,8 @@ import datetime as dt
 import os
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from circleup_grpc import ConfigurationError
 
@@ -19,9 +20,11 @@ class IdentitySettings:
     issuer: str = ""
     #: App clients whose access tokens are accepted.
     client_ids: frozenset[str] = frozenset()
-    #: Not decided yet (docs/contract-coverage.md); a default that can be changed.
+    #: Approved on 23 December 2026: 7 days and 10 minutes.
     invitation_lifetime: dt.timedelta = dt.timedelta(days=7)
     code_lifetime: dt.timedelta = dt.timedelta(minutes=10)
+    #: Makes contact references (contact_references.py). Without it, asking for one fails.
+    contact_reference_key: bytes = field(default=b"", repr=False)
 
     def __post_init__(self) -> None:
         if self.issuer and not _ISSUER.fullmatch(self.issuer):
@@ -32,6 +35,8 @@ class IdentitySettings:
             raise ConfigurationError("COGNITO_ISSUER needs COGNITO_MOBILE_CLIENT_ID or COGNITO_WEB_CLIENT_ID")
         if self.invitation_lifetime <= dt.timedelta(0) or self.code_lifetime <= dt.timedelta(0):
             raise ConfigurationError("lifetimes must be positive")
+        if self.contact_reference_key and len(self.contact_reference_key) < 32:
+            raise ConfigurationError("the contact reference key needs at least 32 bytes")
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> IdentitySettings:
@@ -42,5 +47,13 @@ class IdentitySettings:
             minutes = int(env.get("CIRCLEUP_CONTACT_CODE_MINUTES") or 10)
         except ValueError:
             raise ConfigurationError("lifetimes must be whole numbers") from None
+        file, key = env.get("CIRCLEUP_CONTACT_REFERENCE_KEY_FILE", "").strip(), b""
+        if file:
+            try:
+                key = Path(file).read_bytes()
+            except OSError:
+                raise ConfigurationError(f"contact reference key file is not readable: {file}") from None
+            if not key:
+                raise ConfigurationError(f"contact reference key file is empty: {file}")
         return cls(env.get("COGNITO_ISSUER", "").strip().rstrip("/"), frozenset(c for c in clients if c),
-                   dt.timedelta(days=days), dt.timedelta(minutes=minutes))
+                   dt.timedelta(days=days), dt.timedelta(minutes=minutes), key)

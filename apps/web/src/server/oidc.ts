@@ -119,13 +119,37 @@ export async function refreshTokens(refreshToken: string): Promise<Tokens> {
   }
 }
 
-/** End the provider's grant. Best effort: signing out here must work while the provider is down. */
-export async function revoke(refreshToken: string): Promise<void> {
-  try {
-    const oidc = await provider();
-    if (oidc.serverMetadata().revocation_endpoint) await client.tokenRevocation(oidc, refreshToken);
-  } catch (error) {
-    logFailure("token_revocation_failed", { code: (error as { code?: string }).code });
+const REVOKE_RETRY_DELAYS_MS = [500, 2_000, 8_000];
+
+/** Why a call failed, from fixed names and codes only. Messages and causes can contain addresses or tokens. */
+function reasonOf(error: OidcError): Record<string, string | number | undefined> {
+  const cause = error.cause as { name?: unknown; code?: unknown; status?: unknown; error?: unknown; cause?: { code?: unknown } } | undefined;
+  const plain = (value: unknown) => (typeof value === "string" && /^[A-Za-z_]{1,60}$/.test(value) ? value : undefined);
+  return {
+    kind: error.kind, error: plain(cause?.name), code: plain(cause?.code) ?? plain(cause?.cause?.code), oauth: plain(cause?.error),
+    status: typeof cause?.status === "number" ? cause.status : undefined,
+  };
+}
+
+/**
+ * End the provider's grant. Best effort: signing out here must work while the provider is down.
+ * A temporary failure is tried again a few times; a refusal is not. The token exists only in this process,
+ * so a restart in between loses the rest of the attempts. Never throws.
+ */
+export async function revoke(refreshToken: string, retryDelays: readonly number[] = REVOKE_RETRY_DELAYS_MS): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const oidc = await provider();
+      if (oidc.serverMetadata().revocation_endpoint) await client.tokenRevocation(oidc, refreshToken);
+      else logFailure("token_revocation_failed", { kind: "unsupported", attempt, final: "yes" });
+      return;
+    } catch (error) {
+      const failure = error instanceof OidcError ? error : classify(error);
+      const delay = failure.kind === "unavailable" ? retryDelays[attempt - 1] : undefined;
+      logFailure("token_revocation_failed", { ...reasonOf(failure), attempt, final: delay === undefined ? "yes" : "no" });
+      if (delay === undefined) return;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
   }
 }
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 from circleup.identity.v1 import identity_pb2_grpc
 from circleup_grpc import Unavailable
 
-from . import contacts, invitations, organizations, principals, profiles, registration
+from . import contact_references, contacts, invitations, organizations, principals, profiles, registration
 from .runtime import Runtime
 
 
@@ -31,6 +31,8 @@ class IdentityService(identity_pb2_grpc.IdentityServiceServicer):
     CheckEligibilityBatch = principals.check_eligibility_batch
     GetProfilesForService = principals.get_profiles_for_service
     GetDeliveryContacts = principals.get_delivery_contacts
+    GetContactReference = contact_references.get_contact_reference
+    GetMyContactReferences = contact_references.get_my_contact_references
 
     StartContactVerification = contacts.start_contact_verification
     ConfirmContactVerification = contacts.confirm_contact_verification

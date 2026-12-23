@@ -22,6 +22,9 @@ export class FakeOidc {
   signWithWrongKey = false;
   refreshCalls = 0;
   readonly revoked: string[] = [];
+  /** Answers to the next revocation requests, one each. Then revocation works. */
+  readonly revokeFailures: ("unavailable" | "throttled" | "refused" | "disconnect")[] = [];
+  revokeCalls = 0;
 
   readonly #appOrigin: string;
   readonly #codes = new Map<string, Grant>();
@@ -130,10 +133,17 @@ export class FakeOidc {
       }
       case "POST /token":
         return this.#token(form, json);
-      case "POST /revoke":
+      case "POST /revoke": {
+        this.revokeCalls += 1;
+        const failure = this.revokeFailures.shift();
+        if (failure === "disconnect") { request.socket.destroy(); return; }
+        // A provider may repeat the token in its answer. It must not reach a log.
+        if (failure === "refused") return json(400, { error: "invalid_client", error_description: `bad ${form.get("token")}` });
+        if (failure) return json(failure === "throttled" ? 429 : 503, { error: "temporarily_unavailable" });
         this.revoked.push(form.get("token")!);
         this.#refreshTokens.delete(form.get("token")!);
         return json(200, {});
+      }
       case "GET /logout": {
         const target = url.searchParams.get("post_logout_redirect_uri");
         if (target !== `${this.#appOrigin}/`) return json(400, { error: "invalid_request" });

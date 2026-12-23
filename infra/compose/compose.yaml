@@ -229,12 +229,16 @@ services:
         target: db_password
       - source: identity_svc_broker_password
         target: broker_password
+      - source: identity_svc_contact_reference_key
+        target: contact_reference_key
     environment:
       <<: *domain-service-env
       CIRCLEUP_ALLOWED_PEERS: api-gateway,expense-svc,group-svc,notification-svc
       CIRCLEUP_DB_NAME: identity_db
       CIRCLEUP_DB_USER: identity_svc_app
       CIRCLEUP_DB_SCHEMA: identity_svc
+      # Lets Group match invitations to verified contacts without seeing them. Only Identity has the key.
+      CIRCLEUP_CONTACT_REFERENCE_KEY_FILE: /run/secrets/contact_reference_key
       # CU-023: whose access tokens are accepted. Not secret. Empty means nobody can sign in.
       COGNITO_ISSUER: "${COGNITO_ISSUER:-}"
       COGNITO_MOBILE_CLIENT_ID: "${COGNITO_MOBILE_CLIENT_ID:-}"
@@ -658,6 +662,8 @@ secrets:
     file: ./secrets/location_svc_redis_password.txt
   location_worker_redis_password:
     file: ./secrets/location_worker_redis_password.txt
+  identity_svc_contact_reference_key:
+    file: ./secrets/identity_svc_contact_reference_key.txt
   object_storage_password:
     file: ./secrets/object_storage_password.txt
   media_svc_storage_password:

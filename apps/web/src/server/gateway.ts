@@ -31,7 +31,8 @@ async function refresh(sessionId: string, refreshToken: string): Promise<Tokens>
   }
   if (!(await sessions().setTokens(sessionId, tokens))) {
     // Signed out while refreshing. The new grant must not outlive the session.
-    if (tokens.refreshToken) await revoke(tokens.refreshToken);
+    // Not awaited: repeating it can take a while, and it never throws.
+    if (tokens.refreshToken) void revoke(tokens.refreshToken);
     throw sessionExpired();
   }
   return tokens;

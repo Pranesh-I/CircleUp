@@ -132,7 +132,9 @@ runs the check of 4 automatically until CU-153. A job that calls another service
 
 ## Open defects: Cognito calls
 
-Both are **unresolved and need investigation**. They were found in the web app's log of 23 December 2026, on the real Cognito.
+Both are **unresolved**. For WEB-2, bounded retries and safe logging exist since
+[feat-identity-contact-matching](feat-identity-contact-matching.md), but its cause is not known and nothing was verified at the real
+Cognito yet. They were found in the web app's log of 23 December 2026, on the real Cognito.
 
 | | WEB-1: sign-in timed out | WEB-2: token not revoked at sign-out |
 | --- | --- | --- |
@@ -156,7 +158,7 @@ Not part of the Gate tasks. None stops the MVP journey.
 | Codes and notices are not delivered until Notification exists | CU-092 |
 | A cancelled call is logged as `grpc_code: OK` | `circleup_grpc/interceptors.py`, frozen |
 | The log format drops fields it does not know, so the event ID and error type of older event messages are missing | `circleup_grpc/observability.py`, frozen |
-| `scripts/db/new-revision.mjs` fails: it does not find `circleup_events` | One-line fix in `scripts/db/new_revision.py`; every Wave 2 track needs migrations |
+| `scripts/db/new-revision.mjs` failed: it did not find `circleup_events` | Fixed in [feat-identity-contact-matching](feat-identity-contact-matching.md) |
 | The web app has no container image of its own, and its sessions are lost when it restarts | Before deployment |
 | CU-053 (private data TLS and ACLs) is in no planned track | Before Location uses Redis |
 | Failures with unknown cause: two from before the merge and the local browser failures, all described above | |

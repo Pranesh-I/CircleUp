@@ -11,7 +11,7 @@ These need a change to a shared file or a decision. Without them the tasks named
 
 | # | Question | Needed for | Proposal |
 | --- | --- | --- | --- |
-| 1 | How does Group learn that an email or phone address belongs to the caller? The contract offers no way | CU-054 | Allow `group-svc` to call Identity's `GetDeliveryContacts` (protobuf, one line) |
+| 1 | How does Group learn that an email or phone address belongs to the caller? The contract offered no way | CU-054 | **Done**: `GetContactReference` and `GetMyContactReferences`, see [contact references](../identity.md#contact-references) |
 | 2 | Location has no Redis password or address in Compose, and `location-worker` is not a Compose service | CU-069 to CU-072, CU-074 | **Done with CU-053**, see [what Location must do](../private-data-security.md#what-location-must-do) |
 | 3 | Media has no S3 settings or emulator in Compose, and there are no S3 credentials | CU-077, CU-078, CU-084 | **Done locally** in [feat-local-object-storage.md](feat-local-object-storage.md), see [what Media must do](../local-object-storage.md#what-media-must-do). The real S3 bucket and its IAM role stay open |
 | 4 | **CU-053** (private data TLS and ACLs, service secrets, negative access tests) is in neither the Gate nor a Wave 2 track. Redis had one shared password and no TLS | Security of Track B | **Decided: before Wave 2.** See [feat-private-data-security.md](feat-private-data-security.md) |
@@ -29,9 +29,7 @@ These need a change to a shared file or a decision. Without them the tasks named
 - **Account deletion** (`DeleteMyAccount`) has no task in the tracker. Each track still builds its service's part:
   the `account_deleted` handler and the `AccountDataErased` report. That is not a tracker task either, so ask before doing it.
 - **Migrations:** each track adds them only to its own service. Group's next number is `0005`; Location's, Media's and
-  Identity's follow their newest file. `scripts/db/new-revision.mjs` currently fails, because
-  `scripts/db/new_revision.py` does not put `packages/circleup-events` and its dependencies on the import path. Write the migration by hand and let
-  `packages/circleup-db/tests/test_migrations.py` compare it with the models, or approve the fix first.
+  Identity's follow their newest file. `scripts/db/new-revision.mjs` writes them and lists the changes: [review them](../database-migrations.md#change-the-schema).
 - **The development stack runs from `C:\circleup1`** (Compose project `circleup`, with its data). Switching the branch
   there does not change running containers, but `up`, `build` and `down` in that folder do. No track runs them for the project `circleup`.
 - **One computer:** 24 GB of memory is nearly full. Only one chat at a time runs a full suite or a Compose stack.
@@ -87,8 +85,12 @@ Your folders: services/group-svc, services/identity-svc (only for CU-054 and CU-
 
 Acceptance criteria:
 - CU-054: an invitation sent to an address can be seen, accepted and declined only by an account that has verified that
-  address. The notification request commits with the invitation and is retried until accepted. This needs the decision on
-  GetDeliveryContacts (protobuf). Without it, build behind an interface with a fake and mark the task BLOCKED.
+  address. The notification request commits with the invitation and is retried until accepted. Use GetContactReference and
+  GetMyContactReferences as in docs/identity.md (Contact references), and test Group's duties there:
+  a limit on addressed invitations per person and per group, checked before Identity is asked and safe with simultaneous requests
+  (RESOURCE_EXHAUSTED); the same answer for somebody else's, a withdrawn and an unknown invitation; an answer to the inviter that
+  never tells whether the address has an account; only a masked hint is kept once the notification is accepted; no address or
+  reference in logs, events or errors. If Identity cannot answer, refuse. GetDeliveryContacts stays closed to Group.
 - CU-055: only the owner lists, withdraws and resends. A withdrawn, replaced, used or expired invitation never admits anyone.
 - CU-056: the revocation requests are stored in the same transaction as the removal or leaving, repeated until they
   succeed and resumed after a restart. Use Jobs from circleup_events; the first attempt is immediate. Leaving always works.

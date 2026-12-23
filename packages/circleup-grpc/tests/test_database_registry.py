@@ -119,6 +119,11 @@ def test_only_media_reaches_object_storage_and_the_opt_in_proxy_listens_on_loopb
         assert service["image"].startswith("cgr.dev/chainguard/") and "@sha256:" in service["image"]
 
 
+def test_only_identity_has_the_contact_reference_key():
+    services = yaml.safe_load((REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8"))["services"]
+    assert [name for name, s in services.items() if "contact_reference_key" in str(s)] == ["identity-svc"]
+
+
 def test_provisioner_never_drops_anything():
     script = (REPO / "scripts/infra/provision-databases.mjs").read_text(encoding="utf-8")
     assert re.search(r"\bDROP\b", script.replace("dropped", "")) is None

@@ -185,6 +185,30 @@ class GetDeliveryContactsResponse(_message.Message):
     contacts: _containers.RepeatedCompositeFieldContainer[DeliveryContact]
     def __init__(self, contacts: _Optional[_Iterable[_Union[DeliveryContact, _Mapping]]] = ...) -> None: ...
 
+class GetContactReferenceRequest(_message.Message):
+    __slots__ = ("kind", "address")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ADDRESS_FIELD_NUMBER: _ClassVar[int]
+    kind: ContactKind
+    address: str
+    def __init__(self, kind: _Optional[_Union[ContactKind, str]] = ..., address: _Optional[str] = ...) -> None: ...
+
+class GetContactReferenceResponse(_message.Message):
+    __slots__ = ("reference",)
+    REFERENCE_FIELD_NUMBER: _ClassVar[int]
+    reference: bytes
+    def __init__(self, reference: _Optional[bytes] = ...) -> None: ...
+
+class GetMyContactReferencesRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class GetMyContactReferencesResponse(_message.Message):
+    __slots__ = ("references",)
+    REFERENCES_FIELD_NUMBER: _ClassVar[int]
+    references: _containers.RepeatedScalarFieldContainer[bytes]
+    def __init__(self, references: _Optional[_Iterable[bytes]] = ...) -> None: ...
+
 class Contact(_message.Message):
     __slots__ = ("contact_id", "kind", "address", "verified")
     CONTACT_ID_FIELD_NUMBER: _ClassVar[int]
