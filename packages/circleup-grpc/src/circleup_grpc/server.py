@@ -17,6 +17,7 @@ from .config import ServiceSettings
 from .errors import ConfigurationError
 from .interceptors import ServerPolicyInterceptor
 from .observability import configure_logging
+from .principal import PrincipalVerifier
 from .tls import TlsMaterial, server_credentials
 from .tracing import configure_tracing
 
@@ -57,6 +58,7 @@ class GrpcService:
         self._service_names = tuple(service_names)
         # Load TLS eagerly so misconfiguration fails before any port is bound.
         self._tls = tls or TlsMaterial.from_dir(settings.tls_dir)
+        self._principals = PrincipalVerifier(self._tls.ca)
         self._extra_interceptors = tuple(interceptors)
         self._lifespan = lifespan or contextlib.nullcontext
         self.health = health_aio.HealthServicer()
@@ -70,7 +72,7 @@ class GrpcService:
         s = self.settings
         limit = s.max_message_bytes
         server = aio.server(
-            interceptors=(ServerPolicyInterceptor(s.allowed_peers), *self._extra_interceptors),
+            interceptors=(ServerPolicyInterceptor(s.allowed_peers, self._principals), *self._extra_interceptors),
             maximum_concurrent_rpcs=s.max_concurrent_rpcs,
             options=(
                 ("grpc.max_receive_message_length", limit),

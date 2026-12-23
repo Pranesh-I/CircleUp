@@ -169,6 +169,10 @@ services:
       CIRCLEUP_DB_NAME: identity_db
       CIRCLEUP_DB_USER: identity_svc_app
       CIRCLEUP_DB_SCHEMA: identity_svc
+      # CU-023: whose access tokens are accepted. Not secret. Empty means nobody can sign in.
+      COGNITO_ISSUER: "${COGNITO_ISSUER:-}"
+      COGNITO_MOBILE_CLIENT_ID: "${COGNITO_MOBILE_CLIENT_ID:-}"
+      COGNITO_WEB_CLIENT_ID: "${COGNITO_WEB_CLIENT_ID:-}"
 
   group-svc:
     <<: *domain-service

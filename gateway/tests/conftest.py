@@ -14,7 +14,7 @@ from circleup_gateway.config import GatewaySettings
 from circleup_grpc import FailedPrecondition, Unauthenticated, current_actor, secure_channel
 from circleup_grpc.context import actor_var, idempotency_key_var
 from circleup_grpc.observability import request_id_var
-from circleup_grpc.testing import client_tls, serve
+from circleup_grpc.testing import client_tls, serve, signed_actor
 
 pytest_plugins = ["circleup_grpc.testing"]
 PRINCIPALS = {
@@ -27,10 +27,15 @@ PRINCIPALS = {
 
 
 class Identity(identity_pb2_grpc.IdentityServiceServicer):
+    def __init__(self, pki):
+        self._pki = pki
+
     async def ResolvePrincipal(self, request, context):
         if request.access_token not in PRINCIPALS:
             raise Unauthenticated("Token rejected")
-        return identity_pb2.ResolvePrincipalResponse(principal=PRINCIPALS[request.access_token])
+        principal = PRINCIPALS[request.access_token]
+        signed = signed_actor(self._pki, principal.account_id, principal.subject).token if principal.subject else ""
+        return identity_pb2.ResolvePrincipalResponse(principal=principal, signed_principal=signed)
 
     async def RegisterAccount(self, request, context):
         return identity_pb2.RegisterAccountResponse(
@@ -68,7 +73,7 @@ async def group():
 async def app(pki, group):
     tls = client_tls("api-gateway", pki)
     async with (
-        serve("identity-svc", [lambda s: identity_pb2_grpc.add_IdentityServiceServicer_to_server(Identity(), s)], pki) as i,
+        serve("identity-svc", [lambda s: identity_pb2_grpc.add_IdentityServiceServicer_to_server(Identity(pki), s)], pki) as i,
         serve("group-svc", [lambda s: group_pb2_grpc.add_GroupServiceServicer_to_server(group, s)], pki) as g,
     ):
         ports = {"identity-svc": i, "group-svc": g}

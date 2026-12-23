@@ -28,9 +28,24 @@ Clients send `Authorization: Bearer <access token>`. The gateway asks Identity
 | Identity unavailable | 503 |
 | Identity track has not built `ResolvePrincipal` yet | 501 `NOT_IMPLEMENTED` |
 
-The gateway passes the account to services as call metadata. Headers from clients
-cannot set it. Services trust this because of mTLS and caller lists, which is accepted for
-local development only (OPEN-21). In a service, use `circleup_grpc.current_actor()`.
+Identity also returns a **signed principal** (CU-029): a token that names the account, is
+signed with Identity's workload key and is valid for 60 seconds. The gateway passes it on
+unchanged. Every service verifies it against the CircleUp CA, so the gateway cannot name a
+user itself.
+
+| Call | Without a principal | With an invalid one |
+| --- | --- | --- |
+| Public method | Refused | Refused |
+| Internal method | Allowed, for work that no user started | Refused |
+
+- In a service, use `circleup_grpc.current_actor()`. Calls to other services pass the
+  principal on by themselves.
+- In tests, use `actor_var.set(signed_actor(pki, "a1"))` from `circleup_grpc.testing`.
+- A WebSocket that calls a public method more than 60 seconds after connecting must call
+  `authenticate` again first.
+- What remains possible: a compromised gateway can act for users whose requests it is
+  handling at that moment. Internal methods that name an account in the request still trust
+  the services on their caller list.
 
 Tests can pass any object with an `authenticate(token)` method to `create_app`. The
 gateway image has no switch that turns authentication off.

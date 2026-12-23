@@ -15,7 +15,7 @@ from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
 from .identity import IdentityClient
 from .invitations import DEFAULT_LIFETIME, lifetime_from_env
-from .rules import DefaultRules, RuleSource
+from .rules import RuleSource, StoredRules
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class Application:
         engine = create_engine(DatabaseSettings.from_env())
         try:
             async with secure_channel("identity-svc", TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)) as channel:
-                self._dependencies = Dependencies(session_factory(engine), IdentityClient(channel), DefaultRules(), lifetime)
+                self._dependencies = Dependencies(session_factory(engine), IdentityClient(channel), StoredRules(), lifetime)
                 yield
         finally:
             self._dependencies = None

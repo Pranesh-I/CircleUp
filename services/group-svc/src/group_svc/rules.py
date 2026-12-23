@@ -1,10 +1,7 @@
-"""Effective rules for a group. The only place that knows where rules come from.
-
-Scoped rule revisions are not stored yet, so the approved V1 defaults apply everywhere. The task that
-adds revisions implements ``RuleSource`` on them and changes ``app.py``; no other code depends on it.
-"""
+"""Effective rules for a group. The only place that decides where rules come from."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -12,12 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.group.v1 import group_pb2
 
+from . import rule_store
+
+#: What decides which rules apply to a group: its region and its organization, if any.
+Place = tuple[str, str | None]
+
 
 @dataclass(frozen=True)
 class EffectiveRules:
     rules: group_pb2.RuleSet
-    #: Highest revision among the applicable scopes. 0 means that no revision was published.
-    revision: int = 0
+    #: Highest revision among the scopes that apply.
+    revision: int
 
     @property
     def join_ages(self) -> tuple[int | None, int | None]:
@@ -32,29 +34,19 @@ class RuleSource(Protocol):
         """Compose the committed rules of all scopes that apply. Reads through ``session``, never a cache."""
         ...
 
-
-def approved_defaults() -> group_pb2.RuleSet:
-    """docs/requirements/business-rules-v1.md. An absent maximum age means unbounded."""
-    return group_pb2.RuleSet(
-        registration_minimum_age=18,
-        join_minimum_age=18,
-        group_minimum_size=2,
-        group_maximum_size=20,
-        location_enabled=True,
-        images_enabled=True,
-        expenses_enabled=True,
-        calls_enabled=True,
-        events_enabled=True,
-        accepted_image_types=[group_pb2.IMAGE_TYPE_JPEG, group_pb2.IMAGE_TYPE_PNG, group_pb2.IMAGE_TYPE_WEBP],
-        maximum_image_bytes=10_000_000,
-        group_storage_bytes=1_000_000_000,
-        maximum_call_participants=8,
-        maximum_call_duration_seconds=3600,
-    )
+    async def effective_many(self, session: AsyncSession, places: Collection[Place]) -> dict[Place, EffectiveRules]:
+        """The same for many groups, with a fixed number of queries."""
+        ...
 
 
-class DefaultRules:
-    """The approved V1 defaults for every scope."""
+class StoredRules:
+    """The published revisions in Group's own database (CU-025)."""
 
     async def effective(self, session: AsyncSession, region: str, organization_id: str | None) -> EffectiveRules:
-        return EffectiveRules(approved_defaults())
+        place = (region, organization_id)
+        return (await self.effective_many(session, [place]))[place]
+
+    async def effective_many(self, session: AsyncSession, places: Collection[Place]) -> dict[Place, EffectiveRules]:
+        keys: dict[Place, rule_store.Applicable] = {p: (p[0], (p[1],) if p[1] else ()) for p in places}
+        found = await rule_store.compose_many(session, set(keys.values()))
+        return {place: EffectiveRules(found[key].rules, found[key].revision) for place, key in keys.items()}

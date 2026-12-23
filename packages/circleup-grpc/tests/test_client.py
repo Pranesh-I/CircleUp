@@ -22,7 +22,7 @@ from circleup_grpc import client as client_module
 from circleup_grpc.context import actor_var
 from circleup_grpc.observability import JsonFormatter, request_id_var
 from circleup_grpc.registry import SERVICE_PORTS
-from circleup_grpc.testing import client_tls, serve
+from circleup_grpc.testing import client_tls, serve, signed_actor
 
 #: gRPC rounds the timeout it sends up slightly, so the server can see a little more.
 ROUNDING = 0.1
@@ -72,6 +72,17 @@ async def stub(pki, handler):
     async with serve("group-svc", register, pki) as port:
         async with secure_channel("group-svc", client_tls("api-gateway", pki), host="127.0.0.1", port=port) as channel:
             yield group_pb2_grpc.GroupServiceStub(channel)
+
+
+@pytest.fixture(autouse=True)
+def signed_in(pki):
+    """Public methods need a user. Fixtures share the test's context."""
+    token = actor_var.set(signed_actor(pki, "a1", "s1"))
+    yield
+    try:
+        actor_var.reset(token)
+    except ValueError:
+        actor_var.set(None)
 
 
 async def test_every_unary_call_has_a_deadline(stub, handler):
@@ -137,7 +148,6 @@ async def test_context_and_deadline_cross_two_services(pki, stub, handler):
             expense = expense_pb2_grpc.ExpenseServiceStub(channel)
             spans.clear()
             request_id_var.set("rid-42")
-            actor_var.set(Actor("a1", "s1"))
             with trace.get_tracer("test").start_as_current_span("root") as root:
                 await expense.GetBalances(expense_pb2.GetBalancesRequest(), timeout=2)
             trace_id = root.get_span_context().trace_id
@@ -170,11 +180,10 @@ async def test_streams_propagate_context_without_a_default_deadline(pki):
     register = [lambda s: location_pb2_grpc.add_LocationServiceServicer_to_server(Location(), s)]
     async with serve("location-svc", register, pki) as port:
         async with secure_channel("location-svc", client_tls("api-gateway", pki), host="127.0.0.1", port=port) as channel:
-            actor_var.set(Actor("a1"))
             stream = location_pb2_grpc.LocationServiceStub(channel).WatchLiveLocations(
                 location_pb2.WatchLiveLocationsRequest())
             assert [item.ended_session_id async for item in stream] == ["x"]
-    assert seen["actor"] == Actor("a1") and (seen["remaining"] is None or seen["remaining"] > 3600)
+    assert seen["actor"] == Actor("a1", "s1") and (seen["remaining"] is None or seen["remaining"] > 3600)
 
 
 async def test_channel_rejects_another_services_certificate(pki, handler):
@@ -202,7 +211,6 @@ async def test_each_method_accepts_only_its_declared_callers(pki, handler, workl
         async with secure_channel("group-svc", client_tls(workload, pki), host="127.0.0.1", port=port) as channel:
             call = getattr(group_pb2_grpc.GroupServiceStub(channel), method)
             if allowed:
-                actor_var.set(Actor("a1"))
                 await call(request)
                 return
             with pytest.raises(grpc.aio.AioRpcError) as info:

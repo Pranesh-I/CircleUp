@@ -28,7 +28,7 @@ from circleup_grpc import (
     current_actor,
 )
 
-from . import invitations, paging, policy
+from . import invitations, paging, policy, rule_store
 from .app import Dependencies
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
@@ -133,6 +133,15 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         if reason:
             raise policy.denied(reason)
         return state
+
+    # --- CU-026: rules for registration ---
+
+    async def GetRegistrationRules(self, request, context):
+        if not request.region:
+            raise InvalidArgument("The region is unknown", reason="REGION_UNKNOWN")
+        async with self._deps.sessions() as session:
+            found = await rule_store.compose(session, request.region, request.organization_ids)
+        return group_pb2.GetRegistrationRulesResponse(rules=rule_store.age_rules(found.rules), rules_revision=found.revision)
 
     # --- CU-033: create ---
 
@@ -344,7 +353,7 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         return reply
 
     async def AuthorizeSessions(self, request, context):
-        """Two queries and one Identity call, however many sessions are asked about."""
+        """Three queries and one Identity call, however many sessions are asked about."""
         asked = request.sessions
         if len(asked) > BATCH_LIMIT:
             raise InvalidArgument(f"At most {BATCH_LIMIT} sessions per call")

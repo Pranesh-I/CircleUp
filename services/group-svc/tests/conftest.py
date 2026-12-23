@@ -19,14 +19,23 @@ from circleup.group.v1 import group_pb2_grpc
 from circleup.identity.v1 import identity_pb2_grpc
 from circleup_db import session_factory
 from circleup_grpc import error_reason, secure_channel
-from circleup_grpc.context import Actor, actor_var
-from circleup_grpc.testing import client_tls, serve
+from circleup_grpc.context import actor_var
+from circleup_grpc.testing import client_tls, serve, signed_actor
 from group_svc.app import Dependencies
 from group_svc.identity import IdentityClient
-from group_svc.rules import EffectiveRules, approved_defaults
+from group_svc.rules import EffectiveRules
 from group_svc.service import GroupService
 
 pytest_plugins = ["circleup_db.testing", "circleup_grpc.testing"]
+
+
+def approved_defaults() -> g.RuleSet:
+    """docs/requirements/business-rules-v1.md. An absent maximum age means unbounded."""
+    return g.RuleSet(
+        registration_minimum_age=18, join_minimum_age=18, group_minimum_size=2, group_maximum_size=20,
+        location_enabled=True, images_enabled=True, expenses_enabled=True, calls_enabled=True, events_enabled=True,
+        accepted_image_types=[g.IMAGE_TYPE_JPEG, g.IMAGE_TYPE_PNG, g.IMAGE_TYPE_WEBP], maximum_image_bytes=10_000_000,
+        group_storage_bytes=1_000_000_000, maximum_call_participants=8, maximum_call_duration_seconds=3600)
 
 
 @dataclass
@@ -41,10 +50,14 @@ class FakeRules:
         copy.CopyFrom(self.rules)
         return EffectiveRules(copy, self.revision)
 
+    async def effective_many(self, session, places):
+        return {place: await self.effective(session, *place) for place in places}
+
 
 class World:
-    def __init__(self, sessions, identity, rules, port, connect) -> None:
-        self.sessions, self.identity, self.rules, self.port, self.connect = sessions, identity, rules, port, connect
+    def __init__(self, sessions, identity, rules, port, connect, pki) -> None:
+        self.sessions, self.identity, self.rules = sessions, identity, rules
+        self.port, self.connect, self.pki = port, connect, pki
         self.stub = None
 
     def person(self, **values) -> str:
@@ -54,7 +67,7 @@ class World:
 
     async def call(self, account_id: str | None, method: str, request):
         """Call as the gateway, on behalf of ``account_id``."""
-        token = actor_var.set(Actor(account_id) if account_id else None)
+        token = actor_var.set(signed_actor(self.pki, account_id) if account_id else None)
         try:
             return await getattr(self.stub, method)(request)
         finally:
@@ -105,7 +118,7 @@ async def world(db_engine, pki):
 
             async with serve("group-svc", [add_group], pki) as port:
                 async with connect("group-svc", port, "api-gateway") as channel:
-                    created = World(session_factory(db_engine), identity, rules, port, connect)
+                    created = World(session_factory(db_engine), identity, rules, port, connect, pki)
                     created.stub = group_pb2_grpc.GroupServiceStub(channel)
                     yield created
 

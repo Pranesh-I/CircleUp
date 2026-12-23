@@ -6,12 +6,13 @@ come from the [implementation requirements](../requirements/implementation-requi
 [role table](../contract-coverage.md#group-role-table-d1).
 
 Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its tests ran and passed.
-All tests run over mTLS against a real PostgreSQL. Identity is a fake of its contract
-([fake_identity.py](../../services/group-svc/tests/fake_identity.py)) until the Identity track is merged.
+All tests run over mTLS against a real PostgreSQL. Most use a fake Identity
+([fake_identity.py](../../services/group-svc/tests/fake_identity.py)), which can fail on demand. The real
+Identity is tested in [test_with_group.py](../../services/identity-svc/tests/test_with_group.py).
 
 | Task | Status | Evidence (in `services/group-svc/tests`) |
 | --- | --- | --- |
-| CU-032 | DONE | `test_models.py`; migration `0003` passes the shared upgrade, downgrade and model comparison |
+| CU-032 | DONE | `test_models.py`; migration `0004` passes the shared upgrade, downgrade and model comparison |
 | CU-033 | DONE | `test_create.py` |
 | CU-034 | DONE | `test_read.py` |
 | CU-035 | DONE | `test_invitations.py`, first section |
@@ -19,17 +20,17 @@ All tests run over mTLS against a real PostgreSQL. Identity is a fake of its con
 | CU-037 | DONE | `test_invitations.py`, third section |
 | CU-038 | DONE | `test_invitations.py`, last section |
 | CU-039 | DONE | `test_members.py` |
-| CU-040 | DONE, with a dependency | `test_authorize.py`: every cell of the role table. Rules are the approved V1 defaults until CU-025 and CU-026 are merged; see below |
+| CU-040 | DONE | `test_authorize.py`: every cell of the role table. `test_rule_store.py`: the stored rules. `test_with_group.py`: both real services |
 
-## Before the Wave 1 gate
+## Combined with the Identity track
 
-1. **Rules.** The Identity track builds the rule store (CU-025, CU-026). `rules.py` has one interface,
-   `RuleSource`. After both are merged, `app.py` must use the stored rules instead of `DefaultRules`.
-   Until then no published rule change can take effect, and `rules_revision` is 0. The tests change
-   the rules through the same interface.
-2. **Migration number.** The Identity track also adds a Group migration `0003`. The branch that merges
-   second renumbers its own.
-3. **Real Identity.** Run the invitation journey again without the fake.
+This branch contains `feat/identity`, so merge that one first.
+
+1. **Rules.** `StoredRules` in `rules.py` reads the published revisions. The defaults are now only in Identity's
+   migration `0003`. All scopes are read in one query: one query per organization took 1.3 to 7 seconds for
+   500 groups, and callers wait only 1 second.
+2. **Migrations.** Identity's rule revisions stay `0003`, because they are already applied. Groups are `0004`.
+3. **Signed users.** The tests call with a principal signed by Identity, as every public method now requires.
 
 ## Values and choices to confirm
 
@@ -119,5 +120,6 @@ All tests run over mTLS against a real PostgreSQL. Identity is a fake of its con
 1. Every cell of the role and state table has a test, for `Authorize` and for `AuthorizeSessions`.
 2. Disabled features, tightened ages and inactive accounts are refused from the next decision on.
 3. If Identity is down, both fail and nothing is allowed.
-4. `AuthorizeSessions` answers 500 sessions within the 1-second timeout. Measured: about 0.25 seconds
-   on the development machine, with the fake Identity.
+4. `AuthorizeSessions` answers 500 sessions within the 1-second timeout. Measured on the development machine:
+   0.2 to 0.6 seconds with the fake Identity, and 0.4 to 0.7 with the real one and 500 organizations. On a busy
+   machine the timing test can still exceed the limit.

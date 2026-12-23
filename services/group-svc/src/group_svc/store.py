@@ -70,14 +70,9 @@ class Store:
         self._rules = rules
 
     async def _with_rules(self, session: AsyncSession, query: Select[Group, str, int]) -> list[State]:
-        scopes: dict[tuple[str, str | None], EffectiveRules] = {}
-        states = []
-        for group, owner, count in await session.execute(query):
-            scope = (group.region, group.organization_id)
-            if scope not in scopes:
-                scopes[scope] = await self._rules.effective(session, *scope)
-            states.append(State(group, owner, count, scopes[scope]))
-        return states
+        rows = (await session.execute(query)).all()
+        rules = await self._rules.effective_many(session, {(group.region, group.organization_id) for group, _, _ in rows})
+        return [State(group, owner, count, rules[group.region, group.organization_id]) for group, owner, count in rows]
 
     async def states(self, session: AsyncSession, group_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, State]:
         found = await self._with_rules(session, _states().where(Group.group_id.in_(group_ids)))
