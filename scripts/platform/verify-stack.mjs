@@ -45,6 +45,25 @@ const broker = phase => docker(['run', '--rm', '--network', `${project}_data_net
   ...bind('infra/compose/secrets', '/secrets'), ...bind('scripts/platform/check-broker.py', '/checks/check_broker.py'),
   '--entrypoint', 'python', 'circleup/identity-svc:dev', '-B', '/checks/check_broker.py', phase]);
 
+/**
+ * Wait until `list_queues` shows `expected`, and fail if it does not within `seconds`.
+ * RabbitMQ refreshes these counts only every few seconds, so one look can miss a message that is already there.
+ */
+async function queuesShow(expected, seconds) {
+  const list = columns => docker([...compose, 'exec', '-T', 'rabbitmq', 'rabbitmqctl', '-q', 'list_queues', '-p', 'circleup', ...columns]);
+  const deadline = Date.now() + seconds * 1000;
+  for (;;) {
+    const { stdout } = await list(['name', 'messages']);
+    if (expected.test(stdout)) return;
+    if (Date.now() >= deadline) {
+      const details = await list(['name', 'state', 'messages_ready', 'messages_unacknowledged', 'consumers']);
+      const log = await docker([...compose, 'logs', '--no-color', '--tail', '40', 'rabbitmq'], { allowFailure: true });
+      assert.match(stdout, expected, `not seen within ${seconds} s: ${expected}\n${details.stdout}\n--- broker log ---\n${log.stdout}`);
+    }
+    await new Promise(resolve => { setTimeout(resolve, 250); });
+  }
+}
+
 async function migrateAll() {
   const jobs = services.map(s => `${s}-migrate`);
   await docker([...compose, '--profile', 'migrate', 'up', '-d', '--no-build', '--force-recreate', ...jobs]);
@@ -97,8 +116,7 @@ try {
 
   console.log((await broker('access')).stdout);
   console.log((await broker('deliver')).stdout);
-  const queues = (await docker([...compose, 'exec', '-T', 'rabbitmq', 'rabbitmqctl', '-q', 'list_queues', '-p', 'circleup', 'name', 'messages'])).stdout;
-  assert.match(queues, /^group-svc\.audit\.recorded\.dead\s+1$/m, queues);
+  await queuesShow(/^group-svc\.audit\.recorded\.dead\s+1$/m, 20);
   pass('an event that keeps failing is kept in the dead-letter queue');
   await docker([...compose, 'stop', 'rabbitmq']);
   const stored = broker('store');

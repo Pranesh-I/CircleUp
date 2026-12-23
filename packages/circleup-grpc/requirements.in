@@ -1,5 +1,6 @@
 # Runtime dependencies for the shared CircleUp gRPC platform (CU-012, CU-019).
 # Edit here, then run: node scripts/deps/lock.mjs
+cryptography
 grpcio
 grpcio-health-checking
 opentelemetry-exporter-otlp-proto-grpc

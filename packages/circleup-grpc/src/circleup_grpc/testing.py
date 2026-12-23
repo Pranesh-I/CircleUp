@@ -2,7 +2,7 @@
 
 Enable it with ``pytest_plugins = ["circleup_grpc.testing"]``. The PKI mirrors
 CU-011, lives in a temporary directory, and never touches infra/compose/secrets.
-Needs the ``cryptography`` test dependency, which service images do not contain.
+``signed_actor`` stands in for Identity: it signs principals with the test PKI.
 """
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from .config import ServiceSettings
+from .context import Actor
+from .principal import PrincipalSigner
 from .registry import CALLER_WORKLOADS, SERVICE_PEERS, spiffe_id
 from .server import GrpcService, Registrar
 from .tls import TlsMaterial
@@ -130,6 +132,13 @@ async def serve(service: str, registrars: Sequence[Registrar], pki: dict[str, Pa
         yield port
     finally:
         await server.stop(0)
+
+
+def signed_actor(pki: dict[str, Path], account_id: str, subject: str = "", contacts: Sequence[str] = ()) -> Actor:
+    """An actor as Identity would sign it. ``actor_var.set(signed_actor(pki, "a1"))`` makes calls act for a1."""
+    subject = subject or f"subject-{account_id}"
+    token = PrincipalSigner(client_tls("identity-svc", pki)).sign(account_id, subject, contacts)
+    return Actor(account_id, subject, token=token, verified_contacts=tuple(contacts))
 
 
 def client_tls(workload: str, pki: dict[str, Path]) -> TlsMaterial:

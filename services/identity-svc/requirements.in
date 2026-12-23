@@ -1,3 +1,5 @@
 # Extra runtime dependencies for identity-svc only. Shared dependencies are already in
 # the platform locks; do not repeat them here. After editing, regenerate:
 #   node scripts/deps/lock.mjs identity-svc
+# Verifies Cognito access tokens (CU-023).
+pyjwt

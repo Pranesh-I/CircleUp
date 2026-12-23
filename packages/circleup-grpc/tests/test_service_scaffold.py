@@ -16,8 +16,10 @@ import yaml
 
 import circleup_grpc.server as server_module
 from circleup_grpc import GrpcService, ServiceSettings, TlsMaterial, error_reason
+from circleup_grpc.context import PRINCIPAL_KEY
 from circleup_grpc.interceptors import method_callers
 from circleup_grpc.registry import CALLER_WORKLOADS, SERVICE_PEERS, SERVICE_PORTS
+from circleup_grpc.testing import signed_actor
 from circleup_grpc.tls import channel_credentials
 
 REPO = Path(__file__).resolve().parents[3]
@@ -99,16 +101,17 @@ async def test_contract_is_served_and_unbuilt_methods_are_unimplemented(service,
     port = await server.start()
     credentials = channel_credentials(TlsMaterial.from_dir(pki["api-gateway"]))
     options = [("grpc.ssl_target_name_override", "group-svc")]
+    metadata = (("circleup-idempotency-key", "k1"), (PRINCIPAL_KEY, signed_actor(pki, "a1").token))
     try:
         async with grpc.aio.secure_channel(f"127.0.0.1:{port}", credentials, options=options) as channel:
             for method in unbuilt[:1] + [m for m in unbuilt if m.server_streaming][:1]:
                 path = f"/{descriptor.full_name}/{method.name}"
                 with pytest.raises(grpc.aio.AioRpcError) as info:
                     if method.server_streaming:
-                        async for _ in channel.unary_stream(path)(b"", timeout=5):
+                        async for _ in channel.unary_stream(path)(b"", timeout=5, metadata=metadata):
                             pass
                     else:
-                        await channel.unary_unary(path)(b"", timeout=5, metadata=(("circleup-idempotency-key", "k1"),))
+                        await channel.unary_unary(path)(b"", timeout=5, metadata=metadata)
                 assert info.value.code() == grpc.StatusCode.UNIMPLEMENTED
                 assert error_reason(info.value) == "NOT_IMPLEMENTED"
     finally:
