@@ -1,9 +1,12 @@
 """Test only: a Notification service that takes every call and never answers."""
 import asyncio
 import pathlib
+
 import grpc
+
 from circleup.notification.v1 import notification_pb2_grpc as rpc
 from circleup_grpc.registry import SERVICE_PORTS
+
 
 class Hanging(rpc.NotificationServiceServicer):
     async def SendDirectMessage(self, request, context):
