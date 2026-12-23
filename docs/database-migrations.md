@@ -13,7 +13,10 @@ Shared behaviour lives in [circleup-db](../packages/circleup-db).
    node scripts/db/new-revision.mjs group-svc "add groups"
    ```
 
-3. Review the generated file. Autogenerate cannot see renames or data changes.
+3. The command lists every change it wrote and marks those that lose data. Compare the list and the file with what
+   you changed in `models.py`: a change you did not make means that the model or an earlier migration is wrong, so do
+   not commit it. Autogenerate cannot see renames (it drops and creates), data changes, triggers or most check
+   constraints. Without a difference it writes no file.
 4. Run `node scripts/test/run.mjs packages/circleup-db`. It checks that every
    service has one head, upgrades, downgrades to base, upgrades again, and matches
    its models.
