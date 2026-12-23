@@ -1,5 +1,6 @@
 """Test only: a Notification service that takes every call and never answers."""
-import asyncio, os, pathlib
+import asyncio
+import pathlib
 import grpc
 from circleup.notification.v1 import notification_pb2_grpc as rpc
 from circleup_grpc.registry import SERVICE_PORTS
@@ -11,7 +12,10 @@ class Hanging(rpc.NotificationServiceServicer):
 
 async def main():
     d = pathlib.Path("/run/secrets")
-    read = lambda n: (d / n).read_bytes()
+
+    def read(name):
+        return (d / name).read_bytes()
+
     server = grpc.aio.server()
     rpc.add_NotificationServiceServicer_to_server(Hanging(), server)
     server.add_secure_port(f"0.0.0.0:{SERVICE_PORTS['notification-svc']}", grpc.ssl_server_credentials(
