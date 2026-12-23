@@ -19,6 +19,7 @@ Under active development.
 
 ## Planning baseline
 
+- [Run the MVP locally, demo and runbook (CU-049)](docs/runbooks/mvp-local.md)
 - [Requirements, MVP scope, age/rule assumptions and open decisions](docs/requirements/baseline-v2.md)
 - [Approved V1 business rules](docs/requirements/business-rules-v1.md)
 - [V1 MVP and delivery scope](docs/requirements/mvp-v1.md)

@@ -115,6 +115,9 @@ class Consumer:
                 if await self.process(kind, message.body, message.user_id):
                     await message.ack()
                 else:
+                    # The alert. In the text, because the log format drops unknown fields.
+                    log.error("message %s moved to dead-letter queue %s.dead", message.message_id,
+                              kind.queue(self._messaging.service))
                     await message.reject(requeue=False)
 
             def start(kind: EventType) -> Callable[[aio_pika.abc.AbstractIncomingMessage], Awaitable[None]]:
