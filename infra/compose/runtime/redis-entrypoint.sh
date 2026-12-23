@@ -26,7 +26,7 @@ worker=$(hash_of location_worker_redis_password)
 # location-svc        accepts samples: remembers and appends them, reads the latest
 #                     positions, publishes changes. It cannot read the queued samples.
 # location-worker     reads the queue, confirms and trims it, writes the latest positions.
-#                     It starts the AOF rewrite that removes trimmed samples from the disk.
+#                     It starts the AOF rewrite, after which Redis's files no longer contain trimmed samples.
 #                     It cannot add samples, nor delete a consumer with open entries.
 cat > "$dir/users.acl" <<ACL
 user default off

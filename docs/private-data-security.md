@@ -51,12 +51,17 @@ user until they need one.
 **Coordinates are protected** by TLS, the ACL above, a private network and an unpublished port. **They are not encrypted on
 disk by CircleUp**: the volume `redis_data` contains them in plain form. Whoever controls Docker on the computer can read them.
 
-**Trimming.** Two Redis defaults would keep deleted coordinates, so the configuration changes them:
+**Trimming.** Two Redis defaults would keep trimmed coordinates in Redis's files, so the configuration changes them:
 
 - Redis frees a block of stream entries only when all of them are deleted. `stream-node-max-entries 1` frees each one
   at once. It costs about twice the memory per sample.
 - Deleted entries stay in the AOF file until it is rewritten. Redis does that by itself after 1 MB and 50 % growth, which may
   take long on a quiet system. The worker therefore starts it (`BGREWRITEAOF`).
+
+**This is not secure erasure.** The test proves one thing: after a rewrite, the current AOF files no longer contain the text of a
+trimmed sample. It does not search memory, free disk blocks or copies. Redis deletes the old file without overwriting it, so
+its blocks may be recoverable from the disk, Docker's virtual disk, a swap file or a volume backup until they are reused.
+Protection against that needs disk encryption, which this change does not provide.
 
 ### What Location must do
 
@@ -104,7 +109,16 @@ Not done for the development stack: it needs its own approval, because PostgreSQ
 
 ## Remaining limits
 
-- Certificates last 30 days and nothing renews them. Those of the development stack expire on 21 January 2027.
+- **Disk encryption:** CircleUp does not encrypt the Redis or PostgreSQL volumes. Without encryption of the computer's disk,
+  whoever has the disk can read them. There is no replica or backup of Redis.
+- **Performance:** Redis flushes every write to disk, and one stream entry per block costs about twice the memory. Neither was
+  load tested; the capacity above is calculated.
+- **Location retention:** nothing trims, expires or rewrites by itself yet. The 1 hour rule is unmet until CU-069 to CU-074 build
+  and test it, and even then it covers Redis's current files and the database, not the erasure of disk blocks.
+- **Certificate renewal:** certificates last 30 days and nothing renews them or warns. Those of the development stack expire on
+  21 January 2027. `pki.mjs` adds missing ones but does not replace expired ones; after that date connections fail.
+- **Upgrade test:** upgrade and rollback were tested only on small, new volumes with synthetic data, not on the development
+  volumes or a copy of them. Back up before moving that stack.
 - Someone with Docker access can read secrets, volumes and memory.
 - Passwords are not rotated automatically. For PostgreSQL and RabbitMQ replace the file and run the provisioning script;
   for Redis replace the file and restart it.

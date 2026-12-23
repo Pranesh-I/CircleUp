@@ -92,7 +92,7 @@ try {
     await new Promise(resolve => { setTimeout(resolve, 250); });
   }
   assert.notEqual(await inFile('synthetic-2'), '0');
-  pass('a trimmed sample leaves the disk when Redis rewrites its file; the open sample stays');
+  pass('after a rewrite the current AOF files no longer contain a trimmed sample; the open sample stays');
 
   assert.equal(await redis('CONFIG', 'GET', 'appendfsync'), 'appendfsync\nalways');
   await docker('kill', '-s', 'KILL', 'redis');

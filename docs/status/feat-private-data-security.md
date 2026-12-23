@@ -33,7 +33,7 @@ access tests". Derived from it, the architecture (page 13) and the approval:
 | --- | --- |
 | `node scripts/infra/verify-private-data.mjs` | 13 of 13 passed, 139 seconds |
 | `node scripts/infra/verify-databases.mjs`, own project | Passed: 16 roles, 8 databases |
-| `node scripts/infra/verify-infrastructure.mjs --recreate`, own project | Passed |
+| `node scripts/infra/verify-infrastructure.mjs --recreate`, own project | Passed, and again on the final configuration before the merge |
 | `node scripts/infra/test-pki.mjs` | 5 of 5 passed |
 | Full Python suite | 682 of 683 passed. The one failure expected migration jobs to mount no CA certificate, which they now need. The test still demands an exact list, now with the CA. Its target was repeated with two new tests: 150 of 150 passed |
 | MVP journey with every database connection over TLS | 17 of 17 passed, 561 seconds |
@@ -41,8 +41,9 @@ access tests". Derived from it, the architecture (page 13) and the approval:
 | Lint, types, secret scan, smoke | Passed |
 | `verify-service-images.mjs`, `verify-stack.mjs`, image scan | Only in CI: here they would replace the image tags of the running development stack |
 
-**Found by the tests and fixed.** Redis kept the content of trimmed stream entries in memory and on disk. With its defaults
-trimmed coordinates would have stayed. `stream-node-max-entries 1` and the worker's file rewrite remove them.
+**Found by the tests and fixed.** With its defaults, Redis copied trimmed stream entries into its rewritten file. With
+`stream-node-max-entries 1` the current files no longer contain them after a rewrite. This is
+[not secure erasure](../private-data-security.md#location-data-in-redis).
 
 ## Changed behaviour
 
@@ -55,4 +56,5 @@ trimmed coordinates would have stayed. `stream-node-max-entries 1` and the worke
 - The development stack was not changed. Moving it needs its own approval; the steps are in the document above.
 - How Location trims, rewrites and expires its data is described, but its code is Wave 2 (CU-069 to CU-074).
 - `location-worker` needs one approved Compose change in CU-070: its profile.
-- Certificate renewal, password rotation, encryption of volumes, Redis replicas and backups.
+- Certificate renewal, password rotation, encryption of volumes, load tests, Redis replicas and backups.
+- An upgrade test with development data: only synthetic volumes were used.
