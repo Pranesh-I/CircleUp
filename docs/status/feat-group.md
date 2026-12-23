@@ -120,7 +120,9 @@ This branch contains `feat/identity`, so merge that one first.
 1. Every cell of the role and state table has a test, for `Authorize` and for `AuthorizeSessions`.
 2. Disabled features, tightened ages and inactive accounts are refused from the next decision on.
 3. If Identity is down, both fail and nothing is allowed.
-4. `AuthorizeSessions` answers 500 sessions well within the 1-second timeout. **Not met reliably.** With the real
-   Identity and 500 organizations it takes 0.33 to 0.67 seconds on the development machine. In one of five runs all
-   answers took 1.5 to 2.2 seconds, while the computer was overloaded; callers would have timed out. The images use the
-   pure-Python protobuf, because the compiled one has no package for Alpine. Changing that touches shared files.
+4. `AuthorizeSessions` answers 500 sessions well within the 1-second timeout. **Open: the margin is small.** Measured
+   with the real Identity and 500 organizations, on the development machine:
+   - Before the last change: 0.33 to 0.74 seconds, and 1.5 to 2.2 in one run on an overloaded computer.
+   - Now: 0.37 to 0.72 seconds, and 0.60 to 0.89 with four more processors kept busy. No call exceeded 1 second.
+   - With the compiled protobuf, on a Debian image: 0.15 to 0.64 seconds, and 0.50 to 0.81 with the same load.
+     The images use Alpine, for which protobuf has only the slower pure-Python package. The Dockerfiles are shared files.
