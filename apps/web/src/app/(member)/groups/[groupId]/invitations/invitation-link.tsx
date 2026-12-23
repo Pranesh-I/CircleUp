@@ -43,7 +43,7 @@ export function InvitationLink({ groupId }: { groupId: string }) {
         <>
           <label htmlFor="invitation-link" className="mb-1 block font-medium">Send this link to the person you want to invite</label>
           <p id="invitation-link-hint" className="mb-2 text-sm text-muted">
-            Copy it now: it is shown only once. Anyone who has it can ask to join until {formatTime(link.expires)}.
+            Copy it now: it is shown only once. It admits one person, whoever uses it first, until {formatTime(link.expires)}.
           </p>
           <div className="mb-3 flex flex-wrap gap-3">
             <input

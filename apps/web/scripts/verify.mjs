@@ -35,7 +35,9 @@ function run(name) {
     child.stderr.on("data", (data) => { output += data; });
     child.on("close", (status) => {
       if (status !== 0) console.log(`\n--- ${name} ---\n${output.trim()}`);
-      resolve({ name, status, seconds: ((performance.now() - started) / 1000).toFixed(1) });
+      const seconds = ((performance.now() - started) / 1000).toFixed(1);
+      console.log(`${status === 0 ? "PASS" : "FAIL"}: ${name} (${seconds}s)`);
+      resolve({ name, status });
     });
   });
 }
@@ -46,8 +48,7 @@ if (chosen.includes("types")) results.push(await run("types"));
 results.push(...await Promise.all(chosen.filter((name) => name !== "types" && name !== "e2e").map(run)));
 if (chosen.includes("e2e")) {
   const built = results.find((r) => r.name === "build")?.status ?? 0;
-  results.push(built === 0 ? await run("e2e") : { name: "e2e", status: 1, seconds: "0, not run" });
+  if (built !== 0) console.log("FAIL: e2e (not run, because the build failed)");
+  results.push(built === 0 ? await run("e2e") : { name: "e2e", status: 1 });
 }
-console.log("");
-for (const { name, status, seconds } of results) console.log(`${status === 0 ? "PASS" : "FAIL"}: ${name} (${seconds}s)`);
 process.exit(results.some((r) => r.status !== 0) ? 1 : 0);

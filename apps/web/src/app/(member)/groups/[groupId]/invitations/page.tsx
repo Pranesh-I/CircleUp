@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 import { formatTime } from "@/lib/format";
 import { asMember } from "@/server/member";
 import { InvitationLink, WithdrawInvitation } from "./invitation-link";
@@ -13,7 +14,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
   const { page } = await searchParams;
   const pageToken = typeof page === "string" ? page : undefined;
   const path = `/groups/${encodeURIComponent(groupId)}/invitations`;
-  const { group, pending } = await asMember(path, async (api) => {
+  const { group, isOwner, pending } = await asMember(path, async (api) => {
     const [me, details] = await Promise.all([
       unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: { path: { groupId } } })),
     ]);
@@ -21,9 +22,14 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
     const isOwner = details.group.ownerAccountId === me.account.accountId;
     return {
       group: details.group,
+      isOwner,
       pending: isOwner ? await unwrap(api.GET("/v1/groups/{groupId}/invitations", {
         params: { path: { groupId }, query: { status: "INVITATION_STATUS_PENDING", pageSize: 20, pageToken } },
-      })) : undefined,
+      })).catch((error: unknown) => {
+        // Group cannot list invitations yet. Creating a link works without the list.
+        if (error instanceof ApiError && error.reason === "NOT_IMPLEMENTED") return undefined;
+        throw error;
+      }) : undefined,
     };
   });
 
@@ -31,11 +37,12 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
     <>
       <p className="mb-3"><Link href={`/groups/${group.groupId}`} className="text-accent underline">Back to {group.name}</Link></p>
       <PageHeader title={`Invite people to ${group.name}`} />
-      {!pending ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
+      {!isOwner ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
         <>
           <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
           <Card title="Open invitations">
-            {pending.invitations.length === 0 ? <p className="text-muted">There are no open invitations.</p> : (
+            {!pending ? <p className="text-muted">Open invitations cannot be shown or withdrawn yet. A link stops working once it is used or expires.</p>
+            : pending.invitations.length === 0 ? <p className="text-muted">There are no open invitations.</p> : (
               <ul className="divide-y divide-line">
                 {pending.invitations.map((invitation) => {
                   const label = invitation.addressHint || "Invitation link";
@@ -51,7 +58,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
                 })}
               </ul>
             )}
-            <Pagination path={path} current={pageToken} next={pending.nextPageToken} />
+            {pending && <Pagination path={path} current={pageToken} next={pending.nextPageToken} />}
           </Card>
         </>
       )}

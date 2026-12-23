@@ -17,7 +17,8 @@ export async function asMember<T>(path: string, load: (api: ApiClient) => Promis
     if (error.status === 401) redirect(signInPath(path, "expired"));
     if (error.reason === "ACCOUNT_NOT_REGISTERED") redirect("/onboarding");
     if (error.reason === "ACCOUNT_NOT_ACTIVE") redirect("/account-unavailable");
-    if (error.status === 404) notFound();
+    // Group answers strangers with 403, for unknown groups too. Both look like a missing page.
+    if (error.status === 404 || error.reason === "NOT_A_MEMBER") notFound();
     throw error;
   }
 }

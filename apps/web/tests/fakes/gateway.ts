@@ -41,6 +41,7 @@ export class FakeGateway {
   readonly #groups = new Map<string, Group>();
   readonly #hiddenProfiles = new Set<string>();
   readonly #failures = new Map<string, Failure[]>();
+  readonly #unbuilt = new Set<string>();
   readonly #results = new Map<string, { request: string; status: number; body: unknown }>();
   readonly #lastToken = new Map<string, string>();
   readonly #organization: Schemas["Organization"] = { organizationId: "org-riverside", name: "Riverside Club", region: "IN", memberCount: 12, createTime: later(-HOUR) };
@@ -100,6 +101,11 @@ export class FakeGateway {
   failNext(username: string, operation: string, failure: Failure): void {
     const key = `${username} ${operation}`;
     this.#failures.set(key, [...(this.#failures.get(key) ?? []), failure]);
+  }
+
+  /** Answer this person as the real gateway does for an operation that no service implements yet. */
+  notBuilt(username: string, operation: string): void {
+    this.#unbuilt.add(`${username} ${operation}`);
   }
 
   /** Refuse the access token this person used last, although it has not expired. */
@@ -173,6 +179,7 @@ export class FakeGateway {
     const wrong = requestProblems(operation, url.searchParams, body);
     if (wrong) throw invalid(wrong);
 
+    if (this.#unbuilt.has(`${username} ${operation}`)) throw new Refusal(501, "NOT_IMPLEMENTED", "Not implemented");
     const failure = this.#failures.get(`${username} ${operation}`)?.shift();
     if (failure && !failure.afterCommit) throw new Refusal(failure.status, failure.reason, failure.message);
     const result = this.#once(key && `${username} ${operation} ${key}`, `${url.pathname} ${text}`, () => {
@@ -279,16 +286,15 @@ export class FakeGateway {
     },
     acceptInvitation: ({ account, body }) => {
       const { group, invitation } = this.#usableInvitation(body);
-      if (!group.members.some((m) => m.accountId === account!.accountId)) {
-        if (group.members.length >= 20) throw new Refusal(429, "GROUP_FULL");
-        this.#join(group, account!);
-      }
-      if (invitation.address) invitation.value.status = "INVITATION_STATUS_ACCEPTED";
+      if (group.members.some((m) => m.accountId === account!.accountId)) throw new Refusal(409, "ALREADY_EXISTS", "You are already a member of this group");
+      if (group.members.length >= 20) throw new Refusal(429, "GROUP_FULL");
+      this.#join(group, account!);
+      invitation.value.status = "INVITATION_STATUS_ACCEPTED"; // Links admit one person too.
       return { group: group.value };
     },
     declineInvitation: ({ body }) => {
       const { invitation } = this.#usableInvitation(body);
-      if (invitation.address) invitation.value.status = "INVITATION_STATUS_DECLINED";
+      invitation.value.status = "INVITATION_STATUS_DECLINED";
       return {};
     },
   };
@@ -332,7 +338,7 @@ export class FakeGateway {
 
   #groupOf({ account, path }: Call): Group {
     const group = this.#groupsOf(account!).find((g) => g.value.groupId === path.groupId);
-    if (!group) throw new Refusal(404, "NOT_FOUND", "No such group");
+    if (!group) throw new Refusal(403, "NOT_A_MEMBER", "You are not a member of this group"); // Unknown groups too.
     return group;
   }
 

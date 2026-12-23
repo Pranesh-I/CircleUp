@@ -19,6 +19,7 @@ test("creates a group and an invitation link, then withdraws it", async ({ page,
   await page.getByRole("button", { name: "Create invitation link" }).click();
   const link = page.getByLabel("Send this link");
   await expect(link).toHaveValue(/^http:\/\/localhost:3100\/invite#[\w-]+$/);
+  await expect(page.getByRole("button", { name: "Withdraw: Invitation link" })).toBeVisible();
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByText("Copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue());
@@ -86,4 +87,15 @@ test("only the owner can invite", async ({ page, username }) => {
   await signIn(page, username, `/groups/${groupId}/invitations`);
   await expect(page.getByText("Only the owner of the group can invite people.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create invitation link" })).toBeHidden();
+});
+
+test("the owner can create a link while the API cannot list invitations", async ({ page, username }) => {
+  await gateway("register", username);
+  await gateway("notBuilt", username, "listGroupInvitations");
+  const groupId = await gateway("createGroup", "Weekend hikers", [username]);
+  await signIn(page, username, `/groups/${groupId}/invitations`);
+  await expect(page.getByText("Open invitations cannot be shown or withdrawn yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Create invitation link" }).click();
+  await expect(page.getByLabel("Send this link")).toHaveValue(/\/invite#[\w-]+$/);
+  await expect(page.getByText("It admits one person")).toBeVisible();
 });
