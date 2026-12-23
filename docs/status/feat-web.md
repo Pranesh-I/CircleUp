@@ -25,9 +25,8 @@ and passed.
 - **Group invitations:** Group does not implement `ListGroupInvitations`, `RevokeInvitation` or
   `ListMyInvitations`, and no task covers them. Owners can still create links. The screens say
   that open invitations cannot be shown or withdrawn yet, and pending invitations stay hidden.
-- **CI does not run the web tests.** The workflow and `check.mjs` cover
-  Python only, and shared CI files are frozen. A job needs `npm ci`,
-  `npx playwright install --with-deps chromium` and `npm run verify` in `apps/web`.
+- **CI:** the job `web-verify` runs `npm run verify`, and `pr-checks` requires it. Pranesh approved
+  this change to the frozen workflow on 23 December 2026.
 - **Not run against the real services.** They return `UNIMPLEMENTED` on this branch. The gate
   (CU-047 onwards) should repeat the flows after Identity and Group are merged.
 - **No container or Compose entry.** `member-web` has a place in the port registry, but Compose

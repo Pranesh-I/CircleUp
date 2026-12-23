@@ -1,4 +1,4 @@
-# CU-147: lint, types, tests, contract compatibility, Compose build and scans.
+# CU-147: lint, types, tests, contract compatibility, Compose build and scans, member web.
 # Every check can be run locally; see docs/pull-request-checks.md.
 name: CircleUp pull request
 
@@ -99,11 +99,45 @@ jobs:
       - name: Scan the built images
         run: node scripts/ci/check.mjs images
 
+  web:
+    # The member web app against fakes of Cognito and the gateway, started by its own tests.
+    # It needs no credential, database or network access to CircleUp services.
+    name: web-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        # actions/setup-node v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install locked dependencies
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+      - name: Install the browser that the locked Playwright version needs
+        timeout-minutes: 5
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify contract, lint, unit tests, build and browser tests
+        timeout-minutes: 12
+        run: npm run verify
+
   pr-checks:
     # One stable name for branch protection, whatever the jobs above are called.
     name: pr-checks
     if: always()
-    needs: [check, unit-tests, compose]
+    needs: [check, unit-tests, compose, web]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
