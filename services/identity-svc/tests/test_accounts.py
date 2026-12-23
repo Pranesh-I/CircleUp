@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import time
 import uuid
@@ -14,9 +15,12 @@ from sqlalchemy.exc import IntegrityError
 from circleup.common.v1 import audit_pb2
 from circleup.group.v1 import group_pb2
 from circleup.identity.v1 import identity_pb2 as pb
+from circleup.notification.v1 import notification_pb2_grpc
+from circleup_grpc import secure_channel
 from circleup_grpc.principal import PrincipalVerifier
-from circleup_grpc.testing import client_tls, signed_actor
+from circleup_grpc.testing import client_tls, serve, signed_actor
 from identity_svc.models import Account, Contact
+from identity_svc.runtime import GrpcMessages
 
 EMAIL = pb.CONTACT_KIND_EMAIL
 UNKNOWN = str(uuid.UUID(int=0))
@@ -292,6 +296,25 @@ async def test_a_taken_address_is_only_revealed_to_its_reader(world):
     key = (await world.call("StartContactVerification", account, kind=EMAIL, address="taken@example.com")).contact.contact_id
     code = world.messages.sent[-1][2]["code"]
     assert await world.refused("ConfirmContactVerification", account, contact_id=key, code=code) == "ALREADY_EXISTS"
+
+
+async def test_hanging_notification_is_reported_before_the_caller_gives_up(world):
+    """The real client against a Notification service that takes the call and never answers."""
+    account, called = await world.account(), asyncio.Event()
+
+    class Hanging(notification_pb2_grpc.NotificationServiceServicer):
+        async def SendDirectMessage(self, request, context):
+            called.set()
+            await asyncio.sleep(60)
+
+    register = [lambda s: notification_pb2_grpc.add_NotificationServiceServicer_to_server(Hanging(), s)]
+    async with (serve("notification-svc", register, world.pki) as port,
+                secure_channel("notification-svc", client_tls("identity-svc", world.pki), host="127.0.0.1",
+                               port=port) as channel):
+        world.handler.runtime = dataclasses.replace(world.handler.runtime, messages=GrpcMessages(channel))
+        refused = await world.refused("StartContactVerification", account, kind=EMAIL, address="n@example.com")
+    assert called.is_set() and refused == "UNAVAILABLE"  # not DEADLINE_EXCEEDED
+    assert not (await world.call("GetMyAccount", account)).account.contacts
 
 
 async def test_unsent_messages_leave_nothing_behind(world):
