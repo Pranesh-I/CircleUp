@@ -19,6 +19,9 @@ from circleup_grpc import PrincipalSigner, Unavailable
 
 from .config import IdentitySettings
 
+#: Shorter than our callers' 5 seconds, so that they still get an answer when Notification does not respond.
+SEND_TIMEOUT_SECONDS = 3.0
+
 
 @dataclass(frozen=True)
 class SignIn:
@@ -73,7 +76,7 @@ class GrpcMessages:
         setattr(request, "email" if contact == "EMAIL" else "phone", address)
         request.expire_time.FromDatetime(expire_time)
         try:
-            await self._stub.SendDirectMessage(request)
+            await self._stub.SendDirectMessage(request, timeout=SEND_TIMEOUT_SECONDS)
         except grpc.aio.AioRpcError:
             raise Unavailable("The message cannot be sent at the moment") from None
 

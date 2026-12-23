@@ -60,6 +60,8 @@ added field `signed_principal` in `ResolvePrincipalResponse`, and three variable
 - Suspension takes effect on the next request. Ending running calls and sharing is CU-062.
 - Invitations and codes fail with 503 until Notification exists (CU-091 onwards). The operator command
   creates invitations meanwhile.
+  The call to Notification may take 3 seconds at most. Before, a call that hung used all of the caller's
+  5 seconds, and the person got a timeout (504) instead of the 503 (found by the Web end-to-end test).
 - Defaults that nobody has decided: invitations last 7 days, codes 10 minutes with 5 tries.
 - OPEN-21 stays open. Internal methods that name an account in the request still trust the services
   on their caller list.
