@@ -94,9 +94,7 @@ for this record, read-only: group `ac29f31b-76ce-4276-abbf-a4ef73195c59` ("Soker
 invitation; the gateway logged one registration, one created group and one accepted invitation; Identity and Group logged no
 errors. Two further invitations of the group are still pending. They expire after 7 days and cannot be withdrawn before CU-055.
 
-The web app logged two errors during the time of the demo, both about Cognito and not about the services: one sign-in timed out
-(`OAUTH_TIMEOUT`), and one token could not be revoked at sign-out. The cause was not investigated. An unrevoked
-refresh token stays valid at Cognito until it expires, although the web app has already deleted its session.
+During the demo the web app logged two failed calls to Cognito. They are open defects, see [below](#open-defects-cognito-calls).
 
 ### CU-051: idempotency keys
 
@@ -132,6 +130,19 @@ runs the check of 4 automatically until CU-153. A job that calls another service
 | Contact verification code | 10 minutes. The same |
 | Keeping idempotency keys, sent events and finished jobs | For ever, until a period is decided. Identity's events must stay longer than the 30 days of an account deletion |
 
+## Open defects: Cognito calls
+
+Both are **unresolved and need investigation**. They were found in the web app's log of 23 December 2026, on the real Cognito.
+
+| | WEB-1: sign-in timed out | WEB-2: token not revoked at sign-out |
+| --- | --- | --- |
+| Log | 16:03:57 IST: `login_failed`, `unavailable`, `OAUTH_TIMEOUT` | 16:10:23 IST: `token_revocation_failed`, without an error code |
+| Effect | The person sees that sign-in is unavailable and must try again | The web app's own session is gone, but the refresh token stays valid at Cognito until it expires. The person is not told |
+| Severity | Medium: a sign-in failed | Medium, security: it matters if the token was stolen before |
+| Known | The web app waits 10 seconds for Cognito (`apps/web/src/server/oidc.ts`). Which of its calls timed out is not logged | `revoke` is a best effort, tried once and never repeated. The log has only a code, and this error had none |
+| Not known | The cause. Heavy tests ran on the same computer at both times. That is a possible cause, not a confirmed one | The same |
+| To do | Log which call failed and how long it took. Repeat on an idle computer, then decide on a retry | Log the kind of error without the token. Decide whether to repeat the revocation, and shorten the refresh token's lifetime if not |
+
 ## Known defects and follow-ups
 
 Not part of the Gate tasks. None stops the MVP journey.
@@ -149,7 +160,6 @@ Not part of the Gate tasks. None stops the MVP journey.
 | The web app has no container image of its own, and its sessions are lost when it restarts | Before deployment |
 | CU-053 (private data TLS and ACLs) is in no planned track | Before Location uses Redis |
 | Failures with unknown cause: two from before the merge and the local browser failures, all described above | |
-| Cognito calls of the web app that timed out or failed during the demo | Web; see CU-050 |
 | No independent review of any part | Before public launch |
 
 The prompts for the next wave are in [wave-2-prompts.md](wave-2-prompts.md).
