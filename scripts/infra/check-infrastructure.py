@@ -28,7 +28,8 @@ class Redis:
     """Minimal RESP client keeps this test independent of an application SDK."""
 
     def __init__(self, authenticate=True):
-        self.socket = socket.create_connection(('redis', 6379), timeout=8)
+        raw = socket.create_connection(('redis', 6379), timeout=8)
+        self.socket = tls_context(client=None).wrap_socket(raw, server_hostname='redis')
         self.file = self.socket.makefile('rb')
         if authenticate:
             self.command('AUTH', 'circleup_bootstrap', password('redis'))
@@ -88,7 +89,7 @@ def redis_check(mode, token):
                         raise AssertionError(f'Redis accepted {expected} negative case')
                 finally:
                     negative.close()
-            print('PASS: Redis cross-container PING/SET/GET/DEL/Streams; unauthenticated and wrong-password rejection')
+            print('PASS: Redis over TLS: PING/SET/GET/DEL/Streams; unauthenticated and wrong-password rejection')
         elif mode == 'redis-seed':
             client.command('SET', key, 'cu008-persistent')
             # Wait for local AOF fsync before controlled recreation.

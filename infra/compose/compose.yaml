@@ -3,6 +3,20 @@
 # Use `-p circleup-other` for a second checkout.
 name: circleup
 
+# CU-053: how a workload reaches its database. TLS only; the server must prove the name `postgres`.
+x-database-env: &database-env
+  CIRCLEUP_DB_HOST: postgres
+  CIRCLEUP_DB_PORT: "5432"
+  CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+  CIRCLEUP_DB_SSLMODE: verify-full
+  CIRCLEUP_DB_CA_FILE: /run/secrets/ca.crt
+
+# CU-053: how a workload reaches Redis. TLS only; each workload is its own Redis user.
+x-redis-env: &redis-env
+  CIRCLEUP_REDIS_HOST: redis
+  CIRCLEUP_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+  CIRCLEUP_REDIS_CA_FILE: /run/secrets/ca.crt
+
 # CU-013 domain services. Opt-in: `docker compose --profile services up -d --build`.
 # Default `up` and the CU-008 verifiers are unaffected. Each container mounts
 # only its own CU-011 key/certificate and the public CA, read-only.
@@ -19,11 +33,9 @@ x-domain-service: &domain-service
   # Longer than CIRCLEUP_GRPC_SHUTDOWN_GRACE_SECONDS (10s) so in-flight RPCs drain.
   stop_grace_period: 15s
   environment: &domain-service-env
-    CIRCLEUP_LOG_LEVEL: INFO
     # CU-014: each service reaches only its own database, as its runtime (DML) role.
-    CIRCLEUP_DB_HOST: postgres
-    CIRCLEUP_DB_PORT: "5432"
-    CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+    <<: *database-env
+    CIRCLEUP_LOG_LEVEL: INFO
     # CU-016: domain events over AMQPS. The broker user is the service name and may
     # only publish its own event types and read its own queues.
     CIRCLEUP_BROKER_HOST: rabbitmq
@@ -58,6 +70,8 @@ x-migration-job: &migration-job
 services:
   postgres:
     image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    # Turns TLS on and applies runtime/pg_hba.conf, also on an existing volume.
+    entrypoint: ["/bin/sh", "/etc/circleup/postgres-entrypoint.sh"]
 
     environment:
       POSTGRES_USER: circleup_admin
@@ -67,9 +81,15 @@ services:
 
     secrets:
       - postgres_password
+      - postgres_server_cert
+      - postgres_server_key
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./runtime:/etc/circleup:ro
+    # The private key copy stays in memory rather than the container layer.
+    tmpfs:
+      - /tmp/circleup-postgres:rw,noexec,nosuid,size=1m,mode=0700
 
     networks:
       - data_net
@@ -89,12 +109,20 @@ services:
     # Verified Redis 7.4.12 Alpine, pinned to the pulled official-image digest.
     image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     entrypoint: ["/bin/sh", "/etc/circleup/redis-entrypoint.sh"]
+    # Above maxmemory (redis.conf), so that rewriting the AOF file has room.
+    mem_limit: 512m
     secrets:
       - redis_password
+      - redis_health_password
+      - location_svc_redis_password
+      - location_worker_redis_password
+      - redis_server_cert
+      - redis_server_key
+      - redis_ca_cert
     volumes:
       - redis_data:/data
       - ./runtime:/etc/circleup:ro
-    # Generated ACL material stays in memory rather than the container layer.
+    # Generated ACL material and the private key stay in memory rather than the container layer.
     tmpfs:
       - /tmp/circleup-redis:rw,noexec,nosuid,size=1m,mode=0700
     # No ports mapping: cache/Streams access stays on the private data network.
@@ -239,12 +267,51 @@ services:
         target: db_password
       - source: location_svc_broker_password
         target: broker_password
+      - source: location_svc_redis_password
+        target: redis_password
     environment:
-      <<: *domain-service-env
+      <<: [*domain-service-env, *redis-env]
+      CIRCLEUP_REDIS_USER: location-svc
       CIRCLEUP_ALLOWED_PEERS: api-gateway,group-svc,identity-svc
       CIRCLEUP_DB_NAME: location_db
       CIRCLEUP_DB_USER: location_svc_app
       CIRCLEUP_DB_SCHEMA: location_svc
+
+  # Writes accepted locations from the Redis stream to location_db (ADR-004). Its program,
+  # location_svc.worker, comes with CU-070. Until then only the `location-worker` profile starts it.
+  # It has its own certificate and Redis user, shares Location's database role, calls Group over
+  # svc_net, listens on no port and has no RabbitMQ access.
+  location-worker:
+    <<: *domain-service
+    profiles: [location-worker]
+    image: circleup/location-svc:dev
+    entrypoint: ["python", "-m", "location_svc.worker"]
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: location-worker_tls_cert
+        target: tls.crt
+      - source: location-worker_tls_key
+        target: tls.key
+      - source: location_svc_app_password
+        target: db_password
+      - source: location_worker_redis_password
+        target: redis_password
+    environment:
+      <<: [*database-env, *redis-env]
+      CIRCLEUP_LOG_LEVEL: INFO
+      CIRCLEUP_SERVICE_NAME: location-worker
+      CIRCLEUP_REDIS_USER: location-worker
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_app
+      CIRCLEUP_DB_SCHEMA: location_svc
+    # The image's own check asks a gRPC server, which the worker does not have.
+    healthcheck:
+      test: ["CMD", "python", "-m", "location_svc.redis_client"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
 
   media-svc:
     <<: *domain-service
@@ -375,11 +442,12 @@ services:
     <<: *migration-job
     image: circleup/identity-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: identity_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: identity_db
       CIRCLEUP_DB_USER: identity_svc_migrator
       CIRCLEUP_DB_SCHEMA: identity_svc
@@ -388,11 +456,12 @@ services:
     <<: *migration-job
     image: circleup/group-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: group_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: group_db
       CIRCLEUP_DB_USER: group_svc_migrator
       CIRCLEUP_DB_SCHEMA: group_svc
@@ -401,11 +470,12 @@ services:
     <<: *migration-job
     image: circleup/expense-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: expense_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: expense_db
       CIRCLEUP_DB_USER: expense_svc_migrator
       CIRCLEUP_DB_SCHEMA: expense_svc
@@ -414,11 +484,12 @@ services:
     <<: *migration-job
     image: circleup/location-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: location_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: location_db
       CIRCLEUP_DB_USER: location_svc_migrator
       CIRCLEUP_DB_SCHEMA: location_svc
@@ -427,11 +498,12 @@ services:
     <<: *migration-job
     image: circleup/media-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: media_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: media_db
       CIRCLEUP_DB_USER: media_svc_migrator
       CIRCLEUP_DB_SCHEMA: media_svc
@@ -440,11 +512,12 @@ services:
     <<: *migration-job
     image: circleup/call-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: call_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: call_db
       CIRCLEUP_DB_USER: call_svc_migrator
       CIRCLEUP_DB_SCHEMA: call_svc
@@ -453,11 +526,12 @@ services:
     <<: *migration-job
     image: circleup/event-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: event_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: event_db
       CIRCLEUP_DB_USER: event_svc_migrator
       CIRCLEUP_DB_SCHEMA: event_svc
@@ -466,11 +540,12 @@ services:
     <<: *migration-job
     image: circleup/notification-svc:dev
     secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
       - source: notification_svc_migrator_password
         target: db_password
     environment:
-      CIRCLEUP_DB_HOST: postgres
-      CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      <<: *database-env
       CIRCLEUP_DB_NAME: notification_db
       CIRCLEUP_DB_USER: notification_svc_migrator
       CIRCLEUP_DB_SCHEMA: notification_svc
@@ -510,6 +585,23 @@ secrets:
     file: ./secrets/redis_password.txt
   rabbitmq_password:
     file: ./secrets/rabbitmq_password.txt
+  postgres_server_cert:
+    file: ./secrets/pki/runtime/postgres/tls.crt
+  postgres_server_key:
+    file: ./secrets/pki/runtime/postgres/tls.key
+  # CU-053: one Redis user per workload; see runtime/redis-entrypoint.sh.
+  redis_health_password:
+    file: ./secrets/redis_health_password.txt
+  location_svc_redis_password:
+    file: ./secrets/location_svc_redis_password.txt
+  location_worker_redis_password:
+    file: ./secrets/location_worker_redis_password.txt
+  redis_server_cert:
+    file: ./secrets/pki/runtime/redis/tls.crt
+  redis_server_key:
+    file: ./secrets/pki/runtime/redis/tls.key
+  redis_ca_cert:
+    file: ./secrets/pki/runtime/ca.crt
   # CU-016: one broker user per service; see scripts/infra/provision-broker.mjs.
   identity_svc_broker_password:
     file: ./secrets/identity_svc_broker_password.txt
@@ -551,6 +643,10 @@ secrets:
     file: ./secrets/pki/runtime/location-svc/tls.crt
   location-svc_tls_key:
     file: ./secrets/pki/runtime/location-svc/tls.key
+  location-worker_tls_cert:
+    file: ./secrets/pki/runtime/location-worker/tls.crt
+  location-worker_tls_key:
+    file: ./secrets/pki/runtime/location-worker/tls.key
   media-svc_tls_cert:
     file: ./secrets/pki/runtime/media-svc/tls.crt
   media-svc_tls_key:

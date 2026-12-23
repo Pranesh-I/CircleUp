@@ -26,6 +26,8 @@ class DatabaseSettings:
     password: str = field(repr=False)
     port: int = 5432
     sslmode: str = "prefer"
+    #: CA certificate that must have signed the server's certificate. Required by the verify modes.
+    ca_file: str = ""
     app_role: str = ""
 
     def __post_init__(self) -> None:
@@ -36,12 +38,18 @@ class DatabaseSettings:
                 raise DatabaseConfigurationError(f"database {label} is not a valid identifier")
         if self.sslmode not in _SSL_MODES:
             raise DatabaseConfigurationError(f"CIRCLEUP_DB_SSLMODE must be one of {sorted(_SSL_MODES)}")
+        if self.sslmode.startswith("verify-") and not self.ca_file:
+            raise DatabaseConfigurationError(f"CIRCLEUP_DB_CA_FILE is required with CIRCLEUP_DB_SSLMODE={self.sslmode}")
+        if self.ca_file and not Path(self.ca_file).is_file():
+            raise DatabaseConfigurationError(f"database CA file is not readable: {self.ca_file}")
 
     @property
     def url(self) -> URL:
         # psycopg 3 serves both the async service engine and synchronous Alembic.
-        return URL.create("postgresql+psycopg", self.user, self.password, self.host, self.port, self.name,
-                          {"sslmode": self.sslmode, "connect_timeout": "5"})
+        query = {"sslmode": self.sslmode, "connect_timeout": "5"}
+        if self.ca_file:
+            query["sslrootcert"] = self.ca_file
+        return URL.create("postgresql+psycopg", self.user, self.password, self.host, self.port, self.name, query)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> DatabaseSettings:
@@ -66,4 +74,4 @@ class DatabaseSettings:
             raise DatabaseConfigurationError("CIRCLEUP_DB_PORT must be an integer") from None
         return cls(host=required("CIRCLEUP_DB_HOST"), port=port, name=required("CIRCLEUP_DB_NAME"),
                    user=required("CIRCLEUP_DB_USER"), schema=required("CIRCLEUP_DB_SCHEMA"), password=password,
-                   sslmode=env.get("CIRCLEUP_DB_SSLMODE") or "prefer")
+                   sslmode=env.get("CIRCLEUP_DB_SSLMODE") or "prefer", ca_file=env.get("CIRCLEUP_DB_CA_FILE", "").strip())

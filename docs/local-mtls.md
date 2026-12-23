@@ -7,8 +7,8 @@ authentication. The shared gRPC server skeleton that consumes this layout is
 authorization remains later work. TLS probes do not implement domain services.
 
 The [identity inventory](../infra/pki/identities.json) includes the eight approved
-domain services, API gateway, location worker, RabbitMQ and a dedicated
-infrastructure verifier. These supporting identities are not extra domain services.
+domain services, API gateway, location worker, RabbitMQ, PostgreSQL, Redis and a
+dedicated infrastructure verifier. These supporting identities are not extra domain services.
 Each receives a separate RSA key, DNS SAN and
 `spiffe://circleup.local/<workload>` URI SAN. A URI SAN is an identity convention;
 this setup does not deploy a SPIFFE control plane.
@@ -47,6 +47,12 @@ server/client TLS usages and subject/authority key identifiers. Validation check
 the strict OpenSSL chain, both TLS purposes, validity, hostname, key matching,
 unique public keys and manifest fingerprints. Existing incomplete, expired or
 invalid material fails; generation never silently overwrites it.
+
+When the inventory gains an identity, `generate` adds only the missing key and
+certificate, signed by the existing CA. It first validates everything that exists and
+never writes to it. It needs the `authority/` folder; without it, it stops and names the
+missing identity. Adding identities does not extend the 30 days of existing
+certificates. `node scripts/infra/test-pki.mjs` checks this on a temporary copy.
 
 "Offline" means a local signing operation with no network CA endpoint and no
 signing credentials in containers. The authority and passphrase initially reside

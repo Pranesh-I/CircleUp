@@ -47,7 +47,8 @@ async with sessions.begin() as session:
     ...
 ```
 
-`CIRCLEUP_DB_SSLMODE` (default `prefer`) must be `verify-full` outside local use.
+Compose sets `CIRCLEUP_DB_SSLMODE=verify-full` and `CIRCLEUP_DB_CA_FILE` for every service and migration job
+([private data security](private-data-security.md)). The default `prefer` exists only for the disposable test database.
 
 ## Test against a real database
 

@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const compose = ['compose', '-f', path.join(root, 'infra/compose/compose.yaml')];
+const projectIndex = process.argv.indexOf('--project');
+const project = projectIndex > 0 ? process.argv[projectIndex + 1] : 'circleup';
+const compose = ['compose', '-p', project, '-f', path.join(root, 'infra/compose/compose.yaml')];
 const desktopDocker = path.join(process.env.LOCALAPPDATA || '', 'Programs/DockerDesktop/resources/bin/docker.exe');
 const docker = process.env.DOCKER_BIN || (process.platform === 'win32' && fs.existsSync(desktopDocker)
   ? desktopDocker : 'docker');
@@ -18,8 +20,8 @@ const secrets = path.join(root, 'infra/compose/secrets');
 
 // Container recreation is intentional and restricted to these two services.
 // Never recreate PostgreSQL, delete volumes or operate on another Compose project.
-if (process.argv.length !== 3 || process.argv[2] !== '--recreate') {
-  throw new Error('Usage: node scripts/infra/verify-infrastructure.mjs --recreate (briefly recreates only Redis/RabbitMQ)');
+if (process.argv[2] !== '--recreate' || process.argv.length !== (projectIndex > 0 ? 5 : 3)) {
+  throw new Error('Usage: node scripts/infra/verify-infrastructure.mjs --recreate [--project <compose project>] (briefly recreates only Redis/RabbitMQ)');
 }
 
 function run(args, options = {}) {
@@ -43,7 +45,7 @@ async function healthy(service) {
 }
 
 function client(mode, network, extra = []) {
-  const mounted = mode.startsWith('redis') ? ['redis_password.txt']
+  const mounted = mode.startsWith('redis') ? ['redis_password.txt', 'pki/runtime/ca.crt']
     : mode.startsWith('rabbit') ? ['rabbitmq_password.txt', 'pki/runtime/ca.crt',
       'pki/runtime/infra-verifier/tls.crt', 'pki/runtime/infra-verifier/tls.key',
       'pki/fixtures/untrusted.crt', 'pki/fixtures/untrusted.key'] : [];
@@ -68,7 +70,7 @@ function audit(service, network) {
   assert.equal(detail.HostConfig.RestartPolicy.Name, 'unless-stopped');
   const persistent = detail.Mounts.filter(mount => mount.Type === 'volume');
   assert.equal(persistent.length, 1, `${service}: expected one named data volume`);
-  assert.equal(persistent[0].Name, `circleup_${service}_data`);
+  assert.equal(persistent[0].Name, `${project}_${service}_data`);
   // Scan without printing inspect/log data, because failed checks must not leak it.
   const logs = spawnSync(docker, ['logs', detail.Id], { encoding: 'utf8', timeout: 30_000 });
   assert.equal(logs.status, 0, `${service}: could not inspect logs`);
@@ -83,10 +85,10 @@ function audit(service, network) {
 
 run([...compose, 'config', '--quiet']);
 const model = JSON.parse(run([...compose, 'config', '--format', 'json']));
-assert.equal(model.name, 'circleup', 'Verifier is restricted to the CircleUp project');
+assert.equal(model.name, project, 'Verifier is restricted to one CircleUp project');
 assert.equal(model.networks.data_net.internal, true);
 const network = model.networks.data_net.name;
-assert.equal(network, 'circleup_data_net');
+assert.equal(network, `${project}_data_net`);
 const pgBefore = inspect(idFor('postgres'));
 const pgMount = pgBefore.Mounts.find(mount => mount.Type === 'volume').Name;
 assert.equal(pgBefore.State.Health.Status, 'healthy');
@@ -136,9 +138,12 @@ try {
   const pgClient = ['run', '--rm', '--network', network, '--cap-drop', 'ALL',
     '--mount', `type=bind,src=${path.join(secrets, 'postgres_password.txt')},dst=/run/secrets/postgres_password,readonly`,
     '--entrypoint', 'sh', model.services.postgres.image, '-ec'];
-  assert.equal(run([...pgClient, query.replace('127.0.0.1', 'postgres')]), '1');
-  const invalid = spawnSync(docker, [...pgClient,
-    'export PGPASSWORD=cu008-invalid; psql -h postgres -U circleup_admin -d postgres -Atqc "SELECT 1"'],
+  // CU-053: over the network the administrator is refused, even with the right password.
+  const remote = spawnSync(docker, [...pgClient, query.replace('127.0.0.1', 'postgres')], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+  assert.notEqual(remote.status, 0);
+  assert.match(remote.stderr, /no pg_hba.conf entry/);
+  const invalid = spawnSync(docker, ['exec', pgBefore.Id, 'sh', '-ec',
+    'export PGPASSWORD=cu008-invalid; psql -h 127.0.0.1 -U circleup_admin -d postgres -Atqc "SELECT 1"'],
   { cwd: root, encoding: 'utf8', timeout: 30_000 });
   assert.notEqual(invalid.status, 0);
   assert.ok(invalid.stderr?.includes('password authentication failed'), 'Expected PostgreSQL password rejection');
@@ -146,7 +151,7 @@ try {
   assert.equal(pgAfter.Id, pgBefore.Id, 'PostgreSQL container was unexpectedly replaced');
   assert.equal(pgAfter.Mounts.find(mount => mount.Type === 'volume').Name, pgMount);
   assert.equal(pgAfter.State.Health.Status, 'healthy');
-  console.log('PASS: PostgreSQL local/cross-container SQL, wrong-password rejection and original healthy container/volume preserved');
+  console.log('PASS: PostgreSQL local SQL, network administrator and wrong-password rejection and original healthy container/volume preserved');
   console.log('PASS: CU-008 infrastructure verification completed');
 } finally {
   // Clean up only this run's keys, queues, client and uniquely tagged image.

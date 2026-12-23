@@ -80,7 +80,7 @@ try {
     await docker([...compose, '--profile', 'services', 'build', '--pull=false']);
     pass('all service images build');
   }
-  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'postgres', 'rabbitmq']);
+  await docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', 'postgres', 'redis', 'rabbitmq']);
   await provision();
   await provisionBroker();
   await provisionBroker(); // must converge, not fail
