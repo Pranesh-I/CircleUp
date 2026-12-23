@@ -109,5 +109,3 @@ async def test_only_https_is_fetched():
     from identity_svc.cognito import fetch_json
     with pytest.raises(ValueError, match="https"):
         await fetch_json("file:///etc/passwd")
-
-
