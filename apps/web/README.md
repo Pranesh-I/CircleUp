@@ -39,6 +39,24 @@ After a contract change, run `npm run api:generate`.
 | Client components write with `useAction`, which owns the idempotency key | `src/components/use-action.ts` |
 | Invitation tokens travel in the link's fragment, never in a URL a server sees | `src/components/link-token.ts` |
 
+## Sign-out and Cognito
+
+Sign-out deletes the session here first; nothing afterwards can undo that. Then the app asks Cognito to revoke the refresh
+token. A temporary failure (no answer, 429 or 5xx) is repeated 3 times, after 0.5, 2 and 8 seconds. A refusal is not. The
+person waits at most 3 seconds for this. Each failure is logged as `token_revocation_failed` with its kind, error
+name, code, status and attempt, and `final: "yes"` on the last one. The token and Cognito's text are never logged.
+
+**Revocation is not guaranteed:**
+
+- The attempts live in memory. If the app restarts or crashes in between, the rest is lost and nothing is logged. The token is
+  deliberately not stored for later.
+- If Cognito stays unreachable for all attempts, the refresh token stays valid until it expires, 5 days after sign-in.
+- Revoking does not end an access token that was already issued. CircleUp checks access tokens by their signature,
+  without asking Cognito, so a stolen one works until it expires, up to 60 minutes.
+
+If a token may be stolen, use **sign out everywhere** or suspend the account: Identity then refuses every earlier sign-in on
+the next request, whatever Cognito does.
+
 To add a screen that writes, add its operation to the list, then use `useAction`. The fake
 gateway in `tests/fakes` needs a handler for it, and refuses anything that breaks the OpenAPI document.
 
