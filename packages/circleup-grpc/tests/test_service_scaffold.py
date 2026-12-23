@@ -23,7 +23,7 @@ from circleup_grpc.testing import signed_actor
 from circleup_grpc.tls import channel_credentials
 
 REPO = Path(__file__).resolve().parents[3]
-BASE_IMAGE = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
+BASE_IMAGE = "python:3.13-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534"
 SERVICES = sorted(SERVICE_PORTS)
 
 

@@ -4,7 +4,7 @@
 # sources; secrets are mounted at runtime and never copied into the image.
 
 # --- dependencies: hash-locked wheels only, no compilers in the final image ---
-FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e AS deps
+FROM python:3.13-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS deps
 COPY packages/circleup-grpc/requirements.lock.txt /tmp/requirements.lock.txt
 COPY packages/circleup-db/requirements.lock.txt /tmp/requirements-db.lock.txt
 COPY packages/circleup-events/requirements.lock.txt /tmp/requirements-events.lock.txt
@@ -23,18 +23,16 @@ RUN mkdir -p /opt/extra \
       --only-binary=:all: --require-hashes --no-deps --target /opt/extra -r /tmp/service.lock.txt
 
 # --- runtime ---
-FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+FROM python:3.13-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app:/opt/extra \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     CIRCLEUP_TLS_DIR=/run/secrets
-# Security fixes newer than the pinned base image. Drop a line once the base has it.
 # pip is a build tool; its bundled libraries would only add vulnerabilities here.
-RUN apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12' 'sqlite-libs>=3.54.1-r1' \
- && pip uninstall --quiet --yes --root-user-action=ignore pip \
- && addgroup -S -g 10001 circleup \
- && adduser -S -D -H -u 10001 -G circleup -s /sbin/nologin circleup
+RUN pip uninstall --quiet --yes --root-user-action=ignore pip \
+ && groupadd --system --gid 10001 circleup \
+ && useradd --system --no-create-home --uid 10001 --gid circleup --shell /usr/sbin/nologin circleup
 COPY --from=deps /opt/venv /opt/venv
 COPY packages/circleup-grpc/src/circleup_grpc /app/circleup_grpc
 COPY packages/circleup-db/src/circleup_db /app/circleup_db
