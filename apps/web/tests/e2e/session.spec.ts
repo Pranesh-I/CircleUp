@@ -3,7 +3,7 @@ import { expect, gateway, signIn, test } from "./fixtures";
 test("signs out here and at the provider", async ({ page, username, context }) => {
   await gateway("register", username, "Asha");
   await signIn(page, username, "/profile");
-  await expect(page.getByRole("heading", { name: "Asha" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   const [cookie] = await context.cookies();
 
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -17,17 +17,17 @@ test("signs out here and at the provider", async ({ page, username, context }) =
   await expect(page).toHaveURL(/\/signin/);
   await context.clearCookies();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Asha" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeHidden();
 });
 
 test("refreshes the token without the person noticing", async ({ page, username }) => {
   await gateway("register", username, "Asha");
   await gateway("setTokenLifetime", username, 5);
   await signIn(page, username, "/profile");
-  await expect(page.getByRole("heading", { name: "Asha" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await gateway("rejectCurrentToken", username);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Asha" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
 });
 
 test("asks to sign in again when the session cannot be refreshed", async ({ page, username }) => {
@@ -48,5 +48,5 @@ test("offers another attempt when the API is unavailable", async ({ page, userna
   await signIn(page, username, "/profile");
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Asha" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
 });

@@ -14,6 +14,7 @@ test("signs in, returns to the requested page and hides the tokens", async ({ pa
 });
 
 test("explains a cancelled sign-in and lets the person try again", async ({ page, username }) => {
+  await gateway("register", username);
   await page.goto("/");
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
