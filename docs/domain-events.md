@@ -73,11 +73,89 @@ Delivery is at least once and in no particular order.
 5. A payload that this version does not know goes to the dead-letter queue, so that it is
    not lost. Unknown fields are ignored.
 
-Not built yet: an alert on dead-letter queues, a tool to send their messages again, and a
-schedule that calls `prune` to delete sent events. They belong to the operations tasks.
+**Dead letters** (CU-052)
+
+A consumer logs an error with the queue's name for each message it gives up on. The check
+below also sees messages that the broker itself gave up on. It exits with 1 if a dead-letter
+queue has messages, so a scheduler can run it. Nothing runs it automatically yet; central
+monitoring is CU-153.
+
+```sh
+node scripts/infra/dead-letters.mjs                                   # check and list
+node scripts/infra/dead-letters.mjs --resend group-svc.audit.recorded # after fixing the cause
+```
+
+Sending a message again keeps its event ID and sender, so the inbox still ignores a duplicate.
+Services have no rights on dead-letter queues. The script creates a broker user for one run and
+deletes it. If the script is killed, remove the user with `rabbitmqctl list_users` and
+`rabbitmqctl delete_user circleup_resend_<id>`.
+
+**Old sent events** (CU-052)
+
+`event_workers(..., keep_sent_events=timedelta(...))` deletes events that were sent longer ago
+than that, every hour in small batches. Without the argument they are kept, and no service sets
+it yet because **the period is not decided**. A deleted event cannot be republished, so Identity
+needs more than the 30 days of an account deletion. Unsent events and the inbox are never deleted.
+
+## Timed jobs
 
 Timed jobs, such as reminders and expiry, do not go through RabbitMQ. They are rows in the
-owning service's database (ADR-013). The shared code for them is not built yet (CU-052).
+owning service's database (ADR-013, CU-052). No service uses them yet; Event is the first (CU-098).
+
+```python
+jobs = Jobs(Base.metadata)                                      # models.py
+
+async with sessions.begin() as session:                         # the change and its job commit together
+    ...
+    await jobs.schedule(session, "remind", f"{event_id}:{start}", remind_at, {"event_id": event_id})
+
+runner = JobRunner(jobs, sessions, {"remind": remind})          # async def remind(session, job)
+async with event_workers(settings, messaging, sessions, handlers, jobs=runner):
+    ...
+```
+
+- Name and key identify a job. Scheduling it again moves the waiting job. A job that ran does not
+  run again, so use a new key for a new occurrence, for example with the event's start time.
+- A lock gives each due job to one runner, also with several replicas.
+- The handler's database changes commit together with the mark that the job is finished: they
+  happen exactly once. A call to another service can be repeated, so send `job.job_id` as its
+  idempotency key, or publish an event instead.
+- A failed job is undone and retried after 5, 10, 20 seconds and so on, up to an hour. It is never
+  given up. From the sixth failure each one is logged as an error. A handler has 20 seconds.
+- A job that is interrupted by a crash or restart runs again. One that became due while the service
+  was down runs late: the handler decides from `job.due_time` whether it still makes sense.
+- Put IDs in the payload, not personal data. `prune(session, before)` deletes finished jobs.
+
+The service adds the table in its own next migration:
+
+```python
+from sqlalchemy.dialects import postgresql
+
+def upgrade() -> None:
+    op.create_table(
+        "job",
+        sa.Column("job_id", sa.Uuid(), nullable=False),
+        sa.Column("name", sa.Text(), nullable=False),
+        sa.Column("key", sa.Text(), nullable=False),
+        sa.Column("payload", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+        sa.Column("due_time", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("next_attempt_time", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("attempts", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("create_time", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("finish_time", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint("job_id", name=op.f("pk_job")),
+        sa.UniqueConstraint("name", "key", name=op.f("uq_job_name_key")),
+        schema=SCHEMA,
+    )
+    op.create_index(op.f("ix_job_next_attempt_time"), "job", ["next_attempt_time"], schema=SCHEMA,
+                    postgresql_where=sa.text("finish_time IS NULL"))
+
+
+def downgrade() -> None:
+    op.drop_table("job", schema=SCHEMA)
+```
+
+## Permission
 
 Events tell a consumer to act; they do not grant access. Permission always comes from
 Group at the time of the action.

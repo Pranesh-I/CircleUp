@@ -15,7 +15,7 @@ Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its t
 | CU-049 | DONE | [Launch guide and runbook](../runbooks/mvp-local.md) with screenshots and the missing features; outcomes are below |
 | CU-050 | OPEN | |
 | CU-051 | DONE | `node scripts/test/run.mjs packages/circleup-db -- -k idempotency`: 15 of 15 passed on 23 December 2026. The shared-library addition was approved. No service uses it before CU-085 |
-| CU-052 | OPEN | Needs approval to add code to the frozen `packages/circleup-events` |
+| CU-052 | DONE | `node scripts/test/run.mjs packages/circleup-events`: 46 of 46 passed, 18 of them new. `node tests/e2e/events/run.mjs`: dead letters on the real broker, 5 of 5 checks passed. The shared-library addition was approved. No service uses jobs or cleanup yet |
 
 ## Test outcomes
 
