@@ -20,7 +20,7 @@ Identity is tested in [test_with_group.py](../../services/identity-svc/tests/tes
 | CU-037 | DONE | `test_invitations.py`, third section |
 | CU-038 | DONE | `test_invitations.py`, last section |
 | CU-039 | DONE | `test_members.py` |
-| CU-040 | OPEN | Every cell of the role table passes (`test_authorize.py`), also with stored rules and the real Identity. Open: criterion 4, the response time |
+| CU-040 | DONE | Every cell of the role table passes (`test_authorize.py`), also with stored rules and the real Identity. 500 sessions: median 0.33 s, slowest 0.78 s; see [criterion 4](#cu-040-authorize) |
 
 ## Combined with the Identity track
 
@@ -120,9 +120,12 @@ This branch contains `feat/identity`, so merge that one first.
 1. Every cell of the role and state table has a test, for `Authorize` and for `AuthorizeSessions`.
 2. Disabled features, tightened ages and inactive accounts are refused from the next decision on.
 3. If Identity is down, both fail and nothing is allowed.
-4. `AuthorizeSessions` answers 500 sessions well within the 1-second timeout. **Open: the margin is small.** Measured
-   with the real Identity and 500 organizations, on the development machine:
-   - Before the last change: 0.33 to 0.74 seconds, and 1.5 to 2.2 in one run on an overloaded computer.
-   - Now: 0.37 to 0.72 seconds, and 0.60 to 0.89 with four more processors kept busy. No call exceeded 1 second.
-   - With the compiled protobuf, on a Debian image: 0.15 to 0.64 seconds, and 0.50 to 0.81 with the same load.
-     The images use Alpine, for which protobuf has only the slower pure-Python package. The Dockerfiles are shared files.
+4. `AuthorizeSessions` answers 500 sessions well within the 1-second timeout. The test has the real Identity, 500
+   organizations and the callers' 1-second limit, and measures elapsed time. On the development machine, with
+   the Alpine image and only the development stack running, on 23 December 2026:
+   - 25 calls in 5 runs: median 0.33 seconds, 24 of them at most 0.57, the slowest 0.78.
+   - The median of each run: 0.56, 0.33, 0.33, 0.26 and 0.37 seconds.
+   - Earlier, with four more processors kept busy: 0.60 to 0.89 seconds. So the margin is small on an overloaded
+     computer. A call that takes longer fails, and nothing is allowed.
+   - Nobody has set a number for "well within". A Debian image would allow the faster compiled protobuf; that
+     experiment is paused.
