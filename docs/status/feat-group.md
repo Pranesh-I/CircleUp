@@ -20,7 +20,7 @@ Identity is tested in [test_with_group.py](../../services/identity-svc/tests/tes
 | CU-037 | DONE | `test_invitations.py`, third section |
 | CU-038 | DONE | `test_invitations.py`, last section |
 | CU-039 | DONE | `test_members.py` |
-| CU-040 | DONE | `test_authorize.py`: every cell of the role table. `test_rule_store.py`: the stored rules. `test_with_group.py`: both real services |
+| CU-040 | OPEN | Every cell of the role table passes (`test_authorize.py`), also with stored rules and the real Identity. Open: criterion 4, the response time |
 
 ## Combined with the Identity track
 
@@ -120,6 +120,7 @@ This branch contains `feat/identity`, so merge that one first.
 1. Every cell of the role and state table has a test, for `Authorize` and for `AuthorizeSessions`.
 2. Disabled features, tightened ages and inactive accounts are refused from the next decision on.
 3. If Identity is down, both fail and nothing is allowed.
-4. `AuthorizeSessions` answers 500 sessions within the 1-second timeout. Measured on the development machine:
-   0.2 to 0.6 seconds with the fake Identity, and 0.4 to 0.7 with the real one and 500 organizations. On a busy
-   machine the timing test can still exceed the limit.
+4. `AuthorizeSessions` answers 500 sessions well within the 1-second timeout. **Not met reliably.** With the real
+   Identity and 500 organizations it takes 0.33 to 0.67 seconds on the development machine. In one of five runs all
+   answers took 1.5 to 2.2 seconds, while the computer was overloaded; callers would have timed out. The images use the
+   pure-Python protobuf, because the compiled one has no package for Alpine. Changing that touches shared files.

@@ -145,7 +145,7 @@ async def test_from_registration_to_a_shared_group_and_suspension(both):
 
 
 async def test_500_sessions_in_500_organizations(both):
-    """The largest batch, with stored rules and the real account checks."""
+    """The largest batch, with stored rules and the real account checks, within the callers' limit (CU-040)."""
     asked, groups, stays = [], [], []
     for number in range(500):
         account, group_id, membership_id = await both.world.account(f"P{number}"), uuid.uuid4(), uuid.uuid4()
@@ -162,7 +162,7 @@ async def test_500_sessions_in_500_organizations(both):
         stub, times = group_pb2_grpc.GroupServiceStub(channel), []
         for _ in range(5):
             started = time.perf_counter()
-            reply = await stub.AuthorizeSessions(g.AuthorizeSessionsRequest(sessions=asked), timeout=10)
+            reply = await stub.AuthorizeSessions(g.AuthorizeSessionsRequest(sessions=asked), timeout=1.0)
             times.append(round(time.perf_counter() - started, 3))
             assert [d.denial_reason for d in reply.decisions] == [""] * 500
     print("AuthorizeSessions with the real Identity, 500 organizations, seconds:", times)
