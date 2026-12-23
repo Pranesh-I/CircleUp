@@ -16,8 +16,8 @@ _BEARER = re.compile(r"[Bb]earer ([A-Za-z0-9._~+/=-]{1,8192})")
 
 
 class Authenticator(Protocol):
-    async def authenticate(self, token: str) -> identity_pb2.Principal:
-        """Return the principal for a valid token or raise."""
+    async def authenticate(self, token: str) -> identity_pb2.ResolvePrincipalResponse:
+        """Return the principal for a valid token, with Identity's signature, or raise."""
         ...
 
 
@@ -25,12 +25,12 @@ class IdentityAuthenticator:
     def __init__(self, backends: Backends) -> None:
         self._backends = backends
 
-    async def authenticate(self, token: str) -> identity_pb2.Principal:
+    async def authenticate(self, token: str) -> identity_pb2.ResolvePrincipalResponse:
         reply = await self._backends.call(
             "identity-svc", "/circleup.identity.v1.IdentityService/ResolvePrincipal",
             identity_pb2.ResolvePrincipalRequest(access_token=token), identity_pb2.ResolvePrincipalResponse)
         assert isinstance(reply, identity_pb2.ResolvePrincipalResponse)  # noqa: S101 - narrows the type
-        return reply.principal
+        return reply
 
 
 def _unauthenticated() -> ApiError:
@@ -40,13 +40,16 @@ def _unauthenticated() -> ApiError:
 async def authenticate(connection: HTTPConnection, *, allows_unregistered: bool = False) -> Actor:
     """Authenticate a request or WebSocket and bind the actor for backend calls.
 
-    Anything short of a confirmed active account is rejected.
+    Anything short of a confirmed active account is rejected. The services verify the
+    signed principal themselves; the gateway cannot create one. It is valid for 60
+    seconds, so a WebSocket that calls a public method later authenticates again.
     """
     match = _BEARER.fullmatch(connection.headers.get("authorization", ""))
     if match is None:
         raise _unauthenticated()
     authenticator: Authenticator = connection.app.state.authenticator
-    principal = await authenticator.authenticate(match[1])
+    reply = await authenticator.authenticate(match[1])
+    principal = reply.principal
     if not principal.subject:
         raise _unauthenticated()
     if principal.account_id:
@@ -54,6 +57,6 @@ async def authenticate(connection: HTTPConnection, *, allows_unregistered: bool 
             raise ApiError(403, "PERMISSION_DENIED", "ACCOUNT_NOT_ACTIVE", "This account is not active")
     elif not allows_unregistered:
         raise ApiError(403, "PERMISSION_DENIED", "ACCOUNT_NOT_REGISTERED", "Complete registration to continue")
-    actor = Actor(principal.account_id, principal.subject)
+    actor = Actor(principal.account_id, principal.subject, token=reply.signed_principal)
     actor_var.set(actor)
     return actor

@@ -240,7 +240,10 @@ async def test_a_required_idempotency_key_is_enforced_by_the_service_too(pki):
     """The gateway checks it first, but a service must not depend on that."""
     from circleup.expense.v1 import expense_pb2, expense_pb2_grpc
     from circleup_grpc.client import secure_channel
-    from circleup_grpc.testing import client_tls, serve
+    from circleup_grpc.context import actor_var
+    from circleup_grpc.testing import client_tls, serve, signed_actor
+
+    actor_var.set(signed_actor(pki, "a1"))
 
     class Expense(expense_pb2_grpc.ExpenseServiceServicer):
         async def CreateExpense(self, request, context):

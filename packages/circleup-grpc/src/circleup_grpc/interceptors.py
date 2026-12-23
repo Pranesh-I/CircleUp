@@ -11,12 +11,17 @@ For every RPC, in order:
    the gateway for public methods, only the ``callers`` option for internal
    ones. Certificate trust alone is not authorization. Health
    methods are open to any CA-verified workload so probes can use their own
-   identity. Actor/job authorization remains the handler's responsibility. A method whose contract
+   identity.
+3. Actor: a signed principal is verified and becomes the current actor. A
+   public method is refused without one, and without a registered account unless
+   its contract says AUTH_POLICY_SUBJECT. An internal method may be called
+   without a user, but never with an invalid principal. What the actor may do
+   remains the handler's responsibility. A method whose contract
    requires an idempotency key is refused without one.
-3. Error mapping: :class:`~circleup_grpc.errors.ServiceError` becomes its
+4. Error mapping: :class:`~circleup_grpc.errors.ServiceError` becomes its
    status code with a public message and a machine-readable reason. Any other
    exception becomes ``INTERNAL`` with a generic message, logged server-side.
-4. Access logging: method, peer workload, status code and duration only.
+5. Access logging: method, peer workload, status code and duration only.
 """
 from __future__ import annotations
 
@@ -36,10 +41,11 @@ from google.protobuf import descriptor_pool
 from grpc import aio
 from opentelemetry.trace import Span
 
+from .context import PRINCIPAL_KEY, actor_var, idempotency_key_var
 from .context import bind as bind_context
-from .context import idempotency_key_var
 from .errors import ERROR_REASON_KEY, INTERNAL_MESSAGE, INTERNAL_REASON, ServiceError
 from .observability import request_id_var
+from .principal import PrincipalVerifier
 from .registry import workload_from_spiffe_id
 from .tracing import end_span, start_server_span
 
@@ -102,6 +108,20 @@ def requires_idempotency_key(method: str) -> bool:
     return options.Extensions[options_pb2.http].idempotency_key_required
 
 
+@functools.cache
+def required_principal(method: str) -> str | None:
+    """What a public method needs: ``account`` or ``subject``. None for an internal method."""
+    if method_callers(method) is None:
+        return None
+    from circleup.common.v1 import options_pb2
+
+    service, _, name = method.lstrip("/").partition("/")
+    options: Any = descriptor_pool.Default().FindServiceByName(service).methods_by_name[name].GetOptions()
+    if not options.HasExtension(options_pb2.http):
+        return None
+    return "subject" if options.Extensions[options_pb2.http].auth == options_pb2.AUTH_POLICY_SUBJECT else "account"
+
+
 class _RpcRejected(Exception):
     def __init__(self, code: grpc.StatusCode, message: str, reason: str) -> None:
         super().__init__(message)
@@ -109,8 +129,18 @@ class _RpcRejected(Exception):
 
 
 class ServerPolicyInterceptor(aio.ServerInterceptor):
-    def __init__(self, allowed_peers: Iterable[str]) -> None:
+    def __init__(self, allowed_peers: Iterable[str], principals: PrincipalVerifier) -> None:
         self._allowed = frozenset(allowed_peers)
+        self._principals = principals
+
+    def _bind_actor(self, method: str, token: str) -> None:
+        if token:
+            actor_var.set(self._principals.verify(token))
+        required, actor = required_principal(method), actor_var.get()
+        if required and actor is None:
+            raise _RpcRejected(grpc.StatusCode.UNAUTHENTICATED, "A signed principal is required", "UNAUTHENTICATED")
+        if required == "account" and actor is not None and not actor.account_id:
+            raise _RpcRejected(grpc.StatusCode.PERMISSION_DENIED, "An account is required", "ACCOUNT_NOT_REGISTERED")
 
     async def intercept_service(
         self,
@@ -153,6 +183,7 @@ class ServerPolicyInterceptor(aio.ServerInterceptor):
                         "Workload is not authorized for this method",
                         "PEER_NOT_AUTHORIZED",
                     )
+                self._bind_actor(method, text.get(PRINCIPAL_KEY, ""))
                 if requires_idempotency_key(method) and not valid_request_id(idempotency_key_var.get()):
                     raise _RpcRejected(
                         grpc.StatusCode.INVALID_ARGUMENT,

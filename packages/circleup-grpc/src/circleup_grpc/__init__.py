@@ -17,6 +17,7 @@ from .errors import (
     Unavailable,
     error_reason,
 )
+from .principal import PrincipalSigner
 from .registry import SERVICE_PORTS
 from .server import GrpcService, run
 from .tls import TlsMaterial
@@ -36,6 +37,7 @@ __all__ = [
     "InvalidArgument",
     "NotFound",
     "PermissionDenied",
+    "PrincipalSigner",
     "ResourceExhausted",
     "ServiceError",
     "ServiceSettings",

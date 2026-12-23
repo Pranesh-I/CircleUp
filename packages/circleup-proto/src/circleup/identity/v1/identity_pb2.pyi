@@ -102,10 +102,12 @@ class ResolvePrincipalRequest(_message.Message):
     def __init__(self, access_token: _Optional[str] = ...) -> None: ...
 
 class ResolvePrincipalResponse(_message.Message):
-    __slots__ = ("principal",)
+    __slots__ = ("principal", "signed_principal")
     PRINCIPAL_FIELD_NUMBER: _ClassVar[int]
+    SIGNED_PRINCIPAL_FIELD_NUMBER: _ClassVar[int]
     principal: Principal
-    def __init__(self, principal: _Optional[_Union[Principal, _Mapping]] = ...) -> None: ...
+    signed_principal: str
+    def __init__(self, principal: _Optional[_Union[Principal, _Mapping]] = ..., signed_principal: _Optional[str] = ...) -> None: ...
 
 class CheckEligibilityRequest(_message.Message):
     __slots__ = ("account_id", "minimum_age", "maximum_age")
