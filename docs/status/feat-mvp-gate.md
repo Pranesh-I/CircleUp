@@ -12,10 +12,21 @@ Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its t
 | --- | --- | --- |
 | CU-047 | DONE | `node tests/e2e/mvp/run.mjs`: 16 of 16 checks passed on 23 December 2026 |
 | CU-048 | DONE | The same run with the check `CU-048`: 17 of 17 passed on 23 December 2026. No blocker was found, so nothing was repaired |
-| CU-049 | OPEN | |
+| CU-049 | DONE | [Launch guide and runbook](../runbooks/mvp-local.md) with screenshots and the missing features; outcomes are below |
 | CU-050 | OPEN | |
 | CU-051 | OPEN | Needs approval to add code to the frozen `packages/circleup-db` |
 | CU-052 | OPEN | Needs approval to add code to the frozen `packages/circleup-events` |
+
+## Test outcomes
+
+| When | What | Result |
+| --- | --- | --- |
+| 23 December 2026 | MVP journey, first run (CU-047) | 16 of 16 passed, 290 seconds |
+| 23 December 2026 | MVP journey with the authorization checks (CU-048) | 17 of 17 passed, 249 seconds |
+| 23 December 2026 | Real Cognito sign-in and sign-out through the web app | Passed; see [feat-web.md](feat-web.md#real-cognito-sign-in-cu-042) |
+
+Failures before the merge whose cause is still unknown: the browser once could not load the stand-in's sign-in page,
+and `test_one_person_with_many_links_joins_once` failed once. Neither has come back.
 
 ## Acceptance criteria
 
@@ -44,3 +55,12 @@ Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its t
 
 Which service may call which method, forged principals and foreign certificates are covered by the unit tests
 (`services/identity-svc/tests/test_access.py`, `packages/circleup-grpc/tests`).
+
+### CU-049: launch guide
+
+"Document MVP local launch, runbook, screenshots, test outcomes and known missing features."
+
+1. A developer can start the MVP from an empty checkout with the guide.
+2. The guide says how to check, trace and stop the system, and what common failures mean.
+3. Screenshots of every step of the journey, without real people.
+4. Test outcomes, also failures, and the missing features are written down.
