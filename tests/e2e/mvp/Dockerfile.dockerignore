@@ -1,0 +1,9 @@
+*
+!apps/web/
+!gateway/openapi/
+!tests/e2e/mvp/server.mjs
+!tests/e2e/mvp/idp.mjs
+**/node_modules
+**/.next
+**/.env*
+**/test-results
