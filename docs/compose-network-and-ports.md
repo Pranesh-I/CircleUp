@@ -16,7 +16,7 @@ the network/port contract; it does not by itself establish runtime health.
 The foundation is [infra/compose/compose.yaml](../infra/compose/compose.yaml).
 Its project name is `circleup`.
 
-Four project-scoped bridge networks separate application responsibilities
+Five project-scoped bridge networks separate application responsibilities
 and infrastructure trust boundaries.
 
 | Network key | Default Docker network | Internal | Purpose |
@@ -25,6 +25,7 @@ and infrastructure trust boundaries.
 | `svc_net` | `circleup_svc_net` | No | Private gRPC services, gateway and authorized workers |
 | `data_net` | `circleup_data_net` | Yes | Databases, caches, brokers and authorized data-access workloads |
 | `media_net` | `circleup_media_net` | No | LiveKit, TURN and approved media ingress |
+| `storage_net` | `circleup_storage_net` | Yes | Object storage, Media and the browser's storage proxy. Apart from `data_net`, so that the proxy cannot reach a database |
 
 PostgreSQL, Redis and RabbitMQ attach exclusively to `data_net`. Other networks
 remain declared for future workloads and are created only when used.
@@ -72,7 +73,9 @@ only to networks required by their actual dependencies.
 | `group-svc` | `svc_net`, `data_net` |
 | `expense-svc` | `svc_net`, `data_net` |
 | `location-svc` | `svc_net`, `data_net` |
-| `media-svc` | `svc_net`, `data_net` |
+| `media-svc` | `svc_net`, `data_net`, `storage_net` |
+| `object-storage` | `storage_net` |
+| `object-storage-edge` | `storage_net`, `media_net` |
 | `call-svc` | `svc_net`, `data_net`; `media_net` only if direct LiveKit access is required |
 | `event-svc` | `svc_net`, `data_net` |
 | `notification-svc` | `svc_net`, `data_net` |
@@ -162,6 +165,8 @@ No local LiveKit/TURN service or port publication is implemented by CU-010.
 | `redis` | 6379/TCP | None | Streams, caches and live fanout |
 | `rabbitmq` | 5671/TCP | None | Private AMQPS durable job broker |
 | `rabbitmq` | 15672/TCP | None | Optional management UI, disabled or private |
+| `object-storage` | 9000/TCP | None | Private S3-compatible storage over TLS, local and CI only |
+| `object-storage-edge` | 8080/TCP | `127.0.0.1:9480:8080`, port from `CIRCLEUP_STORAGE_PORT` | Signed object requests from a browser on this computer. Opt-in, in `storage-browser.yaml` |
 | `livekit` | 7880/TCP | None | HTTPS/WSS signaling through approved media edge |
 | `livekit` | 7881/TCP | `127.0.0.1:7881:7881/tcp` | Direct RTC TCP fallback |
 | `livekit` | 50000-60000/UDP | `127.0.0.1:50000-60000:50000-60000/udp` | Direct WebRTC UDP media |
@@ -182,7 +187,8 @@ ports for them by default.
 The mobile application runs in the host/device toolchain rather than
 a backend container.
 
-Object-storage emulation has no allocation in this task.
+Object storage in Compose is for local development and CI; production uses Amazon S3
+([local object storage](local-object-storage.md)).
 
 ## TLS and media requirements
 
@@ -192,7 +198,8 @@ the runtime.
 
 PostgreSQL and Redis accept only TLS on their registered ports, also in local
 Compose ([private data security](private-data-security.md)). The one exception is
-the disposable test database of `scripts/test/run.mjs`.
+the disposable test database of `scripts/test/run.mjs`. Object storage also speaks only
+TLS; its proxy accepts plain HTTP, on 127.0.0.1 only.
 
 Self-hosted LiveKit must use the registered UDP media range of 50000-60000.
 
