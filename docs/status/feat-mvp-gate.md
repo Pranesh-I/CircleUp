@@ -11,7 +11,7 @@ Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its t
 | Task | Status | Evidence |
 | --- | --- | --- |
 | CU-047 | DONE | `node tests/e2e/mvp/run.mjs`: 16 of 16 checks passed on 23 December 2026 |
-| CU-048 | OPEN | |
+| CU-048 | DONE | The same run with the check `CU-048`: 17 of 17 passed on 23 December 2026. No blocker was found, so nothing was repaired |
 | CU-049 | OPEN | |
 | CU-050 | OPEN | |
 | CU-051 | OPEN | Needs approval to add code to the frozen `packages/circleup-db` |
@@ -29,3 +29,18 @@ Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its t
 4. Capacity: a group admits 20 people including the owner. When two want the last seat, one gets it, and the
    web app tells the other that the group is full.
 5. Everything runs against the real services. Only Cognito is a stand-in.
+
+### CU-048: blockers and negative security checks
+
+"Repair MVP integration blockers and run negative security/authorization smoke tests."
+
+1. No defect stops the MVP journey.
+2. The gateway refuses tokens that are missing, malformed, expired, signed with another key, or meant for another
+   client or issuer, and ignores a user named in internal headers.
+3. The web app refuses a write from another origin or without the session's token, and does not forward administration.
+4. Strangers, ordinary members and unregistered people are refused what is not theirs: 17 attempts on groups,
+   organizations and administration, each answered with 403 or 404 and none with a change.
+5. A removed member and a suspended person lose access with their next request. A used cookie is worthless after sign-out.
+
+Which service may call which method, forged principals and foreign certificates are covered by the unit tests
+(`services/identity-svc/tests/test_access.py`, `packages/circleup-grpc/tests`).

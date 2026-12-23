@@ -246,6 +246,41 @@ try {
     assert.equal((await write(`/admin/accounts/${randomUUID()}/suspend`, { origin: APP })).status(), 404, 'administration');
     assert.equal(((await call('GET', '/v1/groups', await token('cat'))).content.groups ?? []).filter(g => g.name === 'Forged').length, 0);
   });
+  await check('CU-048: strangers, members and unregistered people are refused what is not theirs', async () => {
+    const [a, b, c, z] = await Promise.all(['ann', 'ben', 'cat', 'zoe'].map(n => token(n)));
+    const id = async bearer => (await call('GET', '/v1/me', bearer)).content.account.accountId;
+    const [annId, benId] = await Promise.all([a, b].map(id));
+    const other = (await operator('create-organization', '--name', 'Elsewhere', '--region', 'IN')).match(/organization (\S+)/)[1];
+    const group = `/v1/groups/${groupId}`, link = { channel: 'INVITATION_CHANNEL_LINK' }, admin = { role: 'ORGANIZATION_ROLE_ADMIN', reason: 'test' };
+    const contact = { kind: 'CONTACT_KIND_EMAIL', address: 'x@example.com' };
+    const attempts = [
+      ['stranger reads the group', c, 'GET', group], ['stranger lists members', c, 'GET', `${group}/members`], ['stranger invites', c, 'POST', `${group}/invitations`, link],
+      ['stranger removes a member', c, 'DELETE', `${group}/members/${benId}`], ['member invites', b, 'POST', `${group}/invitations`, link],
+      ['member removes the owner', b, 'DELETE', `${group}/members/${annId}`],
+      ['member lists the organization', b, 'GET', `/v1/organizations/${organization}/members`], ['member makes themselves administrator', b, 'PUT', `/v1/organizations/${organization}/members/${benId}`, admin],
+      ['member invites to the organization', b, 'POST', `/v1/organizations/${organization}/invitations`, contact], ['member creates an organization', b, 'POST', '/v1/organizations', { name: 'Mine', region: 'IN' }],
+      ['outsider reads another organization', b, 'GET', `/v1/organizations/${other}`], ['outsider creates a group for it', b, 'POST', '/v1/groups', { name: 'Taken', organizationId: other }],
+      ['member lists all accounts', b, 'GET', '/v1/admin/accounts'], ['member reads an account', b, 'GET', `/v1/admin/accounts/${annId}`], ['member suspends an account', b, 'POST', `/v1/admin/accounts/${annId}/suspend`, { reason: 'test' }],
+      ['unregistered person creates a group', z, 'POST', '/v1/groups', { name: 'Ghosts' }], ['unregistered person reads the group', z, 'GET', group],
+    ];
+    const wrong = [];
+    for (const [name, bearer, method, route, body] of attempts) {
+      const { status, reason } = await call(method, route, bearer, body);
+      console.log(`  ${name}: ${status} ${reason}`);
+      if (![403, 404].includes(status)) wrong.push(`${name}: ${status} ${reason}`);
+    }
+    assert.deepEqual(wrong, []);
+    const own = (await call('GET', group, a)).content.group;
+    assert.deepEqual([own.memberCount, own.ownerAccountId], [2, annId], 'nothing changed');
+    // Somebody who is removed loses access with their next request.
+    const made = (await call('POST', '/v1/groups', a, { name: 'Short stay' })).content.group.groupId;
+    const invited = (await call('POST', `/v1/groups/${made}/invitations`, a, link)).content.token;
+    assert.equal((await call('POST', '/v1/invitations/accept', b, { token: invited })).status, 200);
+    assert.equal((await call('GET', `/v1/groups/${made}`, b)).status, 200);
+    const removed = await call('DELETE', `/v1/groups/${made}/members/${benId}`, a);
+    assert.equal(removed.status, 200, JSON.stringify(removed));
+    assert.equal((await call('GET', `/v1/groups/${made}`, b)).status, 403, 'after the removal');
+  });
   await check('a group admits at most 20 people, also when two want the last seat', async () => {
     const [a, b, c] = await Promise.all(['ann', 'ben', 'cat'].map(n => token(n)));
     const made = await call('POST', '/v1/groups', a, { name: 'Full house' }); assert.equal(made.status, 201, JSON.stringify(made));
