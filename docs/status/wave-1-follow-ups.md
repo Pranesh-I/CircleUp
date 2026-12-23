@@ -35,8 +35,28 @@ Rows without a task ID are not in the tracker yet. Nothing here has been started
 | Web browser tests | Requests froze for 10 seconds once, and the test sign-in page did not load once. Both passed when repeated. Cause unknown |
 | Web sign-in | Refreshing an expired token has not been tested with the real Cognito |
 | End-to-end script of the Web track | Not in the repository yet |
+| `identity_svc/cognito.py` | Waits at most 3 seconds for Cognito. One of 13 tries on the development computer timed out during a short network delay. Until Identity has loaded the keys after a restart, a sign-in at such a moment answers 503; trying again works |
 
 ## After the remaining features, if time permits
 
 - CU-040 has a small margin on an overloaded computer: 0.89 s at worst, against a limit of 1 s. The branch
   `experiment/debian-images` would allow a faster protobuf. It is paused, not built and not measured.
+
+## Development stack after the merge
+
+Updated on 23 December 2026 to release commit `1ab7ca5`, on Alpine. Checked on the running stack:
+
+| Check | Result |
+| --- | --- |
+| Code | Every Python file of the eight services, the gateway and the shared packages equals `1ab7ca5` |
+| Health | 9 application containers, PostgreSQL, Redis and RabbitMQ healthy; no restarts, no warnings in the service logs |
+| Migrations | Identity and Group at `0004`, the other six at `0002` |
+| Data | Row counts equal the backup from before the update. New: three empty group tables |
+| Databases | Each service signs in with its own role. A database of another service is refused |
+| mTLS | All eight services accept the gateway's certificate and refuse a client without one |
+| RabbitMQ | All eight services sign in over TLS. No alarms. Dead-letter queues are empty |
+| Events | The stored audit event was published earlier and still waits in its queue. New deliveries were tested by CI on `1ab7ca5` (`verify-stack.mjs`), not on this stack, to keep test events out of it |
+| Existing account | Active, verified contact, platform administrator and organization administrator, as Group receives it from Identity |
+| Group | Rules and authorization answer. A group with owner and link was written and rolled back |
+
+Not checked here: requests with a real access token, because they need a person to sign in.
