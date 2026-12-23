@@ -1,7 +1,7 @@
 # Experiment: Debian instead of Alpine for the Python images
 
 Branch `experiment/debian-images`, based on `feat/group`. **Not for merging** without approval by Pranesh.
-Status: prepared, not built or measured yet.
+Status: **paused** on 23 December 2026, because of the 27 December deadline. V1 keeps Alpine. Nothing was built or measured.
 
 **Question.** protobuf has no compiled package for Alpine, so the images use its pure-Python version. Does the
 compiled one on Debian make `AuthorizeSessions` (CU-040) answer 500 sessions well within one second?
