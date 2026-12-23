@@ -2,27 +2,383 @@
 
 Override a method to implement it. Methods that are not overridden return
 UNIMPLEMENTED. Raise circleup_grpc errors for expected failures.
+
+Pattern for changes: ask Identity first, then open a transaction, lock the group and decide again. The lock is
+never held during a network call, and a decision is never based on something that changed meanwhile.
 """
 from __future__ import annotations
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+import uuid
+from dataclasses import dataclass
 
+from sqlalchemy import func
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from circleup.common.v1 import actions_pb2
 from circleup.group.v1 import group_pb2, group_pb2_grpc
-from circleup_grpc import InvalidArgument, Unavailable
+from circleup_grpc import (
+    AlreadyExists,
+    Conflict,
+    FailedPrecondition,
+    InvalidArgument,
+    NotFound,
+    PermissionDenied,
+    ResourceExhausted,
+    Unavailable,
+    current_actor,
+)
 
-from . import rule_store
+from . import invitations, paging, policy, rule_store
+from .app import Dependencies
+from .identity import Check, Eligibility, is_active
+from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
+from .policy import Relation
+from .store import State, Store, parse_id, storable
+
+#: Tries when the age rules change between the Identity check and the commit.
+RULE_RETRIES = 3
+BATCH_LIMIT = 500
+
+
+@dataclass(frozen=True)
+class Decision:
+    #: An ErrorReason name without its prefix. Empty when allowed.
+    reason: str
+    relation: Relation = Relation.NONE
+    state: State | None = None
+
+
+def _clean_name(value: str) -> str:
+    name = value.strip()
+    if not 1 <= len(name) <= NAME_LENGTH or not name.isprintable():
+        raise InvalidArgument(f"name must be 1 to {NAME_LENGTH} printable characters")
+    return name
+
+
+def _clean_description(value: str) -> str:
+    description = value.strip()
+    if len(description) > DESCRIPTION_LENGTH or not storable(description):
+        raise InvalidArgument(f"description must be at most {DESCRIPTION_LENGTH} characters")
+    return description
+
+
+def _require_joinable(eligibility: Eligibility) -> None:
+    """What creating and joining a group both need from the account."""
+    if not is_active(eligibility):
+        raise policy.denied("ACCOUNT_NOT_ACTIVE")
+    if not eligibility.contact_verified:
+        raise policy.denied("CONTACT_NOT_VERIFIED")
+    if not eligibility.age_eligible:
+        raise policy.denied("AGE_NOT_ELIGIBLE")
+
+
+def _rules_changed() -> Conflict:
+    return Conflict("The rules changed at the same moment. Try again")
+
+
+def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.Invitation:
+    return group_pb2.Invitation(
+        invitation_id=str(invitation.invitation_id), group_id=str(invitation.group_id), group_name=group_name,
+        channel=f"INVITATION_CHANNEL_{invitation.channel}",
+        status=f"INVITATION_STATUS_{invitation.status}",
+        expire_time=invitation.expire_time)
 
 
 class GroupService(group_pb2_grpc.GroupServiceServicer):
-    def __init__(self, sessions: async_sessionmaker[AsyncSession] | None = None) -> None:
-        self.sessions = sessions
+    def __init__(self, dependencies: Dependencies | None = None) -> None:
+        self._dependencies = dependencies
+        self._store = Store(dependencies.rules) if dependencies else None
 
-    async def GetRegistrationRules(self, request: group_pb2.GetRegistrationRulesRequest,
-                                   context) -> group_pb2.GetRegistrationRulesResponse:
-        if self.sessions is None:
+    @property
+    def _deps(self) -> Dependencies:
+        if self._dependencies is None:
             raise Unavailable("The service is starting")
+        return self._dependencies
+
+    @property
+    def _groups(self) -> Store:
+        if self._store is None:
+            raise Unavailable("The service is starting")
+        return self._store
+
+    # --- decisions ---
+
+    async def _decide(self, account_id: str, group_id: str, action: int) -> Decision:
+        async with self._deps.sessions() as session:
+            state = await self._groups.state(session, parse_id(group_id))
+            relation = await self._groups.relation(session, state, account_id)
+        if state is None or relation is Relation.NONE:
+            return Decision("NOT_A_MEMBER")  # does not reveal whether the group exists
+        reason = policy.denial(action, relation, state.status, state.member_count, state.current.rules)
+        if not reason:
+            eligibility = await self._deps.identity.check(account_id, state.current.join_ages)
+            reason = policy.account_denial(action, active=is_active(eligibility), age_eligible=eligibility.age_eligible)
+        return Decision(reason, relation, state)
+
+    async def _require(self, group_id: str, action: int) -> tuple[str, State]:
+        """The acting account and the group, or the error that says why the action is refused."""
+        account_id = current_actor().account_id
+        decision = await self._decide(account_id, group_id, action)
+        if decision.reason or decision.state is None:
+            raise policy.denied(decision.reason)
+        return account_id, decision.state
+
+    async def _lock(self, session: AsyncSession, group_id: uuid.UUID, account_id: str, action: int) -> State:
+        """Lock the group and decide again, now that nothing can change until the commit."""
+        state = await self._groups.state(session, group_id, lock=True)
+        relation = await self._groups.relation(session, state, account_id)
+        if state is None:
+            raise policy.denied("NOT_A_MEMBER")
+        reason = policy.denial(action, relation, state.status, state.member_count, state.current.rules)
+        if reason:
+            raise policy.denied(reason)
+        return state
+
+    # --- CU-026: rules for registration ---
+
+    async def GetRegistrationRules(self, request, context):
         if not request.region:
             raise InvalidArgument("The region is unknown", reason="REGION_UNKNOWN")
-        async with self.sessions() as session:
+        async with self._deps.sessions() as session:
             found = await rule_store.compose(session, request.region, request.organization_ids)
         return group_pb2.GetRegistrationRulesResponse(rules=rule_store.age_rules(found.rules), rules_revision=found.revision)
+
+    # --- CU-033: create ---
+
+    async def CreateGroup(self, request, context):
+        account_id = current_actor().account_id
+        name, description = _clean_name(request.name), _clean_description(request.description)
+        identity = self._deps.identity
+        account = await identity.check(account_id)
+        if not is_active(account):
+            raise policy.denied("ACCOUNT_NOT_ACTIVE")
+        region, organization_id = account.region, None
+        if request.organization_id:
+            organization = next((o for o in account.organizations if o.organization_id == request.organization_id), None)
+            if organization is None:
+                raise PermissionDenied("You are not a member of this organization")
+            region, organization_id = organization.region, organization.organization_id
+        if not region:
+            raise FailedPrecondition("The region is not known", reason="REGION_UNKNOWN")
+
+        for _ in range(RULE_RETRIES):
+            async with self._deps.sessions() as session:
+                checked = await self._deps.rules.effective(session, region, organization_id)
+            _require_joinable(await identity.check(account_id, checked.join_ages))
+            async with self._deps.sessions.begin() as session:
+                current = await self._deps.rules.effective(session, region, organization_id)
+                if current.join_ages != checked.join_ages:
+                    continue
+                group = Group(group_id=uuid.uuid4(), name=name, description=description, region=region,
+                              organization_id=organization_id, owner_membership_id=uuid.uuid4(),
+                              activate_time=func.now() if current.rules.group_minimum_size <= 1 else None)
+                session.add(group)
+                await session.flush()
+                session.add(Membership(membership_id=group.owner_membership_id, group_id=group.group_id, account_id=account_id))
+                await session.flush()
+                await session.refresh(group)
+                return group_pb2.CreateGroupResponse(group=State(group, account_id, 1, current).message())
+        raise _rules_changed()
+
+    # --- CU-034: list and detail ---
+
+    async def ListMyGroups(self, request, context):
+        account_id = current_actor().account_id
+        size, after = paging.read(request.page_size, request.page_token)
+        async with self._deps.sessions() as session:
+            found = await self._groups.groups_of(session, account_id, after, size + 1)
+        page = found[:size]
+        return group_pb2.ListMyGroupsResponse(
+            groups=[state.message() for state, _ in page],
+            next_page_token=paging.token(page[-1][1]) if len(found) > size else "")
+
+    async def GetGroup(self, request, context):
+        _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        return group_pb2.GetGroupResponse(group=state.message())
+
+    # --- CU-036: invitation links ---
+
+    async def CreateInvitation(self, request, context):
+        if request.channel == group_pb2.INVITATION_CHANNEL_UNSPECIFIED:
+            raise InvalidArgument("channel is required")
+        if request.channel != group_pb2.INVITATION_CHANNEL_LINK:
+            # Email and phone invitations are a later task.
+            return await super().CreateInvitation(request, context)
+        if request.address:
+            raise InvalidArgument("A link invitation has no address")
+        account_id, state = await self._require(request.group_id, actions_pb2.ACTION_MEMBER_INVITE)
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, actions_pb2.ACTION_MEMBER_INVITE)
+            invitation, token = await invitations.issue(
+                session, state.group.group_id, account_id, self._deps.invitation_lifetime)
+            message = _invitation_message(invitation, state.group.name)
+        message.inviter_account_id = account_id
+        return group_pb2.CreateInvitationResponse(invitation=message, token=token)
+
+    # --- CU-037, CU-038: preview, accept and decline ---
+
+    async def ResolveInvitation(self, request, context):
+        current_actor()
+        async with self._deps.sessions() as session:
+            invitation = (await invitations.find(session, request.token)).require_open()
+            state = await self._groups.state(session, invitation.group_id)
+        if state is None or state.status in policy.ENDED:
+            raise policy.denied("GROUP_NOT_ACTIVE")
+        # An invited person learns the inviter's name and nothing else about the members.
+        message = _invitation_message(invitation, state.group.name)
+        message.inviter_display_name = await self._deps.identity.display_name(invitation.inviter_account_id)
+        return group_pb2.ResolveInvitationResponse(invitation=message, member_count=state.member_count)
+
+    def _token(self, request) -> str:
+        if request.WhichOneof("credential") is None:
+            raise InvalidArgument("token is required")
+        if not request.token:
+            # An invitation ID is not a secret, so it can never stand in for a link's token.
+            raise invitations.invalid()
+        return request.token
+
+    async def AcceptInvitation(self, request, context):
+        account_id, token = current_actor().account_id, self._token(request)
+        for _ in range(RULE_RETRIES):
+            async with self._deps.sessions() as session:
+                found = await invitations.find(session, token)
+                if not found.answered_by(account_id, "ACCEPTED"):
+                    found.require_open()
+                group_id = found.invitation.group_id
+                before = await self._groups.state(session, group_id)
+            if before is None:
+                raise invitations.invalid()
+            _require_joinable(await self._deps.identity.check(account_id, before.current.join_ages))
+            async with self._deps.sessions.begin() as session:
+                state = await self._groups.state(session, group_id, lock=True)
+                found = await invitations.find(session, token, lock=True)
+                if state is None or state.status in policy.ENDED:
+                    raise policy.denied("GROUP_NOT_ACTIVE")
+                if state.current.join_ages != before.current.join_ages:
+                    continue
+                member = (await self._groups.relation(session, state, account_id)).current
+                if member and found.answered_by(account_id, "ACCEPTED"):
+                    return group_pb2.AcceptInvitationResponse(group=state.message())  # a repeated request
+                invitation = found.require_open()
+                if member:
+                    raise AlreadyExists("You are already a member of this group")
+                if state.member_count >= state.current.rules.group_maximum_size:
+                    raise ResourceExhausted("The group is full", reason="GROUP_FULL")
+                session.add(Membership(membership_id=uuid.uuid4(), group_id=group_id, account_id=account_id,
+                                       join_time=func.clock_timestamp()))
+                invitations.answer(invitation, account_id, "ACCEPTED")
+                await self._changed(session, state)
+                state = await self._groups.state(session, group_id)
+                if state is None:
+                    raise invitations.invalid()
+                return group_pb2.AcceptInvitationResponse(group=state.message())
+        raise _rules_changed()
+
+    async def DeclineInvitation(self, request, context):
+        """Always possible, so it asks neither Identity nor the rules."""
+        account_id, token = current_actor().account_id, self._token(request)
+        async with self._deps.sessions.begin() as session:
+            found = await invitations.find(session, token, lock=True)
+            if not found.answered_by(account_id, "DECLINED"):
+                invitations.answer(found.require_open(), account_id, "DECLINED")
+        return group_pb2.DeclineInvitationResponse()
+
+    async def _changed(self, session: AsyncSession, state: State) -> None:
+        """Raise the version after a membership change, and note the first time the group is large enough."""
+        group = state.group
+        group.version += 1
+        await session.flush()
+        if group.activate_time is None:
+            now = await self._groups.state(session, group.group_id)
+            if now is not None and now.status == group_pb2.GROUP_STATUS_ACTIVE:
+                group.activate_time = func.now()
+                await session.flush()
+        await session.refresh(group)
+
+    # --- CU-039: members and roles ---
+
+    async def ListMembers(self, request, context):
+        size, after = paging.read(request.page_size, request.page_token)
+        _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        async with self._deps.sessions() as session:
+            found = await self._groups.members(session, state.group.group_id, after, size + 1)
+        page = found[:size]
+        return group_pb2.ListMembersResponse(
+            members=[group_pb2.Member(
+                account_id=m.account_id, join_time=m.join_time,
+                role=(Relation.OWNER if m.membership_id == state.group.owner_membership_id else Relation.MEMBER).role)
+                for m in page],
+            next_page_token=paging.token((page[-1].join_time, page[-1].membership_id)) if len(found) > size else "")
+
+    async def RemoveMember(self, request, context):
+        """Ends the membership and keeps it on record. Stored revocation requests are CU-056."""
+        action = actions_pb2.ACTION_MEMBER_REMOVE
+        account_id, state = await self._require(request.group_id, action)
+        if request.account_id == account_id:
+            raise FailedPrecondition("Transfer the group before leaving it", reason="OWNER_MUST_TRANSFER")
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, action)
+            members = await self._groups.members(session, state.group.group_id)
+            member = next((m for m in members if m.account_id == request.account_id), None)
+            if member is None:
+                raise NotFound("This account is not a member of the group", reason="NOT_A_MEMBER")
+            member.end_time = func.clock_timestamp()
+            await self._changed(session, state)
+        return group_pb2.RemoveMemberResponse()
+
+    async def AuthorizeProfiles(self, request, context):
+        if len(request.target_account_ids) > BATCH_LIMIT:
+            raise InvalidArgument(f"At most {BATCH_LIMIT} accounts per call")
+        if not request.account_id or not storable(request.account_id):
+            return group_pb2.AuthorizeProfilesResponse()
+        async with self._deps.sessions() as session:
+            visible = await self._groups.visible_profiles(session, request.account_id, request.target_account_ids)
+        return group_pb2.AuthorizeProfilesResponse(visible_account_ids=sorted(visible))
+
+    # --- CU-040: central authorization ---
+
+    async def Authorize(self, request, context):
+        decision = await self._decide(request.account_id, request.group_id, request.action)
+        reply = group_pb2.AuthorizeResponse(allowed=not decision.reason, denial_reason=decision.reason)
+        state = decision.state
+        if state is None:
+            return reply  # a stranger's request reveals nothing about the group
+        reply.group_status, reply.role = state.status, decision.relation.role
+        reply.rules.CopyFrom(state.current.rules)
+        reply.rules_revision = state.current.revision
+        if reply.allowed and decision.relation.current:
+            async with self._deps.sessions() as session:
+                members = await self._groups.members(session, state.group.group_id)
+            reply.member_account_ids.extend(m.account_id for m in members)
+        return reply
+
+    async def AuthorizeSessions(self, request, context):
+        """Three queries and one Identity call, however many sessions are asked about."""
+        asked = request.sessions
+        if len(asked) > BATCH_LIMIT:
+            raise InvalidArgument(f"At most {BATCH_LIMIT} sessions per call")
+        group_ids = {i for s in asked if (i := parse_id(s.group_id))}
+        async with self._deps.sessions() as session:
+            states = await self._groups.states(session, group_ids)
+            pairs = [(states.get(parse_id(s.group_id) or uuid.UUID(int=0)), s.account_id) for s in asked]
+            relations = await self._groups.relations(session, [(state, account) for state, account in pairs if state])
+        reasons: list[str] = []
+        checks: dict[tuple[str, int | None, int | None], list[int]] = {}
+        for index, one in enumerate(asked):
+            state = states.get(parse_id(one.group_id) or uuid.UUID(int=0))
+            relation = relations.get((state.group.group_id, one.account_id), Relation.NONE) if state else Relation.NONE
+            if state is None or relation is Relation.NONE:
+                reasons.append("NOT_A_MEMBER")
+                continue
+            reasons.append(policy.denial(one.action, relation, state.status, state.member_count, state.current.rules))
+            if not reasons[-1]:
+                checks.setdefault((one.account_id, *state.current.join_ages), []).append(index)
+        if checks:
+            answers = await self._deps.identity.check_many(
+                [Check(account_id=account, minimum_age=low, maximum_age=high) for account, low, high in checks])
+            for indexes, answer in zip(checks.values(), answers, strict=True):
+                for index in indexes:
+                    reasons[index] = policy.account_denial(
+                        asked[index].action, active=is_active(answer), age_eligible=answer.age_eligible)
+        return group_pb2.AuthorizeSessionsResponse(
+            decisions=[group_pb2.SessionDecision(allowed=not r, denial_reason=r) for r in reasons])

@@ -1,9 +1,11 @@
 """CU-025, CU-026: rule scopes, the default seed, composition and GetRegistrationRules."""
 from __future__ import annotations
 
+import uuid
+
 import grpc
 import pytest
-from sqlalchemy import delete, text, update
+from sqlalchemy import delete, event, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -12,7 +14,9 @@ from circleup.group.v1 import group_pb2_grpc
 from circleup_grpc import error_reason, secure_channel
 from circleup_grpc.testing import client_tls, serve
 from group_svc import rule_store
+from group_svc.app import Dependencies
 from group_svc.models import ActiveRules, RuleRevision
+from group_svc.rules import StoredRules
 from group_svc.service import GroupService
 
 
@@ -59,7 +63,7 @@ async def test_a_new_revision_applies_at_once_and_the_old_one_stays(db_session):
 
 
 def test_no_common_image_type_turns_images_off():
-    sets = [pb.RuleSet(images_enabled=True, accepted_image_types=[t]) for t in (pb.IMAGE_TYPE_PNG, pb.IMAGE_TYPE_JPEG)]
+    sets = [{"images_enabled": True, "accepted_image_types": [t]} for t in ("PNG", "JPEG")]
     assert not rule_store.combine(sets).images_enabled
 
 
@@ -97,7 +101,8 @@ async def test_nothing_is_decided_without_global_rules(db_session):
 async def test_get_registration_rules(db_session, pki):
     await publish(db_session, "ORGANIZATION", "o1", registration_minimum_age=21, registration_maximum_age=40, join_minimum_age=30)
     bind = db_session.bind
-    handler = GroupService(async_sessionmaker(bind, expire_on_commit=False, join_transaction_mode="create_savepoint"))
+    sessions = async_sessionmaker(bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    handler = GroupService(Dependencies(sessions, None, StoredRules()))
     register = [lambda s: group_pb2_grpc.add_GroupServiceServicer_to_server(handler, s)]
     async with serve("group-svc", register, pki) as port:
 
@@ -115,3 +120,32 @@ async def test_get_registration_rules(db_session, pki):
             with pytest.raises(grpc.aio.AioRpcError) as info:
                 await ask(**fields)
             assert error_reason(info.value) == reason
+
+
+async def test_group_decisions_use_the_published_rules(db_session):
+    """The rules that Authorize, creation and joining read: global, region and the group's organization."""
+    stored = StoredRules()
+    seed = await stored.effective(db_session, "IN", None)
+    assert (seed.join_ages, seed.revision) == ((18, None), 1)
+    await publish(db_session, "ORGANIZATION", "o1", join_minimum_age=30, join_maximum_age=40, calls_enabled=False)
+    inside, outside = await stored.effective(db_session, "IN", "o1"), await stored.effective(db_session, "IN", None)
+    assert inside.join_ages == (30, 40) and not inside.rules.calls_enabled and inside.revision > 1
+    assert outside == seed
+
+
+async def test_rules_of_many_groups_take_one_query(db_session):
+    """AuthorizeSessions asks about up to 500 groups. A query per organization would exceed its one-second timeout."""
+    ages = {f"o{n}": 18 + n % 5 for n in range(500)}
+    revisions = [RuleRevision(revision_id=uuid.uuid4(), scope="ORGANIZATION", scope_id=o, reason="test", join_minimum_age=age)
+                 for o, age in ages.items()]
+    db_session.add_all(revisions)
+    await db_session.flush()
+    db_session.add_all(ActiveRules(scope=r.scope, scope_id=r.scope_id, revision_id=r.revision_id) for r in revisions)
+    await db_session.flush()
+    statements = []
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.bind.sync_connection
+    event.listen(engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
+    found = await StoredRules().effective_many(db_session, [("IN", o) for o in ages] + [("IN", None)])
+    assert len(statements) == 1
+    assert {o: found["IN", o].join_ages[0] for o in ages} == ages, "each group gets the rules of its own organization"
+    assert found["IN", None].join_ages == (18, None) and found["IN", None].revision == 1

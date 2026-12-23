@@ -5,36 +5,25 @@ mapping, logging and graceful shutdown.
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import sys
 
-from circleup.group.v1 import group_pb2_grpc
-from circleup_db import DatabaseSettings, create_engine, session_factory
-from circleup_grpc import run
+from circleup_db.config import DatabaseConfigurationError
+from circleup_grpc import ConfigurationError, run
 
 from . import SERVICE_NAME
-from .service import GroupService
+from .app import Application
 
-service = GroupService()
-REGISTRARS = (
-    lambda server: group_pb2_grpc.add_GroupServiceServicer_to_server(service, server),
-)
+application = Application()
+REGISTRARS = (application.register,)
 SERVICE_NAMES = ("circleup.group.v1.GroupService",)
 
 
-@asynccontextmanager
-async def lifespan() -> AsyncIterator[None]:
-    engine = create_engine(DatabaseSettings.from_env())
-    service.sessions = session_factory(engine)
-    try:
-        yield
-    finally:
-        service.sessions = None
-        await engine.dispose()
-
-
 def main() -> None:
-    run(REGISTRARS, service_names=SERVICE_NAMES, expected_service=SERVICE_NAME, lifespan=lifespan)
+    try:
+        run(REGISTRARS, service_names=SERVICE_NAMES, expected_service=SERVICE_NAME, lifespan=application.lifespan)
+    except (ConfigurationError, DatabaseConfigurationError) as error:
+        print(f"configuration error: {error}", file=sys.stderr, flush=True)
+        raise SystemExit(2) from None
 
 
 if __name__ == "__main__":
