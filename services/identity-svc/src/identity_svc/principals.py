@@ -40,9 +40,12 @@ async def _check(self, checks: Sequence[pb.CheckEligibilityRequest]) -> list[pb.
     keys = [rules.identifier(c.account_id) for c in checks]
     wanted = {k for k in keys if k}
     async with self.runtime.sessions() as session:
-        accounts = {a.id: a for a in await session.scalars(select(Account).where(Account.id.in_(wanted)))}
+        # Columns, not entities: Group asks about 500 accounts and waits one second for its whole decision.
+        accounts = {a.id: a for a in await session.execute(
+            select(Account.id, Account.date_of_birth, Account.status, Account.platform_admin, Account.region,
+                   Account.sessions_valid_after).where(store.among(Account.id, wanted)))}
         verified = set(await session.scalars(
-            select(Contact.account_id).where(Contact.account_id.in_(wanted), Contact.verified_time.is_not(None))))
+            select(Contact.account_id).where(store.among(Contact.account_id, wanted), Contact.verified_time.is_not(None))))
         organizations = await store.memberships(session, wanted)
     today, results = self.runtime.now().date(), []
     for key, check in zip(keys, checks, strict=True):
