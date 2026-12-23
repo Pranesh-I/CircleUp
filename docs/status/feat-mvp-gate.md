@@ -132,8 +132,9 @@ runs the check of 4 automatically until CU-153. A job that calls another service
 
 ## Open defects: Cognito calls
 
-WEB-2 has bounded retries and safe logging since [feat-identity-contact-matching](feat-identity-contact-matching.md); its cause
-is still not known. WEB-1 is **unresolved**. They were found in the web app's log of 23 December 2026, on the real Cognito.
+Both are **unresolved**. For WEB-2, bounded retries and safe logging exist since
+[feat-identity-contact-matching](feat-identity-contact-matching.md), but its cause is not known and nothing was verified at the real
+Cognito yet. They were found in the web app's log of 23 December 2026, on the real Cognito.
 
 | | WEB-1: sign-in timed out | WEB-2: token not revoked at sign-out |
 | --- | --- | --- |

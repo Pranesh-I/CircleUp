@@ -86,8 +86,11 @@ Your folders: services/group-svc, services/identity-svc (only for CU-054 and CU-
 Acceptance criteria:
 - CU-054: an invitation sent to an address can be seen, accepted and declined only by an account that has verified that
   address. The notification request commits with the invitation and is retried until accepted. Use GetContactReference and
-  GetMyContactReferences as in docs/identity.md (Contact references), including Group's duties there: a limit per person, the same
-  answer for foreign and missing invitations, and no address kept after the notification is accepted. GetDeliveryContacts stays closed.
+  GetMyContactReferences as in docs/identity.md (Contact references), and test Group's duties there:
+  a limit on addressed invitations per person and per group, checked before Identity is asked and safe with simultaneous requests
+  (RESOURCE_EXHAUSTED); the same answer for somebody else's, a withdrawn and an unknown invitation; an answer to the inviter that
+  never tells whether the address has an account; only a masked hint is kept once the notification is accepted; no address or
+  reference in logs, events or errors. If Identity cannot answer, refuse. GetDeliveryContacts stays closed to Group.
 - CU-055: only the owner lists, withdraws and resends. A withdrawn, replaced, used or expired invitation never admits anyone.
 - CU-056: the revocation requests are stored in the same transaction as the removal or leaving, repeated until they
   succeed and resumed after a restart. Use Jobs from circleup_events; the first attempt is immediate. Leaving always works.
