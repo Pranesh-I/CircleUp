@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from sqlalchemy import Select, select, tuple_
+from sqlalchemy import ARRAY, Select, any_, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.identity.v1 import identity_pb2 as pb
@@ -47,10 +47,15 @@ async def platform_administrator(session: AsyncSession) -> Account:
     return account
 
 
+def among(column: Any, values: Iterable[Any]) -> Any:
+    """``column = ANY(array)``. One parameter for any number of values: the driver parses each ``IN`` parameter."""
+    return column == any_(literal(list(values), ARRAY(column.type)))
+
+
 async def memberships(session: AsyncSession, accounts: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[pb.OrganizationMembership]]:
     found: dict[uuid.UUID, list[pb.OrganizationMembership]] = defaultdict(list)
     query = (select(Membership.account_id, Membership.organization_id, Membership.role, Organization.region)
-             .join(Organization).where(Membership.account_id.in_(list(accounts)))
+             .join(Organization).where(among(Membership.account_id, accounts))
              .order_by(Membership.join_time, Membership.organization_id))
     for account_id, organization_id, role, region in await session.execute(query):
         found[account_id].append(pb.OrganizationMembership(organization_id=str(organization_id), role=ROLE[role], region=region))
