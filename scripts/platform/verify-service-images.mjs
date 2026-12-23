@@ -44,6 +44,9 @@ function run(args, { allowFailure = false, timeout = 600_000 } = {}) {
 const brokerSecret = name => `${name.replaceAll('-', '_')}_broker_password`;
 // CU-053: Location is the only service that uses Redis, as its own Redis user.
 const redisSecret = name => (name === 'location-svc' ? ['location_svc_redis_password'] : []);
+// Media is the only service that reaches object storage, with its own account.
+const storageSecret = name => (name === 'media-svc' ? ['media_svc_storage_password'] : []);
+const networksOf = name => ['data_net', ...storageSecret(name).map(() => 'storage_net'), 'svc_net'];
 const pass = message => console.log(`PASS: ${message}`);
 
 // --- static model ------------------------------------------------------------
@@ -54,11 +57,11 @@ for (const name of services) {
   const service = model.services[name];
   assert.equal(service.user, runtimeUser, `${name}: runtime user`);
   assert.ok(!service.ports?.length, `${name}: must not publish host ports`);
-  assert.deepEqual(Object.keys(service.networks).sort(), ['data_net', 'svc_net'], `${name}: networks`);
+  assert.deepEqual(Object.keys(service.networks).sort(), networksOf(name), `${name}: networks`);
   assert.equal(service.read_only, true);
   assert.deepEqual(service.cap_drop, ['ALL']);
   assert.deepEqual(service.secrets.map(s => s.source).sort(),
-    ['circleup_ca_cert', `${name}_tls_cert`, `${name}_tls_key`, `${appRole[name]}_password`, brokerSecret(name), ...redisSecret(name)].sort());
+    ['circleup_ca_cert', `${name}_tls_cert`, `${name}_tls_key`, `${appRole[name]}_password`, brokerSecret(name), ...redisSecret(name), ...storageSecret(name)].sort());
   assert.ok(!service.secrets.some(s => s.source.includes('migrator')), `${name}: migration credentials must not be mounted`);
   for (const mount of service.secrets) {
     const file = model.secrets[mount.source].file.replaceAll('\\', '/');
@@ -66,10 +69,10 @@ for (const name of services) {
     assert.ok(mount.source === 'circleup_ca_cert' || file.includes(`/runtime/${name}/`)
       || file.endsWith(`/secrets/${appRole[name]}_password.txt`)
       || file.endsWith(`/secrets/${brokerSecret(name)}.txt`)
-      || redisSecret(name).some(secret => file.endsWith(`/secrets/${secret}.txt`)), `${name}: foreign secret mounted`);
+      || [...redisSecret(name), ...storageSecret(name)].some(secret => file.endsWith(`/secrets/${secret}.txt`)), `${name}: foreign secret mounted`);
   }
 }
-pass('Compose model: eight profile-gated services, own TLS identity and own app-role DB and broker passwords only, svc_net + data_net, no host ports');
+pass('Compose model: eight profile-gated services, own TLS identity and own app-role DB and broker passwords only, svc_net + data_net (Media also storage_net), no host ports');
 assert.equal(run([...compose, 'ps', '-aq']), '', `Existing ${project} containers found: inspect them before rerunning`);
 
 // --- images --------------------------------------------------------------------
@@ -105,12 +108,12 @@ try {
     assert.equal(detail.Config.User, runtimeUser);
     assert.ok(detail.HostConfig.ReadonlyRootfs);
     assert.deepEqual(detail.HostConfig.CapDrop, ['ALL']);
-    assert.deepEqual(Object.keys(detail.NetworkSettings.Networks).sort(), [`${project}_data_net`, `${project}_svc_net`]);
+    assert.deepEqual(Object.keys(detail.NetworkSettings.Networks).sort(), networksOf(name).map(network => `${project}_${network}`));
     assert.ok(!Object.values(detail.NetworkSettings.Ports || {}).some(p => p?.length), `${name}: published port`);
     const secrets = detail.Mounts.filter(m => m.Destination.startsWith('/run/secrets/'));
     assert.deepEqual(secrets.map(m => m.Destination).sort(),
       ['/run/secrets/broker_password', '/run/secrets/ca.crt', '/run/secrets/db_password',
-        ...redisSecret(name).map(() => '/run/secrets/redis_password'), '/run/secrets/tls.crt', '/run/secrets/tls.key']);
+        ...redisSecret(name).map(() => '/run/secrets/redis_password'), ...storageSecret(name).map(() => '/run/secrets/storage_password'), '/run/secrets/tls.crt', '/run/secrets/tls.key']);
     assert.ok(secrets.find(m => m.Destination === '/run/secrets/db_password').Source.replaceAll('\\', '/')
       .endsWith(`${appRole[name]}_password.txt`), `${name}: foreign database password mounted`);
     assert.ok(secrets.find(m => m.Destination === '/run/secrets/broker_password').Source.replaceAll('\\', '/')
@@ -119,7 +122,7 @@ try {
     const logs = run(['logs', id]);
     assert.ok(logs.includes('with mutual TLS'), `${name}: startup log`);
     assert.ok(!/PRIVATE KEY|BEGIN CERTIFICATE/.test(logs), `${name}: key material in logs`);
-    pass(`${name}: healthy via own-identity mTLS probe; read-only, caps dropped, own secrets read-only, svc_net + data_net, no host ports`);
+    pass(`${name}: healthy via own-identity mTLS probe; read-only, caps dropped, own secrets read-only, ${networksOf(name).join(' + ')}, no host ports`);
   }
 
   // In-network client as api-gateway, using a built service image (no extra dependencies).

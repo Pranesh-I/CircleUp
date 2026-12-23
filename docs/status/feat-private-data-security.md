@@ -41,6 +41,14 @@ access tests". Derived from it, the architecture (page 13) and the approval:
 | Lint, types, secret scan, smoke | Passed |
 | `verify-service-images.mjs`, `verify-stack.mjs`, image scan | Only in CI: here they would replace the image tags of the running development stack |
 
+## Completion
+
+| What | Result |
+| --- | --- |
+| Pull request | [#14](https://github.com/Pranesh-I/CircleUp/pull/14), final commit `662482f`, 14 of 14 CI checks passed |
+| Merge | Approved by Pranesh, merged into `release/v1.0.0` on 23 December 2026 as `a53a368` |
+| CI on `release/v1.0.0` after the merge | All 5 workflows, 14 of 14 jobs passed. They include the checks that could not run here |
+
 **Found by the tests and fixed.** With its defaults, Redis copied trimmed stream entries into its rewritten file. With
 `stream-node-max-entries 1` the current files no longer contain them after a rewrite. This is
 [not secure erasure](../private-data-security.md#location-data-in-redis).

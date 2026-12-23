@@ -40,6 +40,9 @@ versions executed during CU-008:
 | Redis | 7.4.12, Alpine | `sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe` |
 | RabbitMQ | 4.4.2, Alpine, non-management | `sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151` |
 
+Object storage for photos starts with the `services` or `storage` profile. Its images and setup are in
+[local object storage](local-object-storage.md).
+
 RabbitMQ 4.4 is community-supported according to the
 [official release information](https://www.rabbitmq.com/release-information)
 checked for this bootstrap. Image updates need a deliberate pin change and

@@ -13,7 +13,7 @@ These need a change to a shared file or a decision. Without them the tasks named
 | --- | --- | --- | --- |
 | 1 | How does Group learn that an email or phone address belongs to the caller? The contract offers no way | CU-054 | Allow `group-svc` to call Identity's `GetDeliveryContacts` (protobuf, one line) |
 | 2 | Location has no Redis password or address in Compose, and `location-worker` is not a Compose service | CU-069 to CU-072, CU-074 | **Done with CU-053**, see [what Location must do](../private-data-security.md#what-location-must-do) |
-| 3 | Media has no S3 settings or emulator in Compose, and there are no S3 credentials | CU-077, CU-078, CU-084 | Choose a local emulator image and add it to Compose. No paid resource |
+| 3 | Media has no S3 settings or emulator in Compose, and there are no S3 credentials | CU-077, CU-078, CU-084 | **Done locally** in [feat-local-object-storage.md](feat-local-object-storage.md), see [what Media must do](../local-object-storage.md#what-media-must-do). The real S3 bucket and its IAM role stay open |
 | 4 | **CU-053** (private data TLS and ACLs, service secrets, negative access tests) is in neither the Gate nor a Wave 2 track. Redis had one shared password and no TLS | Security of Track B | **Decided: before Wave 2.** See [feat-private-data-security.md](feat-private-data-security.md) |
 | 5 | Invitation lifetime 7 days, contact code 10 minutes | CU-055 | **Confirmed**; both are the defaults |
 | 6 | How long to keep idempotency keys, sent events and finished jobs | All | Provisional: 30 days for keys and finished jobs, 40 for sent events. **Do not switch on deletion** until privacy, account deletion and retries are checked |
@@ -162,7 +162,7 @@ Use location_svc.redis_client, and follow docs/private-data-security.md, section
 Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/test and CI are frozen: stop and
 ask me. Do not edit the Excel tracker. No secrets, certificates or personal data in commits; use synthetic coordinates. A task is DONE
 only when its criteria are met and its tests ran and passed; otherwise OPEN or BLOCKED with the reason. Run targeted tests once per change
-(node scripts/test/run.mjs services/location-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
+(node scripts/test/run.mjs --with redis services/location-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
 Use your own Compose project, never "circleup". Only one chat runs a heavy suite at a time: ask the others first.
 Do not weaken tests, limits or security checks. Push and open a PR to release/v1.0.0 after each small group of tasks.
 Never merge, force-push or delete branches. Say your plan in a few sentences, then start.
@@ -176,6 +176,7 @@ Folder: C:\circleup3. Branch: feat/media, created from the latest origin/release
 
 Read CLAUDE.md, docs/requirements/implementation-requirements.md, docs/requirements/business-rules-v1.md (Feature defaults, Reports,
 Storage), docs/contract-coverage.md (role table), docs/adr/README.md (ADR-013, 015), docs/domain-events.md (timed jobs, audit),
+docs/local-object-storage.md (settings, signed links, limits),
 proto/circleup/media/v1/media.proto and docs/status/wave-2-prompts.md.
 
 Tasks, in order, one commit each, message starting with the ID:
@@ -196,8 +197,9 @@ Acceptance criteria:
 - CU-075, CU-076: 10,000,000 bytes per file and 1,000,000,000 bytes of originals per group, or a tighter limit from Group. Thumbnails do not
   count. Simultaneous reservations never exceed the limit. Migration upgrades, downgrades and matches the models.
 - CU-077: a private bucket without public access, minimal rights, and an emulator for local use. No paid AWS resource without my
-  approval, no credentials in the repository. Without Compose support, build behind an interface and mark it BLOCKED.
-- CU-078: a link expires at most 60 seconds after the access check, not after signing. No link to a reported photo after its report closes.
+  approval, no credentials in the repository. The emulator, Media's account and the settings (CIRCLEUP_S3_*) are in Compose. The rest of
+  CU-077 is the client in media-svc and, in infra/s3, the policy, CORS and lifecycle for the real bucket, not applied.
+- CU-078: an upload link lives at most CIRCLEUP_UPLOAD_URL_SECONDS (900), and Media refuses a longer setting. A download link expires at most 60 seconds after the access check, not after signing. No link to a reported photo after its report closes.
 - CU-079: size and type are read from the stored bytes: JPEG, PNG and WebP only. Limits and quota are checked again before publication.
 - CU-080: only a validated photo appears in the album. Repeating CompleteUpload changes nothing. Own photos may be deleted by their uploader,
   any photo by the owner. An owner's deletion of another member's photo is audited in the same transaction, a member's own is not.
@@ -211,7 +213,7 @@ The job table needs a migration in media-svc (docs/domain-events.md has it). Med
 Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/test and CI are frozen: stop and
 ask me. Do not edit the Excel tracker. No secrets, certificates or real photos in commits. A task is DONE only when its criteria are
 met and its tests ran and passed; otherwise OPEN or BLOCKED with the reason. Run targeted tests once per change
-(node scripts/test/run.mjs services/media-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
+(node scripts/test/run.mjs --with storage services/media-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
 Use your own Compose project, never "circleup". Only one chat runs a heavy suite at a time: ask the others first.
 Do not weaken tests, limits or security checks. Push and open a PR to release/v1.0.0 after each small group of tasks.
 Never merge, force-push or delete branches. Say your plan in a few sentences, then start.

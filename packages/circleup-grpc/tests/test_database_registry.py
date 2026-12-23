@@ -99,6 +99,26 @@ def test_only_location_reaches_redis_and_each_workload_as_its_own_user():
         "location_svc_app_password": "db_password", "location_worker_redis_password": "redis_password"}
 
 
+def test_only_media_reaches_object_storage_and_the_opt_in_proxy_listens_on_loopback():
+    compose, browser = (yaml.safe_load((REPO / "infra/compose" / file).read_text(encoding="utf-8"))["services"]
+                        for file in ("compose.yaml", "storage-browser.yaml"))
+    assert set(browser) == {"object-storage-edge"} and not set(browser) & set(compose)
+    services = {**compose, **browser}
+    assert {name for name, s in services.items() if "storage_net" in s.get("networks", [])} == {
+        "media-svc", "object-storage", "object-storage-edge"}
+    accounts = {name for name, s in services.items() for m in s.get("secrets", [])
+                if "storage_password" in (m["source"] if isinstance(m, dict) else m)}
+    assert accounts == {"media-svc", "object-storage"}
+    storage, edge = services["object-storage"], services["object-storage-edge"]
+    assert storage["networks"] == ["storage_net"] and "ports" not in storage
+    # The proxy holds no credential and cannot reach the databases or the services.
+    assert edge["secrets"] == [{"source": "circleup_ca_cert", "target": "ca.crt"}]
+    assert set(edge["networks"]) == {"storage_net", "media_net"}
+    assert [port.split(":")[0] for port in edge["ports"]] == ["127.0.0.1"]
+    for service in (storage, edge):
+        assert service["image"].startswith("cgr.dev/chainguard/") and "@sha256:" in service["image"]
+
+
 def test_provisioner_never_drops_anything():
     script = (REPO / "scripts/infra/provision-databases.mjs").read_text(encoding="utf-8")
     assert re.search(r"\bDROP\b", script.replace("dropped", "")) is None
