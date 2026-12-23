@@ -1,6 +1,7 @@
 """Checks of verify-object-storage.mjs from inside the storage network, as Media, with the AWS SDK.
 
     access    who gets in, and what Media's account may do
+    bypass    an expired upload link, straight to storage and from the proxy's outer network
     links     print signed links for the browser part, as JSON
 """
 from __future__ import annotations
@@ -157,8 +158,30 @@ def links() -> None:
         "foreign": download("theirs", bucket="check-foreign"),
         "long": aged("GET", "links/photo.jpg", 0, 61), "expired": aged("GET", "links/photo.jpg", 65, 60),
         "lateUpload": aged("PUT", "links/late.jpg", 600, 900), "longUpload": aged("PUT", "links/long.jpg", 0, 901),
+        "shortUpload": aged("PUT", "links/short.jpg", 0, 300),
         "expiredUpload": aged("PUT", "links/expired.jpg", 905, 900),
     }))
 
 
-{"access": access, "links": links}[sys.argv[1]]()
+def bypass() -> None:
+    """Send an expired link of the browser, with the address it was signed for, by every other way."""
+    link, signed_for = aged("PUT", "links/bypass.jpg", 905, 900), os.environ["PUBLIC_ENDPOINT"].removeprefix("http://")
+    path, http = link.split(signed_for, 1)[1], urllib3.PoolManager(ca_certs=CA, retries=False, timeout=5)
+    if os.environ["FROM"] == "storage_net":
+        status = http.request("PUT", f"https://{HOST}:9000{path}", body=b"x", headers={"Host": signed_for}).status
+        assert status == 403, f"storage took an expired upload link: {status}"
+        fresh = aged("PUT", "links/bypass.jpg", 0, 900).split(signed_for, 1)[1]
+        status = http.request("PUT", f"https://{HOST}:9000{fresh}", body=b"x", headers={"Host": signed_for}).status
+        assert status == 200, f"the same request with a fresh link must work, or this proves nothing: {status}"
+        return
+    status = http.request("PUT", f"http://object-storage-edge:8080{path}", body=b"x", headers={"Host": signed_for}).status
+    assert status == 403, f"the proxy took an expired upload link: {status}"
+    for address in (HOST, os.environ["STORAGE_IP"]):
+        try:
+            socket.create_connection((address, 9000), 3).close()
+        except OSError:
+            continue
+        raise AssertionError(f"{address} is reachable from {os.environ['FROM']}")
+
+
+{"access": access, "bypass": bypass, "links": links}[sys.argv[1]]()

@@ -43,13 +43,23 @@ node scripts/infra/verify-object-storage.mjs
 - The server starts as root to read its files, then runs as user 65532 without any capability.
 - The proxy has no password. It passes only signed `GET`, `HEAD` and `PUT` for plain object names in the bucket and
   the browser's `OPTIONS`. It refuses more than 10,000,000 bytes, download links signed for more than 60 seconds and
-  upload links for more than 15 minutes. The 60 seconds are an approved rule. The 15 minutes are only an upper bound:
-  no approved document sets one for uploads, so Media decides within it.
+  upload links for more than 15 minutes. Both limits are approved. `CIRCLEUP_UPLOAD_URL_SECONDS` changes the upload
+  limit for the proxy and Media together; the 60 seconds are fixed.
+- Storage itself refuses every link after the expiry it was signed with, so an expired link is useless on any route.
+  The proxy's limit stops links that were signed for too long. Only containers on `storage_net` can go around the proxy:
+  Media and the proxy itself.
 - Only pages of the web app may use the links from a browser (CORS).
 
 **Difference from S3.** On S3, a policy can limit the age of both kinds of link (`s3:signatureAge`). MinIO applies that
 to downloads only: for an upload it evaluates the policy before it knows the signature's age. A test showed this.
-Here the proxy sets the limit for uploads. The production policy should set it for both.
+Here the proxy sets the limit for uploads.
+
+**Production must enforce expiry itself.** This proxy does not exist there: browsers talk to S3 directly. So before S3 is
+used, all of these must be in place and tested against the real bucket:
+
+- Media signs download links for at most 60 seconds and upload links for at most 15 minutes, and refuses to start with a longer setting.
+- The bucket policy denies `s3:GetObject` when `s3:signatureAge` is above 60000 and `s3:PutObject` above 900000 (milliseconds).
+- A link signed with temporary role credentials also ends when those credentials do. That is no replacement for the two rules above.
 
 ## What Media must do
 
@@ -60,6 +70,7 @@ Compose gives `media-svc` these settings:
 | `CIRCLEUP_S3_REGION`, `CIRCLEUP_S3_BUCKET` | `ap-south-1`, `circleup-media` | The real region and bucket |
 | `CIRCLEUP_S3_ENDPOINT`, `CIRCLEUP_S3_CA_FILE` | `https://object-storage:9000`, `/run/secrets/ca.crt` | Not set: the SDK's defaults |
 | `CIRCLEUP_S3_PUBLIC_ENDPOINT` | `http://localhost:9480` | Not set: same as the endpoint |
+| `CIRCLEUP_UPLOAD_URL_SECONDS` | `900` | At most `900` |
 | `CIRCLEUP_S3_ACCESS_KEY`, `CIRCLEUP_S3_SECRET_KEY_FILE` | `media-svc` and a file | Not set: the service's IAM role |
 
 - Sign links with a second client that uses the public endpoint, because the address is part of the signature. Use

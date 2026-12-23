@@ -18,7 +18,7 @@ This does not complete CU-077. Its client in `media-svc` and the settings of the
 
 | What | Result |
 | --- | --- |
-| `node scripts/infra/verify-object-storage.mjs` | Passed, 11 groups of checks, 53 seconds |
+| `node scripts/infra/verify-object-storage.mjs` | Passed, 13 groups of checks. Two were added before the merge: no way around the proxy for expired upload links, and the configurable lifetime |
 | `run.mjs --with redis,storage services/location-svc services/media-svc` | 15 of 15 passed. Without `--with`: 9 passed, 6 skipped |
 | Signatures of both pinned images (cosign) | Valid |
 | Vulnerability scan of both images (Trivy) | 0 findings |

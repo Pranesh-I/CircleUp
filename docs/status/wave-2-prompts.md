@@ -199,7 +199,7 @@ Acceptance criteria:
 - CU-077: a private bucket without public access, minimal rights, and an emulator for local use. No paid AWS resource without my
   approval, no credentials in the repository. The emulator, Media's account and the settings (CIRCLEUP_S3_*) are in Compose. The rest of
   CU-077 is the client in media-svc and, in infra/s3, the policy, CORS and lifecycle for the real bucket, not applied.
-- CU-078: a link expires at most 60 seconds after the access check, not after signing. No link to a reported photo after its report closes.
+- CU-078: an upload link lives at most CIRCLEUP_UPLOAD_URL_SECONDS (900), and Media refuses a longer setting. A download link expires at most 60 seconds after the access check, not after signing. No link to a reported photo after its report closes.
 - CU-079: size and type are read from the stored bytes: JPEG, PNG and WebP only. Limits and quota are checked again before publication.
 - CU-080: only a validated photo appears in the album. Repeating CompleteUpload changes nothing. Own photos may be deleted by their uploader,
   any photo by the owner. An owner's deletion of another member's photo is audited in the same transaction, a member's own is not.

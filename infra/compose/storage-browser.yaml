@@ -9,6 +9,9 @@ services:
     image: cgr.dev/chainguard/haproxy@sha256:21fe558874f21bca466cf234a40d391bc8b3021ce21eb48600bb439c70d73fd4
     entrypoint: ["/usr/bin/haproxy"]
     command: ["-W", "-db", "-f", "/etc/circleup/object-storage-edge.cfg"]
+    environment:
+      # Longest life of an upload link. Media gets the same value.
+      CIRCLEUP_UPLOAD_URL_SECONDS: "${CIRCLEUP_UPLOAD_URL_SECONDS:-900}"
     read_only: true
     cap_drop: [ALL]
     # The program file carries this capability and does not start without it.

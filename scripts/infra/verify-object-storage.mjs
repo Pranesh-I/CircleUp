@@ -19,7 +19,7 @@ const secret = name => path.join(root, 'infra/compose/secrets', name);
 const project = `circleup-storage-${randomBytes(3).toString('hex')}`;
 const port = await new Promise(resolve => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => resolve(p)); }); });
 const publicEndpoint = `http://localhost:${port}`;
-const env = { ...process.env, CIRCLEUP_STORAGE_PORT: String(port), CIRCLEUP_WEB_ORIGIN: 'http://localhost:3000' };
+const env = { ...process.env, CIRCLEUP_STORAGE_PORT: String(port), CIRCLEUP_WEB_ORIGIN: 'http://localhost:3000', CIRCLEUP_UPLOAD_URL_SECONDS: '900' };
 const compose = ['compose', '--progress', 'quiet', '-p', project, '-f', path.join(root, 'infra/compose/compose.yaml'),
   '-f', path.join(root, 'infra/compose/storage-browser.yaml')];
 const pass = message => console.log(`PASS: ${message}`);
@@ -33,6 +33,8 @@ const start = () => docker('up', '-d', '--wait', '--wait-timeout', '90', 'object
 const provision = () => run(process.execPath, ['scripts/infra/provision-object-storage.mjs', '--project', project]);
 const media = { 'ca.crt': secret('pki/runtime/ca.crt'), 'other-ca.crt': secret('pki/fixtures/untrusted.crt'), media_svc_storage_password: secret('media_svc_storage_password.txt') };
 const check = phase => runTool('check.py', { network: `${project}_storage_net`, files: media, args: [phase], env: { PUBLIC_ENDPOINT: publicEndpoint } });
+const checkFrom = (network, storageIp) => runTool('check.py', { network: `${project}_${network}`, files: media, args: ['bypass'],
+  env: { PUBLIC_ENDPOINT: publicEndpoint, FROM: network, STORAGE_IP: storageIp } });
 const status = async (url, options) => { const r = await fetch(url, { redirect: 'manual', ...options }); await r.arrayBuffer(); return r.status; };
 /** Status and S3 error code of an upload. */
 const answerTo = async (url, options) => { const r = await fetch(url, options); return `${r.status} ${/<Code>(\w+)/.exec(await r.text())?.[1] ?? ''}`.trim(); };
@@ -113,6 +115,23 @@ try {
   for (const name of ['object_storage', 'media_svc_storage']) assert.ok(!evidence.includes(fs.readFileSync(secret(`${name}_password.txt`), 'utf8')), `${name}: password in logs or settings`);
   assert.doesNotMatch(evidence, /PRIVATE KEY|X-Amz-Signature=[0-9a-f]{64}/);
   pass('storage runs without privileges or published port; the proxy listens on 127.0.0.1 only; no password, key or signed link in logs or settings');
+
+  const storageIp = Object.values(storage.NetworkSettings.Networks)[0].IPAddress;
+  assert.match(storageIp, /^\d+\./);
+  checkFrom('storage_net', storageIp);
+  checkFrom('media_net', storageIp);
+  pass('an expired upload link fails at storage itself too, so avoiding the proxy does not help; storage is unreachable from the network of the proxy\'s port');
+
+  env.CIRCLEUP_UPLOAD_URL_SECONDS = '300';
+  docker('up', '-d', '--force-recreate', 'object-storage-edge');
+  let short;
+  for (let i = 0; i < 40 && !short; i++) {
+    short = await put(links.lateUpload, { headers: {} }).catch(() => '');
+    if (!short) await new Promise(resolve => { setTimeout(resolve, 250); });
+  }
+  assert.equal(short, '403', 'signed for 900 seconds, 300 allowed');
+  assert.equal(await put(JSON.parse(check('links')).shortUpload, { headers: {} }), '200');
+  pass('the lifetime of upload links can be configured');
 
   docker('up', '-d', '--force-recreate', '--wait', '--wait-timeout', '90', 'object-storage');
   let again = 0;

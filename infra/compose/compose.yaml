@@ -383,6 +383,8 @@ services:
       CIRCLEUP_S3_CA_FILE: /run/secrets/ca.crt
       CIRCLEUP_S3_ACCESS_KEY: media-svc
       CIRCLEUP_S3_SECRET_KEY_FILE: /run/secrets/storage_password
+      # Longest life of an upload link. Download links are fixed at 60 seconds.
+      CIRCLEUP_UPLOAD_URL_SECONDS: "${CIRCLEUP_UPLOAD_URL_SECONDS:-900}"
       # Signed links must name the address that the browser uses.
       CIRCLEUP_S3_PUBLIC_ENDPOINT: "http://localhost:${CIRCLEUP_STORAGE_PORT:-9480}"
       CIRCLEUP_ALLOWED_PEERS: api-gateway
