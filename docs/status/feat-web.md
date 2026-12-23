@@ -12,25 +12,58 @@ and passed.
 | Task | Status | Evidence |
 | --- | --- | --- |
 | CU-041 | DONE | `tests/unit/api-client.test.ts`, `tests/unit/config.test.ts`, contract drift check, production build |
-| CU-042 | BLOCKED | Built and passing against a fake OIDC provider: `tests/unit/sign-in*.test.ts`, `session-store.test.ts`, `return-to.test.ts`, `tests/e2e/sign-in.spec.ts`. The web client `circleup-dev-web` exists. Blocked on criterion 6: no real sign-in has been completed yet |
-| CU-043 | DONE | `tests/unit/gateway-access.test.ts`, `use-action.test.tsx`, `tests/e2e/session.spec.ts`. Sign-out at the real Cognito endpoint belongs to the CU-042 blocker |
-| CU-044 | DONE | `tests/e2e/onboarding.spec.ts`, against the fake Identity service. Identity itself is Track A |
-| CU-045 | DONE | `tests/e2e/groups.spec.ts`, against the fake Group service. Group itself is Track B |
-| CU-046 | DONE | `tests/e2e/invitations.spec.ts`, against the fakes, which check every request and response against the frozen OpenAPI document |
+| CU-042 | DONE | A [real sign-in](#real-cognito-sign-in-cu-042) on 23 December 2026, and against a fake OIDC provider: `tests/unit/sign-in*.test.ts`, `session-store.test.ts`, `return-to.test.ts`, `tests/e2e/sign-in.spec.ts`. |
+| CU-043 | DONE | `tests/unit/gateway-access.test.ts`, `use-action.test.tsx`, `tests/e2e/session.spec.ts`. Sign-out through the real Cognito is part of the CU-042 run |
+| CU-044 | DONE | `tests/e2e/onboarding.spec.ts`, against the fake Identity service, and the real one (below) |
+| CU-045 | DONE | `tests/e2e/groups.spec.ts`, against the fake Group service. Creating a group and a link also passed against the real one; seeing and withdrawing open invitations did not, because Group does not implement it |
+| CU-046 | DONE | `tests/e2e/invitations.spec.ts`, against the fakes, which check every request and response against the frozen OpenAPI document, and the real services (below) |
 
 ## Needs a decision or another track
 
-- **Cognito (blocks CU-042):** a person must complete a real sign-in through the client
-  `circleup-dev-web`. The Identity track created the client and runs this test with CU-020.
 - **Group invitations:** Group does not implement `ListGroupInvitations`, `RevokeInvitation` or
   `ListMyInvitations`, and no task covers them. Owners can still create links. The screens say
   that open invitations cannot be shown or withdrawn yet, and pending invitations stay hidden.
 - **CI:** the job `web-verify` runs `npm run verify`, and `pr-checks` requires it. Pranesh approved
   this change to the frozen workflow on 23 December 2026.
-- **Not run against the real services.** They return `UNIMPLEMENTED` on this branch. The gate
-  (CU-047 onwards) should repeat the flows after Identity and Group are merged.
 - **No container or Compose entry.** `member-web` has a place in the port registry, but Compose
   and `.dockerignore` are shared files, and no task here asks for it.
+
+## Run against the real services
+
+On 23 December 2026 the production build ran in Docker Compose with the real gateway, Identity,
+Group, PostgreSQL and RabbitMQ, from a local merge of feat/identity `66f2823`, feat/group
+`ea8e80d` and this branch at `f8628ca`. A local OIDC provider stood in for Cognito. The script and the merge are not in the repository. All 13 checks passed:
+
+- The gateway refused missing, malformed, expired and wrongly signed tokens, ID tokens, and tokens
+  of another client or issuer.
+- Registration with an organization invitation. Refused: under 18, and an invitation for another address.
+- Creating a group and a link, joining as a new person, and the member list.
+- Refused: inviting as a member who is not the owner, a used link, and groups of other people.
+- Two people with one link: one joined. One person with five links at once, 10 times: joined once.
+- Sign-out ended the session, and a suspended person was locked out at once.
+- Adding an address failed with a clear message and saved nothing, both without a Notification service and with a
+  stand-in that takes the call and never answers (3.4 seconds). Earlier, such a call could take 5 seconds
+  and the message did not appear; Identity `66f2823` fixed that.
+
+One attempt before this run stopped at the second check, because the browser could not load the stand-in's
+sign-in page. It did not happen again in 40 repeats of that step or in the complete run. The cause is unknown.
+
+The first run showed that an invitation for another address was explained as "Verify your email or
+phone number first". The sign-up page now says that it was sent to a different address (CU-044).
+
+## Real Cognito sign-in (CU-042)
+
+On 23 December 2026 Pranesh used the web app at `http://localhost:3000` with a registered account, the client
+`circleup-dev-web` and the development stack. The app was the production build of `f8628ca` in a temporary container.
+
+- Reported by Pranesh: signed in at Cognito, saw the profile with the verified email address, stayed signed in
+  after a refresh, signed out to the home page, and was then asked to sign in again.
+- Checked in the logs: the gateway answered `/v1/me` and `/v1/organizations` with 200 for both page loads.
+  The web, gateway and Identity logs contained no token and no email address.
+- Not covered: refreshing an expired token at the real Cognito, and whether Cognito revoked the refresh token.
+  Automated tests cover both against the fake provider.
+- On this computer the antivirus replaces TLS certificates, so Node cannot verify the gateway or Cognito when
+  it runs directly on Windows. In Docker it can.
 
 ## Agreements other tracks should know
 
