@@ -360,7 +360,8 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         group_ids = {i for s in asked if (i := parse_id(s.group_id))}
         async with self._deps.sessions() as session:
             states = await self._groups.states(session, group_ids)
-            relations = await self._groups.relations(session, states.values(), {s.account_id for s in asked})
+            pairs = [(states.get(parse_id(s.group_id) or uuid.UUID(int=0)), s.account_id) for s in asked]
+            relations = await self._groups.relations(session, [(state, account) for state, account in pairs if state])
         reasons: list[str] = []
         checks: dict[tuple[str, int | None, int | None], list[int]] = {}
         for index, one in enumerate(asked):

@@ -6,10 +6,10 @@ published revision applies to the very next decision.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import ARRAY, Text, and_, any_, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.group.v1 import group_pb2
@@ -39,8 +39,13 @@ async def current(session: AsyncSession, scope: str, scope_id: str = "") -> Rule
 
 
 async def _active(session: AsyncSession, scopes: Collection[Scope]) -> list[RuleRevision]:
+    ids: dict[str, list[str]] = {}
+    for scope, scope_id in scopes:
+        ids.setdefault(scope, []).append(scope_id)
+    # One array per scope. The driver would parse hundreds of single parameters on every call.
     query = (select(RuleRevision).join(ActiveRules, ActiveRules.revision_id == RuleRevision.revision_id)
-             .where(tuple_(ActiveRules.scope, ActiveRules.scope_id).in_(scopes)))
+             .where(or_(*(and_(ActiveRules.scope == scope, ActiveRules.scope_id == any_(literal(found, ARRAY(Text))))
+                          for scope, found in ids.items()))))
     return list(await session.scalars(query))
 
 
@@ -62,36 +67,51 @@ async def compose_many(session: AsyncSession, wanted: Collection[Applicable]) ->
     scopes = {key: _scopes(*key) for key in wanted}
     if not scopes:
         return {}
-    active = {(r.scope, r.scope_id): (to_message(r), r.revision)
-              for r in await _active(session, sorted({s for group in scopes.values() for s in group}))}
+    active = {(r.scope, r.scope_id): r for r in await _active(session, {s for group in scopes.values() for s in group})}
     if _GLOBAL not in active:
         raise RuntimeError("no global rules are active")  # never decide without the base rules
+    # Most organizations have no rules of their own, so many groups share the same revisions.
+    composed: dict[tuple[int, ...], ComposedRules] = {}
     result = {}
     for key, group in scopes.items():
         found = [active[s] for s in group if s in active]
-        result[key] = ComposedRules(combine([rules for rules, _ in found]), max(revision for _, revision in found))
+        revisions = tuple(r.revision for r in found)
+        if revisions not in composed:
+            composed[revisions] = ComposedRules(combine([_values(r) for r in found]), max(revisions))
+        result[key] = composed[revisions]
     return result
 
 
+def _values(revision: RuleRevision) -> dict[str, Any]:
+    """The rules that a revision sets, by field name."""
+    return {name: value for name in _FIELDS if (value := getattr(revision, name)) not in (None, [])}
+
+
+def _message(values: Mapping[str, Any]) -> group_pb2.RuleSet:
+    images: list[Any] = [f"IMAGE_TYPE_{name}" for name in values.get(_IMAGE_TYPES, ())]
+    return group_pb2.RuleSet(accepted_image_types=images, **{k: v for k, v in values.items() if k != _IMAGE_TYPES})
+
+
 def to_message(revision: RuleRevision) -> group_pb2.RuleSet:
-    values: dict[str, Any] = {name: getattr(revision, name) for name in _FIELDS if name != _IMAGE_TYPES}
-    images: list[Any] = [f"IMAGE_TYPE_{name}" for name in revision.accepted_image_types]
-    return group_pb2.RuleSet(accepted_image_types=images, **{k: v for k, v in values.items() if v is not None})
+    return _message(_values(revision))
 
 
-def combine(sets: Sequence[group_pb2.RuleSet]) -> group_pb2.RuleSet:
+def combine(sets: Sequence[Mapping[str, Any]]) -> group_pb2.RuleSet:
+    """Strictest of the given rules, each a mapping from field name to value."""
     result: dict[str, Any] = {}
     for name in _FIELDS:
-        if name == _IMAGE_TYPES:
+        given = [s[name] for s in sets if name in s]
+        if not given:
             continue
-        given = [getattr(s, name) for s in sets if s.HasField(name)]
-        if given:
-            result[name] = all(given) if name.endswith("_enabled") else max(given) if "_minimum_" in name else min(given)
-    images = [set(s.accepted_image_types) for s in sets if s.accepted_image_types]
-    common = sorted(set.intersection(*images)) if images else []
-    if images and not common:
+        if name == _IMAGE_TYPES:
+            result[name] = sorted(set(given[0]).intersection(*given[1:]))
+        elif name.endswith("_enabled"):
+            result[name] = all(given)
+        else:
+            result[name] = max(given) if "_minimum_" in name else min(given)
+    if _IMAGE_TYPES in result and not result[_IMAGE_TYPES]:
         result["images_enabled"] = False  # an empty list would read as "no restriction"
-    return group_pb2.RuleSet(accepted_image_types=common, **result)
+    return _message(result)
 
 
 def age_rules(rules: group_pb2.RuleSet) -> group_pb2.RuleSet:

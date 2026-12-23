@@ -63,7 +63,7 @@ async def test_a_new_revision_applies_at_once_and_the_old_one_stays(db_session):
 
 
 def test_no_common_image_type_turns_images_off():
-    sets = [pb.RuleSet(images_enabled=True, accepted_image_types=[t]) for t in (pb.IMAGE_TYPE_PNG, pb.IMAGE_TYPE_JPEG)]
+    sets = [{"images_enabled": True, "accepted_image_types": [t]} for t in ("PNG", "JPEG")]
     assert not rule_store.combine(sets).images_enabled
 
 

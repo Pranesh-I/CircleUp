@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import Select, func, select, tuple_
+from sqlalchemy import ARRAY, Select, Text, Uuid, any_, column, func, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -75,7 +75,7 @@ class Store:
         return [State(group, owner, count, rules[group.region, group.organization_id]) for group, owner, count in rows]
 
     async def states(self, session: AsyncSession, group_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, State]:
-        found = await self._with_rules(session, _states().where(Group.group_id.in_(group_ids)))
+        found = await self._with_rules(session, _states().where(Group.group_id == any_(literal(list(group_ids), ARRAY(Uuid)))))
         return {s.group.group_id: s for s in found}
 
     async def state(self, session: AsyncSession, group_id: uuid.UUID | None, *, lock: bool = False) -> State | None:
@@ -100,13 +100,19 @@ class Store:
         states = await self.states(session, [r.group_id for r in rows])
         return [(states[r.group_id], (r.join_time, r.membership_id)) for r in rows if r.group_id in states]
 
-    async def relations(self, session: AsyncSession, states: Collection[State],
-                        account_ids: Collection[str]) -> dict[tuple[uuid.UUID, str], Relation]:
-        """How each account stands to each group. Missing pairs never were members."""
-        owners = {s.group.group_id: s.owner_account_id for s in states}
+    async def relations(self, session: AsyncSession,
+                        pairs: Collection[tuple[State, str]]) -> dict[tuple[uuid.UUID, str], Relation]:
+        """How each account stands to the group it is paired with. Missing pairs never were members."""
+        asked = [(state, account_id) for state, account_id in pairs if storable(account_id)]
+        owners = {state.group.group_id: state.owner_account_id for state, _ in asked}
+        # Joined to exactly the pairs asked about: one index lookup each, however large the groups are.
+        wanted = func.unnest(
+            literal([state.group.group_id for state, _ in asked], ARRAY(Uuid)),
+            literal([account_id for _, account_id in asked], ARRAY(Text)),
+        ).table_valued(column("group_id", Uuid), column("account_id", Text), name="wanted").render_derived()
         rows = await session.execute(
             select(Membership.group_id, Membership.account_id, func.bool_or(CURRENT))
-            .where(Membership.group_id.in_(owners), Membership.account_id.in_([i for i in account_ids if storable(i)]))
+            .join(wanted, (Membership.group_id == wanted.c.group_id) & (Membership.account_id == wanted.c.account_id))
             .group_by(Membership.group_id, Membership.account_id))
         return {(group_id, account_id): Relation.FORMER if not active
                 else Relation.OWNER if owners[group_id] == account_id else Relation.MEMBER
@@ -115,7 +121,7 @@ class Store:
     async def relation(self, session: AsyncSession, state: State | None, account_id: str) -> Relation:
         if state is None:
             return Relation.NONE
-        return (await self.relations(session, [state], [account_id])).get((state.group.group_id, account_id), Relation.NONE)
+        return (await self.relations(session, [(state, account_id)])).get((state.group.group_id, account_id), Relation.NONE)
 
     async def members(self, session: AsyncSession, group_id: uuid.UUID, after: Position | None = None,
                       limit: int | None = None) -> list[Membership]:
