@@ -41,6 +41,12 @@ jobs:
       - name: Verify TLS, permissions, full memory and upgrade of PostgreSQL and Redis (CU-053)
         run: node scripts/infra/verify-private-data.mjs
 
+      - name: Verify the private bucket, Media's account, TLS and signed links of the local object storage
+        run: node scripts/infra/verify-object-storage.mjs
+
+      - name: Run the tests that need the disposable Redis and object storage
+        run: node scripts/test/run.mjs --with redis,storage services/location-svc services/media-svc
+
       - name: PostgreSQL diagnostics on failure
         if: failure()
         run: docker compose -f infra/compose/compose.yaml logs --no-color --tail 80 postgres
