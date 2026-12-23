@@ -3,7 +3,7 @@
 //
 // Requires the Compose `postgres` service to be healthy. Provisioning is run
 // twice (idempotence), then catalog state is checked as the bootstrap admin
-// and every role is exercised over TCP/SCRAM from a disposable, read-only,
+// and every role is exercised over TLS/SCRAM from a disposable, read-only,
 // credential-scoped client container on the internal data network. Probe
 // objects are removed by the check itself; no database, role or volume is
 // dropped, and pre-existing databases are asserted to survive.
@@ -121,7 +121,30 @@ for (const e of registry.services) {
 }
 pass('8 databases: admin-owned, CONNECT only for own two roles, PUBLIC revoked (incl. postgres/template1); schemas migrator-owned; app USAGE only; 4 default ACLs each');
 
-// --- behaviour over TCP/SCRAM from the data network ------------------------------------
+// --- who may connect: runtime/pg_hba.conf, then the grants behind it ----------------------
+const rules = admin(`SELECT type, array_to_string(database, ','), array_to_string(user_name, ','), coalesce(address, ''),
+  auth_method, coalesce(error, '') FROM pg_hba_file_rules ORDER BY rule_number;`).split('\n');
+assert.deepEqual(rules, [
+  'local|all|circleup_admin||scram-sha-256|',
+  'host|all|all|127.0.0.1|scram-sha-256|',
+  'host|all|all|::1|scram-sha-256|',
+  ...registry.services.map(e => `hostssl|${e.database}|${e.app_role},${e.migrator_role}|all|scram-sha-256|`),
+]);
+pass('access rules: network connections need TLS and lead each role only to its own database; the administrator only from inside the container');
+
+// The rules above stop a role before the grants do. From inside the container the grants alone must stop it too.
+for (const e of registry.services) {
+  const others = ['postgres', 'template1', ...registry.services.map(o => o.database).filter(name => name !== e.database)];
+  for (const role of [e.app_role, e.migrator_role]) {
+    const denials = docker([...compose, 'exec', '-T', 'postgres', 'sh', '-c',
+      `PGPASSWORD="$(cat)"; export PGPASSWORD; for d in ${others.join(' ')}; do psql -X -h 127.0.0.1 -U ${role} -d "$d" -c 'SELECT 1' 2>&1; done; true`],
+    fs.readFileSync(path.join(secrets, `${role}_password.txt`), 'utf8'));
+    assert.equal(denials.match(/permission denied for database/g)?.length, others.length, `${role}: ${denials}`);
+  }
+}
+pass('grants: no role can connect to another database, also without the access rules');
+
+// --- behaviour over TLS/SCRAM from the data network ------------------------------------
 const user = process.getuid ? `${process.getuid()}:${process.getgid()}` : '70:70';
 const mounts = roles.flatMap(role => ['--mount',
   `type=bind,source=${path.join(secrets, `${role}_password.txt`)},target=/run/secrets/${role}_password,readonly`]);
@@ -129,6 +152,7 @@ const groups = registry.services.map(e => `${e.database}:${e.schema}:${e.app_rol
 console.log(docker(['run', '--rm', '--network', `${project}_data_net`, '--user', user,
   '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '-e', 'HOME=/tmp', '--tmpfs', '/tmp:size=1m',
   ...mounts,
+  '--mount', `type=bind,source=${path.join(secrets, 'pki/runtime/ca.crt')},target=/run/secrets/ca.crt,readonly`,
   '--mount', `type=bind,source=${path.join(root, 'scripts/infra/check-databases.sh')},target=/checks/check-databases.sh,readonly`,
   '--entrypoint', 'sh', model.services.postgres.image, '/checks/check-databases.sh', ...groups]));
 pass('least-privilege behaviour verified for all eight services; probe objects removed');

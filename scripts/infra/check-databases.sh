@@ -7,7 +7,8 @@ set -eu
 
 HOST=${PGHOST:-postgres}
 PROBE="cu014_probe_$(od -An -N4 -tx4 /dev/urandom | tr -d " \n")"
-export PGCONNECT_TIMEOUT=5 PGSSLMODE=disable
+# CU-053: as the services connect, with the server certificate and name checked.
+export PGCONNECT_TIMEOUT=5 PGSSLMODE=verify-full PGSSLROOTCERT=/run/secrets/ca.crt
 
 sql() { # role database statement -> stdout, exit status of psql
   # POSIX sh has no local variables: helpers use _-prefixed names only.
@@ -42,6 +43,13 @@ wrong_password() { # role database
     echo "FAIL: $1: wrong password accepted"; exit 1
   fi
   case "$_out" in *"password authentication failed"*) ;; *) echo "FAIL: $1: $_out"; exit 1 ;; esac
+}
+
+plaintext() { # role database
+  if _out=$(PGSSLMODE=disable sql "$1" "$2" 'SELECT 1'); then
+    echo "FAIL: $1: connected without TLS"; exit 1
+  fi
+  case "$_out" in *"no pg_hba.conf entry"*"no encryption"*) ;; *) echo "FAIL: $1: $_out"; exit 1 ;; esac
 }
 
 for group in "$@"; do
@@ -82,15 +90,18 @@ EOF
   denied "$db: migrator cannot create schemas" "$mig" "$db" "CREATE SCHEMA cu014_x" "permission denied for database"
   denied "$db: migrator cannot read pg_authid" "$mig" "$db" "SELECT count(*) FROM pg_authid" "permission denied"
 
-  # Cross-database isolation for both roles.
+  # Cross-database isolation for both roles, before the password is even asked for.
+  # verify-databases.mjs checks the grants behind it.
   for other_db in $others; do
-    denied "$db: app cannot connect to $other_db" "$app" "$other_db" "SELECT 1" "permission denied for database"
-    denied "$db: migrator cannot connect to $other_db" "$mig" "$other_db" "SELECT 1" "permission denied for database"
+    denied "$db: app cannot connect to $other_db" "$app" "$other_db" "SELECT 1" "no pg_hba.conf entry"
+    denied "$db: migrator cannot connect to $other_db" "$mig" "$other_db" "SELECT 1" "no pg_hba.conf entry"
   done
   wrong_password "$app" "$db"
   wrong_password "$mig" "$db"
+  plaintext "$app" "$db"
+  plaintext "$mig" "$db"
 
   ok "$db: migrator removes probe objects" "$mig" "$db" \
     "DROP FUNCTION $schema.${PROBE}_fn(); DROP TABLE $schema.$PROBE;"
-  echo "PASS: $db: $mig has schema DDL only; $app has DML only; no access to $(echo "$others" | wc -w) other databases; wrong passwords rejected"
+  echo "PASS: $db: $mig has schema DDL only; $app has DML only; no access to $(echo "$others" | wc -w) other databases; wrong passwords and connections without TLS rejected"
 done

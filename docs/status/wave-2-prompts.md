@@ -12,11 +12,11 @@ These need a change to a shared file or a decision. Without them the tasks named
 | # | Question | Needed for | Proposal |
 | --- | --- | --- | --- |
 | 1 | How does Group learn that an email or phone address belongs to the caller? The contract offers no way | CU-054 | Allow `group-svc` to call Identity's `GetDeliveryContacts` (protobuf, one line) |
-| 2 | Location has no Redis password or address in Compose, and `location-worker` is not a Compose service | CU-069 to CU-072, CU-074 | Add both to Compose once, before Track B |
+| 2 | Location has no Redis password or address in Compose, and `location-worker` is not a Compose service | CU-069 to CU-072, CU-074 | **Done with CU-053**, see [what Location must do](../private-data-security.md#what-location-must-do) |
 | 3 | Media has no S3 settings or emulator in Compose, and there are no S3 credentials | CU-077, CU-078, CU-084 | Choose a local emulator image and add it to Compose. No paid resource |
-| 4 | **CU-053** (private data TLS and ACLs, service secrets, negative access tests) is in neither the Gate nor a Wave 2 track. Redis has one shared password and no TLS | Security of Track B | Do it before Track B, or give it to Track B with approval for Compose |
-| 5 | Invitation lifetime 7 days, contact code 10 minutes | CU-055 | Confirm |
-| 6 | How long to keep idempotency keys, sent events and finished jobs | All | Sent events in Identity: more than 30 days, because of account deletion |
+| 4 | **CU-053** (private data TLS and ACLs, service secrets, negative access tests) is in neither the Gate nor a Wave 2 track. Redis had one shared password and no TLS | Security of Track B | **Decided: before Wave 2.** See [feat-private-data-security.md](feat-private-data-security.md) |
+| 5 | Invitation lifetime 7 days, contact code 10 minutes | CU-055 | **Confirmed**; both are the defaults |
+| 6 | How long to keep idempotency keys, sent events and finished jobs | All | Provisional: 30 days for keys and finished jobs, 40 for sent events. **Do not switch on deletion** until privacy, account deletion and retries are checked |
 
 ## Between the tracks
 
@@ -156,9 +156,8 @@ Acceptance criteria:
 - CU-073, CU-074: tests for each case in the task names, with real PostgreSQL and Redis, including a worker killed between commit and ACK.
 
 Dependencies: Group's Authorize and AuthorizeSessions exist. RulesChanged is published only after CU-060 (Track A);
-the lease must give the guarantee without it. Compose gives Location no Redis settings and has no location-worker
-service; its certificate exists. If I have not added them, develop against disposable containers and mark what cannot
-run in the stack as BLOCKED. Redis has one shared password and no TLS until CU-053.
+the lease must give the guarantee without it. Compose has the Redis settings and the location-worker service (CU-053).
+Use location_svc.redis_client, and follow docs/private-data-security.md, section "What Location must do".
 
 Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/test and CI are frozen: stop and
 ask me. Do not edit the Excel tracker. No secrets, certificates or personal data in commits; use synthetic coordinates. A task is DONE

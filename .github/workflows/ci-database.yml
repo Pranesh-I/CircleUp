@@ -1,4 +1,5 @@
 # CU-014: provision and verify the eight service databases and least-privilege roles.
+# CU-053: TLS and access rules of PostgreSQL and Redis.
 name: CircleUp databases
 
 on:
@@ -36,6 +37,9 @@ jobs:
 
       - name: Provision and verify databases, roles and isolation
         run: node scripts/infra/verify-databases.mjs
+
+      - name: Verify TLS, permissions, full memory and upgrade of PostgreSQL and Redis (CU-053)
+        run: node scripts/infra/verify-private-data.mjs
 
       - name: PostgreSQL diagnostics on failure
         if: failure()

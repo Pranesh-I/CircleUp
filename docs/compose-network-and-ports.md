@@ -170,7 +170,7 @@ No local LiveKit/TURN service or port publication is implemented by CU-010.
 | `prometheus` | 9090/TCP | None | Private metrics collection |
 | `grafana` | 3000/TCP | None | Private monitoring dashboards |
 | `otel-collector` | 4317/TCP | None | OTLP gRPC telemetry ingestion |
-| `location-worker` | None | None | Redis Streams to PostgreSQL/outbox processing |
+| `location-worker` | None | None | Redis Streams to PostgreSQL/outbox processing. In Compose since CU-053, behind its own profile until its program exists |
 
 TURN may be integrated with LiveKit or deployed separately.
 Only one approved runtime may own each published TURN port.
@@ -190,7 +190,9 @@ RabbitMQ must use the registered AMQPS listener on port 5671.
 Configure TLS certificates and broker authentication when implementing
 the runtime.
 
-PostgreSQL and Redis require TLS outside local-only tests.
+PostgreSQL and Redis accept only TLS on their registered ports, also in local
+Compose ([private data security](private-data-security.md)). The one exception is
+the disposable test database of `scripts/test/run.mjs`.
 
 Self-hosted LiveKit must use the registered UDP media range of 50000-60000.
 

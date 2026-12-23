@@ -27,11 +27,12 @@ function ssl(args) {
   catch { throw new Error(`OpenSSL ${args[0]} failed; existing PKI material preserved.`); }
 }
 
-function validate() {
+/** Check every certificate of `names`, and that the manifest records it. */
+function validate(names = identities) {
   const ca = new X509Certificate(fs.readFileSync(path.join(runtime, 'ca.crt')));
   assert.ok(ca.ca && ca.verify(ca.publicKey), 'Invalid development CA');
   const publicKeys = new Set();
-  for (const name of identities) {
+  for (const name of names) {
     const certPath = path.join(runtime, name, 'tls.crt');
     const keyPath = path.join(runtime, name, 'tls.key');
     const cert = new X509Certificate(fs.readFileSync(certPath));
@@ -51,19 +52,67 @@ function validate() {
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json')));
   assert.equal(manifest.caFingerprint, ca.fingerprint256, 'CA fingerprint changed');
-  for (const name of identities) {
+  for (const name of names) {
     const cert = new X509Certificate(fs.readFileSync(path.join(runtime, name, 'tls.crt')));
     assert.equal(manifest.certificates[name].fingerprint, cert.fingerprint256, `${name}: manifest mismatch`);
   }
   console.log('PASS: public manifest matches runtime certificates');
 }
 
+/** Create one key and CA-signed certificate in `runtimeDir`; returns its public manifest entry. */
+function issue(name, runtimeDir, work, authorityDir, caCert) {
+  const serviceDir = path.join(runtimeDir, name);
+  fs.mkdirSync(serviceDir, { mode: 0o700 });
+  const key = path.join(serviceDir, 'tls.key');
+  const cert = path.join(serviceDir, 'tls.crt');
+  const csr = path.join(work, `${name}.csr`);
+  const extensions = path.join(work, `${name}.ext`);
+  fs.writeFileSync(extensions, `basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=DNS:${name},URI:spiffe://circleup.local/${name}\n`, { mode: 0o600 });
+  ssl(['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', csr, '-subj', `/CN=${name}`]);
+  ssl(['x509', '-req', '-in', csr, '-CA', caCert, '-CAkey', path.join(authorityDir, 'ca.key'), '-passin', `file:${path.join(authorityDir, 'ca.pass')}`,
+    '-set_serial', `0x${randomBytes(16).toString('hex')}`, '-days', '30', '-sha256', '-extfile', extensions, '-out', cert]);
+  fs.chmodSync(key, 0o600);
+  fs.unlinkSync(csr);
+  fs.unlinkSync(extensions);
+  const parsed = new X509Certificate(fs.readFileSync(cert));
+  return { fingerprint: parsed.fingerprint256, expires: parsed.validTo };
+}
+
+/**
+ * Add certificates for identities that have none yet. Existing keys, certificates and the CA are never written.
+ * Each folder appears complete or not at all, and the manifest is written first, so an interrupted run can be repeated.
+ */
+function addMissing() {
+  const missing = identities.filter(name => !fs.existsSync(path.join(runtime, name)));
+  validate(identities.filter(name => !missing.includes(name)));
+  if (!missing.length) {
+    console.log('Existing PKI preserved; no key or certificate overwritten.');
+    return;
+  }
+  assert.ok(['ca.key', 'ca.pass'].every(file => fs.existsSync(path.join(authority, file))),
+    `No certificate for ${missing.join(', ')}, and the CA key is not in this checkout. Issue them where the CA key is kept.`);
+  const temporary = fs.mkdtempSync(path.join(directory, '.issue-'));
+  try {
+    protectDirectory(temporary);
+    const manifestPath = path.join(directory, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath));
+    for (const name of missing) manifest.certificates[name] = issue(name, temporary, temporary, authority, path.join(runtime, 'ca.crt'));
+    const next = path.join(temporary, 'manifest.json');
+    fs.writeFileSync(next, JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 });
+    fs.renameSync(next, manifestPath);
+    for (const name of missing) fs.renameSync(path.join(temporary, name), path.join(runtime, name));
+  } finally {
+    fs.rmSync(temporary, { recursive: true });
+  }
+  validate(missing);
+  console.log(`Added certificates for ${missing.join(', ')}; every existing key and certificate preserved.`);
+}
+
 function generate() {
   execFileSync('git', ['check-ignore', '--quiet', 'infra/compose/secrets/pki/probe'], { cwd: root });
   assert.equal(execFileSync('git', ['ls-files', '--', 'infra/compose/secrets'], { cwd: root, encoding: 'utf8' }).trim(), '', 'Secret material must not be tracked');
   if (fs.existsSync(directory)) {
-    validate();
-    console.log('Existing PKI preserved; no key or certificate overwritten.');
+    addMissing();
     return;
   }
   fs.mkdirSync(path.dirname(directory), { recursive: true, mode: 0o700 });
@@ -85,21 +134,7 @@ function generate() {
       '-addext', 'authorityKeyIdentifier=keyid:always', '-out', caCert]);
     const manifest = { purpose: 'LOCAL DEVELOPMENT ONLY', caFingerprint: new X509Certificate(fs.readFileSync(caCert)).fingerprint256, certificates: {} };
     for (const name of identities) {
-      const serviceDir = path.join(runtimeDir, name);
-      fs.mkdirSync(serviceDir, { mode: 0o700 });
-      const key = path.join(serviceDir, 'tls.key');
-      const cert = path.join(serviceDir, 'tls.crt');
-      const csr = path.join(caDir, `${name}.csr`);
-      const extensions = path.join(caDir, `${name}.ext`);
-      fs.writeFileSync(extensions, `basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=DNS:${name},URI:spiffe://circleup.local/${name}\n`, { mode: 0o600 });
-      ssl(['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', csr, '-subj', `/CN=${name}`]);
-      ssl(['x509', '-req', '-in', csr, '-CA', caCert, '-CAkey', caKey, '-passin', `file:${pass}`,
-        '-set_serial', `0x${randomBytes(16).toString('hex')}`, '-days', '30', '-sha256', '-extfile', extensions, '-out', cert]);
-      fs.chmodSync(key, 0o600);
-      const parsed = new X509Certificate(fs.readFileSync(cert));
-      manifest.certificates[name] = { fingerprint: parsed.fingerprint256, expires: parsed.validTo };
-      fs.unlinkSync(csr);
-      fs.unlinkSync(extensions);
+      manifest.certificates[name] = issue(name, runtimeDir, caDir, caDir, caCert);
     }
     // Separate untrusted test credentials never share the real development CA.
     const fixtures = path.join(temporary, 'fixtures');

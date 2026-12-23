@@ -62,7 +62,7 @@ host port. Use service DNS names from authorized containers. Compose networks
 are coarse boundaries, not workload authorization: a Docker administrator can
 attach another container, read secrets or inspect process memory.
 
-Redis enables AOF with `appendfsync everysec`; a crash can lose recent writes.
+Redis enables AOF with `appendfsync always`: a write is on disk before Redis answers.
 The persistence test explicitly waits for local AOF fsync before recreation.
 RabbitMQ uses a stable single-node name (`rabbit@localhost`) and hostname
 `rabbitmq`; its volume retains queues, messages, credentials and Erlang cookie.
@@ -110,15 +110,13 @@ authentication, volume and health check. Its bootstrap administrator is not an
 application role. [CU-014](service-databases.md) provisions the eight isolated
 service databases with separate migration and runtime roles.
 
-Redis disables the default user and creates `circleup_bootstrap` from a SHA-256
-password hash in a private generated ACL file. The bootstrap account intentionally
-has all commands, key patterns and Pub/Sub channels (`+@all ~* &*`) for local
-infrastructure verification. It is privileged, not a least-privilege application
-account. Define per-workload users and command/key/channel scopes when the actual
-cache, Streams and fanout requirements exist. The authenticated health check
-loads its password inside the container, never from Compose environment or argv.
-PostgreSQL and Redis use their registry's local-only TLS exception; neither
-should be used across an untrusted network in this form.
+Redis disables the default user and creates its users from SHA-256 password hashes
+in a private generated ACL file. `circleup_bootstrap` has all permissions and is for
+administration by hand; no workload has its password. Location, its worker and the
+health check each have their own user with only the commands and keys they need.
+The health check loads its password inside the container, never from Compose
+environment or argv. PostgreSQL and Redis accept only TLS from the network. Users,
+access rules, upgrade and rollback: [private data security](private-data-security.md).
 
 RabbitMQ accepts password-authenticated AMQPS on 5671 and disables plaintext
 5672. Management, Prometheus and other optional plugins are explicitly disabled.

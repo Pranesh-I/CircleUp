@@ -18,9 +18,12 @@ const databaseRoles = registry.services.flatMap(entry => [entry.app_role, entry.
 // CU-016: one RabbitMQ user per domain service.
 const brokerUsers = registry.services.map(entry => `${entry.schema}_broker`);
 
+// CU-053: one Redis user per workload that uses Redis, and one for the health check.
+const redisUsers = ['location_svc_redis', 'location_worker_redis', 'redis_health'];
+
 // Exclusive creation preserves existing passwords. Raw ASCII avoids the CRLF/BOM
 // produced by some Windows text writers; validation never prints the password.
-for (const service of ['postgres', 'redis', 'rabbitmq', ...databaseRoles, ...brokerUsers]) {
+for (const service of ['postgres', 'redis', 'rabbitmq', ...databaseRoles, ...brokerUsers, ...redisUsers]) {
   const target = path.join(secrets, `${service}_password.txt`);
   if (!fs.existsSync(target)) {
     fs.writeFileSync(target, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });

@@ -66,13 +66,14 @@ receives these settings:
 | `CIRCLEUP_DB_USER` | `group_svc_app` |
 | `CIRCLEUP_DB_SCHEMA` | `group_svc` |
 | `CIRCLEUP_DB_PASSWORD_FILE` | `/run/secrets/db_password` |
+| `CIRCLEUP_DB_SSLMODE` / `CIRCLEUP_DB_CA_FILE` | `verify-full` / `/run/secrets/ca.crt` |
 
 Migrator passwords are never mounted into service containers. The migration
 job that uses them belongs to CU-015.
 
-PostgreSQL still uses the CU-008 local-only exception: plain TCP with SCRAM on
-the internal `data_net`. Do not expose it across an untrusted network in this
-form.
+Since CU-053 PostgreSQL accepts network connections only over TLS, and each role
+only to its own database. The administrator can sign in only from inside the
+container. See [private data security](private-data-security.md).
 
 ## Provision
 

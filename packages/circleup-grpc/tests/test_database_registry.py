@@ -70,10 +70,33 @@ def test_migration_jobs_get_only_their_own_migrator_role():
         job = jobs[f"{service}-migrate"]
         assert job["profiles"] == ["migrate"] and job["networks"] == ["data_net"] and job["restart"] == "no"
         assert job["image"] == f"circleup/{service}:dev"
-        assert job["secrets"] == [{"source": f"{entry['migrator_role']}_password", "target": "db_password"}]
+        # The public CA certificate is there to verify the server (CU-053). Nothing else.
+        assert job["secrets"] == [{"source": "circleup_ca_cert", "target": "ca.crt"},
+                                  {"source": f"{entry['migrator_role']}_password", "target": "db_password"}]
         env = job["environment"]
         assert (env["CIRCLEUP_DB_NAME"], env["CIRCLEUP_DB_USER"], env["CIRCLEUP_DB_SCHEMA"]) == (
             entry["database"], entry["migrator_role"], entry["schema"])
+
+
+def test_every_database_connection_verifies_the_server():
+    services = yaml.safe_load((REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8"))["services"]
+    users = {name: s["environment"] for name, s in services.items() if "CIRCLEUP_DB_NAME" in s.get("environment", {})}
+    assert set(users) == {*ENTRIES, *(f"{service}-migrate" for service in ENTRIES), "location-worker"}
+    for name, env in users.items():
+        assert (env["CIRCLEUP_DB_SSLMODE"], env["CIRCLEUP_DB_CA_FILE"]) == ("verify-full", "/run/secrets/ca.crt"), name
+
+
+def test_only_location_reaches_redis_and_each_workload_as_its_own_user():
+    services = yaml.safe_load((REPO / "infra/compose/compose.yaml").read_text(encoding="utf-8"))["services"]
+    mounts = {name: {m["source"]: m["target"] for m in s.get("secrets", []) if isinstance(m, dict)}
+              for name, s in services.items()}
+    redis = {name: source for name, m in mounts.items() for source, target in m.items() if target == "redis_password"}
+    assert redis == {"location-svc": "location_svc_redis_password", "location-worker": "location_worker_redis_password"}
+    for name in redis:
+        assert services[name]["environment"]["CIRCLEUP_REDIS_USER"] == name
+    assert mounts["location-worker"] == {
+        "circleup_ca_cert": "ca.crt", "location-worker_tls_cert": "tls.crt", "location-worker_tls_key": "tls.key",
+        "location_svc_app_password": "db_password", "location_worker_redis_password": "redis_password"}
 
 
 def test_provisioner_never_drops_anything():

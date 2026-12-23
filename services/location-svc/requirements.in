@@ -1,3 +1,4 @@
 # Extra runtime dependencies for location-svc only. Shared dependencies are already in
 # the platform locks; do not repeat them here. After editing, regenerate:
 #   node scripts/deps/lock.mjs location-svc
+redis
