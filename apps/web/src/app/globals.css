@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+}
+
+:root {
+  color-scheme: light dark;
+  --page: #f3f6f8;
+  --surface: #ffffff;
+  --line: #ccd6dd;
+  --ink: #12222e;
+  --muted: #4c606e;
+  --accent: #0b5f79;
+  --on-accent: #ffffff;
+  --tint: #ddeef3;
+  --danger: #a62639;
+  --danger-tint: #fbe9ec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d171e;
+    --surface: #15232c;
+    --line: #33475a;
+    --ink: #e8f0f4;
+    --muted: #a3b6c2;
+    --accent: #7cc8de;
+    --on-accent: #0a2530;
+    --tint: #1c3a46;
+    --danger: #ff9dab;
+    --danger-tint: #3d1d25;
+  }
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

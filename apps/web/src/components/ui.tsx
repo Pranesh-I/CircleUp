@@ -1,0 +1,89 @@
+import Link from "next/link";
+import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from "react";
+
+const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 font-medium disabled:opacity-60";
+const VARIANTS = {
+  primary: `${BUTTON} bg-accent text-on-accent hover:opacity-90`,
+  secondary: `${BUTTON} border border-line bg-surface text-ink hover:bg-tint`,
+  danger: `${BUTTON} border border-danger bg-surface text-danger hover:bg-danger-tint`,
+};
+export type Variant = keyof typeof VARIANTS;
+
+export function Button({ variant = "primary", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return <button type={type} className={VARIANTS[variant]} {...props} />;
+}
+
+export function ButtonLink({ variant = "primary", ...props }: ComponentProps<typeof Link> & { variant?: Variant }) {
+  return <Link className={VARIANTS[variant]} {...props} />;
+}
+
+/** A full page load. Use it for /auth routes, which must never be prefetched. */
+export function HardLink({ variant = "primary", ...props }: ComponentProps<"a"> & { variant?: Variant }) {
+  return <a className={VARIANTS[variant]} {...props} />;
+}
+
+export function PageHeader({ title, children, action }: { title: ReactNode; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold break-words">{title}</h1>
+        {children && <div className="mt-1 max-w-prose break-words text-muted">{children}</div>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="mb-6 rounded-lg border border-line bg-surface p-5">
+      {title && <h2 className="mb-3 text-lg font-semibold">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; children: ReactNode }) {
+  const danger = tone === "danger";
+  return (
+    <div role={danger ? "alert" : "status"} className={`mb-4 rounded-md px-4 py-3 ${danger ? "bg-danger-tint text-danger" : "bg-tint text-ink"}`}>
+      {children}
+    </div>
+  );
+}
+
+export function Badge({ children }: { children: ReactNode }) {
+  return <span className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-sm whitespace-nowrap text-ink">{children}</span>;
+}
+
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { name: string; label: string; hint?: string; error?: string };
+
+export function Field({ label, hint, error, name, id = name, ...props }: FieldProps) {
+  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
+      {hint && <p id={`${id}-hint`} className="mb-1 text-sm text-muted">{hint}</p>}
+      <input
+        id={id}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described}
+        className="min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 aria-invalid:border-danger"
+        {...props}
+      />
+      {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/** Lists are paged with the API's opaque token, which only leads forward. */
+export function Pagination({ path, current, next }: { path: string; current?: string; next: string }) {
+  if (!current && !next) return null;
+  return (
+    <nav aria-label="Pages" className="mt-4 flex gap-3">
+      {current && <ButtonLink href={path} variant="secondary">First page</ButtonLink>}
+      {next && <ButtonLink href={`${path}?${new URLSearchParams({ page: next })}`} variant="secondary">Next page</ButtonLink>}
+    </nav>
+  );
+}

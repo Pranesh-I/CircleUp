@@ -1,0 +1,101 @@
+import { expect, gateway, signIn, test } from "./fixtures";
+
+test("creates a group and an invitation link, then withdraws it", async ({ page, username, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await gateway("register", username, "Asha");
+  await signIn(page, username, "/groups");
+  await expect(page.getByText("You are not in a group yet")).toBeVisible();
+
+  await page.getByRole("link", { name: "Create a group" }).click();
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByLabel("Name")).toBeFocused();
+  await expect(page.getByLabel("Name")).toHaveAccessibleDescription(/Enter a name/);
+  await page.getByLabel("Name").fill("Weekend hikers");
+  await page.getByLabel("Organization").selectOption("Riverside Club");
+  await page.getByRole("button", { name: "Create group" }).click();
+
+  await expect(page.getByRole("heading", { name: "Invite people to Weekend hikers" })).toBeVisible();
+  await expect(page.getByText("There are no open invitations.")).toBeVisible();
+  await page.getByRole("button", { name: "Create invitation link" }).click();
+  const link = page.getByLabel("Send this link");
+  await expect(link).toHaveValue(/^http:\/\/localhost:3100\/invite#[\w-]+$/);
+  await expect(page.getByRole("button", { name: "Withdraw: Invitation link" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText("Copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue());
+
+  await page.reload();
+  await expect(link).toBeHidden(); // The API returns the token once.
+  await page.getByRole("button", { name: "Withdraw: Invitation link" }).click();
+  await expect(page.getByText("There are no open invitations.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Groups" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Weekend hikers" })).toContainText("Waiting for members");
+});
+
+test("a retry after a lost answer creates only one group", async ({ page, username }) => {
+  await gateway("register", username);
+  await signIn(page, username, "/groups/new");
+  await gateway("failNext", username, "createGroup", { status: 504, reason: "DEADLINE_EXCEEDED", afterCommit: true });
+  await page.getByLabel("Name").fill("Only once");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "took too long" })).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Only once");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("heading", { name: "Invite people to Only once" })).toBeVisible();
+  await page.goto("/groups");
+  await expect(page.getByRole("listitem").filter({ hasText: "Only once" })).toHaveCount(1);
+});
+
+test("shows the API's refusal in the form", async ({ page, username }) => {
+  await gateway("register", username);
+  await signIn(page, username, "/groups/new");
+  await gateway("failNext", username, "createGroup", { status: 400, reason: "INVALID_ARGUMENT", message: "Name contains a forbidden word" });
+  await page.getByLabel("Name").fill("Forbidden");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Name contains a forbidden word" })).toBeVisible();
+});
+
+test("keeps the form when the session ends, and leads back to it", async ({ page, username, context }) => {
+  await gateway("register", username);
+  await signIn(page, username, "/groups/new");
+  await page.getByLabel("Name").fill("Weekend hikers");
+  await context.clearCookies();
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Your session ended" })).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Weekend hikers");
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/login?returnTo=%2Fgroups%2Fnew");
+});
+
+test("pages through many groups", async ({ page, username }) => {
+  await gateway("register", username);
+  for (let i = 1; i <= 21; i += 1) await gateway("createGroup", `Group ${i}`, [username]);
+  await signIn(page, username, "/groups");
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(20);
+  await page.getByRole("link", { name: "Next page" }).click();
+  await expect(page.getByRole("link", { name: "Group 21" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next page" })).toBeHidden();
+  await page.getByRole("link", { name: "First page" }).click();
+  await expect(page.getByRole("link", { name: "Group 1", exact: true })).toBeVisible();
+});
+
+test("only the owner can invite", async ({ page, username }) => {
+  const owner = `${username}-owner`;
+  await gateway("register", owner);
+  await gateway("register", username);
+  const groupId = await gateway("createGroup", "Weekend hikers", [owner, username]);
+  await signIn(page, username, `/groups/${groupId}/invitations`);
+  await expect(page.getByText("Only the owner of the group can invite people.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create invitation link" })).toBeHidden();
+});
+
+test("the owner can create a link while the API cannot list invitations", async ({ page, username }) => {
+  await gateway("register", username);
+  await gateway("notBuilt", username, "listGroupInvitations");
+  const groupId = await gateway("createGroup", "Weekend hikers", [username]);
+  await signIn(page, username, `/groups/${groupId}/invitations`);
+  await expect(page.getByText("Open invitations cannot be shown or withdrawn yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Create invitation link" }).click();
+  await expect(page.getByLabel("Send this link")).toHaveValue(/\/invite#[\w-]+$/);
+  await expect(page.getByText("It admits one person")).toBeVisible();
+});

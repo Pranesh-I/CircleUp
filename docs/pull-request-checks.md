@@ -12,9 +12,10 @@ request into `release/*` or `main`, and after each merge.
 | `deps`: known vulnerabilities in the lock files | `node scripts/ci/check.mjs deps` |
 | `unit-tests`: every Python target, on 3.12 and 3.13 | `node scripts/test/run.mjs` |
 | `compose-build-and-scan`: build, migrate, run, scan images | `node scripts/platform/verify-stack.mjs`, then `node scripts/ci/check.mjs images` |
+| `web-verify`: contract, lint, unit tests, build and browser tests of the member web app | In `apps/web`: `npm ci`, `npx playwright install chromium`, then `npm run verify` |
 
 `node scripts/ci/check.mjs` without arguments runs all its checks in parallel. The
-local commands need Docker and Node.js only.
+local commands need Docker and Node.js only. `web-verify` runs against fakes and needs no Docker.
 
 `pr-checks` succeeds only if every job above succeeded. Add it as a required status
 check for `release/*` and `main` next to `repository-smoke-checks`; until then these
