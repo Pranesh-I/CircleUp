@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 from conftest import access_token
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.exc import IntegrityError
 
 from circleup.common.v1 import audit_pb2
@@ -189,12 +189,14 @@ async def test_batch_of_500_is_fast_and_in_order(world):
     checks = [pb.CheckEligibilityRequest(account_id=k, minimum_age=18 if i % 3 else 99) for i, k in enumerate(keys)]
     checks[7].account_id = UNKNOWN
     await world.call("CheckEligibilityBatch", checks=checks[:1])
-    times = []
-    for _ in range(3):
-        started = time.perf_counter()
-        results = (await world.call("CheckEligibilityBatch", checks=checks)).results
-        times.append(time.perf_counter() - started)
-    assert min(times) < 0.5, times  # the fastest one: the others also measure what else the computer does
+    statements: list[str] = []
+    engine = world.sessions.kw["bind"].sync_engine
+    event.listen(engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
+    # Processor time of client and server, so that other programs on the computer do not decide the result.
+    started = time.process_time()
+    results = (await world.call("CheckEligibilityBatch", checks=checks)).results
+    assert time.process_time() - started < 0.5
+    assert len(statements) == 3, "the number of queries does not grow with the batch"
     assert len(results) == 500 and results[7] == pb.CheckEligibilityResponse()
     for i, result in enumerate(results):
         if i != 7:
