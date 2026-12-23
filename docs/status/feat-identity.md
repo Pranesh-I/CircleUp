@@ -6,7 +6,7 @@ How to use the service is in the [Identity guide](../identity.md).
 
 | Task | Status | Evidence |
 | --- | --- | --- |
-| CU-020 | **BLOCKED** | `services/identity-svc/cognito/configure.mjs` is written and tested against a fake (5 tests). The web client does not exist in AWS until Pranesh runs it with MFA |
+| CU-020 | OPEN | The web client `circleup-dev-web` exists. `verify-sign-in.mjs` tests a real sign-in through the gateway. Open until its run passes with a genuine token |
 | CU-021 | DONE | Migration `0003`; `test_accounts.py`; migration test in `packages/circleup-db` |
 | CU-022 | DONE | Migration `0004`; `test_organizations.py`, including two administrators leaving at the same moment, and appointment with its audit event in one transaction |
 | CU-023 | DONE | `test_tokens.py`: signature, issuer, expiry, token type, client ID and key rotation. Not yet tried with a real Cognito token (needs CU-020) |
