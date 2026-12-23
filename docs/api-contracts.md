@@ -78,12 +78,59 @@ Send `Idempotency-Key` in the same format on every write, and the same key when 
 (`IDEMPOTENCY_KEY_REQUIRED`). The option `idempotency_key_required` in the route marks such
 methods, and the gateway and the service library both enforce it.
 
-What the service must do with the key (CU-051, not built yet):
+The shared code for this is `IdempotencyKeys` in
+[circleup-db](../packages/circleup-db/src/circleup_db/idempotency.py) (CU-051):
 
 - One key counts per account, operation and group.
-- Store the key, a hash of the request and the result in the same transaction as the change.
-- Same key, same request: return the stored result and change nothing.
-- Same key, different request: fail with 409 `IDEMPOTENCY_KEY_REUSED`.
+- The key, a hash of the request and the response are stored in the same transaction as the change.
+- Same key, same request: the stored response is returned and nothing changes.
+- Same key, different request: 409 `IDEMPOTENCY_KEY_REUSED`.
+- Two calls at once: the second waits. It gets the first one's response, or runs if the first one failed.
+- A failed attempt stores nothing, so the same key may be used again.
+
+No service uses it yet. Expense is the first (CU-085, CU-089).
+
+### Use it in a service
+
+```python
+idempotency = IdempotencyKeys(Base.metadata)          # models.py
+
+async def CreateExpense(self, request, context):
+    async with sessions.begin() as session:
+        await authorize(...)                          # first, so that a repeat is checked again
+        return await idempotency.run(session, request, CreateExpenseResponse,
+                                     lambda: create(session, request), group_id=request.group_id)
+```
+
+- `create` writes only through `session` and publishes events through the outbox. An effect
+  outside the database is not undone and not protected.
+- Do not use it for a response with a secret, such as an invitation code: the response is stored.
+- When an account is erased, call `forget(session, account_id)`.
+- `prune(session, before)` deletes old keys. A repeat that arrives later runs again. **How long
+  to keep keys is not decided**, so nothing calls it yet.
+
+The service adds the table in its own next migration:
+
+```python
+def upgrade() -> None:
+    op.create_table(
+        "idempotency_key",
+        sa.Column("account_id", sa.Text(), nullable=False),
+        sa.Column("operation", sa.Text(), nullable=False),
+        sa.Column("group_id", sa.Text(), nullable=False),
+        sa.Column("key", sa.Text(), nullable=False),
+        sa.Column("request_hash", sa.LargeBinary(), nullable=False),
+        sa.Column("response", sa.LargeBinary(), nullable=False),
+        sa.Column("create_time", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.PrimaryKeyConstraint("account_id", "operation", "group_id", "key", name=op.f("pk_idempotency_key")),
+        schema=SCHEMA,
+    )
+    op.create_index(op.f("ix_idempotency_key_create_time"), "idempotency_key", ["create_time"], schema=SCHEMA)
+
+
+def downgrade() -> None:
+    op.drop_table("idempotency_key", schema=SCHEMA)
+```
 
 ## Compatibility
 

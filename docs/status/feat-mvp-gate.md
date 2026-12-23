@@ -14,7 +14,7 @@ Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its t
 | CU-048 | DONE | The same run with the check `CU-048`: 17 of 17 passed on 23 December 2026. No blocker was found, so nothing was repaired |
 | CU-049 | DONE | [Launch guide and runbook](../runbooks/mvp-local.md) with screenshots and the missing features; outcomes are below |
 | CU-050 | OPEN | |
-| CU-051 | OPEN | Needs approval to add code to the frozen `packages/circleup-db` |
+| CU-051 | DONE | `node scripts/test/run.mjs packages/circleup-db -- -k idempotency`: 15 of 15 passed on 23 December 2026. The shared-library addition was approved. No service uses it before CU-085 |
 | CU-052 | OPEN | Needs approval to add code to the frozen `packages/circleup-events` |
 
 ## Test outcomes
