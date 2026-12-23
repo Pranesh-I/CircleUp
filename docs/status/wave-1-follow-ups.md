@@ -99,4 +99,6 @@ Updated on 23 December 2026 to `b7c20e0`, on Alpine, by the Identity chat. Only 
 | Events | No dead letters. The stored audit event still waits in its queue |
 | Demo group | Two active members, one accepted and two pending invitations. Owner, member and stranger get the right permissions |
 
-Not checked: a signed-in web session on the new containers, a new event through this stack's broker, and a full rollback.
+Pranesh then signed in to the web app on the updated stack and, as the owner, saw the demo group, both members and the button to invite.
+
+Not checked: a new event through this stack's broker, and a full rollback.
