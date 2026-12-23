@@ -1,0 +1,36 @@
+# Test only, on top of infra/compose/compose.yaml. Own image names, so that the development images stay as they are.
+# The gateway publishes no port. The web app and the sign-in stand-in listen on this computer only.
+x-image: &identity { image: circleup-e2e/identity-svc:test }
+x-group: &group { image: circleup-e2e/group-svc:test }
+services:
+  identity-svc:
+    <<: *identity
+    environment: { SSL_CERT_FILE: /run/e2e/ca.crt }
+    volumes: ["${E2E_CERTS}/ca.crt:/run/e2e/ca.crt:ro"]
+  identity-svc-migrate: *identity
+  group-svc: *group
+  group-svc-migrate: *group
+  api-gateway: { image: circleup-e2e/api-gateway:test }
+  # Takes every call and never answers. Started for one check only.
+  notification-svc:
+    <<: *identity
+    entrypoint: [python, /hanging_notification.py]
+    healthcheck: { disable: true }
+    secrets: !override
+      - { source: circleup_ca_cert, target: ca.crt }
+      - { source: notification-svc_tls_cert, target: tls.crt }
+      - { source: notification-svc_tls_key, target: tls.key }
+    volumes: ["${E2E_DIR}/hanging_notification.py:/hanging_notification.py:ro"]
+  web-e2e:
+    profiles: [services]
+    image: circleup-e2e/web:test
+    build: { context: "${E2E_ROOT}", dockerfile: tests/e2e/mvp/Dockerfile }
+    environment: { NODE_EXTRA_CA_CERTS: /run/e2e/bundle.crt }
+    volumes: ["${E2E_CERTS}:/run/e2e:ro"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    networks:
+      svc_net: { aliases: [cognito-idp.test-1.amazonaws.com] }
+      edge_net: {}
+    ports: ["127.0.0.1:3210:3210", "127.0.0.1:4443:443", "127.0.0.1:8090:8090"]
