@@ -76,6 +76,19 @@ service IdentityService {
     option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Internal. An opaque reference for an address that somebody is being invited at. The signed user must have an active account.
+  // The answer is the same whether or not the address belongs to an account, and Identity stores nothing. Only Identity
+  // has the key, so Group can compare references but cannot make them, nor find the address of one. Never calls Group.
+  rpc GetContactReference(GetContactReferenceRequest) returns (GetContactReferenceResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Internal. References of the signed user's own verified contacts, to find and answer invitations addressed to them.
+  // Takes no account ID, returns no address and is refused for an account that is not active. Never calls Group.
+  rpc GetMyContactReferences(GetMyContactReferencesRequest) returns (GetMyContactReferencesResponse) {
+    option (circleup.common.v1.callers) = "group-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Create the account for a verified sign-in. The organization invitation is required. The global rules, the rules
   // of the organization's region and its own rules apply. The account keeps that region.
   rpc RegisterAccount(RegisterAccountRequest) returns (RegisterAccountResponse) {
@@ -354,6 +367,23 @@ message DeliveryContact {
 
 message GetDeliveryContactsResponse {
   repeated DeliveryContact contacts = 1;
+}
+
+message GetContactReferenceRequest {
+  ContactKind kind = 1;
+  // Identity checks and normalizes it. Personal data: do not log it.
+  string address = 2;
+}
+
+message GetContactReferenceResponse {
+  // 32 bytes. Equal for the same address, whoever asks.
+  bytes reference = 1;
+}
+
+message GetMyContactReferencesRequest {}
+
+message GetMyContactReferencesResponse {
+  repeated bytes references = 1;
 }
 
 message Contact {

@@ -60,6 +60,16 @@ class IdentityServiceStub:
                 request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsRequest.SerializeToString,
                 response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsResponse.FromString,
                 _registered_method=True)
+        self.GetContactReference = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/GetContactReference',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetContactReferenceRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetContactReferenceResponse.FromString,
+                _registered_method=True)
+        self.GetMyContactReferences = channel.unary_unary(
+                '/circleup.identity.v1.IdentityService/GetMyContactReferences',
+                request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetMyContactReferencesRequest.SerializeToString,
+                response_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetMyContactReferencesResponse.FromString,
+                _registered_method=True)
         self.RegisterAccount = channel.unary_unary(
                 '/circleup.identity.v1.IdentityService/RegisterAccount',
                 request_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.RegisterAccountRequest.SerializeToString,
@@ -228,6 +238,23 @@ class IdentityServiceServicer:
 
     def GetDeliveryContacts(self, request, context):
         """Internal. Verified addresses for message delivery. Active accounts only.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetContactReference(self, request, context):
+        """Internal. An opaque reference for an address that somebody is being invited at. The signed user must have an active account.
+        The answer is the same whether or not the address belongs to an account, and Identity stores nothing. Only Identity
+        has the key, so Group can compare references but cannot make them, nor find the address of one. Never calls Group.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetMyContactReferences(self, request, context):
+        """Internal. References of the signed user's own verified contacts, to find and answer invitations addressed to them.
+        Takes no account ID, returns no address and is refused for an account that is not active. Never calls Group.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -444,6 +471,16 @@ def add_IdentityServiceServicer_to_server(servicer, server):
                     servicer.GetDeliveryContacts,
                     request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsRequest.FromString,
                     response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsResponse.SerializeToString,
+            ),
+            'GetContactReference': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetContactReference,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetContactReferenceRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetContactReferenceResponse.SerializeToString,
+            ),
+            'GetMyContactReferences': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetMyContactReferences,
+                    request_deserializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetMyContactReferencesRequest.FromString,
+                    response_serializer=circleup_dot_identity_dot_v1_dot_identity__pb2.GetMyContactReferencesResponse.SerializeToString,
             ),
             'RegisterAccount': grpc.unary_unary_rpc_method_handler(
                     servicer.RegisterAccount,
@@ -712,6 +749,60 @@ class IdentityService:
             '/circleup.identity.v1.IdentityService/GetDeliveryContacts',
             circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsRequest.SerializeToString,
             circleup_dot_identity_dot_v1_dot_identity__pb2.GetDeliveryContactsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetContactReference(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/GetContactReference',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.GetContactReferenceRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.GetContactReferenceResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetMyContactReferences(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.identity.v1.IdentityService/GetMyContactReferences',
+            circleup_dot_identity_dot_v1_dot_identity__pb2.GetMyContactReferencesRequest.SerializeToString,
+            circleup_dot_identity_dot_v1_dot_identity__pb2.GetMyContactReferencesResponse.FromString,
             options,
             channel_credentials,
             insecure,

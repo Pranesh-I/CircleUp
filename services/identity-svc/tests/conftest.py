@@ -106,7 +106,7 @@ class World:
         self.cognito, self.group, self.messages = Cognito(), FakeGroup(), FakeMessages()
         self.now = dt.datetime.now(dt.timezone.utc)
         self._port, self._stack, self._stubs = port, stack, {}
-        self.settings = IdentitySettings(ISSUER, frozenset({CLIENT}))
+        self.settings = IdentitySettings(ISSUER, frozenset({CLIENT}), contact_reference_key=b"synthetic-contact-reference-key!")
         self.tokens = CognitoTokens(self.settings, fetch=self.cognito.fetch)
         handler.runtime = runtime_module.Runtime(sessions, self.tokens, PrincipalSigner(client_tls("identity-svc", pki)),
                                                  self.group, self.messages, self.settings, lambda: self.now)

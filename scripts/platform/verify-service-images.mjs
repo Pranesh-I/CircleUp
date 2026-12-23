@@ -46,6 +46,8 @@ const brokerSecret = name => `${name.replaceAll('-', '_')}_broker_password`;
 const redisSecret = name => (name === 'location-svc' ? ['location_svc_redis_password'] : []);
 // Media is the only service that reaches object storage, with its own account.
 const storageSecret = name => (name === 'media-svc' ? ['media_svc_storage_password'] : []);
+// Only Identity can make contact references.
+const keySecret = name => (name === 'identity-svc' ? ['identity_svc_contact_reference_key'] : []);
 const networksOf = name => ['data_net', ...storageSecret(name).map(() => 'storage_net'), 'svc_net'];
 const pass = message => console.log(`PASS: ${message}`);
 
@@ -61,7 +63,7 @@ for (const name of services) {
   assert.equal(service.read_only, true);
   assert.deepEqual(service.cap_drop, ['ALL']);
   assert.deepEqual(service.secrets.map(s => s.source).sort(),
-    ['circleup_ca_cert', `${name}_tls_cert`, `${name}_tls_key`, `${appRole[name]}_password`, brokerSecret(name), ...redisSecret(name), ...storageSecret(name)].sort());
+    ['circleup_ca_cert', `${name}_tls_cert`, `${name}_tls_key`, `${appRole[name]}_password`, brokerSecret(name), ...redisSecret(name), ...storageSecret(name), ...keySecret(name)].sort());
   assert.ok(!service.secrets.some(s => s.source.includes('migrator')), `${name}: migration credentials must not be mounted`);
   for (const mount of service.secrets) {
     const file = model.secrets[mount.source].file.replaceAll('\\', '/');
@@ -69,7 +71,7 @@ for (const name of services) {
     assert.ok(mount.source === 'circleup_ca_cert' || file.includes(`/runtime/${name}/`)
       || file.endsWith(`/secrets/${appRole[name]}_password.txt`)
       || file.endsWith(`/secrets/${brokerSecret(name)}.txt`)
-      || [...redisSecret(name), ...storageSecret(name)].some(secret => file.endsWith(`/secrets/${secret}.txt`)), `${name}: foreign secret mounted`);
+      || [...redisSecret(name), ...storageSecret(name), ...keySecret(name)].some(secret => file.endsWith(`/secrets/${secret}.txt`)), `${name}: foreign secret mounted`);
   }
 }
 pass('Compose model: eight profile-gated services, own TLS identity and own app-role DB and broker passwords only, svc_net + data_net (Media also storage_net), no host ports');
@@ -112,7 +114,7 @@ try {
     assert.ok(!Object.values(detail.NetworkSettings.Ports || {}).some(p => p?.length), `${name}: published port`);
     const secrets = detail.Mounts.filter(m => m.Destination.startsWith('/run/secrets/'));
     assert.deepEqual(secrets.map(m => m.Destination).sort(),
-      ['/run/secrets/broker_password', '/run/secrets/ca.crt', '/run/secrets/db_password',
+      ['/run/secrets/broker_password', '/run/secrets/ca.crt', ...keySecret(name).map(() => '/run/secrets/contact_reference_key'), '/run/secrets/db_password',
         ...redisSecret(name).map(() => '/run/secrets/redis_password'), ...storageSecret(name).map(() => '/run/secrets/storage_password'), '/run/secrets/tls.crt', '/run/secrets/tls.key']);
     assert.ok(secrets.find(m => m.Destination === '/run/secrets/db_password').Source.replaceAll('\\', '/')
       .endsWith(`${appRole[name]}_password.txt`), `${name}: foreign database password mounted`);

@@ -24,7 +24,8 @@ def test_the_internal_methods_and_their_callers():
     assert {m: set(method_callers(f"/{SERVICE.full_name}/{m}")) for m in INTERNAL} == {
         "ResolvePrincipal": {"api-gateway"}, "CheckEligibility": {"group-svc", "notification-svc"},
         "CheckEligibilityBatch": {"api-gateway", "group-svc"}, "GetProfilesForService": {"expense-svc", "group-svc"},
-        "GetDeliveryContacts": {"notification-svc"}}
+        "GetDeliveryContacts": {"notification-svc"}, "GetContactReference": {"group-svc"},
+        "GetMyContactReferences": {"group-svc"}}
 
 
 async def test_every_workload_is_refused_what_it_may_not_call(world):

@@ -139,7 +139,9 @@ All seven are approved, each with a condition. They are recorded as ADR-009 to A
 
 ### Values to set before their wave
 
-These do not affect the contracts: invitation lifetime, ringing time, how long an
+Decided on 23 December 2026: invitations live 7 days, contact verification codes 10 minutes.
+
+These are open and do not affect the contracts: ringing time, how long an
 unfinished upload reserves space, who receives event reminders, whether an expense
 that includes a former member can be edited, what happens when an event should start a
 call but its creator has left, how long a closed group's data is kept apart from
@@ -155,6 +157,7 @@ outstanding debts, and how long idempotency results are kept (the PDF suggests 2
 | FR-01: sign in, current account state, sign out everywhere | `ResolvePrincipal`, `RevokeMySessions` | Covered |  |
 | FR-01: profile; names only for people in a shared group or for a named purpose | `GetMyAccount`, `UpdateMyProfile`, `BatchGetProfiles`, `AuthorizeProfiles`, `GetProfilesForService` | Covered |  |
 | OPEN-02: verify email or phone | `StartContactVerification`, `ConfirmContactVerification`, `GetDeliveryContacts` | Covered |  |
+| FR-02: match a group invitation to the caller's verified contacts, without giving Group an address | `GetContactReference`, `GetMyContactReferences` | Covered |  |
 | OPEN-01: 18+, without revealing age | `CheckEligibility` | Covered |  |
 | FR-01, OPEN-07: organizations and roles | `CreateOrganization`, `ListOrganizations`, `GetOrganization`, `UpdateOrganization`, `ListOrganizationMembers`, `SetOrganizationMemberRole`, `RemoveOrganizationMember`, `LeaveOrganization` | Covered |  |
 | Invite to an organization; list and withdraw; accept or decline with an existing account | `CreateOrganizationInvitation`, `ListOrganizationInvitations`, `RevokeOrganizationInvitation`, `ListMyOrganizationInvitations`, `AcceptOrganizationInvitation`, `DeclineOrganizationInvitation` | Covered |  |
@@ -250,6 +253,10 @@ region.
 | Communication between services | Every internal method names its callers. A test proves that the lists equal the approved allowlists. Each service has its own broker user | Covered |
 
 ## What changed
+
+**Before Wave 2 (23 December 2026)**
+
+1. New internal `GetContactReference` and `GetMyContactReferences`, for Group only ([contact references](identity.md#contact-references)). `GetDeliveryContacts` stays closed to Group.
 
 **After the approval of D1 and D11 (23 December 2026)**
 

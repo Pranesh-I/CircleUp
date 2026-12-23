@@ -22,19 +22,22 @@ const brokerUsers = registry.services.map(entry => `${entry.schema}_broker`);
 const redisUsers = ['location_svc_redis', 'location_worker_redis', 'redis_health'];
 // Object storage: its administrator, and Media's account for its own bucket.
 const storageUsers = ['object_storage', 'media_svc_storage'];
+// Identity's key for contact references. No other service gets it (docs/identity.md).
+const keys = ['identity_svc_contact_reference_key'];
+const names = ['postgres', 'redis', 'rabbitmq', ...databaseRoles, ...brokerUsers, ...redisUsers, ...storageUsers].map(name => `${name}_password`).concat(keys);
 
 // Exclusive creation preserves existing passwords. Raw ASCII avoids the CRLF/BOM
 // produced by some Windows text writers; validation never prints the password.
-for (const service of ['postgres', 'redis', 'rabbitmq', ...databaseRoles, ...brokerUsers, ...redisUsers, ...storageUsers]) {
-  const target = path.join(secrets, `${service}_password.txt`);
+for (const name of names) {
+  const target = path.join(secrets, `${name}.txt`);
   if (!fs.existsSync(target)) {
     fs.writeFileSync(target, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });
   }
   const content = fs.readFileSync(target);
   if (content.length !== 64 || !/^[0-9a-f]{64}$/.test(content.toString('utf8'))) {
-    throw new Error(`${service}: password must be exactly 64 lowercase hex bytes, without CR/LF/BOM; existing file unchanged.`);
+    throw new Error(`${name}: must be exactly 64 lowercase hex bytes, without CR/LF/BOM; existing file unchanged.`);
   }
-  console.log(`PASS: ${service} password format; existing credentials preserved`);
+  console.log(`PASS: ${name} format; existing credentials preserved`);
 }
 
 // CU-011 generates/validates the offline CA and unique workload identities.
