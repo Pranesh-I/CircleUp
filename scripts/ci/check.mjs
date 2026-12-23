@@ -9,7 +9,7 @@
 //   contracts  generated files, buf lint and format, breaking changes
 //   secrets    gitleaks over the Git history and tracked files
 //   deps       known vulnerabilities in every lock file
-//   images     vulnerabilities in the built images (build them first)
+//   images     vulnerabilities in the built images (build them first) and in the pinned object storage images
 //
 // Unit tests: node scripts/test/run.mjs. Compose: node scripts/platform/verify-stack.mjs.
 import { spawn, spawnSync } from 'node:child_process';
@@ -24,9 +24,10 @@ const docker = (image, args, options = []) => ['docker', ['run', '--rm', ...opti
 const python = (...args) => node('scripts/ci/python.mjs', ...args);
 const services = fs.readdirSync(path.join(root, 'services'));
 const locks = ['packages/circleup-grpc', 'packages/circleup-db', 'packages/circleup-events', 'gateway', ...services.map(s => `services/${s}`)]
-  .map(d => `${d}/requirements.lock.txt`).concat('requirements-dev.lock.txt')
+  .map(d => `${d}/requirements.lock.txt`).concat('requirements-dev.lock.txt', 'scripts/infra/object-storage/requirements.lock.txt')
   .filter(f => /^[a-z].*==/im.test(fs.readFileSync(path.join(root, f), 'utf8')));
-const images = [...services, 'api-gateway'].map(s => `circleup/${s}:dev`);
+const images = [...services, 'api-gateway'].map(s => `circleup/${s}:dev`)
+  .concat(['compose.yaml', 'storage-browser.yaml'].flatMap(f => fs.readFileSync(path.join(root, 'infra/compose', f), 'utf8').match(/cgr\.dev\/chainguard\/\S+/g)));
 // Fail on fixable HIGH and CRITICAL findings; others have no action to take yet.
 const trivy = 'trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-version-check --skip-db-update';
 

@@ -12,5 +12,6 @@
   "rabbitmq",
   "postgres",
   "redis",
+  "object-storage",
   "infra-verifier"
 ]

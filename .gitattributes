@@ -1,6 +1,7 @@
 # Linux container scripts must keep LF endings when checked out on Windows.
 /infra/compose/runtime/*.sh text eol=lf
 /infra/compose/runtime/*.conf text eol=lf
+/infra/compose/runtime/*.cfg text eol=lf
 /scripts/infra/*.mjs text eol=lf
 /scripts/infra/*.py text eol=lf
 /scripts/infra/*.sh text eol=lf

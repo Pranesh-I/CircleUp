@@ -1,0 +1,4 @@
+# Tools for setting up and checking the local object storage. Not used by any service.
+# Regenerate: uv pip compile scripts/infra/object-storage/requirements.in --universal --python-version 3.13 --generate-hashes --no-header -o scripts/infra/object-storage/requirements.lock.txt
+boto3
+minio

@@ -1,0 +1,29 @@
+# Opt-in, together with compose.yaml: lets a browser on this computer use signed photo links.
+# compose.yaml itself publishes no port. See docs/local-object-storage.md.
+services:
+  # The browser's way to signed links, on this computer only. Passes nothing but signed
+  # object requests, and reaches neither the databases nor the services.
+  object-storage-edge:
+    profiles: [services, storage]
+    # HAProxy
+    image: cgr.dev/chainguard/haproxy@sha256:21fe558874f21bca466cf234a40d391bc8b3021ce21eb48600bb439c70d73fd4
+    entrypoint: ["/usr/bin/haproxy"]
+    command: ["-W", "-db", "-f", "/etc/circleup/object-storage-edge.cfg"]
+    read_only: true
+    cap_drop: [ALL]
+    # The program file carries this capability and does not start without it.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+    volumes:
+      - ./runtime:/etc/circleup:ro
+    networks:
+      - storage_net
+      - media_net
+    ports:
+      - "127.0.0.1:${CIRCLEUP_STORAGE_PORT:-9480}:8080"
+    restart: unless-stopped
