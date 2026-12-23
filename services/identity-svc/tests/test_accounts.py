@@ -192,11 +192,18 @@ async def test_batch_of_500_is_fast_and_in_order(world):
     statements: list[str] = []
     engine = world.sessions.kw["bind"].sync_engine
     event.listen(engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
-    # Processor time of client and server, so that other programs on the computer do not decide the result.
-    started = time.process_time()
-    results = (await world.call("CheckEligibilityBatch", checks=checks)).results
-    assert time.process_time() - started < 0.5
-    assert len(statements) == 3, "the number of queries does not grow with the batch"
+    elapsed, processor = [], time.process_time()
+    for _ in range(5):
+        started = time.perf_counter()
+        # The callers' own limit (CU-028). An answer that takes longer fails here, as it would for them.
+        reply = await (await world.stub("group-svc")).CheckEligibilityBatch(
+            pb.CheckEligibilityBatchRequest(checks=checks), timeout=1.0)
+        elapsed.append(round(time.perf_counter() - started, 3))
+    results = reply.results
+    # Processor time only helps to explain a slow answer. It leaves out the database and all waiting.
+    print("CheckEligibilityBatch, 500 accounts, seconds:", elapsed, "processor:", round((time.process_time() - processor) / 5, 3))
+    assert sorted(elapsed)[2] < 0.5, "half of the callers' limit"
+    assert len(statements) == 3 * 5, "the number of queries does not grow with the batch"
     assert len(results) == 500 and results[7] == pb.CheckEligibilityResponse()
     for i, result in enumerate(results):
         if i != 7:

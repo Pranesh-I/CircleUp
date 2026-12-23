@@ -19,6 +19,17 @@ is calling is in the [gateway guide](gateway.md#authentication).
 Without `COGNITO_ISSUER` the service runs but refuses every sign-in. It needs to reach Cognito
 over HTTPS to read the signing keys and, for a new user, the verified contacts.
 
+### Check a real sign-in
+
+```sh
+node services/identity-svc/cognito/verify-sign-in.mjs
+```
+
+It prints a sign-in link, and then checks that the running stack accepts the genuine access token and
+refuses a missing, malformed, changed or wrong one. Port 3000 must be free. With `--register` it also
+asks for an invitation and creates the account; `--grant-admin` then makes it a platform administrator.
+It never shows or stores a token.
+
 ## First organization and administrator
 
 Registration needs an invitation, and an invitation needs an organization. An operator starts:
@@ -68,5 +79,5 @@ A platform administrator then appoints organization administrators through the A
 
 ```sh
 node scripts/test/run.mjs services/identity-svc
-node --test services/identity-svc/cognito/configure.test.mjs
+node --test services/identity-svc/cognito/configure.test.mjs services/identity-svc/cognito/verify-sign-in.test.mjs
 ```
