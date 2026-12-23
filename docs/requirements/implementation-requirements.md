@@ -8,7 +8,8 @@ is Done only when its points here are implemented and tested. The task list and 
 from [CircleUp_Parallel_Plan.md](../../CircleUp_Parallel_Plan.md). The rules themselves
 are in the [business rules](business-rules-v1.md).
 
-Where a value is still open, such as the invitation lifetime or the ring time, the task starts with a
+Decided on 23 December 2026: invitations live 7 days, contact verification codes 10 minutes. Where a value is
+still open, such as the ring time, the task starts with a
 sensible default in configuration and names it in its status file. Legal retention periods are not
 among these: they stay with OPEN-13.
 
