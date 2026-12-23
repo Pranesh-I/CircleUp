@@ -53,6 +53,11 @@ test("shows what to correct and keeps what was typed", async ({ page, username }
   await activate(page);
   await expect(page.getByLabel("Invitation code")).toHaveAccessibleDescription(/expired/);
 
+  await gateway("failNext", username, "registerAccount", { status: 403, reason: "CONTACT_NOT_VERIFIED" });
+  await page.getByLabel("Invitation code").fill(await gateway("inviteToOrganization"));
+  await activate(page);
+  await expect(page.getByLabel("Invitation code")).toHaveAccessibleDescription(/sent to a different email address/);
+
   await page.getByLabel("Invitation code").fill(await gateway("inviteToOrganization"));
   await page.getByLabel("Date of birth").fill(`${new Date().getUTCFullYear() - 10}-01-01`);
   await activate(page);

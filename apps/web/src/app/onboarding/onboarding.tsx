@@ -30,8 +30,15 @@ function validate(input: Registration): Errors {
 function fieldOf(error: unknown): keyof Registration | undefined {
   if (!(error instanceof ApiError)) return undefined;
   if (error.reason === "AGE_NOT_ELIGIBLE") return "dateOfBirth";
-  if (error.reason === "INVITATION_INVALID" || error.reason === "INVITATION_EXPIRED") return "organizationInvitationToken";
+  if (["INVITATION_INVALID", "INVITATION_EXPIRED", "CONTACT_NOT_VERIFIED"].includes(error.reason)) return "organizationInvitationToken";
   return undefined;
+}
+
+/** Here the refusal means that the invitation went to another address, which verifying this one would not solve. */
+function describe(error: unknown): string {
+  return error instanceof ApiError && error.reason === "CONTACT_NOT_VERIFIED"
+    ? "This invitation was sent to a different email address or phone number. Sign in with the one it was sent to."
+    : describeError(error);
 }
 
 export function Onboarding({ signedIn }: { signedIn: boolean }) {
@@ -87,7 +94,7 @@ export function Onboarding({ signedIn }: { signedIn: boolean }) {
   }
 
   const field = fieldOf(error);
-  const errorAt = (name: keyof Registration) => errors[name] ?? (field === name ? describeError(error) : undefined);
+  const errorAt = (name: keyof Registration) => errors[name] ?? (field === name ? describe(error) : undefined);
   return (
     <>
       <PageHeader title="Set up your account">This takes a minute. You can change your name later.</PageHeader>
