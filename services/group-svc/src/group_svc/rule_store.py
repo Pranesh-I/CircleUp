@@ -1,4 +1,4 @@
-"""Committed rules: the current revision of each scope, and all scopes composed (CU-025, CU-026).
+"""Committed rules: the revisions of each scope, and all scopes composed (CU-025, CU-026, CU-058).
 
 Composition follows OPEN-03: the highest minimum, the lowest maximum, and a feature
 is on only if no applicable scope turns it off. Nothing here is cached, because a
@@ -6,6 +6,7 @@ published revision applies to the very next decision.
 """
 from __future__ import annotations
 
+import uuid
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
@@ -38,6 +39,43 @@ async def current(session: AsyncSession, scope: str, scope_id: str = "") -> Rule
     return found[0] if found else None
 
 
+async def lock(session: AsyncSession) -> None:
+    """Let one revision at a time be published, in any scope. Two that fit alone may contradict each other.
+
+    Decisions do not wait: they read the last committed rules.
+    """
+    await session.execute(select(ActiveRules.scope).where(ActiveRules.scope == "GLOBAL").with_for_update())
+
+
+async def add(session: AsyncSession, scope: str, scope_id: str, values: Mapping[str, Any], *, reason: str,
+              author_account_id: uuid.UUID, region: str | None = None) -> RuleRevision:
+    """Store a new immutable revision and make it the current one of its scope."""
+    revision = RuleRevision(revision_id=uuid.uuid4(), scope=scope, scope_id=scope_id, reason=reason,
+                            author_account_id=author_account_id, **values)
+    session.add(revision)
+    await session.flush()
+    await session.merge(ActiveRules(scope=scope, scope_id=scope_id, revision_id=revision.revision_id, region=region))
+    await session.flush()
+    await session.refresh(revision)
+    return revision
+
+
+async def history(session: AsyncSession, scope: str, scope_id: str, before: uuid.UUID | None, limit: int) -> list[RuleRevision]:
+    """The revisions of one scope, newest first, older than revision ``before``."""
+    query = select(RuleRevision).where(RuleRevision.scope == scope, RuleRevision.scope_id == scope_id)
+    if before:
+        query = query.where(RuleRevision.revision < select(RuleRevision.revision).where(
+            RuleRevision.revision_id == before).scalar_subquery())
+    return list(await session.scalars(query.order_by(RuleRevision.revision.desc()).limit(limit)))
+
+
+async def published(session: AsyncSession) -> list[tuple[RuleRevision, str | None]]:
+    """The current revision of every scope, with the region of an organization."""
+    rows = await session.execute(select(RuleRevision, ActiveRules.region).join(
+        ActiveRules, ActiveRules.revision_id == RuleRevision.revision_id))
+    return [(revision, region) for revision, region in rows]
+
+
 async def _active(session: AsyncSession, scopes: Collection[Scope]) -> list[RuleRevision]:
     ids: dict[str, list[str]] = {}
     for scope, scope_id in scopes:
@@ -59,6 +97,18 @@ async def compose(session: AsyncSession, region: str, organization_ids: Iterable
     return (await compose_many(session, [key]))[key]
 
 
+async def compose_scope(session: AsyncSession, scope: Scope, region: str | None = None) -> group_pb2.RuleSet:
+    """What applies in one scope: its own rules with those of the wider scopes. ``region`` is an organization's."""
+    kind, scope_id = scope
+    if kind == "ORGANIZATION" and region is None:
+        region = await session.scalar(select(ActiveRules.region).where(
+            ActiveRules.scope == kind, ActiveRules.scope_id == scope_id))
+    if kind == "REGION":
+        region = scope_id
+    # No region has an empty code, so nothing is found for it.
+    return (await compose(session, region or "", [scope_id] if kind == "ORGANIZATION" else [])).rules
+
+
 async def compose_many(session: AsyncSession, wanted: Collection[Applicable]) -> dict[Applicable, ComposedRules]:
     """The rules for each region with its organizations.
 
@@ -77,12 +127,12 @@ async def compose_many(session: AsyncSession, wanted: Collection[Applicable]) ->
         found = [active[s] for s in group if s in active]
         revisions = tuple(r.revision for r in found)
         if revisions not in composed:
-            composed[revisions] = ComposedRules(combine([_values(r) for r in found]), max(revisions))
+            composed[revisions] = ComposedRules(combine([values_of(r) for r in found]), max(revisions))
         result[key] = composed[revisions]
     return result
 
 
-def _values(revision: RuleRevision) -> dict[str, Any]:
+def values_of(revision: RuleRevision) -> dict[str, Any]:
     """The rules that a revision sets, by field name."""
     return {name: value for name in _FIELDS if (value := getattr(revision, name)) not in (None, [])}
 
@@ -93,7 +143,16 @@ def _message(values: Mapping[str, Any]) -> group_pb2.RuleSet:
 
 
 def to_message(revision: RuleRevision) -> group_pb2.RuleSet:
-    return _message(_values(revision))
+    return _message(values_of(revision))
+
+
+def from_message(rules: group_pb2.RuleSet) -> dict[str, Any]:
+    """The rules that a message sets, by field name, as ``add`` takes them."""
+    values = {name: getattr(rules, name) for name in _FIELDS if name != _IMAGE_TYPES and rules.HasField(name)}
+    if rules.accepted_image_types:
+        values[_IMAGE_TYPES] = sorted(
+            {group_pb2.ImageType.Name(t).removeprefix("IMAGE_TYPE_") for t in rules.accepted_image_types})
+    return values
 
 
 def combine(sets: Sequence[Mapping[str, Any]]) -> group_pb2.RuleSet:

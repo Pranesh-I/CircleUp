@@ -1,4 +1,4 @@
-"""Connects the service to its database and to Identity for as long as the server runs."""
+"""Connects the service to its database, the broker and the other services for as long as the server runs."""
 from __future__ import annotations
 
 import datetime as dt
@@ -11,11 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from circleup.group.v1 import group_pb2_grpc
 from circleup_db import DatabaseSettings, create_engine, session_factory
+from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from . import audit
 from .identity import IdentityClient
 from .invitations import DEFAULT_LIFETIME, lifetime_from_env
+from .models import jobs, messaging
+from .outbound import Outbound
 from .rules import RuleSource, StoredRules
+from .store import Store
+from .succession import Succession
 
 
 @dataclass(frozen=True)
@@ -37,13 +43,25 @@ class Application:
 
     @asynccontextmanager
     async def lifespan(self) -> AsyncIterator[None]:
-        """Both connections are opened on first use, so the service starts while they are down."""
+        """Connections are opened on first use, so the service starts while the others are down."""
         lifetime = lifetime_from_env()
+        tls, broker = TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir), BrokerSettings.from_env()
         engine = create_engine(DatabaseSettings.from_env())
+        # An unexpected database error is logged. Its parameters can be somebody's contact reference.
+        engine.sync_engine.hide_parameters = True
+        sessions = session_factory(engine)
         try:
-            async with secure_channel("identity-svc", TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)) as channel:
-                self._dependencies = Dependencies(session_factory(engine), IdentityClient(channel), StoredRules(), lifetime)
-                yield
+            async with (secure_channel("identity-svc", tls) as to_identity,
+                        secure_channel("notification-svc", tls) as notification,
+                        secure_channel("location-svc", tls) as location, secure_channel("call-svc", tls) as call):
+                identity, rules = IdentityClient(to_identity), StoredRules()
+                succession = Succession(Store(rules), identity)
+                runner = JobRunner(jobs, sessions, {**Outbound(notification, location, call).handlers(),
+                                                    **succession.job_handlers()})
+                handlers = {**succession.event_handlers(), **audit.EVENT_HANDLERS}
+                async with event_workers(broker, messaging, sessions, handlers, jobs=runner):
+                    self._dependencies = Dependencies(sessions, identity, rules, lifetime)
+                    yield
         finally:
             self._dependencies = None
             await engine.dispose()

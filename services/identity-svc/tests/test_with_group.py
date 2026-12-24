@@ -144,6 +144,33 @@ async def test_from_registration_to_a_shared_group_and_suspension(both):
     assert await decision() == (False, "ACCOUNT_NOT_ACTIVE"), "suspension applies to the next decision"
 
 
+async def test_an_invitation_to_an_address_reaches_only_its_verified_owner(both):
+    """CU-054 with the real contact references: no address leaves Identity, and Group never sees who has it."""
+    admin = await both.world.account("Admin")
+    organization = await both.world.organization(admins=[admin])
+    ann = await both.register("Ann", "ann@contact.example", organization, admin)
+    ben = await both.register("Ben", "ben@contact.example", organization, admin)
+    eve = await both.register("Eve", "eve@contact.example", organization, admin)
+    group = (await both.group("CreateGroup", ann, g.CreateGroupRequest(name="Trip", organization_id=organization))).group
+
+    async def invite(address):
+        return (await both.group("CreateInvitation", ann, g.CreateInvitationRequest(
+            group_id=group.group_id, channel=g.INVITATION_CHANNEL_EMAIL, address=address))).invitation
+
+    invitation = await invite(" Ben@Contact.example")
+    listed = [list((await both.group("ListMyInvitations", who, g.ListMyInvitationsRequest())).invitations) for who in (ben, eve)]
+    names = [[(i.invitation_id, i.inviter_display_name) for i in found] for found in listed]
+    assert names == [[(invitation.invitation_id, "Ann")], []]
+    answer = g.AcceptInvitationRequest(invitation_id=invitation.invitation_id)
+    with pytest.raises(grpc.aio.AioRpcError) as info:
+        await both.group("AcceptInvitation", eve, answer)
+    assert refusal(info) == "INVITATION_INVALID"
+    assert (await both.group("AcceptInvitation", ben, answer)).group.member_count == 2
+    with pytest.raises(grpc.aio.AioRpcError) as info:
+        await invite("not an address")
+    assert refusal(info) == "INVALID_ARGUMENT"
+
+
 async def test_500_sessions_in_500_organizations(both):
     """The largest batch, with stored rules and the real account checks, within the callers' limit (CU-040)."""
     asked, groups, stays = [], [], []

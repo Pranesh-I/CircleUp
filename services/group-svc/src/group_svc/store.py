@@ -6,19 +6,23 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ARRAY, Select, Text, Uuid, any_, column, func, literal, select, tuple_
+from sqlalchemy import ARRAY, ColumnElement, Select, Text, Uuid, and_, any_, column, func, literal, not_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from circleup.group.v1 import group_pb2
 
-from .models import Group, Membership
+from .models import Group, Invitation, Membership
 from .policy import Relation, group_status
 from .rules import EffectiveRules, RuleSource
 
 Position = tuple[dt.datetime, uuid.UUID]
 #: Written exactly like the condition of the partial index, which PostgreSQL would not use for ``active``.
 CURRENT = Membership.end_time.is_(None)
+
+
+#: How many groups one search looks at before it returns what it has.
+SEARCH_BATCH, SEARCH_BATCHES = 200, 5
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,16 @@ class State:
         return group_status(member_count=self.member_count, minimum=self.current.rules.group_minimum_size,
                             activated=group.activate_time is not None, suspended=group.suspend_time is not None,
                             closed=group.close_time is not None)
+
+    def role(self, membership: Membership) -> group_pb2.Member:
+        relation = Relation.OWNER if membership.membership_id == self.group.owner_membership_id else Relation.MEMBER
+        return group_pb2.Member(account_id=membership.account_id, join_time=membership.join_time, role=relation.role)
+
+    def admin_message(self) -> group_pb2.Group:
+        """For administrators: with the region."""
+        message = self.message()
+        message.region = self.group.region
+        return message
 
     def message(self) -> group_pb2.Group:
         """For members. Leaves out the region, which could reveal where the creator is from."""
@@ -100,6 +114,41 @@ class Store:
         states = await self.states(session, [r.group_id for r in rows])
         return [(states[r.group_id], (r.join_time, r.membership_id)) for r in rows if r.group_id in states]
 
+    async def search(self, session: AsyncSession, *, organization_ids: Collection[str] | None, region: str, name: str,
+                     status: int, after: Position | None, limit: int) -> tuple[list[State], Position | None]:
+        """One page of groups for administrators, newest first, and where the next one starts.
+
+        Pending, active and restricted follow from the current rules, so those are told apart here and not in the
+        query. A page can therefore be short, or empty, although there is a next one.
+        """
+        query = _states()
+        if organization_ids is not None:
+            query = query.where(Group.organization_id == any_(literal(sorted(organization_ids), ARRAY(Text))))
+        if region:
+            query = query.where(Group.region == region)
+        if name:
+            query = query.where(Group.name.icontains(name, autoescape=True))
+        if status:
+            closed, suspended = status == group_pb2.GROUP_STATUS_CLOSED, status == group_pb2.GROUP_STATUS_SUSPENDED
+            query = query.where(Group.close_time.is_not(None) if closed else Group.close_time.is_(None))
+            if not closed:
+                query = query.where(Group.suspend_time.is_not(None) if suspended else Group.suspend_time.is_(None))
+        query = query.order_by(Group.create_time.desc(), Group.group_id.desc()).limit(SEARCH_BATCH)
+        page: list[State] = []
+        for _ in range(SEARCH_BATCHES):
+            batch = await self._with_rules(
+                session, query.where(tuple_(Group.create_time, Group.group_id) < after) if after else query)
+            for state in batch:
+                if status and state.status != status:
+                    continue
+                if len(page) == limit:
+                    return page, (page[-1].group.create_time, page[-1].group.group_id)
+                page.append(state)
+            if len(batch) < SEARCH_BATCH:
+                return page, None
+            after = batch[-1].group.create_time, batch[-1].group.group_id
+        return page, after
+
     async def relations(self, session: AsyncSession,
                         pairs: Collection[tuple[State, str]]) -> dict[tuple[uuid.UUID, str], Relation]:
         """How each account stands to the group it is paired with. Missing pairs never were members."""
@@ -130,6 +179,32 @@ class Store:
         if after:
             query = query.where(tuple_(Membership.join_time, Membership.membership_id) > after)
         return list(await session.scalars(query.order_by(Membership.join_time, Membership.membership_id).limit(limit)))
+
+    async def invitations_of(self, session: AsyncSession, group_id: uuid.UUID, status: str, after: Position | None,
+                             limit: int) -> list[tuple[Invitation, bool]]:
+        """A group's invitations, newest first, each with whether it expired unanswered. ``status`` may be empty."""
+        expired = and_(Invitation.status == "PENDING", Invitation.expire_time <= func.clock_timestamp())
+        query = select(Invitation, expired).where(Invitation.group_id == group_id)
+        if status == "EXPIRED":
+            query = query.where(expired)
+        elif status:
+            query = query.where(Invitation.status == status, not_(expired))
+        if after:
+            query = query.where(tuple_(Invitation.create_time, Invitation.invitation_id) < after)
+        rows = await session.execute(
+            query.order_by(Invitation.create_time.desc(), Invitation.invitation_id.desc()).limit(limit))
+        return [(invitation, bool(late)) for invitation, late in rows]
+
+    async def invitations_to(self, session: AsyncSession, addressed: ColumnElement[bool], after: Position | None,
+                             limit: int) -> list[tuple[Invitation, str]]:
+        """Invitations that can be accepted now, newest first, each with its group's name."""
+        query = select(Invitation, Group.name).join(Group, Group.group_id == Invitation.group_id).where(
+            addressed, Group.close_time.is_(None), Group.suspend_time.is_(None))
+        if after:
+            query = query.where(tuple_(Invitation.create_time, Invitation.invitation_id) < after)
+        rows = await session.execute(
+            query.order_by(Invitation.create_time.desc(), Invitation.invitation_id.desc()).limit(limit))
+        return [(invitation, name) for invitation, name in rows]
 
     async def visible_profiles(self, session: AsyncSession, account_id: str, targets: Collection[str]) -> set[str]:
         """Targets that are or were in a group to which ``account_id`` belongs now."""

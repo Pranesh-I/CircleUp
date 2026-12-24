@@ -25,7 +25,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from circleup_db import service_base
-from circleup_events import Messaging
+from circleup_events import Jobs, Messaging
 
 if TYPE_CHECKING:
     class Base(DeclarativeBase):
@@ -34,6 +34,8 @@ else:
     Base = service_base("group_svc")
 #: Outbox and inbox. Call ``messaging.publish(session, payload)`` inside a transaction.
 messaging = Messaging(Base.metadata)
+#: Requests to other services, stored with the change that causes them (see outbound.py).
+jobs = Jobs(Base.metadata)
 
 NAME_LENGTH = 100
 DESCRIPTION_LENGTH = 1000
@@ -76,6 +78,7 @@ class Group(Base):
         CheckConstraint("region <> ''", name="region_known"),
         CheckConstraint("organization_id <> ''", name="organization_not_empty"),
         CheckConstraint("version > 0", name="version_positive"),
+        Index(None, "create_time", "group_id"),
     )
 
 
@@ -101,7 +104,11 @@ class Membership(Base):
 
 
 class Invitation(Base):
-    """A single-use invitation. Only the hash of its token is stored."""
+    """A single-use invitation. A link has a token, of which only the hash is stored.
+
+    One sent to an address has no token. It belongs to whoever has verified that address, which Identity's
+    ``contact_reference`` tells without revealing the address (docs/identity.md, "Contact references").
+    """
 
     __tablename__ = "invitations"
 
@@ -111,7 +118,12 @@ class Invitation(Base):
     #: InvitationChannel and InvitationStatus names without their prefix. Expiry is not a stored status.
     channel: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="PENDING")
-    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+    token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    contact_reference: Mapped[bytes | None] = mapped_column(LargeBinary)
+    #: Personal data. Only until Notification has accepted the message, never logged or returned.
+    address: Mapped[str | None] = mapped_column(Text)
+    #: Masked, for example a***@example.com.
+    address_hint: Mapped[str | None] = mapped_column(Text)
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
     expire_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP)
     #: Who accepted or declined it, and when.
@@ -119,13 +131,34 @@ class Invitation(Base):
     respond_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
 
     __table_args__ = (
-        CheckConstraint("channel IN ('LINK')", name="channel_known"),
+        CheckConstraint("channel IN ('LINK', 'EMAIL', 'PHONE')", name="channel_known"),
+        CheckConstraint("(channel = 'LINK') = (token_hash IS NOT NULL) AND (channel = 'LINK') = (address_hint IS NULL)",
+                        name="credential_matches_channel"),
+        # Whatever ends an invitation also deletes what could identify the invited person.
+        CheckConstraint("(status = 'PENDING' AND channel <> 'LINK') OR (contact_reference IS NULL AND address IS NULL)",
+                        name="contact_only_while_pending"),
+        CheckConstraint("octet_length(contact_reference) = 32", name="reference_length"),
+        # At most one open invitation per address and group.
+        UniqueConstraint("group_id", "contact_reference"),
         CheckConstraint("status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'REVOKED')", name="status_known"),
         CheckConstraint("octet_length(token_hash) = 32", name="token_is_sha256"),
         CheckConstraint("expire_time > create_time", name="expires_after_creation"),
         CheckConstraint("(status IN ('ACCEPTED', 'DECLINED')) = (responder_account_id IS NOT NULL)"
                         " AND (responder_account_id IS NULL) = (respond_time IS NULL)", name="response_complete"),
     )
+
+
+class InvitationAttempt(Base):
+    """One request to invite an address. Counted before Identity is asked, so it also limits guessing."""
+
+    __tablename__ = "invitation_attempts"
+
+    attempt_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[str] = mapped_column(Text)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.group_id"))
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    __table_args__ = (Index(None, "account_id", "create_time"), Index(None, "group_id", "create_time"))
 
 
 _SCOPES = "scope IN ('GLOBAL', 'REGION', 'ORGANIZATION')"
@@ -186,15 +219,84 @@ class RuleRevision(Base):
     maximum_call_duration_seconds: Mapped[int | None]
 
 
+class AuditEntry(Base):
+    """One privileged action, here or in another service. A trigger refuses to change or delete it."""
+
+    __tablename__ = "audit_entries"
+
+    #: For an action in another service, the ID of its event, so that it is stored once.
+    entry_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    #: An AuditOperation name without its prefix.
+    operation: Mapped[str] = mapped_column(Text)
+    actor_account_id: Mapped[str] = mapped_column(Text)
+    target_id: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text, server_default="")
+    #: When the action happened.
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    producer: Mapped[str] = mapped_column(Text)
+    report_id: Mapped[str] = mapped_column(Text, server_default="")
+    group_id: Mapped[str] = mapped_column(Text, server_default="")
+    #: Whose administrators may read it. Platform administrators always may.
+    organization_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+
+    __table_args__ = (
+        CheckConstraint("operation <> '' AND actor_account_id <> '' AND target_id <> ''", name="complete"),
+        Index(None, "create_time", "entry_id"),
+        Index(None, "target_id"),
+        Index(None, "organization_ids", postgresql_using="gin"),
+    )
+
+
+class Report(Base):
+    """A member's report about an account, group, photo or event. A trigger refuses to reopen or change a closed one."""
+
+    __tablename__ = "reports"
+
+    report_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    #: ReportSubject, ReportCategory and ReportStatus names without their prefix.
+    subject: Mapped[str] = mapped_column(Text)
+    subject_id: Mapped[str] = mapped_column(Text)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.group_id"))
+    reporter_account_id: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text)
+    details: Mapped[str] = mapped_column(Text, server_default="")
+    status: Mapped[str] = mapped_column(Text, server_default="OPEN")
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    reviewer_account_id: Mapped[str | None] = mapped_column(Text)
+    review_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+    resolver_account_id: Mapped[str | None] = mapped_column(Text)
+    resolve_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+    resolution: Mapped[str] = mapped_column(Text, server_default="")
+
+    __table_args__ = (
+        CheckConstraint("subject IN ('ACCOUNT', 'GROUP', 'PHOTO', 'EVENT') AND subject_id <> ''", name="subject_known"),
+        CheckConstraint("category IN ('HARASSMENT', 'INAPPROPRIATE_CONTENT', 'SPAM', 'SAFETY', 'OTHER')", name="category_known"),
+        CheckConstraint("status IN ('OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED')", name="status_known"),
+        CheckConstraint("status <> 'REVIEWING' OR (reviewer_account_id IS NOT NULL AND review_time IS NOT NULL)",
+                        name="review_complete"),
+        CheckConstraint("(status IN ('RESOLVED', 'DISMISSED')) = (resolve_time IS NOT NULL)"
+                        " AND (resolve_time IS NULL) = (resolver_account_id IS NULL)"
+                        " AND (resolve_time IS NULL) = (resolution = '')", name="resolution_complete"),
+        # One open report per person and subject. Reporting again returns it.
+        Index("uq_reports_open", "reporter_account_id", "group_id", "subject", "subject_id", unique=True,
+              postgresql_where=text("resolve_time IS NULL")),
+        Index(None, "create_time", "report_id"),
+        Index(None, "group_id"),
+    )
+
+
 class ActiveRules(Base):
     """Which revision of a scope applies now. A scope without a row adds no rules."""
 
     __tablename__ = "active_rules"
     __table_args__ = (
         CheckConstraint(_SCOPES, name="scope"),
+        CheckConstraint("region IS NULL OR scope = 'ORGANIZATION'", name="region_of_organization"),
         ForeignKeyConstraint(["revision_id", "scope", "scope_id"],
                              [f"group_svc.rule_revisions.{c}" for c in ("revision_id", "scope", "scope_id")]),
     )
     scope: Mapped[str] = mapped_column(Text, primary_key=True)
     scope_id: Mapped[str] = mapped_column(Text, primary_key=True, server_default="")
     revision_id: Mapped[uuid.UUID]
+    #: Only for an organization: its region, whose rules apply together with its own.
+    region: Mapped[str | None] = mapped_column(Text)

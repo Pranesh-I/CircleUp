@@ -111,7 +111,8 @@ Group's database it allows guessing, so then replace the key and withdraw open a
 ## Not built
 
 - `DeleteMyAccount` returns `NOT_IMPLEMENTED`. It needs the erasure reports of all services.
-- Suspension blocks the account at once, but does not yet call Location and Call (CU-062).
+- Suspension blocks the account at once and stores requests that end its sharing and calls. Location and Call do not
+  answer them yet, so they wait in the `job` table and are repeated.
 
 ## Test
 
