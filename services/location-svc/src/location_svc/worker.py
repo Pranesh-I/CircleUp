@@ -113,7 +113,10 @@ class Worker:
 
     async def rewrite(self) -> None:
         """Remove what is too old to keep, then have Redis write a file without the removed samples."""
-        await self._redis.xtrim(STREAM, minid=str(int((time.time() - RETENTION_SECONDS) * 1000)), approximate=False)
+        oldest = int((time.time() - RETENTION_SECONDS) * 1000)
+        # Confirmed samples are trimmed after each batch, so these were accepted but not stored.
+        if lost := await self._redis.xtrim(STREAM, minid=str(oldest), approximate=False):
+            log.warning("removed %d accepted samples that could not be stored within %d minutes", lost, RETENTION_SECONDS // 60)
         await self._redis.bgrewriteaof()
 
     async def consume(self) -> None:

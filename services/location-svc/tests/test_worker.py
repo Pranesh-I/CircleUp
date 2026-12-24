@@ -110,12 +110,12 @@ async def test_a_lost_consumer_group_is_created_again(world):
         await asyncio.gather(task, return_exceptions=True)
 
 
-async def test_samples_that_could_not_be_stored_in_time_are_removed_and_the_file_is_rewritten(world, monkeypatch):
+async def test_samples_that_could_not_be_stored_in_time_are_removed_with_a_warning(world, monkeypatch, caplog):
     group_id, [ann, _] = world.group_of()
     session_id = await world.share(ann, group_id)
-    await world.publish(ann, group_id, session_id, 1)
+    await world.publish(ann, group_id, session_id, 1, position(12.345678, 98.765432))
     await world.worker.rewrite()
-    assert await world.queue.xlen(STREAM) == 1
+    assert await world.queue.xlen(STREAM) == 1 and "removed" not in caplog.text
     monkeypatch.setattr("location_svc.worker.RETENTION_SECONDS", -5)  # as if it had waited for 45 minutes
     async with asyncio.timeout(20):
         while True:  # Redis refuses a second rewrite while one runs
@@ -126,6 +126,8 @@ async def test_samples_that_could_not_be_stored_in_time_are_removed_and_the_file
                 assert "rewrit" in str(error).lower()
                 await asyncio.sleep(0.2)
     assert await world.queue.xlen(STREAM) == 0
+    assert caplog.text.count("removed 1 accepted samples") == 1
+    assert not any(secret in caplog.text for secret in ("12.345", "98.765", session_id, group_id, ann))
 
 
 async def test_a_thousand_sharers_fit_in_the_time_between_two_samples(world):
