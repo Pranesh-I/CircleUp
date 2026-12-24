@@ -237,6 +237,8 @@ async def test_leases_of_more_sessions_than_one_question_may_hold_are_renewed(wo
     people = 1001
     group_id, accounts = world.group_of(people)
     async with world.sessions.begin() as session:
+        # Sessions that earlier tests left open would be asked about too.
+        await session.execute(text("UPDATE sharing_session SET status = 'REVOKED', end_time = now() WHERE end_time IS NULL"))
         now = await session.scalar(select(func.clock_timestamp()))
         await session.execute(insert(SharingSession), [{
             "session_id": uuid.uuid4(), "group_id": uuid.UUID(group_id), "account_id": a, "consent_time": now, "start_time": now,
@@ -246,7 +248,7 @@ async def test_leases_of_more_sessions_than_one_question_may_hold_are_renewed(wo
     started = time.monotonic()
     await world.dependencies.upkeep.renew_leases()
     took = time.monotonic() - started
-    assert sorted(n for n in world.group.batches if n > 1) == [500, 500]
+    assert sorted(world.group.batches) == [1, 500, 500]
     async with world.sessions() as session:
         assert await session.scalar(text(
             "SELECT count(*) FROM sharing_session WHERE group_id = :g AND lease_until > :before"),
