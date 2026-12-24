@@ -8,6 +8,7 @@ import datetime as dt
 import hashlib
 import logging
 import re
+import unicodedata
 import uuid
 
 from google.protobuf.timestamp_pb2 import Timestamp
@@ -20,17 +21,18 @@ from circleup_grpc import (
     FailedPrecondition,
     InvalidArgument,
     NotFound,
+    PermissionDenied,
     ServiceError,
     Unavailable,
     current_actor,
 )
 
 from . import objects as names
-from . import store
+from . import paging, store
 from .app import Dependencies
 from .config import DOWNLOAD_SECONDS
 from .images import DecoderFailed, ImageInfo, NotAnImage
-from .models import CAPTION_LENGTH, Photo, Upload, UploadState, messaging
+from .models import CAPTION_LENGTH, Album, Photo, Upload, UploadState, messaging
 from .objects import SignedLink
 
 log = logging.getLogger("media_svc")
@@ -148,6 +150,30 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
 
     # --- Album ----------------------------------------------------------------------------------------
 
+    async def ListPhotos(self, request, context):
+        size, after = paging.read(request.page_size, request.page_token)
+        await self._deps.group.authorize(current_actor().account_id, request.group_id, actions_pb2.ACTION_PHOTO_VIEW)
+        async with self._deps.sessions() as session:
+            photos = await store.page(session, _group_id(request.group_id), after, size + 1)
+        more = len(photos) > size
+        photos = photos[:size]
+        return m.ListPhotosResponse(
+            photos=[_photo(p) for p in photos],
+            next_page_token=paging.token((photos[-1].create_time, photos[-1].photo_id)) if more else "")
+
+    async def GetPhoto(self, request, context):
+        await self._deps.group.authorize(current_actor().account_id, request.group_id, actions_pb2.ACTION_PHOTO_VIEW)
+        return m.GetPhotoResponse(photo=_photo(await self._photo_in(request.group_id, request.photo_id)))
+
+    async def GetStorageUsage(self, request, context):
+        access = await self._deps.group.authorize(
+            current_actor().account_id, request.group_id, actions_pb2.ACTION_PHOTO_VIEW)
+        async with self._deps.sessions() as session:
+            album = await session.get(Album, _group_id(request.group_id))
+        return m.GetStorageUsageResponse(
+            used_bytes=album.used_bytes if album else 0, reserved_bytes=album.reserved_bytes if album else 0,
+            limit_bytes=access.limits.group_bytes)
+
     async def CreateDownloadUrl(self, request, context):
         if request.variant not in (m.PHOTO_VARIANT_ORIGINAL, m.PHOTO_VARIANT_THUMBNAIL):
             raise InvalidArgument("variant is required")
@@ -178,6 +204,24 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
                 return link
         raise Unavailable("The request took too long")
 
+    async def DeletePhoto(self, request, context):
+        account_id = current_actor().account_id
+        access = await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_PHOTO_DELETE)
+        async with self._deps.sessions.begin() as session:
+            album = await store.lock_album(session, _group_id(request.group_id))
+            photo = await store.photo_in(session, album.group_id, store.parse_id(request.photo_id)) if album else None
+            if album is None or photo is None:
+                raise _no_photo()
+            own = photo.uploader_account_id == account_id
+            if not own and not access.is_owner:
+                raise PermissionDenied("Only the uploader or the group's owner may delete this photo")
+            await store.remove(session, album, photo)
+            if not own:
+                await messaging.publish(session, events_pb2.AuditRecorded(
+                    operation=audit_pb2.AUDIT_OPERATION_PHOTO_DELETED_BY_OWNER, actor_account_id=account_id,
+                    target_id=str(photo.photo_id), group_id=str(photo.group_id)))
+        return m.DeletePhotoResponse()
+
     # --- One reported photo, for the administrators who handle its report -------------------------------
 
     async def ViewReportedPhoto(self, request, context):
@@ -194,6 +238,19 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
         link = await self._download(names.original(photo.photo_id), checked)
         return m.ViewReportedPhotoResponse(photo=_photo(photo), download=_signed(link))
 
+    async def DeleteReportedPhoto(self, request, context):
+        account_id, reason = current_actor().account_id, unicodedata.normalize("NFC", request.reason).strip()
+        if not 1 <= len(reason) <= REASON_LENGTH or not reason.isprintable():
+            raise InvalidArgument(f"reason must be 1 to {REASON_LENGTH} printable characters")
+        reported = await self._deps.group.authorize_reported_photo(account_id, request.report_id)
+        async with self._deps.sessions.begin() as session:
+            album = await store.lock_album(session, _group_id(reported.group_id))
+            photo = await store.photo_in(session, album.group_id, store.parse_id(reported.photo_id)) if album else None
+            if album and photo:  # otherwise it is gone already, and there is nothing further to record
+                await store.remove(session, album, photo)
+                await _audit_report(session, audit_pb2.AUDIT_OPERATION_REPORTED_PHOTO_DELETED, account_id,
+                                    request.report_id, reported.organization_id, photo, reason)
+        return m.DeleteReportedPhotoResponse()
 
 
 async def _audit_report(session: AsyncSession, operation, account_id: str, report_id: str, organization_id: str, photo: Photo,
