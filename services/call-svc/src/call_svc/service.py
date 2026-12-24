@@ -17,12 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from circleup.call.v1 import call_pb2 as c
 from circleup.call.v1 import call_pb2_grpc
 from circleup.common.v1 import actions_pb2 as a
-from circleup_grpc import InvalidArgument, ServiceError, Unavailable, current_actor
+from circleup_grpc import InvalidArgument, ServiceError, Unauthenticated, Unavailable, current_actor
 
 from . import store
 from .models import Call, CallParticipant
 from .permissions import Grant, Permissions
-from .rooms import NoRooms, Rooms, RoomsError, identity, room_name
+from .rooms import BadWebhook, NoRooms, Rooms, RoomsError, call_of, identity, room_name
 from .upkeep import Upkeep
 from .values import identifier, page, page_token, timestamp
 
@@ -161,3 +161,18 @@ class CallService(call_pb2_grpc.CallServiceServicer):
             await store.decline(session, group_id, identifier(request.call_id, "call_id"), account_id)
         self._d.upkeep.changed()
         return c.DeclineCallResponse()
+
+    async def HandleProviderEvent(self, request: c.HandleProviderEventRequest,
+                                  context: Context) -> c.HandleProviderEventResponse:
+        """A webhook only says that something happened in a room. What is true there is then read from LiveKit, so a
+        late, repeated or reordered webhook cannot bring back an earlier state."""
+        try:
+            notice = self._d.rooms.webhook(request.body, request.authorization)
+        except BadWebhook as error:
+            log.warning("a webhook was refused (%s)", error)
+            raise Unauthenticated("The webhook is not signed by LiveKit") from None
+        async with store.transaction(self._d.sessions) as session:
+            is_new = await store.is_new_event(session, notice.event_id)
+        if is_new and (call_id := call_of(notice.room)):
+            self._d.upkeep.look_at(call_id)
+        return c.HandleProviderEventResponse()
