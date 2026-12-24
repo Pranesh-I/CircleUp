@@ -12,7 +12,7 @@ from PIL import Image
 from circleup.media.v1 import media_pb2 as m
 from circleup_events import JobRunner
 from circleup_grpc import Unavailable
-from media_svc import store
+from media_svc import images, store
 from media_svc.config import MAXIMUM_UPLOAD_SECONDS
 from media_svc.models import Photo, Upload, jobs
 from media_svc.service import GRACE
@@ -61,6 +61,22 @@ async def test_a_failed_thumbnail_does_not_hide_the_photo_and_is_tried_again(wor
     await now_due(world, store.MAKE_THUMBNAIL, photo.photo_id)
     await world.run_jobs()
     assert (await get(world, owner, group_id, photo.photo_id)).thumbnail_ready
+
+
+async def test_a_thumbnail_waits_while_there_is_no_room_and_is_never_given_up(world, monkeypatch):
+    monkeypatch.setattr(images, "ROOM_WAIT_SECONDS", 0.05)
+    group_id, (_, member) = world.new_group()
+    photo = await world.share(member, group_id)
+    async with world.deps.images.room(), world.deps.images.room():
+        for attempt in range(1, 9):  # more often than the shared job code needs to report an error
+            await now_due(world, store.MAKE_THUMBNAIL, photo.photo_id)
+            await world.run_jobs()
+            job = await world.job(store.MAKE_THUMBNAIL, photo.photo_id)
+            assert job.finish_time is None and job.attempts == attempt
+    assert not (await get(world, member, group_id, photo.photo_id)).thumbnail_ready
+    await now_due(world, store.MAKE_THUMBNAIL, photo.photo_id)
+    await world.run_jobs()
+    assert (await get(world, member, group_id, photo.photo_id)).thumbnail_ready
 
 
 async def test_a_thumbnail_is_made_once(world, monkeypatch):

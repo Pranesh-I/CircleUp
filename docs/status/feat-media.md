@@ -26,6 +26,10 @@ The dependency check did not: see the open points.
 3. Timed jobs make the thumbnail, end expired reservations and delete objects. An upload's objects are deleted
    when it ends, and once more an hour after its reservation, because its link may still have been used.
 
+4. At most two originals are in memory at a time. `CompleteUpload` answers `UNAVAILABLE` after 2 seconds without room, and
+   **the app must then try again**; a thumbnail job without room is retried by the job runner. A repeated `CompleteUpload`
+   for the same photo waits for the first one, up to 20 seconds, and takes no room of its own.
+
 ## Choices to confirm
 
 - **Large images.** Decoding is limited to 100 MB of memory, because the container has 256 MB. Measured with

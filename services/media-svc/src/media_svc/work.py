@@ -56,10 +56,13 @@ class Work:
             return
         if photo.thumbnail_time is not None:
             return
-        data = await self.storage.read(names.original(photo_id), photo.byte_size)
-        if data is None:
-            raise LookupError("the original is missing")  # tried again later; the photo may just be being deleted
-        await self.storage.write(names.thumbnail(photo_id), await self.images.thumbnail(data), THUMBNAIL_TYPE)
+        async with self.images.room():  # if there is none, the job is tried again later
+            data = await self.storage.read(names.original(photo_id), photo.byte_size)
+            if data is None:
+                raise LookupError("the original is missing")  # also tried again; the photo may just be being deleted
+            small = await self.images.thumbnail(data)
+            del data
+        await self.storage.write(names.thumbnail(photo_id), small, THUMBNAIL_TYPE)
         done = await session.execute(update(Photo).where(Photo.photo_id == photo_id).values(thumbnail_time=store.now())
                                      .returning(Photo.photo_id).execution_options(synchronize_session=False))
         if done.first() is None:  # deleted in the meantime

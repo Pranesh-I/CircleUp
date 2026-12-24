@@ -14,7 +14,7 @@ from pictures import claiming, picture, png_bomb
 from PIL import Image
 
 from media_svc import decoder, images
-from media_svc.images import DecoderFailed, ImageInfo, ImageReader, NotAnImage
+from media_svc.images import DecoderFailed, ImageInfo, ImageReader, NoRoom, NotAnImage
 
 
 @pytest.fixture
@@ -148,3 +148,18 @@ def test_no_other_format_is_ever_opened(monkeypatch):
     decoder.thumbnail(picture())
     assert opened == [["JPEG", "PNG", "WEBP"]] * 2
     assert set(decoder.TYPES) == {"JPEG", "MPO", "PNG", "WEBP"}  # MPO is a JPEG with a second picture inside
+
+
+async def test_room_is_limited_and_given_back(reader, monkeypatch):
+    monkeypatch.setattr(images, "ROOM_WAIT_SECONDS", 0.05)
+    async with reader.room(), reader.room():
+        for _ in range(3):
+            with pytest.raises(NoRoom):
+                async with reader.room():
+                    raise AssertionError("a third original")
+    for _ in range(3):  # also after a failure inside
+        with pytest.raises(ZeroDivisionError):
+            async with reader.room():
+                raise ZeroDivisionError
+    async with reader.room(), reader.room():
+        pass

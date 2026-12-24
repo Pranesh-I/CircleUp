@@ -4,13 +4,16 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import uuid
+from contextlib import nullcontext
 
 import pytest
 from pictures import picture, png_bomb
 
 from circleup.group.v1 import group_pb2 as g
 from circleup.media.v1 import media_pb2 as m
-from media_svc.service import GRACE
+from circleup_grpc import Unavailable
+from media_svc import images, service
+from media_svc.service import GRACE, MediaService
 
 
 def abort(group_id, upload_id):
@@ -51,6 +54,227 @@ async def test_completing_at_the_same_time_publishes_once(world):
     photos = await asyncio.gather(*(world.complete(member, group_id, created.upload_id) for _ in range(4)))
     assert all(p == photos[0] for p in photos)
     assert await world.books_balance(group_id) == (len(data), 0)
+
+
+async def test_repeats_of_one_completion_wait_for_it_without_taking_room(world, monkeypatch):
+    """Otherwise an impatient client would keep the others out."""
+    monkeypatch.setattr(images, "ROOM_WAIT_SECONDS", 0.3)
+    group_id, (_, member) = world.new_group()
+    data = picture()
+    created = await world.announce(member, group_id, data)
+    world.send(created.upload, data)
+    read, reads = world.storage.read, []
+
+    async def slow_read(name, limit):
+        reads.append(name)
+        await asyncio.sleep(1.5)  # longer than anyone waits for room
+        return await read(name, limit)
+
+    monkeypatch.setattr(world.storage, "read", slow_read)
+    photos = await asyncio.gather(*(world.complete(member, group_id, created.upload_id) for _ in range(4)))
+    assert len(reads) == 1 and all(p == photos[0] for p in photos)
+    assert await world.books_balance(group_id) == (len(data), 0)
+
+
+@pytest.mark.parametrize("ending", ["fails", "is cancelled", "takes too long"])
+async def test_a_repeat_never_depends_on_how_the_first_one_ends(world, fails, monkeypatch, ending):
+    group_id, (_, member, other) = world.new_group(3)
+    data = picture()
+    created = await world.announce(member, group_id, data)
+    world.send(created.upload, data)
+    turns, waiting = [], world.deps.group.authorize
+    read, reached, go_on = world.storage.read, asyncio.Event(), asyncio.Event()
+
+    async def first_read(name, limit):
+        if reached.is_set():
+            return await read(name, limit)
+        reached.set()
+        await go_on.wait()
+        raise Unavailable("synthetic")
+
+    async def authorize(*args):
+        limits = await waiting(*args)
+        turns.append(args[0])
+        return limits
+
+    monkeypatch.setattr(world.storage, "read", first_read)
+    monkeypatch.setattr(world.deps.group, "authorize", authorize)
+    if ending == "takes too long":
+        monkeypatch.setattr(service, "REPEAT_WAIT_SECONDS", 0.5)
+
+    first = asyncio.create_task(world.complete(member, group_id, created.upload_id))
+    async with asyncio.timeout(20):
+        await reached.wait()
+    # Nobody gets a result through someone else's request: these are refused at once, while the first is still busy.
+    with fails("NOT_FOUND"):
+        await world.complete(other, group_id, created.upload_id)
+    with pytest.raises(Exception, match="PERMISSION_DENIED|NOT_FOUND"):
+        await world.complete(str(uuid.uuid4()), group_id, created.upload_id)
+    assert not first.done()
+
+    if ending == "takes too long":
+        with fails("UNAVAILABLE"):
+            await world.complete(member, group_id, created.upload_id)
+        go_on.set()
+        with fails("UNAVAILABLE"):
+            await first
+        assert (await world.complete(member, group_id, created.upload_id)).photo_id == created.upload_id
+    else:
+        before = len(turns)
+        repeat = asyncio.create_task(world.complete(member, group_id, created.upload_id))
+        async with asyncio.timeout(20):
+            while len(turns) == before:  # the repeat has permission of its own before it waits
+                await asyncio.sleep(0.02)
+        assert not repeat.done()
+        if ending == "fails":
+            go_on.set()
+            with fails("UNAVAILABLE"):
+                await first
+        else:
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+        assert (await repeat).photo_id == created.upload_id
+    assert await world.books_balance(group_id) == (len(data), 0)
+
+
+async def test_nothing_is_remembered_about_finished_completions():
+    media = MediaService(None)
+    upload_id = uuid.uuid4()
+
+    async def turn(ending: Exception | None = None):
+        async with media._one_at_a_time(upload_id):
+            assert len(media._completing) == 1
+            await asyncio.sleep(0.01)
+            if ending:
+                raise ending
+
+    await asyncio.gather(turn(), turn(RuntimeError("synthetic")), turn(), return_exceptions=True)
+    running = [asyncio.create_task(turn()) for _ in range(2)]
+    await asyncio.sleep(0)
+    for task in running:
+        task.cancel()
+    await asyncio.gather(*running, return_exceptions=True)
+    assert not media._completing
+
+
+async def test_completing_at_the_same_time_in_several_replicas_publishes_once(world, monkeypatch):
+    """Replicas share only the database, so here the requests do not wait for each other in the process."""
+    monkeypatch.setattr(MediaService, "_one_at_a_time", lambda self, upload_id: nullcontext())
+    monkeypatch.setattr(images, "ROOM_WAIT_SECONDS", 25.0)
+    group_id, (_, member) = world.new_group()
+    data = picture()
+    created = await world.announce(member, group_id, data)
+    world.send(created.upload, data)
+    authorize, arrived, together = world.deps.group.authorize, [], asyncio.Event()
+    write = world.storage.write
+
+    async def written(*args):
+        await write(*args)
+        arrived.append(args)
+
+    async def meet(*args):
+        if len(arrived) == images.ORIGINALS_IN_MEMORY:
+            together.set()
+        if arrived:  # the second authorization, just before the database decides
+            await together.wait()
+        return await authorize(*args)
+
+    monkeypatch.setattr(world.storage, "write", written)
+    monkeypatch.setattr(world.deps.group, "authorize", meet)
+    photos = await asyncio.gather(*(world.complete(member, group_id, created.upload_id) for _ in range(2)))
+    assert len(arrived) == 2 and photos[0] == photos[1]
+    assert await world.books_balance(group_id) == (len(data), 0)
+
+
+async def test_many_completions_at_once_hold_few_photos_in_memory(world, monkeypatch):
+    """Each photo may have 10 MB, and the container has 256. Whoever is refused can try again."""
+    monkeypatch.setattr(images, "ROOM_WAIT_SECONDS", 0.3)
+    group_id, (owner, member) = world.new_group()
+    data = picture()
+    uploads = [await world.announce(member, group_id, data) for _ in range(12)]
+    for created in uploads:
+        assert world.send(created.upload, data)[0] == 200
+    read, write, held, most = world.storage.read, world.storage.write, set(), []
+
+    async def counting_read(name, limit):
+        held.add(name.split("/")[1])
+        most.append(len(held))
+        return await read(name, limit)
+
+    async def counting_write(name, *rest):
+        await write(name, *rest)
+        held.discard(name.split("/")[1])
+
+    monkeypatch.setattr(world.storage, "read", counting_read)
+    monkeypatch.setattr(world.storage, "write", counting_write)
+    answers = await asyncio.gather(*(world.complete(member, group_id, u.upload_id) for u in uploads), return_exceptions=True)
+    refused = [u for u, a in zip(uploads, answers, strict=True) if isinstance(a, Exception)]
+    assert max(most) <= images.ORIGINALS_IN_MEMORY
+    assert 0 < len(refused) < len(uploads)
+    assert {a.code().name for a in answers if isinstance(a, Exception)} == {"UNAVAILABLE"}
+    assert await world.books_balance(group_id) == ((12 - len(refused)) * len(data), len(refused) * len(data))
+    for created in refused:
+        await world.complete(member, group_id, created.upload_id)
+    assert len(await world.album(owner, group_id)) == 12
+    assert await world.books_balance(group_id) == (12 * len(data), 0)
+
+
+async def test_room_is_given_back_however_a_completion_ends(world, fails, monkeypatch):
+    monkeypatch.setattr(images, "ROOM_WAIT_SECONDS", 0.5)
+    group_id, (_, member) = world.new_group()
+    good, bad = picture(), b"not an image"
+
+    async def uploaded(data: bytes) -> str:
+        created = await world.announce(member, group_id, data)
+        assert world.send(created.upload, data)[0] == 200
+        return created.upload_id
+
+    async def all_free() -> None:
+        async with asyncio.timeout(10):
+            while world.deps.images._room._value != images.ORIGINALS_IN_MEMORY:
+                await asyncio.sleep(0.05)
+
+    async def unavailable(*args):
+        raise Unavailable("synthetic")
+
+    async def broken(*args):
+        raise RuntimeError("synthetic")
+
+    async def endless(*args):
+        reached.set()
+        await asyncio.sleep(3600)
+
+    with fails("FAILED_PRECONDITION", "UNSUPPORTED_IMAGE_TYPE"):
+        await world.complete(member, group_id, await uploaded(bad))
+    await all_free()
+    with fails("FAILED_PRECONDITION", "UPLOAD_MISMATCH"):  # nothing was uploaded
+        await world.complete(member, group_id, (await world.announce(member, group_id, good)).upload_id)
+    await all_free()
+
+    upload_id = await uploaded(good)
+    for target, name, failure, code in (
+            (world.storage, "read", unavailable, "UNAVAILABLE"), (world.storage, "write", unavailable, "UNAVAILABLE"),
+            (world.deps.images, "inspect", broken, "INTERNAL")):
+        with monkeypatch.context() as patch:
+            patch.setattr(target, name, failure)
+            with fails(code):
+                await world.complete(member, group_id, upload_id)
+        await all_free()
+
+    for target, name in ((world.storage, "read"), (world.deps.images, "inspect"), (world.storage, "write")):
+        reached = asyncio.Event()
+        with monkeypatch.context() as patch:
+            patch.setattr(target, name, endless)
+            call = asyncio.create_task(world.complete(member, group_id, upload_id))
+            async with asyncio.timeout(20):
+                await reached.wait()
+            assert world.deps.images._room._value == images.ORIGINALS_IN_MEMORY - 1
+            call.cancel()  # the client goes away; a deadline that passes ends the call in the same way
+            with pytest.raises(asyncio.CancelledError):
+                await call
+            await all_free()
+    assert (await world.complete(member, group_id, upload_id)).photo_id == upload_id
 
 
 @pytest.mark.parametrize(("data", "announced", "reason"), [

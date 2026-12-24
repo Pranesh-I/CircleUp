@@ -12,14 +12,24 @@ import asyncio
 import json
 import os
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from .decoder import REFUSED, NotAnImage
 
-__all__ = ["DecoderFailed", "ImageInfo", "ImageReader", "NotAnImage"]
+__all__ = ["DecoderFailed", "ImageInfo", "ImageReader", "NoRoom", "NotAnImage"]
 
 THUMBNAIL_TYPE = "image/jpeg"
 TIMEOUT_SECONDS = 10.0
+#: Originals of up to 10 MB in the service's memory at the same time: one being decoded, one being read or written.
+ORIGINALS_IN_MEMORY = 2
+#: Below the 5 seconds that a caller waits by default, so that it gets an answer.
+ROOM_WAIT_SECONDS = 2.0
+
+
+class NoRoom(Exception):
+    """Too many originals are being handled at the moment. Trying again later helps."""
 
 
 class DecoderFailed(Exception):
@@ -35,10 +45,24 @@ class ImageInfo:
 
 
 class ImageReader:
-    """One image at a time: two would not fit into the container's memory."""
+    """Decodes one image at a time: two would not fit into the container's memory."""
 
     def __init__(self) -> None:
         self._turn = asyncio.Lock()
+        self._room = asyncio.Semaphore(ORIGINALS_IN_MEMORY)
+
+    @asynccontextmanager
+    async def room(self) -> AsyncIterator[None]:
+        """Hold this from before an original is read until its bytes are no longer needed. In order of arrival."""
+        try:
+            async with asyncio.timeout(ROOM_WAIT_SECONDS):
+                await self._room.acquire()
+        except TimeoutError:
+            raise NoRoom from None
+        try:
+            yield
+        finally:
+            self._room.release()
 
     async def inspect(self, data: bytes) -> ImageInfo:
         """Decode the whole image, so that a damaged file is refused."""

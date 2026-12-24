@@ -4,12 +4,16 @@ Group decides who may do what, at the time of each request. Media decides what i
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import hashlib
 import logging
 import re
 import unicodedata
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 
 from google.protobuf.timestamp_pb2 import Timestamp
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +35,7 @@ from . import objects as names
 from . import paging, store
 from .app import Dependencies
 from .config import DOWNLOAD_SECONDS
-from .images import DecoderFailed, ImageInfo, NotAnImage
+from .images import DecoderFailed, ImageInfo, NoRoom, NotAnImage
 from .models import CAPTION_LENGTH, Album, Photo, Upload, UploadState, messaging
 from .objects import SignedLink
 
@@ -43,6 +47,8 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 #: A reservation outlives its link, so an upload that ends at the last moment can still be completed.
 GRACE = dt.timedelta(minutes=5)
+#: How long a repeated CompleteUpload waits for the one before it. Waiting costs no memory.
+REPEAT_WAIT_SECONDS = 20.0
 
 _REJECTIONS = {
     "UPLOAD_MISMATCH": "The uploaded file is not the one that was announced",
@@ -50,10 +56,19 @@ _REJECTIONS = {
 }
 
 
+@dataclass
+class _Turn:
+    """The requests that complete one upload: the one at work and those that wait."""
+
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    users: int = 0
+
+
 class MediaService(media_pb2_grpc.MediaServiceServicer):
     def __init__(self, dependencies: Dependencies | None) -> None:
         #: None only in a server without a lifespan, which can say what it offers but not do it.
         self._deps: Dependencies = dependencies  # type: ignore[assignment]
+        self._completing: dict[uuid.UUID, _Turn] = {}
 
     # --- Uploads --------------------------------------------------------------------------------------
 
@@ -89,7 +104,62 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
                 return m.CompleteUploadResponse(photo=await _outcome(session, upload))
         if upload.expire_time <= store.now():
             raise _expired()
-        # Without a transaction: reading and checking 10 MB takes a while.
+        async with self._one_at_a_time(upload.upload_id):
+            return m.CompleteUploadResponse(photo=await self._complete(request, account_id, upload.upload_id))
+
+    @asynccontextmanager
+    async def _one_at_a_time(self, upload_id: uuid.UUID) -> AsyncIterator[None]:
+        """A repeated request waits for the first without the file in memory, and leaves the room for it to others.
+
+        This only saves work. What keeps the books right, also with several replicas, is the lock in the database.
+        """
+        turn = self._completing.setdefault(upload_id, _Turn())
+        turn.users += 1
+        try:
+            try:
+                async with asyncio.timeout(REPEAT_WAIT_SECONDS):
+                    await turn.lock.acquire()
+            except TimeoutError:
+                raise Unavailable("This photo is still being checked. Try again") from None
+            try:
+                yield
+            finally:
+                turn.lock.release()
+        finally:
+            turn.users -= 1
+            if not turn.users:
+                del self._completing[upload_id]
+
+    async def _complete(self, request, account_id: str, upload_id: uuid.UUID) -> m.Photo:
+        async with self._deps.sessions() as session:
+            upload = await self._own_upload(session, request, account_id)
+        image, rejection = None, ""
+        if upload.state == UploadState.PENDING:  # not, if the request before this one has completed or ended it
+            # Without a transaction: reading and checking 10 MB takes a while.
+            try:
+                async with self._deps.images.room():
+                    image, rejection = await self._check_and_store(upload)
+            except NoRoom:
+                raise Unavailable("Too many photos are being checked. Try again") from None
+        # Again: membership, the group's state and its limits may have changed since.
+        limits = (await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_PHOTO_UPLOAD)).limits
+        async with self._deps.sessions.begin() as session:
+            found = await store.lock_upload(session, upload_id)
+            if found is None:
+                raise _no_upload()
+            album, upload = found
+            if upload.state != UploadState.PENDING:  # completed or ended at the same time
+                return await _outcome(session, upload)
+            if image and image.content_type not in limits.content_types:
+                raise FailedPrecondition("The group no longer accepts this image type", reason="UNSUPPORTED_IMAGE_TYPE")
+            if image:
+                return _photo(await store.publish(session, album, upload, limits, content_type=image.content_type,
+                                                  width=image.width, height=image.height))
+            await store.end(session, album, upload, UploadState.REJECTED, rejection)
+        raise _rejected(rejection)
+
+    async def _check_and_store(self, upload: Upload) -> tuple[ImageInfo | None, str]:
+        """The bytes live only in here, so that they are gone when the room for them is given to the next one."""
         data = await self._deps.storage.read(names.incoming(upload.upload_id), upload.byte_size)
         if data is None:
             raise FailedPrecondition("The file has not been uploaded yet", reason="UPLOAD_MISMATCH")
@@ -97,23 +167,7 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
         if image:
             # These bytes, not a copy made by storage: what was checked is what others will download.
             await self._deps.storage.write(names.original(upload.upload_id), data, image.content_type)
-        # Again: membership, the group's state and its limits may have changed since.
-        limits = (await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_PHOTO_UPLOAD)).limits
-        async with self._deps.sessions.begin() as session:
-            found = await store.lock_upload(session, upload.upload_id)
-            if found is None:
-                raise _no_upload()
-            album, upload = found
-            if upload.state != UploadState.PENDING:  # completed or ended at the same time
-                return m.CompleteUploadResponse(photo=await _outcome(session, upload))
-            if image and image.content_type not in limits.content_types:
-                raise FailedPrecondition("The group no longer accepts this image type", reason="UNSUPPORTED_IMAGE_TYPE")
-            if image:
-                photo = await store.publish(session, album, upload, limits, content_type=image.content_type,
-                                            width=image.width, height=image.height)
-                return m.CompleteUploadResponse(photo=_photo(photo))
-            await store.end(session, album, upload, UploadState.REJECTED, rejection)
-        raise _rejected(rejection)
+        return image, rejection
 
     async def _check(self, upload: Upload, data: bytes) -> tuple[ImageInfo | None, str]:
         """What the stored bytes really are, or why they are refused for good."""
