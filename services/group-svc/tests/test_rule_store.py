@@ -149,3 +149,35 @@ async def test_rules_of_many_groups_take_one_query(db_session):
     assert len(statements) == 1
     assert {o: found["IN", o].join_ages[0] for o in ages} == ages, "each group gets the rules of its own organization"
     assert found["IN", None].join_ages == (18, None) and found["IN", None].revision == 1
+
+
+# --- CU-058: storing revisions ---
+
+async def test_every_scope_keeps_its_whole_history(db_session):
+    author = uuid.uuid4()
+    for scope, scope_id, region in (("REGION", "IN", None), ("ORGANIZATION", "o-history", "IN")):
+        added = [await rule_store.add(db_session, scope, scope_id, {"group_maximum_size": size}, reason=f"r{size}",
+                                      author_account_id=author, region=region) for size in (5, 6, 7)]
+        assert [r.revision for r in added] == sorted(r.revision for r in added)
+        assert await rule_store.current(db_session, scope, scope_id) is added[-1]
+        newest = await rule_store.history(db_session, scope, scope_id, None, 2)
+        assert newest == [added[2], added[1]]
+        assert await rule_store.history(db_session, scope, scope_id, newest[-1].revision_id, 1) == [added[0]]
+        assert [(r.reason, r.author_account_id, r.group_maximum_size) for r in added] == [(f"r{n}", author, n) for n in (5, 6, 7)]
+    regions = {r.scope_id: region for r, region in await rule_store.published(db_session)}
+    assert (regions["IN"], regions["o-history"], regions[""]) == (None, "IN", None)
+
+
+def test_a_message_survives_storage():
+    rules = pb.RuleSet(join_minimum_age=21, calls_enabled=False, accepted_image_types=["IMAGE_TYPE_PNG", "IMAGE_TYPE_JPEG"],
+                       group_storage_bytes=2**40)
+    values = rule_store.from_message(rules)
+    assert values == {"join_minimum_age": 21, "calls_enabled": False, "accepted_image_types": ["JPEG", "PNG"],
+                      "group_storage_bytes": 2**40}
+    assert rule_store.from_message(rule_store.combine([values])) == values
+
+
+async def test_history_cannot_be_emptied(db_session):
+    with pytest.raises(DBAPIError, match="immutable|permission denied"):
+        async with db_session.begin_nested():
+            await db_session.execute(text("TRUNCATE group_svc.rule_revisions CASCADE"))

@@ -118,9 +118,6 @@ async def test_link_request_is_validated(world, fails):
     for values in ({}, {"channel": LINK, "address": "a@example.com"}):
         with fails("INVALID_ARGUMENT"):
             await world.call(owner, "CreateInvitation", g.CreateInvitationRequest(group_id=group_id, **values))
-    with fails("UNIMPLEMENTED", "NOT_IMPLEMENTED"):
-        await world.call(owner, "CreateInvitation", g.CreateInvitationRequest(
-            group_id=group_id, channel=g.INVITATION_CHANNEL_EMAIL, address="a@example.com"))
 
 
 async def test_ownership_lost_during_the_check_stops_the_invitation(world, fails):

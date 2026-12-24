@@ -11,12 +11,13 @@ from contextlib import asynccontextmanager
 
 from circleup.identity.v1 import identity_pb2_grpc
 from circleup_db import DatabaseSettings, create_engine, session_factory
-from circleup_events import BrokerSettings, event_workers
+from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import PrincipalSigner, ServiceSettings, TlsMaterial, run, secure_channel
 
 from . import SERVICE_NAME
 from .config import IdentitySettings
-from .models import messaging
+from .models import jobs, messaging
+from .revocations import Revocations
 from .runtime import GrpcGroup, GrpcMessages, Runtime
 from .service import IdentityService
 
@@ -39,7 +40,9 @@ async def lifespan() -> AsyncIterator[None]:
     sessions = session_factory(engine)
     try:
         async with (secure_channel("group-svc", tls) as group, secure_channel("notification-svc", tls) as notification,
-                    event_workers(BrokerSettings.from_env(), messaging, sessions, {})):
+                    secure_channel("location-svc", tls) as location, secure_channel("call-svc", tls) as call,
+                    event_workers(BrokerSettings.from_env(), messaging, sessions, {},
+                                  jobs=JobRunner(jobs, sessions, Revocations(location, call).handlers()))):
             service.runtime = Runtime(sessions, CognitoTokens(settings), PrincipalSigner(tls), GrpcGroup(group),
                                       GrpcMessages(notification), settings)
             yield
