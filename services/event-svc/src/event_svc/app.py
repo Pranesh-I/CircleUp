@@ -16,6 +16,7 @@ from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 from .group import GroupClient
 from .models import jobs, messaging
 from .outbound import Outbound
+from .schedule import Schedule
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ class Application:
             async with (secure_channel("group-svc", tls) as to_group, secure_channel("notification-svc", tls) as notification,
                         secure_channel("call-svc", tls) as call):
                 group, outbound = GroupClient(to_group), Outbound(notification, call)
-                runner = JobRunner(jobs, sessions, outbound.handlers())
+                runner = JobRunner(jobs, sessions, {**outbound.handlers(), **Schedule(group, outbound).handlers()})
                 async with event_workers(broker, messaging, sessions, {}, jobs=runner):
                     self._dependencies = Dependencies(sessions, group, outbound)
                     yield

@@ -27,6 +27,7 @@ from event_svc.app import Dependencies
 from event_svc.group import GroupClient
 from event_svc.models import Event, EventCall, jobs
 from event_svc.outbound import Outbound
+from event_svc.schedule import Schedule
 from event_svc.service import EventService
 from event_svc.store import stamp
 
@@ -165,7 +166,7 @@ async def world(db_engine, pki):
         async with (serve("event-svc", [lambda s: event_pb2_grpc.add_EventServiceServicer_to_server(EventService(deps), s)],
                           pki) as port, connect("event-svc", port, "api-gateway") as channel):
             yield World(sessions, group, notification, call, event_pb2_grpc.EventServiceStub(channel), pki,
-                        outbound.handlers())
+                        {**outbound.handlers(), **Schedule(client, outbound).handlers()})
 
 
 @pytest.fixture

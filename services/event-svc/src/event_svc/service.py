@@ -16,7 +16,7 @@ from circleup.event.v1 import event_pb2 as e
 from circleup.event.v1 import event_pb2_grpc
 from circleup_grpc import Conflict, InvalidArgument, PermissionDenied, current_actor
 
-from . import outbound, paging, store, values
+from . import outbound, paging, schedule, store, values
 from .app import Dependencies
 from .group import Access, denied
 from .models import Action, Event, Rsvp, Status, idempotency
@@ -55,6 +55,7 @@ class EventService(event_pb2_grpc.EventServiceServicer):
             values.duration(event.start_time, event.end_time)
             session.add(event)
             await session.flush()
+            await schedule.plan(session, event)
             return e.CreateEventResponse(event=await _seen(session, event, account_id, access))
 
         async with self._deps.sessions.begin() as session:
