@@ -12,18 +12,25 @@ because they are not built yet.
 | Task | Status | Evidence (in `services/group-svc/tests`) |
 | --- | --- | --- |
 | CU-054 | DONE | `test_addressed_invitations.py`, `test_models.py`, `test_app.py`; with the real contact references in `test_with_group.py`; migration `0005` |
-| CU-055 | OPEN: tests not run yet | `test_manage_invitations.py` |
-| CU-056 | OPEN: tests not run yet | `test_leaving.py` |
-| CU-057 | OPEN: tests not run yet | `test_ownership.py` |
-| CU-058 | OPEN: tests not run yet | `test_rule_store.py`; migration `0006` |
-| CU-059 | OPEN: tests not run yet | `test_effective_rules.py` |
-| CU-060 | OPEN: tests not run yet | `test_rule_publishing.py`; migration `0007` |
-| CU-061 | OPEN: tests not run yet | `test_admin_rules.py` |
-| CU-062 | OPEN: tests not run yet | `services/identity-svc/tests/test_suspension.py`; Identity's migration `0005` |
-| CU-063 | OPEN: tests not run yet | `test_reports.py`; migration `0008` |
-| CU-064 | OPEN: tests not run yet | `test_moderation.py`; migration `0009` |
-| CU-065 | OPEN: tests not run yet | `test_membership_races.py`, with the basic cases in the files of CU-054 to CU-057 |
-| CU-066 | OPEN: tests not run yet | `test_rule_scopes.py`, with the basic cases in the files of CU-058 to CU-061 |
+| CU-055 | DONE | `test_manage_invitations.py` |
+| CU-056 | DONE | `test_leaving.py` |
+| CU-057 | DONE | `test_ownership.py` |
+| CU-058 | DONE | `test_rule_store.py`; migration `0006` |
+| CU-059 | DONE | `test_effective_rules.py` |
+| CU-060 | DONE | `test_rule_publishing.py`; migration `0007` |
+| CU-061 | DONE | `test_admin_rules.py` |
+| CU-062 | DONE | `services/identity-svc/tests/test_suspension.py`; Identity's migration `0005` |
+| CU-063 | DONE | `test_reports.py`; migration `0008` |
+| CU-064 | DONE | `test_moderation.py`; migration `0009` |
+| CU-065 | DONE | `test_membership_races.py`, with the basic cases in the files of CU-054 to CU-057 |
+| CU-066 | DONE | `test_rule_scopes.py`, with the basic cases in the files of CU-058 to CU-061 |
+
+Checked on 24 December 2026: all tests of every service, lint, types, contracts, secrets and dependencies. In the full run
+two timing tests failed while the computer was busy: `test_500_sessions_are_answered_well_within_a_second` and
+`test_batch_of_500_is_fast_and_in_order`. Unchanged and run alone, each passed three times out of three.
+
+DONE for CU-056, CU-062 and CU-064 means that the requests are stored, sent and repeated, as tested with fakes. Sharing and
+calls really end only when Location and Call answer them.
 
 ## Values and choices to confirm
 
