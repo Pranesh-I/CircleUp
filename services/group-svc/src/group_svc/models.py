@@ -218,6 +218,34 @@ class RuleRevision(Base):
     maximum_call_duration_seconds: Mapped[int | None]
 
 
+class AuditEntry(Base):
+    """One privileged action, here or in another service. A trigger refuses to change or delete it."""
+
+    __tablename__ = "audit_entries"
+
+    #: For an action in another service, the ID of its event, so that it is stored once.
+    entry_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    #: An AuditOperation name without its prefix.
+    operation: Mapped[str] = mapped_column(Text)
+    actor_account_id: Mapped[str] = mapped_column(Text)
+    target_id: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text, server_default="")
+    #: When the action happened.
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    producer: Mapped[str] = mapped_column(Text)
+    report_id: Mapped[str] = mapped_column(Text, server_default="")
+    group_id: Mapped[str] = mapped_column(Text, server_default="")
+    #: Whose administrators may read it. Platform administrators always may.
+    organization_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+
+    __table_args__ = (
+        CheckConstraint("operation <> '' AND actor_account_id <> '' AND target_id <> ''", name="complete"),
+        Index(None, "create_time", "entry_id"),
+        Index(None, "target_id"),
+        Index(None, "organization_ids", postgresql_using="gin"),
+    )
+
+
 class ActiveRules(Base):
     """Which revision of a scope applies now. A scope without a row adds no rules."""
 
