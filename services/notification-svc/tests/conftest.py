@@ -50,6 +50,8 @@ class World:
         self.push: FakeProvider = providers.push
         self.email: FakeProvider = providers.email
         self.sms: FakeProvider = providers.sms
+        #: To this service, with the certificate of Event.
+        self.event_channel: grpc.aio.Channel | None = None
 
     def new_account(self, *groups: str) -> str:
         account_id = str(uuid.uuid4())
@@ -146,6 +148,7 @@ async def world(db_engine, pki):
             stubs = {name: notification_pb2_grpc.NotificationServiceStub(channel) for name, channel in (
                 ("api-gateway", gateway), ("event-svc", event), ("identity-svc", from_identity))}
             made = World(sessions, group, identity, providers, work, stubs, pki)
+            made.event_channel = event
             await made.forget_jobs()
             yield made
     await live.close()

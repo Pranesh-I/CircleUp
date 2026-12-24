@@ -1,7 +1,7 @@
 # Status: feat/notification (Wave 3, Track A)
 
 Tasks CU-091 to CU-094 and CU-107, from `release/v1.0.0` at bfb6e65. Status values: OPEN, DONE, BLOCKED. DONE means every criterion
-was met and its tests ran and passed. The tests use mTLS and real PostgreSQL. Group, Identity and the three providers are fakes.
+was met and its tests ran and passed. The tests use mTLS and real PostgreSQL. Group, Identity and the three providers are fakes. `test_with_event.py` uses the real sending code of Event.
 
 | Task | Status | Evidence (in `services/notification-svc/tests`) |
 | --- | --- | --- |
@@ -64,6 +64,6 @@ have the same delivery ID, which a provider can use to drop the second one, wher
 
 ## Checks on 24 December 2026
 
-- **Notification:** all 96 tests passed. **Gateway:** the 6 tests of the notification stream passed. **Migration:** passed.
+- **Notification:** 96 tests passed. The 4 in `test_with_event.py` were added after that and have not run yet. **Gateway:** the 6 tests of the notification stream passed. **Migration:** passed.
 - **Lint, types:** passed.
 - **Full suite, contracts, secrets, deps:** not yet run.
