@@ -14,6 +14,7 @@ from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from . import audit
 from .identity import IdentityClient
 from .invitations import DEFAULT_LIFETIME, lifetime_from_env
 from .models import jobs, messaging
@@ -57,7 +58,8 @@ class Application:
                 succession = Succession(Store(rules), identity)
                 runner = JobRunner(jobs, sessions, {**Outbound(notification, location, call).handlers(),
                                                     **succession.job_handlers()})
-                async with event_workers(broker, messaging, sessions, succession.event_handlers(), jobs=runner):
+                handlers = {**succession.event_handlers(), **audit.EVENT_HANDLERS}
+                async with event_workers(broker, messaging, sessions, handlers, jobs=runner):
                     self._dependencies = Dependencies(sessions, identity, rules, lifetime)
                     yield
         finally:

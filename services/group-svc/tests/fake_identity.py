@@ -19,6 +19,7 @@ class Person:
     #: Organization ID to (region, role).
     organizations: dict[str, tuple[str, int]] = field(default_factory=dict)
     name: str = ""
+    platform_admin: bool = False
     #: Verified addresses.
     contacts: tuple[str, ...] = ()
 
@@ -46,6 +47,7 @@ class FakeIdentity(identity_pb2_grpc.IdentityServiceServicer):
         return i.CheckEligibilityResponse(
             age_eligible=low <= person.age <= high, contact_verified=person.verified, status=person.status,
             age_assurance=i.AGE_ASSURANCE_SELF_DECLARED, region=person.region,
+            platform_role=i.PLATFORM_ROLE_ADMIN if person.platform_admin else i.PLATFORM_ROLE_NONE,
             organizations=[i.OrganizationMembership(organization_id=o, role=role, region=region)
                            for o, (region, role) in person.organizations.items()])
 

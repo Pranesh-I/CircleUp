@@ -97,6 +97,18 @@ async def compose(session: AsyncSession, region: str, organization_ids: Iterable
     return (await compose_many(session, [key]))[key]
 
 
+async def compose_scope(session: AsyncSession, scope: Scope, region: str | None = None) -> group_pb2.RuleSet:
+    """What applies in one scope: its own rules with those of the wider scopes. ``region`` is an organization's."""
+    kind, scope_id = scope
+    if kind == "ORGANIZATION" and region is None:
+        region = await session.scalar(select(ActiveRules.region).where(
+            ActiveRules.scope == kind, ActiveRules.scope_id == scope_id))
+    if kind == "REGION":
+        region = scope_id
+    # No region has an empty code, so nothing is found for it.
+    return (await compose(session, region or "", [scope_id] if kind == "ORGANIZATION" else [])).rules
+
+
 async def compose_many(session: AsyncSession, wanted: Collection[Applicable]) -> dict[Applicable, ComposedRules]:
     """The rules for each region with its organizations.
 

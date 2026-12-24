@@ -1,4 +1,6 @@
-"""GroupService RPC handlers. The contract is proto/circleup/group/v1/group.proto.
+"""GroupService RPC handlers for members and other services. The contract is proto/circleup/group/v1/group.proto.
+
+Those for administrators are in rules_api.py.
 
 Override a method to implement it. Methods that are not overridden return
 UNIMPLEMENTED. Raise circleup_grpc errors for expected failures.
@@ -15,7 +17,7 @@ from sqlalchemy import ColumnElement, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
-from circleup.group.v1 import group_pb2, group_pb2_grpc
+from circleup.group.v1 import group_pb2
 from circleup_grpc import (
     AlreadyExists,
     Conflict,
@@ -29,11 +31,11 @@ from circleup_grpc import (
 )
 
 from . import invitations, lifecycle, outbound, paging, policy, rule_store
-from .app import Dependencies
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
 from .policy import Relation
-from .store import State, Store, parse_id, storable
+from .rules_api import RuleMethods
+from .store import State, parse_id, storable
 
 #: Tries when the age rules change between the Identity check and the commit.
 RULE_RETRIES = 3
@@ -86,23 +88,7 @@ def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.In
         expire_time=invitation.expire_time, address_hint=invitation.address_hint or "")
 
 
-class GroupService(group_pb2_grpc.GroupServiceServicer):
-    def __init__(self, dependencies: Dependencies | None = None) -> None:
-        self._dependencies = dependencies
-        self._store = Store(dependencies.rules) if dependencies else None
-
-    @property
-    def _deps(self) -> Dependencies:
-        if self._dependencies is None:
-            raise Unavailable("The service is starting")
-        return self._dependencies
-
-    @property
-    def _groups(self) -> Store:
-        if self._store is None:
-            raise Unavailable("The service is starting")
-        return self._store
-
+class GroupService(RuleMethods):
     # --- decisions ---
 
     async def _decide(self, account_id: str, group_id: str, action: int) -> Decision:
