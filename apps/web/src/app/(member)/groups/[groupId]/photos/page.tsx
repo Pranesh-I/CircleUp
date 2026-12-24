@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Card, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
 import Link from "@/components/link";
-import { unwrap } from "@/lib/api/client";
+import { type Schemas, unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatBytes, formatTime } from "@/lib/format";
+import { MAXIMUM_PHOTO_BYTES, PHOTO_TYPES } from "@/lib/photo-upload";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
 import { Gallery } from "./gallery";
+import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Photos" };
 
@@ -24,11 +26,13 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
     const { group } = await unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }));
     if (!group) throw new Error("the API returned no group");
     try {
-      const [list, storage] = await Promise.all([
+      const [list, storage, rules] = await Promise.all([
         unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { ...inGroup, query: { pageSize: 24, pageToken } } })),
         unwrap(api.GET("/v1/groups/{groupId}/storage", { params: inGroup })),
+        // For hints in the form only. Media applies the rules itself.
+        unwrap(api.GET("/v1/groups/{groupId}/rules", { params: inGroup })).then((r) => r.rules, () => undefined),
       ]);
-      return { group, album: { ...list, storage, names: await loadNames(api, list.photos.map((p) => p.uploaderAccountId)) } };
+      return { group, album: { ...list, storage, limits: uploadLimits(rules), names: await loadNames(api, list.photos.map((p) => p.uploaderAccountId)) } };
     } catch (error) {
       if (error instanceof ApiError && CLOSED.has(error.reason)) return { group, album: error.reason };
       throw error;
@@ -46,6 +50,10 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
       ) : (
         <>
           <Storage used={Number(album.storage.usedBytes) + Number(album.storage.reservedBytes)} limit={Number(album.storage.limitBytes)} />
+          <Card title="Add a photo">
+            {group.status === "GROUP_STATUS_ACTIVE" ? <UploadForm groupId={group.groupId} {...album.limits} />
+            : <p className="text-muted">Photos can be added while the group is active. The ones that are here stay visible.</p>}
+          </Card>
           {!album.names && <Notice>Names are temporarily unavailable.</Notice>}
           {album.photos.length === 0 ? <Card><p className="text-muted">There are no photos {pageToken ? "on this page" : "yet"}.</p></Card> : (
             <Gallery
@@ -63,12 +71,22 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
   );
 }
 
+const TYPES: Partial<Record<Schemas["ImageType"], string>> = { IMAGE_TYPE_JPEG: "image/jpeg", IMAGE_TYPE_PNG: "image/png", IMAGE_TYPE_WEBP: "image/webp" };
+
+function uploadLimits(rules: Schemas["RuleSet"] | undefined): { types: string[]; maximumBytes: number } {
+  const accepted = (rules?.acceptedImageTypes ?? []).flatMap((type) => TYPES[type] ?? []);
+  return {
+    types: accepted.length ? accepted : [...PHOTO_TYPES],
+    maximumBytes: Math.min(Number(rules?.maximumImageBytes ?? MAXIMUM_PHOTO_BYTES), MAXIMUM_PHOTO_BYTES),
+  };
+}
+
 /** Space that running uploads hold counts as used, as it does for the next upload. */
 function Storage({ used, limit }: { used: number; limit: number }) {
   return (
     <div className="mb-6 max-w-md">
       <label htmlFor="storage" className="text-sm text-muted">{formatBytes(used)} of {formatBytes(limit)} used</label>
-      <progress id="storage" value={Math.min(used, limit)} max={limit || 1} className="block h-2 w-full accent-accent" />
+      <ProgressBar id="storage" value={Math.min(used, limit)} max={limit || 1} />
     </div>
   );
 }

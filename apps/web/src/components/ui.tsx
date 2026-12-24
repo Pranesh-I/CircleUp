@@ -52,6 +52,16 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; 
   );
 }
 
+/** Without a value: something is going on, for an unknown time. Needs a label. */
+export function ProgressBar(props: ComponentProps<"progress">) {
+  return (
+    <progress
+      className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-line [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-accent"
+      {...props}
+    />
+  );
+}
+
 export function Badge({ children }: { children: ReactNode }) {
   return <span className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-sm whitespace-nowrap text-ink">{children}</span>;
 }

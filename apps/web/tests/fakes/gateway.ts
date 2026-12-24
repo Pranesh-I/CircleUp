@@ -11,7 +11,8 @@ type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
 interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album }
-interface Album { photos: Schemas["Photo"][]; limit: number; reserved: number; thumbnailsHeld: boolean }
+interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
+interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
 interface Call { account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
 
@@ -129,6 +130,11 @@ export class FakeGateway {
   /** While held, photos have no preview yet. */
   holdThumbnails(groupId: string, held: boolean): void {
     this.#groups.get(groupId)!.album.thumbnailsHeld = held;
+  }
+
+  /** What uploads that have not ended still hold. */
+  reservedIn(groupId: string): number {
+    return reservedBytes(this.#groups.get(groupId)!.album);
   }
 
   setStorageLimit(groupId: string, bytes: number): void {
@@ -363,7 +369,54 @@ export class FakeGateway {
     },
     getStorageUsage: (call) => {
       const { album } = this.#albumOf(call);
-      return { usedBytes: String(usedBytes(album)), reservedBytes: String(album.reserved), limitBytes: String(album.limit) };
+      return { usedBytes: String(usedBytes(album)), reservedBytes: String(reservedBytes(album)), limitBytes: String(album.limit) };
+    },
+    getEffectiveRules: (call) => {
+      this.#groupOf(call);
+      return { rules: { imagesEnabled: true, acceptedImageTypes: ["IMAGE_TYPE_JPEG", "IMAGE_TYPE_PNG", "IMAGE_TYPE_WEBP"], maximumImageBytes: "10000000", groupStorageBytes: "1000000000" }, rulesRevision: "1" };
+    },
+    createUpload: (call) => {
+      const { album } = this.#activeAlbumOf(call);
+      const { contentType = "", sha256 = "", caption = "" } = call.body;
+      const byteSize = Number(call.body.byteSize);
+      if (!(byteSize > 0)) throw invalid("byte_size must be positive");
+      if (!/^[0-9a-f]{64}$/.test(sha256)) throw invalid("sha256 must be 64 lowercase hexadecimal digits");
+      if (caption.length > 500) throw invalid("caption must have at most 500 characters");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) throw new Refusal(400, "UNSUPPORTED_IMAGE_TYPE");
+      if (byteSize > 10_000_000) throw new Refusal(400, "FILE_TOO_LARGE");
+      if (usedBytes(album) + reservedBytes(album) + byteSize > album.limit) throw new Refusal(429, "STORAGE_QUOTA_EXCEEDED", "The group's photo storage is full");
+      const uploadId = randomUUID();
+      album.uploads.set(uploadId, { accountId: call.account!.accountId, contentType, byteSize, caption, state: "pending" });
+      const headers = { "content-type": contentType, "x-amz-checksum-sha256": Buffer.from(sha256, "hex").toString("base64"), "if-none-match": "*" };
+      return { uploadId, upload: this.#storage!.sign("PUT", `incoming/${uploadId}`, this.#linkSeconds.get(call.username) ?? 900, headers, byteSize) };
+    },
+    completeUpload: (call) => {
+      const { album, upload } = this.#uploadOf(call, this.#activeAlbumOf(call));
+      const photoId = call.path.uploadId!;
+      const published = album.photos.find((p) => p.photoId === photoId);
+      if (upload.state === "completed" && published) return { photo: published };
+      if (upload.state !== "pending") throw new Refusal(422, "FAILED_PRECONDITION", "The upload has ended; start a new one");
+      const object = this.#storage!.objects.get(`incoming/${photoId}`);
+      if (!object) throw new Refusal(422, "UPLOAD_MISMATCH", "The file has not been uploaded yet");
+      const isPng = object.bytes.subarray(1, 4).toString() === "PNG";
+      if (!isPng) {
+        upload.state = "rejected";
+        throw new Refusal(422, "UNSUPPORTED_IMAGE_TYPE");
+      }
+      upload.state = "completed";
+      this.#storage!.objects.set(`photos/${photoId}`, object);
+      const photo: Schemas["Photo"] = {
+        photoId, groupId: call.path.groupId!, uploaderAccountId: upload.accountId, status: "PHOTO_STATUS_READY", contentType: upload.contentType, byteSize: String(upload.byteSize),
+        width: object.bytes.readUInt32BE(16), height: object.bytes.readUInt32BE(20), thumbnailReady: true, caption: upload.caption, createTime: later(0),
+      };
+      album.photos.unshift(photo);
+      return { photo };
+    },
+    abortUpload: (call) => {
+      const { upload } = this.#uploadOf(call, this.#albumOf(call));
+      if (upload.state === "completed") throw new Refusal(422, "FAILED_PRECONDITION", "The upload is already complete; delete the photo instead");
+      if (upload.state === "pending") upload.state = "aborted";
+      return {};
     },
     createDownloadUrl: (call) => {
       const { album } = this.#albumOf(call);
@@ -407,7 +460,7 @@ export class FakeGateway {
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
       former: new Set(),
       invitations: [],
-      album: { photos: [], limit: 1_000_000_000, reserved: 0, thumbnailsHeld: false },
+      album: { photos: [], uploads: new Map(), limit: 1_000_000_000, thumbnailsHeld: false },
     };
     this.#groups.set(group.value.groupId, group);
     return group;
@@ -459,6 +512,18 @@ export class FakeGateway {
     return group;
   }
 
+  #activeAlbumOf(call: Call): Group {
+    const group = this.#albumOf(call);
+    if (group.value.status !== "GROUP_STATUS_ACTIVE") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+    return group;
+  }
+
+  #uploadOf({ account, path }: Call, { album }: Group): { album: Album; upload: Upload } {
+    const upload = album.uploads.get(path.uploadId!);
+    if (upload?.accountId !== account!.accountId) throw new Refusal(404, "NOT_FOUND", "No such upload");
+    return { album, upload };
+  }
+
   #ownedGroup(call: Call): Group {
     const group = this.#groupOf(call);
     if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
@@ -478,6 +543,7 @@ export class FakeGateway {
   }
 }
 
+const reservedBytes = (album: Album) => [...album.uploads.values()].reduce((sum, u) => sum + (u.state === "pending" ? u.byteSize : 0), 0);
 const usedBytes = (album: Album) => album.photos.reduce((sum, photo) => sum + Number(photo.byteSize), 0);
 
 function page<T>(items: T[], query: URLSearchParams): { items: T[]; nextPageToken: string } {
