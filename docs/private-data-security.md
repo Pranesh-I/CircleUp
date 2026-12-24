@@ -77,8 +77,8 @@ expiry. Redis cannot enforce these points; CU-069 to CU-074 must build and test 
 7. Block for less than 5 seconds in `XREADGROUP`. Make every write safe to repeat, because the client retries.
 8. When Redis refuses or does not answer, tell the client. Never report the sample as accepted.
 
-**`location-worker` in Compose.** Its program `location_svc.worker` comes with CU-070. Until then the service has its own profile, so
-that no ordinary start tries to run it. CU-070 then needs one approved Compose change: the profile becomes `services`.
+**`location-worker` in Compose.** Its program is `location_svc.worker` (CU-070). It uses Location's image and starts with the other
+services (profile `services`).
 Its health check asks whether Redis answers; it does not prove that the worker makes progress.
 
 ## Verify

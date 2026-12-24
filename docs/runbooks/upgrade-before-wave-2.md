@@ -127,7 +127,7 @@ Sign-out changed, so start the new image. Remove the stopped container only now;
 ```sh
 client=$(sed -n 's/^COGNITO_WEB_CLIENT_ID=//p' .env | tr -d '\r')
 docker rm circleup-web
-docker run -d --name circleup-web --network circleup_edge_net -p 127.0.0.1:3000:3000 \
+docker run -d --name circleup-web --restart unless-stopped --network circleup_edge_net -p 127.0.0.1:3000:3000 \
   --cap-drop ALL --security-opt no-new-privileges:true --memory 768m \
   --mount type=bind,source=C:/circleup1/infra/compose/secrets/pki/runtime/ca.crt,target=/run/ca.crt,readonly \
   -e NODE_EXTRA_CA_CERTS=/run/ca.crt -e APP_ORIGIN=http://localhost:3000 -e GATEWAY_URL=https://api-gateway:8080 \
