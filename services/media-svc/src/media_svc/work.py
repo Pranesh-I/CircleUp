@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup_events import Job
@@ -15,7 +15,7 @@ from circleup_events.jobs import JobHandler
 from . import objects as names
 from . import store
 from .images import THUMBNAIL_TYPE, ImageReader
-from .models import Photo
+from .models import Photo, Upload, UploadState
 
 if TYPE_CHECKING:
     from .storage import ObjectStorage
@@ -27,7 +27,25 @@ class Work:
     images: ImageReader
 
     def handlers(self) -> Mapping[str, JobHandler]:
-        return {store.MAKE_THUMBNAIL: self.make_thumbnail}
+        return {store.EXPIRE_UPLOAD: self.expire_upload, store.CLEAR_UPLOAD: self.clear_upload,
+                store.MAKE_THUMBNAIL: self.make_thumbnail, store.DELETE_PHOTO: self.delete_photo}
+
+    async def expire_upload(self, session: AsyncSession, job: Job) -> None:
+        """Give an unused reservation back. Needs no storage, so the quota is free even while storage is down."""
+        found = await store.lock_upload(session, uuid.UUID(job.payload["upload_id"]))
+        if found and found[1].state == UploadState.PENDING:
+            await store.end(session, *found, UploadState.EXPIRED)
+
+    async def clear_upload(self, session: AsyncSession, job: Job) -> None:
+        """Delete what an ended upload left behind. A photo that it became stays."""
+        upload_id = uuid.UUID(job.payload["upload_id"])
+        await self.storage.delete(names.incoming(upload_id))
+        if await session.get(Photo, upload_id) is None:
+            # Checked bytes whose publication did not succeed.
+            await self.storage.delete(names.original(upload_id))
+        if job.payload.get("late"):  # the last look at this upload: remove the reservation itself, unless it became a photo
+            await self.expire_upload(session, job)
+            await session.execute(delete(Upload).where(Upload.upload_id == upload_id, Upload.state != UploadState.COMPLETED))
 
     async def make_thumbnail(self, session: AsyncSession, job: Job) -> None:
         photo_id = uuid.UUID(job.payload["photo_id"])
@@ -46,3 +64,7 @@ class Work:
                                      .returning(Photo.photo_id).execution_options(synchronize_session=False))
         if done.first() is None:  # deleted in the meantime
             await self.storage.delete(names.thumbnail(photo_id))
+
+    async def delete_photo(self, session: AsyncSession, job: Job) -> None:
+        photo_id = uuid.UUID(job.payload["photo_id"])
+        await self.storage.delete(names.original(photo_id), names.thumbnail(photo_id))
