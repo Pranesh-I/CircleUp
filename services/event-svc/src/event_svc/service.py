@@ -5,8 +5,10 @@ and who hears about it. A change, its reminders and its messages are stored in o
 """
 from __future__ import annotations
 
+import logging
 import uuid
 
+import grpc
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,12 +16,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from circleup.common.v1 import actions_pb2
 from circleup.event.v1 import event_pb2 as e
 from circleup.event.v1 import event_pb2_grpc
-from circleup_grpc import Conflict, InvalidArgument, PermissionDenied, current_actor
+from circleup_grpc import Conflict, InvalidArgument, PermissionDenied, ServiceError, current_actor
+from circleup_grpc.context import idempotency_key_var
 
 from . import outbound, paging, schedule, store, values
 from .app import Dependencies
 from .group import Access, denied
 from .models import Action, Event, Rsvp, Status, idempotency
+
+log = logging.getLogger("event_svc")
 
 #: A change to one of these is told to the people it concerns: the event's time, its place and its start action.
 MATERIAL = ("start_time", "end_time", "time_zone", "place_name", "place_address", "latitude", "longitude",
@@ -95,6 +100,7 @@ class EventService(event_pb2_grpc.EventServiceServicer):
             if event.status == Status.STARTED and different.intersection(BEFORE_START):
                 raise store.not_open("The event has already started")
             if different:
+                await schedule.replace(session, event, wanted["start_time"], wanted["reminder_minutes"])
                 for name in different:
                     setattr(event, name, wanted[name])
                 event.version += 1
@@ -117,12 +123,57 @@ class EventService(event_pb2_grpc.EventServiceServicer):
             if event.status != Status.CANCELLED:
                 store.require_open(event)
                 event.status, event.version = Status.CANCELLED.value, event.version + 1
+                await schedule.withdraw(session, event)
                 await self._tell(session, event, account_id, access, "CANCELLED")
                 await session.flush()
             return e.CancelEventResponse(event=await _seen(session, event, account_id, access))
 
         async with self._deps.sessions.begin() as session:
             return await idempotency.run(session, request, e.CancelEventResponse, cancel, group_id=_key(request.group_id))
+
+    # --- Start now ------------------------------------------------------------------------------------
+
+    async def CallOrNotify(self, request, context):
+        account_id, moment = current_actor().account_id, store.now()
+        action = values.action(request.action)
+        kind = values.kind(request.call_kind, action)
+        access = await self._changer(request.group_id)
+        if action is Action.CALL:
+            await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_CALL_START)
+        group_id, key = _key(request.group_id), idempotency_key_var.get()
+        # A repeated request finds the call that the first one started.
+        trigger = outbound.trigger_id(account_id, group_id, key) if key else uuid.uuid4()
+
+        async def start() -> e.CallOrNotifyResponse:
+            event = await self._own(session, request, account_id, access)
+            store.require_open(event)
+            if event.status == Status.SCHEDULED:  # instead of at its start time
+                await schedule.withdraw(session, event)
+                event.status, event.version = Status.STARTED.value, event.version + 1
+                event.known_account_ids = sorted(access.members)
+            if kind:
+                await outbound.call(session, trigger, event, account_id, kind, moment)
+                told = access.members & {event.creator_account_id}
+            else:
+                told = access.members
+            await outbound.started(session, event, str(trigger), told - {account_id})
+            await session.flush()
+            return e.CallOrNotifyResponse()
+
+        async with self._deps.sessions.begin() as session:
+            reply = await idempotency.run(session, request, e.CallOrNotifyResponse, start, group_id=group_id)
+        if kind:
+            reply.call_id = await self._ring(trigger)
+        return reply
+
+    async def _ring(self, trigger: uuid.UUID) -> str:
+        """Ask Call at once, to answer with the call's ID. If that fails, the stored request is repeated."""
+        try:
+            async with self._deps.sessions.begin() as session:
+                return await self._deps.outbound.ring(session, trigger)
+        except (grpc.RpcError, ServiceError) as error:
+            log.warning("the call for trigger %s is asked for again later (%s)", trigger, type(error).__name__)
+            return ""
 
     # --- Answers --------------------------------------------------------------------------------------
 

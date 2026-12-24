@@ -39,6 +39,25 @@ async def plan(session: AsyncSession, event: Event) -> None:
     await _add(session, _planned(event, event.start_time, event.reminder_minutes))
 
 
+async def replace(session: AsyncSession, event: Event, start: dt.datetime, reminders: Sequence[int]) -> None:
+    """Move the jobs of ``event``, which is locked and still has its old values, to its new ones.
+
+    A reminder that stays as it is keeps its job, also one that is due at this moment.
+    """
+    if event.status != Status.SCHEDULED:
+        return
+    old, new = _planned(event, event.start_time, event.reminder_minutes), _planned(event, start, reminders)
+    for name, key in old.keys() - new.keys():
+        await jobs.cancel(session, name, key)
+    await _add(session, {job: new[job] for job in new.keys() - old.keys()})
+
+
+async def withdraw(session: AsyncSession, event: Event) -> None:
+    """Nothing happens by itself any more: the event is cancelled, or somebody has started it."""
+    for name, key in _planned(event, event.start_time, event.reminder_minutes):
+        await jobs.cancel(session, name, key)
+
+
 #: Jobs by name and key, with their time and payload.
 Planned = dict[tuple[str, str], tuple[dt.datetime, dict]]
 
