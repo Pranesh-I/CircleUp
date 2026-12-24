@@ -7,6 +7,7 @@ import pytest
 
 from group_svc import __main__ as main
 from group_svc import app
+from group_svc.invitations import Limits
 
 
 @pytest.fixture
@@ -25,10 +26,12 @@ def environment(monkeypatch, tmp_path, database, pki):
 
 async def test_lifespan_connects_the_service_to_its_database(environment):
     environment.setenv("CIRCLEUP_GROUP_INVITATION_HOURS", "24")
+    environment.setenv("CIRCLEUP_GROUP_INVITATIONS_PER_GROUP", "12")
     application = app.Application()
     async with application.lifespan():
         dependencies = application._dependencies
         assert dependencies.invitation_lifetime.days == 1
+        assert dependencies.invitation_limits == Limits(per_person=40, per_group=12)
         async with dependencies.sessions() as session:
             engine = (await session.connection()).sync_connection.engine
             assert engine.url.username == os.environ["CIRCLEUP_DB_USER"]
@@ -42,7 +45,8 @@ async def test_lifespan_connects_the_service_to_its_database(environment):
 @pytest.mark.parametrize(("name", "value", "message"), [
     ("CIRCLEUP_DB_HOST", "", "CIRCLEUP_DB_HOST is required"),
     ("CIRCLEUP_BROKER_HOST", "", "CIRCLEUP_BROKER_HOST is required"),
-    ("CIRCLEUP_GROUP_INVITATION_HOURS", "never", "CIRCLEUP_GROUP_INVITATION_HOURS must be")])
+    ("CIRCLEUP_GROUP_INVITATION_HOURS", "never", "CIRCLEUP_GROUP_INVITATION_HOURS must be"),
+    ("CIRCLEUP_GROUP_INVITATIONS_PER_PERSON", "0", "CIRCLEUP_GROUP_INVITATIONS_PER_PERSON must be")])
 def test_bad_settings_stop_the_process_with_one_line(environment, capsys, name, value, message):
     environment.setenv(name, value)
     with pytest.raises(SystemExit) as info:

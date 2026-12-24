@@ -176,7 +176,7 @@ class GroupService(RuleMethods, ReportMethods, ModerationMethods):
         account_id, state = await self._require(group_id, action)
         key = state.group.group_id
         async with sessions.begin() as session:
-            attempt = await invitations.reserve(session, account_id, key)
+            attempt = await invitations.reserve(session, account_id, key, self._deps.invitation_limits)
         try:
             reference = await self._deps.identity.contact_reference(channel, address)
         except Unavailable:

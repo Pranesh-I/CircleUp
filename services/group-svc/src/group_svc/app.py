@@ -16,7 +16,7 @@ from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
 from . import audit
 from .identity import IdentityClient
-from .invitations import DEFAULT_LIFETIME, lifetime_from_env
+from .invitations import DEFAULT_LIFETIME, Limits, lifetime_from_env, limits_from_env
 from .models import jobs, messaging
 from .outbound import Outbound
 from .rules import RuleSource, StoredRules
@@ -30,6 +30,7 @@ class Dependencies:
     identity: IdentityClient
     rules: RuleSource
     invitation_lifetime: dt.timedelta = DEFAULT_LIFETIME
+    invitation_limits: Limits = Limits()
 
 
 class Application:
@@ -44,7 +45,7 @@ class Application:
     @asynccontextmanager
     async def lifespan(self) -> AsyncIterator[None]:
         """Connections are opened on first use, so the service starts while the others are down."""
-        lifetime = lifetime_from_env()
+        lifetime, limits = lifetime_from_env(), limits_from_env()
         tls, broker = TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir), BrokerSettings.from_env()
         engine = create_engine(DatabaseSettings.from_env())
         # An unexpected database error is logged. Its parameters can be somebody's contact reference.
@@ -60,7 +61,7 @@ class Application:
                                                     **succession.job_handlers()})
                 handlers = {**succession.event_handlers(), **audit.EVENT_HANDLERS}
                 async with event_workers(broker, messaging, sessions, handlers, jobs=runner):
-                    self._dependencies = Dependencies(sessions, identity, rules, lifetime)
+                    self._dependencies = Dependencies(sessions, identity, rules, lifetime, limits)
                     yield
         finally:
             self._dependencies = None
