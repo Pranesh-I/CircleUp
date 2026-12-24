@@ -175,7 +175,7 @@ No local LiveKit/TURN service or port publication is implemented by CU-010.
 | `prometheus` | 9090/TCP | None | Private metrics collection |
 | `grafana` | 3000/TCP | None | Private monitoring dashboards |
 | `otel-collector` | 4317/TCP | None | OTLP gRPC telemetry ingestion |
-| `location-worker` | None | None | Redis Streams to PostgreSQL/outbox processing. In Compose since CU-053, behind its own profile until its program exists |
+| `location-worker` | None | None | Redis Streams to PostgreSQL/outbox processing. Starts with the other services since CU-070 |
 
 TURN may be integrated with LiveKit or deployed separately.
 Only one approved runtime may own each published TURN port.
