@@ -1,0 +1,50 @@
+"""Connects the service to its database, Group and Identity for as long as the server runs."""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+
+from grpc import aio
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from circleup.expense.v1 import expense_pb2_grpc
+from circleup_db import DatabaseSettings, create_engine, session_factory
+from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
+
+from .peers import GroupClient, IdentityClient
+
+
+@dataclass(frozen=True)
+class Dependencies:
+    sessions: async_sessionmaker[AsyncSession]
+    group: GroupClient
+    identity: IdentityClient
+
+
+class Application:
+    def __init__(self) -> None:
+        self._dependencies: Dependencies | None = None
+
+    def register(self, server: aio.Server) -> None:
+        from .service import ExpenseService
+
+        expense_pb2_grpc.add_ExpenseServiceServicer_to_server(ExpenseService(self._dependencies), server)
+
+    @asynccontextmanager
+    async def lifespan(self) -> AsyncIterator[None]:
+        """Connections are opened on first use, so the service starts while its neighbours are down.
+
+        No event workers: Expense publishes no event, and reading ``AccountDeleted`` is not built yet.
+        """
+        engine = create_engine(DatabaseSettings.from_env())
+        # An unexpected database error is logged. Its parameters can be somebody's description or amount.
+        engine.sync_engine.hide_parameters = True
+        tls = TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)
+        try:
+            async with secure_channel("group-svc", tls) as group, secure_channel("identity-svc", tls) as identity:
+                self._dependencies = Dependencies(session_factory(engine), GroupClient(group), IdentityClient(identity))
+                yield
+        finally:
+            self._dependencies = None
+            await engine.dispose()
