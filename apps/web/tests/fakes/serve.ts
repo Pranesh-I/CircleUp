@@ -20,6 +20,7 @@ if (mode === "dev") {
   gateway.register("ravi", "Ravi");
   const hikers = gateway.createGroup("Weekend hikers", ["asha", "ravi"]);
   ["Morning at the ridge", "Lake view", "Last light", "The long way down"].forEach((caption, i) => gateway.addPhoto(hikers, i % 2 ? "ravi" : "asha", caption, i));
+  gateway.addExpense(hikers, "asha", "Train tickets", "100000", ["asha", "ravi"]);
   console.log(`Sign in as "asha" or "ravi", who have accounts, or as anybody else to register.
 Registration link: ${appOrigin}/onboarding#${gateway.inviteToOrganization()}
 Contact verification code: 123456`);

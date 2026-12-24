@@ -23,6 +23,12 @@ export function formatBytes(bytes: number): string {
   return `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 }).format(bytes / size)} ${unit}`;
 }
 
+/** The day in UTC. */
+export function formatDate(timestamp: string | undefined): string {
+  const date = new Date(timestamp ?? "");
+  return Number.isNaN(date.getTime()) ? "an unknown date" : new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}
+
 /** In UTC, so that the server and the browser render the same text. */
 export function formatTime(timestamp: string | undefined): string {
   const date = new Date(timestamp ?? "");

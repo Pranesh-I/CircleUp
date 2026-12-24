@@ -3,35 +3,26 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { components } from "../../src/lib/api/schema.ts";
 import { checkResponse, match, requestProblems } from "./contract.ts";
+import { FakeLedger } from "./ledger.ts";
 import type { FakeOidc } from "./oidc.ts";
 import { landscape } from "./png.ts";
+import { invalid, Refusal } from "./refusal.ts";
 import type { FakeStorage } from "./storage.ts";
 
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger }
 interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
 interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
-interface Call { account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
+interface Call { key?: string; account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
 
 const HOUR = 3_600_000;
 const later = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-class Refusal extends Error {
-  readonly status: number;
-  readonly reason: string;
-  constructor(status: number, reason: string, message = "Refused") {
-    super(message);
-    this.status = status;
-    this.reason = reason;
-  }
-}
-const invalid = (message: string) => new Refusal(400, "INVALID_ARGUMENT", message);
-
 /**
- * The gateway, Identity, Group and Media as far as the member web app uses them. Requests and
+ * The gateway, Identity, Group, Media and Expense as far as the member web app uses them. Requests and
  * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
  * docs/requirements/business-rules-v1.md, for as much as a client can observe.
  */
@@ -90,6 +81,15 @@ export class FakeGateway {
     const group = this.#newGroup(owner!, { name });
     for (const other of others) this.#join(group, other);
     return group.value.groupId;
+  }
+
+  /** Add an expense that `payer` paid and that is split equally between these people. */
+  addExpense(groupId: string, payer: string, description: string, amountMinor: string, usernames: string[], currencyCode = "INR"): string {
+    const group = this.#groups.get(groupId)!;
+    const id = (username: string) => this.#accounts.get(username)!.accountId;
+    return group.ledger.create(id(payer), memberIds(group), {
+      description, currencyCode, amountMinor, payerAccountId: id(payer), splitMethod: "SPLIT_METHOD_EQUAL", shares: usernames.map((u) => ({ accountId: id(u) })),
+    }).expenseId;
   }
 
   setGroupStatus(groupId: string, status: Schemas["GroupStatus"]): void {
@@ -240,7 +240,7 @@ export class FakeGateway {
     const result = this.#once(key && `${username} ${operation} ${key}`, `${url.pathname} ${text}`, () => {
       const handler = this.#operations[operation];
       if (!handler) throw new Refusal(501, "NOT_IMPLEMENTED", "Not implemented");
-      const content = structuredClone(handler({ account, username, path, query: url.searchParams, body: (body ?? {}) as Body }));
+      const content = structuredClone(handler({ key, account, username, path, query: url.searchParams, body: (body ?? {}) as Body }));
       return { status: checkResponse(operation, content), body: content };
     });
     if (failure) throw new Refusal(failure.status, failure.reason, failure.message);
@@ -292,7 +292,7 @@ export class FakeGateway {
       return { contact };
     },
     batchGetProfiles: ({ account, query }) => {
-      const visible = new Set([account!.accountId, ...this.#groupsOf(account!).flatMap((g) => g.members.map((m) => m.accountId))]);
+      const visible = new Set([account!.accountId, ...this.#groupsOf(account!).flatMap((g) => [...g.members.map((m) => m.accountId), ...g.former])]);
       const profiles = [...this.#accounts.values()]
         .filter((a) => query.getAll("accountIds").includes(a.accountId) && visible.has(a.accountId) && !this.#hiddenProfiles.has(a.accountId))
         .map(({ accountId, displayName, avatarUrl }) => ({ accountId, displayName, avatarUrl }));
@@ -363,12 +363,12 @@ export class FakeGateway {
       return {};
     },
     listPhotos: (call) => {
-      const { album } = this.#albumOf(call);
+      const { album } = this.#viewed(call);
       const { items, nextPageToken } = page(album.photos, call.query);
       return { photos: items.map((p) => ({ ...p, thumbnailReady: !album.thumbnailsHeld })), nextPageToken };
     },
     getStorageUsage: (call) => {
-      const { album } = this.#albumOf(call);
+      const { album } = this.#viewed(call);
       return { usedBytes: String(usedBytes(album)), reservedBytes: String(reservedBytes(album)), limitBytes: String(album.limit) };
     },
     getEffectiveRules: (call) => {
@@ -413,19 +413,66 @@ export class FakeGateway {
       return { photo };
     },
     abortUpload: (call) => {
-      const { upload } = this.#uploadOf(call, this.#albumOf(call));
+      const { upload } = this.#uploadOf(call, this.#viewed(call));
       if (upload.state === "completed") throw new Refusal(422, "FAILED_PRECONDITION", "The upload is already complete; delete the photo instead");
       if (upload.state === "pending") upload.state = "aborted";
       return {};
     },
     createDownloadUrl: (call) => {
-      const { album } = this.#albumOf(call);
+      const { album } = this.#viewed(call);
       const photo = album.photos.find((p) => p.photoId === call.path.photoId);
       if (!photo) throw new Refusal(404, "NOT_FOUND", "No such photo");
       if (!["PHOTO_VARIANT_ORIGINAL", "PHOTO_VARIANT_THUMBNAIL"].includes(call.body.variant ?? "")) throw invalid("variant is required");
       if (call.body.variant === "PHOTO_VARIANT_THUMBNAIL" && album.thumbnailsHeld) throw new Refusal(422, "FAILED_PRECONDITION", "The thumbnail is not ready yet");
       return { download: this.#storage!.sign("GET", `photos/${photo.photoId}`, this.#linkSeconds.get(call.username) ?? 60) };
     },
+    createExpense: (call) => {
+      requireKey(call);
+      const group = this.#viewed(call);
+      if (group.value.status !== "GROUP_STATUS_ACTIVE") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+      return { expense: group.ledger.create(call.account!.accountId, memberIds(group), call.body) };
+    },
+    listExpenses: (call) => {
+      const { items, nextPageToken } = page(this.#viewed(call).ledger.expenses, call.query);
+      return { expenses: items, nextPageToken };
+    },
+    getExpense: (call) => ({ expense: this.#viewed(call).ledger.find(call.path.expenseId!) }),
+    updateExpense: (call) => {
+      const group = this.#viewed(call);
+      return { expense: group.ledger.update(call.path.expenseId!, call.account!.accountId, memberIds(group), call.body) };
+    },
+    voidExpense: (call) => ({ expense: this.#viewed(call).ledger.void(call.path.expenseId!, call.account!.accountId) }),
+    getBalances: (call) => {
+      const group = this.#viewed(call);
+      return { currencyCode: group.ledger.currency, balances: group.ledger.balances(memberIds(group)) };
+    },
+    getSimplifiedDebts: (call) => {
+      const { ledger } = this.#viewed(call);
+      return { currencyCode: ledger.currency, debts: ledger.simplified() };
+    },
+    getMyObligations: ({ account }) => {
+      const me = account!.accountId;
+      return {
+        obligations: [...this.#groups.values()].flatMap(({ value, ledger }) => ledger.counterparties(me).map((other) => ({
+          groupId: value.groupId, currencyCode: ledger.currency, counterpartyAccountId: other, netMinor: String(ledger.debt(other, me)), counterpartyDisplayName: this.#nameOf(other),
+        }))).filter((o) => o.netMinor !== "0"),
+      };
+    },
+    proposeSettlement: (call) => {
+      requireKey(call);
+      return { settlement: this.#named(this.#settling(call).ledger.propose(call.account!.accountId, call.body), call) };
+    },
+    listSettlements: (call) => {
+      const { ledger, value, members } = this.#settling(call);
+      const me = call.account!.accountId;
+      const seesAll = members.some((m) => m.accountId === me) && value.status !== "GROUP_STATUS_SUSPENDED" && value.status !== "GROUP_STATUS_CLOSED";
+      const status = call.query.get("status");
+      const { items, nextPageToken } = page(ledger.settlements.filter((s) => (!status || s.status === status) && (seesAll || [s.payerAccountId, s.payeeAccountId].includes(me))), call.query);
+      return { settlements: items.map((s) => this.#named(s, call)), nextPageToken };
+    },
+    confirmSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "CONFIRMED"), call) }),
+    rejectSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "REJECTED"), call) }),
+    cancelSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "CANCELLED"), call) }),
     listMyInvitations: ({ account }) => ({
       invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
         .filter((i) => i.value.status === "INVITATION_STATUS_PENDING" && account!.contacts.some((c) => c.verified && c.address === i.address))
@@ -461,7 +508,9 @@ export class FakeGateway {
       former: new Set(),
       invitations: [],
       album: { photos: [], uploads: new Map(), limit: 1_000_000_000, thumbnailsHeld: false },
+      ledger: new FakeLedger(""),
     };
+    group.ledger = new FakeLedger(group.value.groupId);
     this.#groups.set(group.value.groupId, group);
     return group;
   }
@@ -505,15 +554,33 @@ export class FakeGateway {
     return group;
   }
 
-  /** The album, for as long as the group and its rules allow looking at it. */
-  #albumOf(call: Call): Group {
+  /** One's own debts can always be settled: after leaving, and in a suspended or closed group. */
+  #settling({ account, path }: Call): Group {
+    const group = this.#groups.get(path.groupId!);
+    if (!group || !(memberIds(group).has(account!.accountId) || group.former.has(account!.accountId))) throw new Refusal(403, "NOT_A_MEMBER");
+    return group;
+  }
+
+  #nameOf(accountId: string): string {
+    return [...this.#accounts.values()].find((a) => a.accountId === accountId && !this.#hiddenProfiles.has(accountId))?.displayName ?? "";
+  }
+
+  /** The other person's name, in the caller's own settlements only. */
+  #named(settlement: Schemas["Settlement"], { account }: Call): Schemas["Settlement"] {
+    const { payerAccountId: payer, payeeAccountId: payee } = settlement;
+    const other = payer === account!.accountId ? payee : payee === account!.accountId ? payer : "";
+    return { ...settlement, counterpartyDisplayName: this.#nameOf(other) };
+  }
+
+  /** The group, for as long as it and its rules allow looking at what is in it. */
+  #viewed(call: Call): Group {
     const group = this.#groupOf(call);
     if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     return group;
   }
 
   #activeAlbumOf(call: Call): Group {
-    const group = this.#albumOf(call);
+    const group = this.#viewed(call);
     if (group.value.status !== "GROUP_STATUS_ACTIVE") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     return group;
   }
@@ -543,6 +610,10 @@ export class FakeGateway {
   }
 }
 
+const memberIds = (group: Group) => new Set(group.members.map((m) => m.accountId));
+function requireKey({ key }: Call): void {
+  if (!key) throw new Refusal(400, "IDEMPOTENCY_KEY_REQUIRED");
+}
 const reservedBytes = (album: Album) => [...album.uploads.values()].reduce((sum, u) => sum + (u.state === "pending" ? u.byteSize : 0), 0);
 const usedBytes = (album: Album) => album.photos.reduce((sum, photo) => sum + Number(photo.byteSize), 0);
 

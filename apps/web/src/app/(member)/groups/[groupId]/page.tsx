@@ -39,6 +39,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       {explanation && <Notice>{explanation}</Notice>}
       <nav aria-label="In this group" className="mb-6 flex flex-wrap gap-3">
         <ButtonLink href={`${path}/photos`} variant="secondary">Photos</ButtonLink>
+        <ButtonLink href={`${path}/expenses`} variant="secondary">Expenses</ButtonLink>
       </nav>
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
