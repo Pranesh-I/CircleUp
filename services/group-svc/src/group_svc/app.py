@@ -19,6 +19,8 @@ from .invitations import DEFAULT_LIFETIME, lifetime_from_env
 from .models import jobs, messaging
 from .outbound import Outbound
 from .rules import RuleSource, StoredRules
+from .store import Store
+from .succession import Succession
 
 
 @dataclass(frozen=True)
@@ -48,13 +50,16 @@ class Application:
         engine.sync_engine.hide_parameters = True
         sessions = session_factory(engine)
         try:
-            async with (secure_channel("identity-svc", tls) as identity,
+            async with (secure_channel("identity-svc", tls) as to_identity,
                         secure_channel("notification-svc", tls) as notification,
-                        secure_channel("location-svc", tls) as location, secure_channel("call-svc", tls) as call,
-                        event_workers(broker, messaging, sessions, {},
-                                      jobs=JobRunner(jobs, sessions, Outbound(notification, location, call).handlers()))):
-                self._dependencies = Dependencies(sessions, IdentityClient(identity), StoredRules(), lifetime)
-                yield
+                        secure_channel("location-svc", tls) as location, secure_channel("call-svc", tls) as call):
+                identity, rules = IdentityClient(to_identity), StoredRules()
+                succession = Succession(Store(rules), identity)
+                runner = JobRunner(jobs, sessions, {**Outbound(notification, location, call).handlers(),
+                                                    **succession.job_handlers()})
+                async with event_workers(broker, messaging, sessions, succession.event_handlers(), jobs=runner):
+                    self._dependencies = Dependencies(sessions, identity, rules, lifetime)
+                    yield
         finally:
             self._dependencies = None
             await engine.dispose()

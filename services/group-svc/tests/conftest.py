@@ -34,6 +34,8 @@ from group_svc.models import jobs
 from group_svc.outbound import Outbound
 from group_svc.rules import EffectiveRules
 from group_svc.service import GroupService
+from group_svc.store import Store
+from group_svc.succession import Succession
 
 pytest_plugins = ["circleup_db.testing", "circleup_grpc.testing"]
 
@@ -70,6 +72,7 @@ class World:
         self.stub = None
         self.notification, self.location, self.calls = FakeNotification(), FakeLocation(), FakeCall()
         self.outbound: Outbound | None = None
+        self.succession: Succession | None = None
 
     async def work(self) -> None:
         """Run every stored request that waits, as after its delay, once."""
@@ -78,7 +81,7 @@ class World:
                 await session.execute(update(jobs.table).where(
                     jobs.table.c.finish_time.is_(None), jobs.table.c.due_time <= func.now()).values(
                     next_attempt_time=func.now()))
-            runner = JobRunner(jobs, self.sessions, self.outbound.handlers())
+            runner = JobRunner(jobs, self.sessions, {**self.outbound.handlers(), **self.succession.job_handlers()})
             while await runner.run_next():
                 pass
 
@@ -149,6 +152,7 @@ async def world(db_engine, pki):
                 async with connect("group-svc", port, "api-gateway") as channel:
                     created = World(session_factory(db_engine), identity, rules, port, connect, pki)
                     created.stub = group_pb2_grpc.GroupServiceStub(channel)
+                    created.succession = Succession(Store(rules), IdentityClient(to_identity))
                     channels = []
                     async with AsyncExitStack() as stack:
                         for name, add, fake in (

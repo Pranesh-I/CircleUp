@@ -28,7 +28,7 @@ from circleup_grpc import (
     current_actor,
 )
 
-from . import invitations, outbound, paging, policy, rule_store
+from . import invitations, lifecycle, outbound, paging, policy, rule_store
 from .app import Dependencies
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
@@ -348,11 +348,8 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
                 session.add(Membership(membership_id=uuid.uuid4(), group_id=group_id, account_id=account_id,
                                        join_time=func.clock_timestamp()))
                 invitations.answer(invitation, account_id, "ACCEPTED")
-                await self._changed(session, state)
-                state = await self._groups.state(session, group_id)
-                if state is None:
-                    raise invitations.invalid()
-                return group_pb2.AcceptInvitationResponse(group=state.message())
+                await lifecycle.changed(self._groups, session, state)
+                return group_pb2.AcceptInvitationResponse(group=await self._message(session, group_id))
         raise _rules_changed()
 
     async def DeclineInvitation(self, request, context):
@@ -364,24 +361,6 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             if not found.answered_by(account_id, "DECLINED"):
                 invitations.answer(found.require_open(), account_id, "DECLINED")
         return group_pb2.DeclineInvitationResponse()
-
-    async def _changed(self, session: AsyncSession, state: State) -> None:
-        """Raise the version after a membership change, and act on what it did to the group's status.
-
-        ``state`` is from before the change. Notes the first time the group is large enough, and ends sharing and
-        calls when it no longer is.
-        """
-        group, active = state.group, state.status == group_pb2.GROUP_STATUS_ACTIVE
-        group.version += 1
-        await session.flush()
-        now = await self._groups.state(session, group.group_id)
-        if now is not None and now.status == group_pb2.GROUP_STATUS_ACTIVE:
-            if group.activate_time is None:
-                group.activate_time = func.now()
-                await session.flush()
-        elif active:
-            await outbound.revoke(session, f"{group.group_id}:{group.version}", "GROUP_NOT_ACTIVE", group_id=group.group_id)
-        await session.refresh(group)
 
     # --- CU-039: members and roles ---
 
@@ -405,35 +384,78 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             raise FailedPrecondition("Transfer the group before leaving it", reason="OWNER_MUST_TRANSFER")
         async with self._deps.sessions.begin() as session:
             state = await self._lock(session, state.group.group_id, account_id, action)
-            members = await self._groups.members(session, state.group.group_id)
-            member = next((m for m in members if m.account_id == request.account_id), None)
-            if member is None:
-                raise NotFound("This account is not a member of the group", reason="NOT_A_MEMBER")
-            await self._end(session, state, member, "MEMBER_REMOVED")
+            member = await self._current_member(session, state.group.group_id, request.account_id)
+            await lifecycle.end(self._groups, session, state, member, "MEMBER_REMOVED")
         return group_pb2.RemoveMemberResponse()
 
-    # --- CU-056: leave, and what every end of a membership does ---
-
-    async def _end(self, session: AsyncSession, state: State, member: Membership, reason: str) -> None:
-        """End a membership, keep it on record, and store the requests that end its sharing and calls."""
-        member.end_time = func.clock_timestamp()
-        await outbound.revoke(session, str(member.membership_id), reason, group_id=member.group_id, account_id=member.account_id)
-        await self._changed(session, state)
+    # --- CU-056: leave ---
 
     async def LeaveGroup(self, request, context):
-        """Always possible, also in a suspended group and while Identity is down. A repeated request changes nothing."""
+        """Always possible for a member, also in a suspended group and while Identity is down.
+
+        The last member closes the group by leaving it. A repeated request changes nothing.
+        """
         account_id = current_actor().account_id
         async with self._deps.sessions.begin() as session:
             state = await self._groups.state(session, parse_id(request.group_id), lock=True)
             relation = await self._groups.relation(session, state, account_id)
             if state is None or relation is Relation.NONE:
                 raise policy.denied("NOT_A_MEMBER")
-            if relation is Relation.OWNER:
+            if relation is Relation.OWNER and state.member_count == 1:
+                await lifecycle.close(self._groups, session, state)
+            elif relation is Relation.OWNER:
                 raise FailedPrecondition("Transfer the group before leaving it", reason="OWNER_MUST_TRANSFER")
-            if relation is Relation.MEMBER:
-                members = await self._groups.members(session, state.group.group_id)
-                await self._end(session, state, next(m for m in members if m.account_id == account_id), "MEMBER_LEFT")
+            elif relation is Relation.MEMBER:
+                member = await self._current_member(session, state.group.group_id, account_id)
+                await lifecycle.end(self._groups, session, state, member, "MEMBER_LEFT")
         return group_pb2.LeaveGroupResponse()
+
+    # --- CU-057: ownership and closing ---
+
+    async def TransferOwnership(self, request, context):
+        action, target = actions_pb2.ACTION_OWNERSHIP_TRANSFER, request.new_owner_account_id
+        account_id, state = await self._require(request.group_id, action)
+        if target == account_id:
+            raise InvalidArgument("You already own this group")
+        for _ in range(RULE_RETRIES):
+            ages = state.current.join_ages
+            async with self._deps.sessions() as session:
+                await self._current_member(session, state.group.group_id, target)
+            # Like after an account deletion: nobody gets a group that they could not use.
+            account = await self._deps.identity.check(target, ages)
+            if not is_active(account) or not account.age_eligible:
+                raise FailedPrecondition("This member cannot own the group at the moment")
+            async with self._deps.sessions.begin() as session:
+                state = await self._lock(session, state.group.group_id, account_id, action)
+                if state.current.join_ages != ages:
+                    continue
+                member = await self._current_member(session, state.group.group_id, target)
+                state.group.owner_membership_id = member.membership_id
+                await lifecycle.changed(self._groups, session, state)
+                return group_pb2.TransferOwnershipResponse(group=await self._message(session, state.group.group_id))
+        raise _rules_changed()
+
+    async def CloseGroup(self, request, context):
+        action = actions_pb2.ACTION_GROUP_CLOSE
+        account_id, state = await self._require(request.group_id, action)
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, action)
+            await lifecycle.close(self._groups, session, state)
+            return group_pb2.CloseGroupResponse(group=await self._message(session, state.group.group_id))
+
+    async def _current_member(self, session: AsyncSession, group_id: uuid.UUID, account_id: str) -> Membership:
+        members = await self._groups.members(session, group_id)
+        member = next((m for m in members if m.account_id == account_id), None)
+        if member is None:
+            raise NotFound("This account is not a member of the group", reason="NOT_A_MEMBER")
+        return member
+
+    async def _message(self, session: AsyncSession, group_id: uuid.UUID) -> group_pb2.Group:
+        """The group as this transaction leaves it."""
+        state = await self._groups.state(session, group_id)
+        if state is None:
+            raise policy.denied("NOT_A_MEMBER")
+        return state.message()
 
     async def AuthorizeProfiles(self, request, context):
         if len(request.target_account_ids) > BATCH_LIMIT:

@@ -36,6 +36,8 @@ class FakeIdentity(identity_pb2_grpc.IdentityServiceServicer):
         self.calls: list[str] = []
         #: Runs once, after the next age check: something that changes at that moment.
         self.meanwhile: Callable[[], Awaitable[None]] | None = None
+        #: The same for the next batch of checks.
+        self.meanwhile_batch: Callable[[], Awaitable[None]] | None = None
 
     def _answer(self, request: i.CheckEligibilityRequest) -> i.CheckEligibilityResponse:
         person = self.people[request.account_id]
@@ -65,6 +67,9 @@ class FakeIdentity(identity_pb2_grpc.IdentityServiceServicer):
     async def CheckEligibilityBatch(self, request, context):
         self._enter("CheckEligibilityBatch")
         assert len(request.checks) <= 500
+        if self.meanwhile_batch:
+            action, self.meanwhile_batch = self.meanwhile_batch, None
+            await action()
         return i.CheckEligibilityBatchResponse(results=[
             self._answer(c) if c.account_id in self.people else i.CheckEligibilityResponse() for c in request.checks])
 
