@@ -18,11 +18,12 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from circleup.location.v1 import location_pb2 as l
 from circleup_grpc import FailedPrecondition, NotFound, ResourceExhausted, Unavailable
 
 from .models import EXPIRED, REVOKED, STOPPED, LatestPosition, LocationPin, SharingSession
 from .permissions import LEASE_SECONDS, unconfirmed
-from .values import CLOCK_LEEWAY, Place
+from .values import CLOCK_LEEWAY, Place, timestamp
 
 LEASE = dt.timedelta(seconds=LEASE_SECONDS)
 PIN_LIFETIME = dt.timedelta(hours=24)
@@ -62,6 +63,10 @@ class Live:
     expire_time: dt.datetime
     #: Seconds, when the row was read, until the session's lease or time ends.
     remaining: float
+
+    def message(self) -> l.LiveLocation:
+        return l.LiveLocation(account_id=self.account_id, session_id=self.session_id, position=self.place.message(),
+                              expire_time=timestamp(self.expire_time))
 
 
 @dataclass(frozen=True)

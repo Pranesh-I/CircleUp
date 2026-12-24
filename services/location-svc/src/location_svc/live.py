@@ -24,7 +24,6 @@ from circleup_grpc import ResourceExhausted, Unavailable
 from . import store
 from .permissions import LEASE_SECONDS, LIVE, RENEW_SECONDS, Permissions, denied, unconfirmed
 from .samples import CHANNEL
-from .values import timestamp
 
 #: Every watched group is read this often, whether or not a message arrived. Twice per lease check, so that a lease
 #: that was renewed after one failed check is seen before the old one ends.
@@ -62,11 +61,6 @@ class Viewer:
 class Shown:
     live: store.Live
     until: float
-
-
-def message(live: store.Live) -> l.LiveLocation:
-    return l.LiveLocation(account_id=live.account_id, session_id=live.session_id, position=live.place.message(),
-                          expire_time=timestamp(live.expire_time))
 
 
 class LiveHub:
@@ -130,7 +124,7 @@ class LiveHub:
                     current = shown[order[0]].live
                     sent.pop(order[0], None)
                     sent[order[0]] = current.sequence
-                    yield l.WatchLiveLocationsResponse(updated=message(current))
+                    yield l.WatchLiveLocationsResponse(updated=current.message())
                     continue
                 until = min([viewer.lease_until, *(v.until for v in shown.values())])
                 with contextlib.suppress(TimeoutError):

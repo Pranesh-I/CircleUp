@@ -25,7 +25,7 @@ from circleup_grpc import ServiceSettings, Unavailable, error_reason, secure_cha
 from circleup_grpc.context import actor_var
 from circleup_grpc.testing import client_tls, serve, signed_actor
 from group_svc.policy import Relation, account_denial, denial
-from location_svc.app import Dependencies
+from location_svc.dependencies import Dependencies
 from location_svc.models import LatestPosition, SharingSession
 from location_svc.redis_client import RedisSettings
 from location_svc.samples import STREAM

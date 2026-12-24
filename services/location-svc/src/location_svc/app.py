@@ -3,36 +3,17 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from grpc import aio
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from circleup.location.v1 import location_pb2_grpc
 from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
-from .live import LiveHub, viewer_places
-from .permissions import Permissions
-from .redis_client import RedisSettings
-from .store import Sessions
-from .upkeep import Upkeep
-
-
-@dataclass(frozen=True)
-class Dependencies:
-    sessions: Sessions
-    redis: Redis
-    permissions: Permissions
-    hub: LiveHub
-    upkeep: Upkeep
-
-    @classmethod
-    def connect(cls, sessions: Sessions, redis: Redis, group: aio.Channel, *, max_concurrent_rpcs: int) -> Dependencies:
-        permissions = Permissions(group)
-        hub = LiveHub(sessions, redis, permissions, viewer_places(max_concurrent_rpcs))
-        return cls(sessions, redis, permissions, hub, Upkeep(sessions, redis, permissions, hub))
+if TYPE_CHECKING:
+    from .dependencies import Dependencies
 
 
 def location_engine(settings: DatabaseSettings) -> AsyncEngine:
@@ -54,6 +35,10 @@ class Application:
     @asynccontextmanager
     async def lifespan(self) -> AsyncIterator[None]:
         """Connections are opened on first use, so the service starts while the others are down."""
+        # Here, because only Location's image has Redis's client: shared tests import every service without it.
+        from .dependencies import Dependencies
+        from .redis_client import RedisSettings
+
         settings = ServiceSettings.from_env()
         engine = location_engine(DatabaseSettings.from_env())
         redis = RedisSettings.from_env().client()

@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import AsyncIterator
 from contextlib import aclosing
+from typing import TYPE_CHECKING
 
 import grpc
 
@@ -15,11 +16,12 @@ from circleup.location.v1 import location_pb2 as l
 from circleup.location.v1 import location_pb2_grpc
 from circleup_grpc import FailedPrecondition, InvalidArgument, Unavailable, current_actor
 
-from . import samples, store, values
-from .app import Dependencies
-from .live import message
+from . import store, values
 from .models import LocationPin, SharingSession
 from .permissions import LIVE
+
+if TYPE_CHECKING:
+    from .dependencies import Dependencies
 
 DURATIONS = {l.SHARING_DURATION_FIFTEEN_MINUTES: dt.timedelta(minutes=15), l.SHARING_DURATION_ONE_HOUR: dt.timedelta(hours=1),
              l.SHARING_DURATION_FOUR_HOURS: dt.timedelta(hours=4)}
@@ -105,8 +107,7 @@ class LocationService(location_pb2_grpc.LocationServiceServicer):
         place = values.place(request.position, now)
         if place.capture_time < sharing.start_time - values.CLOCK_LEEWAY:
             raise InvalidArgument("capture_time is before this session, which the consent does not cover")
-        await samples.admit(self._d.redis, store.Sample(session_id, group_id, account_id, request.sequence, place),
-                            sharing.expire_time - now)
+        await self._d.accept(store.Sample(session_id, group_id, account_id, request.sequence, place), sharing.expire_time - now)
         return l.PublishPositionResponse(accepted_sequence=request.sequence)
 
     async def GetLiveLocations(self, request: l.GetLiveLocationsRequest, context: Context) -> l.GetLiveLocationsResponse:
@@ -114,7 +115,7 @@ class LocationService(location_pb2_grpc.LocationServiceServicer):
         await self._d.permissions.require(account_id, str(group_id), LIVE)
         async with store.transaction(self._d.sessions) as session:
             rows = await store.positions(session, [group_id])
-        return l.GetLiveLocationsResponse(locations=map(message, rows))
+        return l.GetLiveLocationsResponse(locations=[row.message() for row in rows])
 
     async def CreatePin(self, request: l.CreatePinRequest, context: Context) -> l.CreatePinResponse:
         account_id, group_id = current_actor().account_id, values.identifier(request.group_id, "group_id")
