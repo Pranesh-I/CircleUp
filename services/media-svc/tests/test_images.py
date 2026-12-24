@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 from pictures import claiming, picture, png_bomb
@@ -119,3 +123,28 @@ async def test_giving_up_does_not_block_the_next_one(reader):
     with pytest.raises(asyncio.CancelledError):
         await task
     assert await reader.inspect(picture())
+
+
+def test_only_the_reviewed_parts_of_pillow_are_used():
+    """GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) crashes ImageMath, for example with a crafted TIFF, and has no fixed release.
+
+    Media is not affected as long as this holds. Review the advisory again before changing it.
+    """
+    source = Path(decoder.__file__).parent
+    assert not [f.name for f in source.rglob("*.py") if "ImageMath" in f.read_text(encoding="utf-8")]
+    code = ("import sys; from pictures import picture; from media_svc import decoder\n"
+            "for kind in ('JPEG', 'PNG', 'WEBP'): data = picture(kind); decoder.inspect(data); decoder.thumbnail(data)\n"
+            "print(*[m for m in sys.modules if 'imagemath' in m.lower() or 'imagingmath' in m.lower()])")
+    paths = os.pathsep.join([str(Path(__file__).parent), *sys.path])
+    loaded = subprocess.run([sys.executable, "-c", code], env=os.environ | {"PYTHONPATH": paths}, check=True, timeout=60,
+                            capture_output=True, text=True).stdout
+    assert loaded.strip() == ""
+
+
+def test_no_other_format_is_ever_opened(monkeypatch):
+    opened, real = [], Image.open
+    monkeypatch.setattr(Image, "open", lambda *args, **options: opened.append(options["formats"]) or real(*args, **options))
+    decoder.inspect(picture())
+    decoder.thumbnail(picture())
+    assert opened == [["JPEG", "PNG", "WEBP"]] * 2
+    assert set(decoder.TYPES) == {"JPEG", "MPO", "PNG", "WEBP"}  # MPO is a JPEG with a second picture inside

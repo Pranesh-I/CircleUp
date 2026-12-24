@@ -2,7 +2,8 @@
 
 Tasks CU-075 to CU-084. Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its tests
 ran and passed. On 24 December 2026 all 175 tests of `services/media-svc` passed on real PostgreSQL and the
-storage emulator, on top of `release/v1.0.0` with Track A.
+storage emulator, on top of `release/v1.0.0` with Track A. The full suite, lint, types, contracts and secrets passed too.
+The dependency check did not: see the open points.
 
 | Task | Status | Evidence (in `services/media-svc/tests`) |
 | --- | --- | --- |
@@ -37,6 +38,10 @@ storage emulator, on top of `release/v1.0.0` with Track A.
 
 ## Open points
 
+- **Dependency check: FAILS.** Pillow 13.0.0 has GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940). It is the newest release and every
+  release is affected. The fault is in `ImageMath`, which Media never uses; Media opens only JPEG, PNG and WebP, in a process
+  of its own. `test_images.py` fails if that changes. Proposed: ignore this one advisory, for Media's lock file only, in
+  `scripts/ci/check.mjs` (frozen, waits for approval), and remove the exception with the next Pillow release.
 - **Compose (frozen):** more memory for `media-svc`, for example `mem_limit: 512m`, would allow WebP photos of
   12 megapixels, after `MAXIMUM_DECODED_BYTES` in `decoder.py` is raised too. Not changed.
 - **Account deletion** has no tracker task. Media does not yet handle `AccountDeleted`.
