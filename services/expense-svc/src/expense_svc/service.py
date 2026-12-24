@@ -1,12 +1,236 @@
-"""ExpenseService RPC handlers. The contract is proto/circleup/expense/v1/expense.proto."""
+"""ExpenseService RPC handlers. The contract is proto/circleup/expense/v1/expense.proto.
+
+Group decides who may do what, at the time of each request. Expense decides what is somebody's own: only the creator
+changes or voids an expense, and only the two people of a direct debt settle it, also after leaving the group.
+"""
 from __future__ import annotations
 
-from circleup.expense.v1 import expense_pb2_grpc
+import datetime as dt
+import unicodedata
+import uuid
+from collections.abc import Iterable
 
+from google.protobuf.timestamp_pb2 import Timestamp
+
+from circleup.common.v1 import actions_pb2
+from circleup.expense.v1 import expense_pb2 as m
+from circleup.expense.v1 import expense_pb2_grpc
+from circleup_grpc import (
+    Conflict,
+    FailedPrecondition,
+    InvalidArgument,
+    NotFound,
+    PermissionDenied,
+    ServiceError,
+    current_actor,
+)
+
+from . import money, paging, store
 from .app import Dependencies
+from .currencies import CURRENCIES
+from .models import (
+    DESCRIPTION_LENGTH,
+    MAXIMUM_AMOUNT,
+    Expense,
+    ExpenseShare,
+    ExpenseStatus,
+    Ledger,
+    SplitMethod,
+    idempotency,
+)
+from .peers import Access
+
+_METHODS = {m.SPLIT_METHOD_EQUAL: SplitMethod.EQUAL, m.SPLIT_METHOD_EXACT: SplitMethod.EXACT,
+            m.SPLIT_METHOD_PERCENTAGE: SplitMethod.PERCENTAGE}
+_EARLIEST = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
 
 class ExpenseService(expense_pb2_grpc.ExpenseServiceServicer):
     def __init__(self, dependencies: Dependencies | None) -> None:
         #: None only in a server without a lifespan, which can say what it offers but not do it.
         self._deps: Dependencies = dependencies  # type: ignore[assignment]
+
+    async def _authorize(self, request, action: actions_pb2.Action) -> tuple[str, uuid.UUID, Access]:
+        """The caller, the group and its members, if Group allows ``action`` now."""
+        account_id = current_actor().account_id
+        access = await self._deps.group.authorize(account_id, request.group_id, action)
+        group_id = store.parse_id(request.group_id)
+        if group_id is None:  # Group allowed it, so this cannot be a real group
+            raise NotFound("No such group")
+        return account_id, group_id, access
+
+    # --- Expenses -------------------------------------------------------------------------------------
+
+    async def CreateExpense(self, request, context):
+        account_id, group_id, access = await self._authorize(request, actions_pb2.ACTION_EXPENSE_CREATE)
+
+        async def create() -> m.CreateExpenseResponse:
+            if request.currency_code not in CURRENCIES:
+                raise InvalidArgument("currency_code must be an ISO 4217 code")
+            expense = Expense(expense_id=uuid.uuid4(), group_id=group_id, creator_account_id=account_id,
+                              status=ExpenseStatus.ACTIVE.value, create_time=store.now(), version=1)
+            _fill(expense, request)
+            shares = _shares(expense, request, access)
+            await store.open_ledger(session, group_id, request.currency_code)
+            session.add(expense)
+            await session.flush()
+            session.add_all(shares)
+            store.book(session, expense, _amounts(shares))
+            await session.flush()
+            return m.CreateExpenseResponse(expense=_expense(expense, shares, request.currency_code))
+
+        async with self._deps.sessions.begin() as session:
+            return await idempotency.run(session, request, m.CreateExpenseResponse, create, group_id=str(group_id))
+
+    async def ListExpenses(self, request, context):
+        size, after = paging.read(request.page_size, request.page_token)
+        _, group_id, _ = await self._authorize(request, actions_pb2.ACTION_EXPENSE_VIEW)
+        async with self._deps.sessions() as session:
+            await store.snapshot(session)
+            expenses = await store.expense_page(session, group_id, after, size + 1)
+            more, expenses = len(expenses) > size, expenses[:size]
+            shares, currency = await store.shares_of(session, expenses), await _currency(session, group_id)
+        return m.ListExpensesResponse(
+            expenses=[_expense(e, shares[e.expense_id], currency) for e in expenses],
+            next_page_token=paging.token((expenses[-1].create_time, expenses[-1].expense_id)) if more else "")
+
+    async def GetExpense(self, request, context):
+        _, group_id, _ = await self._authorize(request, actions_pb2.ACTION_EXPENSE_VIEW)
+        async with self._deps.sessions() as session:
+            await store.snapshot(session)
+            expense = await store.expense_in(session, group_id, store.parse_id(request.expense_id))
+            if expense is None:
+                raise _no_expense()
+            shares = (await store.shares_of(session, [expense]))[expense.expense_id]
+            return m.GetExpenseResponse(expense=_expense(expense, shares, await _currency(session, group_id)))
+
+    async def UpdateExpense(self, request, context):
+        account_id, group_id, access = await self._authorize(request, actions_pb2.ACTION_EXPENSE_UPDATE)
+
+        async def change() -> m.UpdateExpenseResponse:
+            expense, before, currency = await _own_expense(session, group_id, request.expense_id, account_id)
+            if expense.status != ExpenseStatus.ACTIVE:
+                raise FailedPrecondition("The expense has been voided")
+            if expense.version != request.expected_version:
+                raise Conflict("The expense has changed in the meantime", reason="STALE_VERSION")
+            if not access.members.issuperset({expense.payer_account_id, *(s.account_id for s in before)}):
+                # Decided by Pranesh on 24 December 2026: the debt of somebody who left does not change like this.
+                raise FailedPrecondition("Somebody in this expense has left the group. Void it and add a new one")
+            store.take_back(session, expense, _amounts(before), expense.version + 1)
+            _fill(expense, request)
+            expense.version += 1
+            shares = _shares(expense, request, access)
+            await store.replace_shares(session, expense.expense_id, shares)
+            store.book(session, expense, _amounts(shares))
+            await session.flush()
+            return m.UpdateExpenseResponse(expense=_expense(expense, shares, currency))
+
+        async with self._deps.sessions.begin() as session:
+            return await idempotency.run(session, request, m.UpdateExpenseResponse, change, group_id=str(group_id))
+
+    async def VoidExpense(self, request, context):
+        """Also for an expense with somebody who has left: it takes back exactly what it booked."""
+        account_id, group_id, _ = await self._authorize(request, actions_pb2.ACTION_EXPENSE_UPDATE)
+        async with self._deps.sessions.begin() as session:
+            expense, shares, currency = await _own_expense(session, group_id, request.expense_id, account_id)
+            if expense.status != ExpenseStatus.VOIDED:  # a repeat changes nothing
+                store.take_back(session, expense, _amounts(shares), expense.version + 1)
+                expense.status, expense.version = ExpenseStatus.VOIDED.value, expense.version + 1
+                await session.flush()
+            return m.VoidExpenseResponse(expense=_expense(expense, shares, currency))
+
+
+# --- Reading a request --------------------------------------------------------------------------------
+
+
+def _fill(expense: Expense, request) -> None:
+    """The fields that creating and changing an expense have in common."""
+    description = unicodedata.normalize("NFC", request.description).strip()
+    if not 1 <= len(description) <= DESCRIPTION_LENGTH or not description.isprintable():
+        raise InvalidArgument(f"description must be 1 to {DESCRIPTION_LENGTH} printable characters")
+    if not 1 <= request.amount_minor <= MAXIMUM_AMOUNT:
+        raise InvalidArgument(f"amount_minor must be 1 to {MAXIMUM_AMOUNT}")
+    if request.split_method not in _METHODS:
+        raise InvalidArgument("split_method is required")
+    spent = store.now()
+    if request.HasField("expense_time"):
+        try:
+            spent = request.expense_time.ToDatetime(tzinfo=dt.timezone.utc)
+        except (ValueError, OverflowError):
+            raise InvalidArgument("expense_time is not valid") from None
+        if spent < _EARLIEST:
+            raise InvalidArgument("expense_time is not valid")
+    expense.description, expense.amount_minor, expense.expense_time = description, request.amount_minor, spent
+    expense.payer_account_id, expense.split_method = request.payer_account_id, _METHODS[request.split_method].value
+
+
+def _shares(expense: Expense, request, access: Access) -> list[ExpenseShare]:
+    """Who bears how much. Only current members can take part or have paid."""
+    accounts = [s.account_id for s in request.shares]
+    if not accounts:
+        raise InvalidArgument("shares must name at least one person")
+    if len(set(accounts)) != len(accounts):
+        raise InvalidArgument("shares must name each person once")
+    if not access.members.issuperset({expense.payer_account_id, *accounts}):
+        raise InvalidArgument("Everybody in an expense must be a member of the group")
+    try:
+        if expense.split_method == SplitMethod.EQUAL:
+            amounts = money.split_equal(expense.amount_minor, accounts)
+        elif expense.split_method == SplitMethod.EXACT:
+            exact = _not_negative({s.account_id: s.amount_minor for s in request.shares})
+            amounts = money.split_exact(expense.amount_minor, exact)
+        else:
+            raise InvalidArgument("This split_method is not available yet")
+    except money.SplitMismatch as error:
+        raise InvalidArgument(str(error), reason="SPLIT_MISMATCH") from None
+    return [ExpenseShare(expense_id=expense.expense_id, account_id=account, amount_minor=amount) for account, amount in amounts.items()]
+
+
+def _not_negative(parts: dict[str, int]) -> dict[str, int]:
+    if min(parts.values()) < 0:
+        raise InvalidArgument("A share must not be negative")
+    return parts
+
+
+async def _own_expense(session, group_id: uuid.UUID, expense_id: str, account_id: str
+                       ) -> tuple[Expense, list[ExpenseShare], str]:
+    """An expense that the caller may change, with the ledger locked."""
+    ledger = await store.lock_ledger(session, group_id)
+    expense = await store.expense_in(session, group_id, store.parse_id(expense_id)) if ledger else None
+    if ledger is None or expense is None:
+        raise _no_expense()
+    if expense.creator_account_id != account_id:
+        raise PermissionDenied("Only the person who added the expense may change it")
+    return expense, (await store.shares_of(session, [expense]))[expense.expense_id], ledger.currency_code
+
+
+async def _currency(session, group_id: uuid.UUID) -> str:
+    ledger = await session.get(Ledger, group_id)
+    return ledger.currency_code if ledger else ""
+
+
+def _amounts(shares: Iterable[ExpenseShare]) -> dict[str, int]:
+    return {s.account_id: s.amount_minor for s in shares}
+
+
+def _no_expense() -> ServiceError:
+    return NotFound("No such expense")
+
+
+# --- Answers ------------------------------------------------------------------------------------------
+
+
+def _timestamp(value: dt.datetime) -> Timestamp:
+    result = Timestamp()
+    result.FromDatetime(value)
+    return result
+
+
+def _expense(expense: Expense, shares: Iterable[ExpenseShare], currency_code: str) -> m.Expense:
+    return m.Expense(
+        expense_id=str(expense.expense_id), group_id=str(expense.group_id), description=expense.description,
+        payer_account_id=expense.payer_account_id, currency_code=currency_code, amount_minor=expense.amount_minor,
+        split_method=f"SPLIT_METHOD_{expense.split_method}",
+        shares=[m.Share(account_id=s.account_id, amount_minor=s.amount_minor, basis_points=s.basis_points or 0) for s in shares],
+        status=f"EXPENSE_STATUS_{expense.status}", creator_account_id=expense.creator_account_id,
+        expense_time=_timestamp(expense.expense_time), create_time=_timestamp(expense.create_time), version=expense.version)
