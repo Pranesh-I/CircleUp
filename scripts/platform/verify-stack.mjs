@@ -114,6 +114,8 @@ try {
   }
   pass('one request ID links the gateway and Identity logs; no credentials logged');
 
+  // The broker checks play the services themselves. Running ones would read the same queues.
+  await docker([...compose, '--profile', 'services', 'stop', ...services]);
   console.log((await broker('access')).stdout);
   console.log((await broker('deliver')).stdout);
   await queuesShow(/^group-svc\.audit\.recorded\.dead\s+1$/m, 20);
