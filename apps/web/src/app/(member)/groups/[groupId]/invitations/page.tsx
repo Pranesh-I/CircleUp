@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Card, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatTime } from "@/lib/format";
 import { asMember } from "@/server/member";
+import { InviteAddress } from "./invite-address";
 import { InvitationLink, WithdrawInvitation } from "./invitation-link";
 
 export const metadata: Metadata = { title: "Invitations" };
@@ -39,6 +40,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
       <PageHeader title={`Invite people to ${group.name}`} />
       {!isOwner ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
         <>
+          <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
           <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
           <Card title="Open invitations">
             {!pending ? <p className="text-muted">Open invitations cannot be shown or withdrawn yet. A link stops working once it is used or expires.</p>

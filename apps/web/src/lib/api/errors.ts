@@ -49,6 +49,7 @@ const MESSAGES: Record<string, string> = {
   NOT_A_MEMBER: "You are not a member of this group.",
   GROUP_FULL: "This group is full.",
   GROUP_NOT_ACTIVE: "This group is not accepting changes right now.",
+  OWNER_MUST_TRANSFER: "You own this group and it has other members. Make another member the owner first.",
   REGION_UNKNOWN: "We could not determine the region for this action. Contact support.",
   IDEMPOTENCY_KEY_REUSED: "This was already submitted with different details. Reload the page and check before trying again.",
 };

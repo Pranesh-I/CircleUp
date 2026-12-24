@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from "react";
 
 const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 font-medium disabled:opacity-60";

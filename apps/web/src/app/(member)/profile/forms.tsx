@@ -6,6 +6,7 @@ import { ErrorNotice } from "@/components/error-notice";
 import { Button, Field, Notice } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { unwrap, withKey } from "@/lib/api/client";
+import { CONTACT_HINT, type ContactAddress, parseContact } from "@/lib/contact";
 
 const valueOf = (event: FormEvent<HTMLFormElement>, name: string) => String(new FormData(event.currentTarget).get(name) ?? "").trim();
 
@@ -35,25 +36,18 @@ export function NameForm({ displayName }: { displayName: string }) {
   );
 }
 
-/** Email or E.164 phone number. The code proves the rest. */
-function parseContact(text: string): { kind: "CONTACT_KIND_EMAIL" | "CONTACT_KIND_PHONE"; address: string } | undefined {
-  if (/^[^\s@]+@[^\s@]+$/.test(text)) return { kind: "CONTACT_KIND_EMAIL", address: text };
-  const digits = text.replace(/[\s()-]/g, "");
-  return /^\+[1-9]\d{6,14}$/.test(digits) ? { kind: "CONTACT_KIND_PHONE", address: digits } : undefined;
-}
-
 export function ContactForm() {
   const router = useRouter();
   const [invalid, setInvalid] = useState<string>();
-  const { run, pending, error } = useAction((api, body: NonNullable<ReturnType<typeof parseContact>>, key) => unwrap(
-    api.POST("/v1/me/contacts", { params: { header: withKey(key) }, body }),
+  const { run, pending, error } = useAction((api, { kind, address }: ContactAddress, key) => unwrap(
+    api.POST("/v1/me/contacts", { params: { header: withKey(key) }, body: { kind: kind === "email" ? "CONTACT_KIND_EMAIL" : "CONTACT_KIND_PHONE", address } }),
   ));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const contact = parseContact(valueOf(event, "address"));
-    setInvalid(contact ? undefined : "Enter an email address, or a phone number with its country code, such as +91 98765 43210.");
+    setInvalid(contact ? undefined : CONTACT_HINT);
     if (contact) void run(contact, () => { form.reset(); router.refresh(); });
   }
 

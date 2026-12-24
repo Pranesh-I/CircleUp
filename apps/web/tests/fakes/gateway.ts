@@ -8,7 +8,7 @@ import type { FakeOidc } from "./oidc.ts";
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; invitations: Invitation[] }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[] }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
 interface Call { account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
 
@@ -82,6 +82,15 @@ export class FakeGateway {
     const group = this.#newGroup(owner!, { name });
     for (const other of others) this.#join(group, other);
     return group.value.groupId;
+  }
+
+  setGroupStatus(groupId: string, status: Schemas["GroupStatus"]): void {
+    this.#groups.get(groupId)!.value.status = status;
+  }
+
+  /** Remove somebody, as if the owner had done it elsewhere. */
+  removeFromGroup(groupId: string, username: string): void {
+    this.#endMembership(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId);
   }
 
   inviteToGroup(groupId: string, options: { address?: string; expired?: boolean } = {}): string {
@@ -259,9 +268,42 @@ export class FakeGateway {
       return { members: items, nextPageToken };
     },
     createInvitation: (call) => {
+      const { channel, address } = call.body;
+      const isLink = channel === "INVITATION_CHANNEL_LINK";
+      if (!channel || channel === "INVITATION_CHANNEL_UNSPECIFIED") throw invalid("channel is required");
+      if (isLink === Boolean(address)) throw invalid(isLink ? "A link invitation has no address" : "An address is required");
       const group = this.#ownedGroup(call);
-      const { value, token } = this.#newInvitation(group, call.account!, call.body.address);
+      // An invitation to an address replaces the open one to the same address.
+      for (const i of group.invitations) if (address && i.address === address && i.value.status === "INVITATION_STATUS_PENDING") i.value.status = "INVITATION_STATUS_REVOKED";
+      const { value, token } = this.#newInvitation(group, call.account!, address);
       return { invitation: value, token: value.channel === "INVITATION_CHANNEL_LINK" ? token : "" };
+    },
+    removeMember: (call) => {
+      const group = this.#ownedGroup(call);
+      if (call.path.accountId === call.account!.accountId) throw new Refusal(422, "OWNER_MUST_TRANSFER");
+      this.#endMembership(group, call.path.accountId!);
+      return {};
+    },
+    leaveGroup: ({ account, path }) => {
+      const group = this.#groups.get(path.groupId!);
+      const isMember = group?.members.some((m) => m.accountId === account!.accountId);
+      if (!group || (!isMember && !group.former.has(account!.accountId))) throw new Refusal(403, "NOT_A_MEMBER");
+      if (!isMember) return {}; // A repeated request.
+      if (group.value.ownerAccountId === account!.accountId && group.members.length > 1) throw new Refusal(422, "OWNER_MUST_TRANSFER");
+      const closes = group.members.length === 1;
+      this.#endMembership(group, account!.accountId);
+      if (closes) group.value.status = "GROUP_STATUS_CLOSED";
+      return {};
+    },
+    transferOwnership: (call) => {
+      const group = this.#ownedGroup(call);
+      const target = call.body.newOwnerAccountId;
+      if (target === call.account!.accountId) throw invalid("You already own this group");
+      if (!group.members.some((m) => m.accountId === target)) throw new Refusal(404, "NOT_A_MEMBER");
+      if ([...this.#accounts.values()].find((a) => a.accountId === target)?.status !== "ACCOUNT_STATUS_ACTIVE") throw new Refusal(422, "FAILED_PRECONDITION");
+      group.value.ownerAccountId = target!;
+      for (const m of group.members) m.role = m.accountId === target ? "MEMBER_ROLE_OWNER" : "MEMBER_ROLE_MEMBER";
+      return { group: group.value };
     },
     listGroupInvitations: (call) => {
       const status = call.query.get("status");
@@ -306,6 +348,7 @@ export class FakeGateway {
         organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1",
       },
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
+      former: new Set(),
       invitations: [],
     };
     this.#groups.set(group.value.groupId, group);
@@ -318,14 +361,23 @@ export class FakeGateway {
     group.value.status = "GROUP_STATUS_ACTIVE";
   }
 
+  /** The person becomes a former member. A group with too few members is restricted. */
+  #endMembership(group: Group, accountId: string): void {
+    if (!group.members.some((m) => m.accountId === accountId)) throw new Refusal(404, "NOT_A_MEMBER");
+    group.members = group.members.filter((m) => m.accountId !== accountId);
+    group.former.add(accountId);
+    group.value.memberCount = group.members.length;
+    if (group.members.length < 2 && group.value.status === "GROUP_STATUS_ACTIVE") group.value.status = "GROUP_STATUS_RESTRICTED";
+  }
+
   #newInvitation(group: Group, inviter: Schemas["Account"], address?: string): Invitation {
     const invitation: Invitation = {
       token: randomUUID(),
       address,
       value: {
         invitationId: randomUUID(), groupId: group.value.groupId, groupName: group.value.name, inviterAccountId: inviter.accountId,
-        channel: address ? "INVITATION_CHANNEL_EMAIL" : "INVITATION_CHANNEL_LINK", status: "INVITATION_STATUS_PENDING", expireTime: later(72 * HOUR),
-        addressHint: address ? `${address[0]}***@${address.split("@")[1]}` : "", inviterDisplayName: inviter.displayName,
+        channel: !address ? "INVITATION_CHANNEL_LINK" : address.includes("@") ? "INVITATION_CHANNEL_EMAIL" : "INVITATION_CHANNEL_PHONE", status: "INVITATION_STATUS_PENDING", expireTime: later(72 * HOUR),
+        addressHint: !address ? "" : address.includes("@") ? `${address[0]}***@${address.split("@")[1]}` : `${address.slice(0, 3)}***${address.slice(-2)}`, inviterDisplayName: inviter.displayName,
       },
     };
     group.invitations.push(invitation);
@@ -344,6 +396,7 @@ export class FakeGateway {
 
   #ownedGroup(call: Call): Group {
     const group = this.#groupOf(call);
+    if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     if (group.value.ownerAccountId !== call.account!.accountId) throw new Refusal(403, "PERMISSION_DENIED");
     return group;
   }

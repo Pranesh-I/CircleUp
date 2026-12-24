@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
 import { type ApiClient, unwrap } from "@/lib/api/client";
 import { countMembers, describeGroupStatus, formatTime } from "@/lib/format";
 import { asMember } from "@/server/member";
+import { LeaveGroup } from "./leave-group";
+import { MemberList } from "./member-list";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -34,32 +36,33 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     return { me: account.account, group: details.group, ...list, names: await loadNames(api, list.members.map((m) => m.accountId)) };
   });
   const { label, explanation } = describeGroupStatus(group.status);
-  const canInvite = group.ownerAccountId === me.accountId && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
+  const isOwner = group.ownerAccountId === me.accountId;
+  const canManage = isOwner && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
 
   return (
     <>
       <p className="mb-3"><Link href="/groups" className="text-accent underline">All groups</Link></p>
-      <PageHeader title={group.name} action={canInvite && <ButtonLink href={`${path}/invitations`}>Invite people</ButtonLink>}>
+      <PageHeader title={group.name} action={canManage && <ButtonLink href={`${path}/invitations`}>Invite people</ButtonLink>}>
         {group.description}
       </PageHeader>
       <p className="mb-4 flex flex-wrap items-center gap-3 text-muted"><Badge>{label}</Badge>{countMembers(group.memberCount)}</p>
       {explanation && <Notice>{explanation}</Notice>}
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
-        <ul className="divide-y divide-line">
-          {members.map((member) => (
-            <li key={member.accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div className="min-w-0">
-                <p className="break-words">
-                  {member.accountId === me.accountId ? `${me.displayName} (you)` : names?.get(member.accountId) || "Unknown member"}
-                </p>
-                <p className="text-sm text-muted">Joined {formatTime(member.joinTime)}</p>
-              </div>
-              {member.role === "MEMBER_ROLE_OWNER" && <Badge>Owner</Badge>}
-            </li>
-          ))}
-        </ul>
+        <MemberList
+          groupId={group.groupId} groupName={group.name} canManage={canManage}
+          members={members.map((member) => ({
+            accountId: member.accountId,
+            name: member.accountId === me.accountId ? me.displayName : names?.get(member.accountId) || "Unknown member",
+            joined: formatTime(member.joinTime),
+            isMe: member.accountId === me.accountId,
+            isOwner: member.role === "MEMBER_ROLE_OWNER",
+          }))}
+        />
         <Pagination path={path} current={pageToken} next={nextPageToken} />
+      </Card>
+      <Card title="Leave this group">
+        <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
       </Card>
     </>
   );

@@ -99,3 +99,16 @@ test("the owner can create a link while the API cannot list invitations", async 
   await expect(page.getByLabel("Send this link")).toHaveValue(/\/invite#[\w-]+$/);
   await expect(page.getByText("It admits one person")).toBeVisible();
 });
+
+test("says that the next page is loading", async ({ page, username }) => {
+  await gateway("register", username);
+  await signIn(page, username, "/groups");
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/profile?_rsc=*", async (route) => { await held; await route.continue(); });
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
+  answer();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await expect(page.getByText("Loading…")).toBeHidden();
+});
