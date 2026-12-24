@@ -38,21 +38,39 @@ log = logging.getLogger("group_svc.invitations")
 
 LIFETIME_VARIABLE = "CIRCLEUP_GROUP_INVITATION_HOURS"
 DEFAULT_LIFETIME = dt.timedelta(days=7)
-#: Requests to invite an address in any 24 hours, by one person in all groups and in one group by anybody.
 ATTEMPT_WINDOW = dt.timedelta(hours=24)
-ATTEMPTS_PER_PERSON = 40
-ATTEMPTS_PER_GROUP = 30
+PER_PERSON_VARIABLE = "CIRCLEUP_GROUP_INVITATIONS_PER_PERSON"
+PER_GROUP_VARIABLE = "CIRCLEUP_GROUP_INVITATIONS_PER_GROUP"
 #: The longest email address there can be.
 ADDRESS_LENGTH = 320
 
 
-def lifetime_from_env(environ: Mapping[str, str] | None = None) -> dt.timedelta:
-    raw = (os.environ if environ is None else environ).get(LIFETIME_VARIABLE, "").strip()
+@dataclass(frozen=True)
+class Limits:
+    """Requests to invite an address in any 24 hours. The defaults are approved for the MVP."""
+
+    #: By one person, in all groups.
+    per_person: int = 40
+    #: In one group, by anybody.
+    per_group: int = 30
+
+
+def _whole_number(variable: str, default: int, highest: int, environ: Mapping[str, str] | None) -> int:
+    raw = (os.environ if environ is None else environ).get(variable, "").strip()
     if not raw:
-        return DEFAULT_LIFETIME
-    if not (raw.isascii() and raw.isdigit() and 1 <= int(raw) <= 720):
-        raise ConfigurationError(f"{LIFETIME_VARIABLE} must be a whole number from 1 to 720")
-    return dt.timedelta(hours=int(raw))
+        return default
+    if not (raw.isascii() and raw.isdigit() and 1 <= int(raw) <= highest):
+        raise ConfigurationError(f"{variable} must be a whole number from 1 to {highest}")
+    return int(raw)
+
+
+def lifetime_from_env(environ: Mapping[str, str] | None = None) -> dt.timedelta:
+    return dt.timedelta(hours=_whole_number(LIFETIME_VARIABLE, DEFAULT_LIFETIME // dt.timedelta(hours=1), 720, environ))
+
+
+def limits_from_env(environ: Mapping[str, str] | None = None) -> Limits:
+    return Limits(_whole_number(PER_PERSON_VARIABLE, Limits.per_person, 1000, environ),
+                  _whole_number(PER_GROUP_VARIABLE, Limits.per_group, 1000, environ))
 
 
 def hash_token(token: str) -> bytes:
@@ -92,7 +110,7 @@ def masked(channel: str, address: str) -> str:
     return f"{address[:3]}***{address[-2:]}"
 
 
-async def reserve(session: AsyncSession, account_id: str, group_id: uuid.UUID) -> uuid.UUID:
+async def reserve(session: AsyncSession, account_id: str, group_id: uuid.UUID, limits: Limits) -> uuid.UUID:
     """Count one more request to invite an address, or refuse it. Commit before asking Identity.
 
     Simultaneous requests of one person or for one group wait here for each other, so none is missed.
@@ -100,8 +118,8 @@ async def reserve(session: AsyncSession, account_id: str, group_id: uuid.UUID) -
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"invite:{account_id}", 0))))
     await session.execute(select(Group.group_id).where(Group.group_id == group_id).with_for_update())
     start = func.clock_timestamp() - ATTEMPT_WINDOW
-    for mine, limit in ((InvitationAttempt.account_id == account_id, ATTEMPTS_PER_PERSON),
-                        (InvitationAttempt.group_id == group_id, ATTEMPTS_PER_GROUP)):
+    for mine, limit in ((InvitationAttempt.account_id == account_id, limits.per_person),
+                        (InvitationAttempt.group_id == group_id, limits.per_group)):
         count = await session.scalar(select(func.count()).select_from(InvitationAttempt).where(
             mine, InvitationAttempt.create_time > start))
         if (count or 0) >= limit:
