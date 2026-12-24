@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import random
+from fractions import Fraction
 
 import pytest
 
-from expense_svc.money import SplitMismatch, split_equal, split_exact
+from expense_svc.money import WHOLE, SplitMismatch, split_equal, split_exact, split_percentage
 
 
 def test_the_example_of_the_architecture():
@@ -32,3 +33,34 @@ def test_exact_amounts_must_add_up():
     for total in (9, 11):
         with pytest.raises(SplitMismatch):
             split_exact(total, {"b": 7, "a": 3})
+
+
+@pytest.mark.parametrize(("total", "points", "expected"), [
+    (100, {"a": 3333, "b": 3333, "c": 3334}, {"a": 33, "b": 33, "c": 34}),
+    (1, {"a": 5000, "b": 5000}, {"a": 1, "b": 0}),  # a tie: the lower ID
+    (10, {"a": 1000, "b": 2500, "c": 6500}, {"a": 1, "b": 3, "c": 6}),  # b and c tie at a half
+    (5, {"a": 3000, "b": 7000}, {"a": 2, "b": 3}),
+    (7, {"a": 0, "b": 10_000}, {"a": 0, "b": 7}),
+])
+def test_the_largest_remainder_gets_what_is_left(total, points, expected):
+    assert split_percentage(total, points) == expected
+
+
+@pytest.mark.parametrize("points", [{"a": 9_999}, {"a": 5_000, "b": 5_001}, {"a": 0}])
+def test_percentages_must_add_up_to_100(points):
+    with pytest.raises(SplitMismatch):
+        split_percentage(100, points)
+
+
+def test_a_percentage_split_is_exact_stable_and_less_than_one_unit_off():
+    dice = random.Random(87)
+    for _ in range(2_000):
+        people = [f"p{n:02}" for n in range(dice.randint(1, 20))]
+        cuts = sorted(dice.randint(0, WHOLE) for _ in people[1:])
+        points = {p: high - low for p, low, high in zip(people, [0, *cuts], [*cuts, WHOLE], strict=True)}
+        total = dice.choice([1, 2, 99, 101, dice.randint(1, 10**12)])
+        shares = split_percentage(total, points)
+        assert sum(shares.values()) == total
+        assert all(abs(shares[p] - Fraction(total * points[p], WHOLE)) < 1 for p in people)
+        dice.shuffle(people)
+        assert split_percentage(total, {p: points[p] for p in people}) == shares

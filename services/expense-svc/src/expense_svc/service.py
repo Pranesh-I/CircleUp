@@ -173,6 +173,7 @@ def _shares(expense: Expense, request, access: Access) -> list[ExpenseShare]:
         raise InvalidArgument("shares must name each person once")
     if not access.members.issuperset({expense.payer_account_id, *accounts}):
         raise InvalidArgument("Everybody in an expense must be a member of the group")
+    points: dict[str, int] = {}
     try:
         if expense.split_method == SplitMethod.EQUAL:
             amounts = money.split_equal(expense.amount_minor, accounts)
@@ -180,10 +181,12 @@ def _shares(expense: Expense, request, access: Access) -> list[ExpenseShare]:
             exact = _not_negative({s.account_id: s.amount_minor for s in request.shares})
             amounts = money.split_exact(expense.amount_minor, exact)
         else:
-            raise InvalidArgument("This split_method is not available yet")
+            points = _not_negative({s.account_id: s.basis_points for s in request.shares})
+            amounts = money.split_percentage(expense.amount_minor, points)
     except money.SplitMismatch as error:
         raise InvalidArgument(str(error), reason="SPLIT_MISMATCH") from None
-    return [ExpenseShare(expense_id=expense.expense_id, account_id=account, amount_minor=amount) for account, amount in amounts.items()]
+    return [ExpenseShare(expense_id=expense.expense_id, account_id=account, amount_minor=amount,
+                         basis_points=points.get(account)) for account, amount in amounts.items()]
 
 
 def _not_negative(parts: dict[str, int]) -> dict[str, int]:

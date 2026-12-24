@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from conftest import amounts, split
+from conftest import amounts, percent, split
 from google.protobuf.timestamp_pb2 import Timestamp
 
 from circleup.expense.v1 import expense_pb2 as m
@@ -41,6 +41,14 @@ async def test_somebody_else_may_have_paid(world):
     assert await world.books(group_id) == {a: -50, b: 50}
 
 
+async def test_percentages(world):
+    group_id, (a, b, c) = world.new_group()
+    created = await world.spend(a, group_id, 100, [a], **percent({a: 3333, b: 3333, c: 3334}))
+    assert amounts(created) == {a: 33, b: 33, c: 34}
+    assert {s.account_id: s.basis_points for s in created.shares} == {a: 3333, b: 3333, c: 3334}
+    assert await world.books(group_id) == {a: 67, b: -33, c: -34}
+
+
 @pytest.mark.parametrize(("values", "reason"), [
     ({"amount_minor": 0}, None), ({"amount_minor": -5}, None), ({"amount_minor": 10**12 + 1}, None),
     ({"currency_code": "inr"}, None), ({"currency_code": "XYZ"}, None), ({"currency_code": ""}, None),
@@ -48,15 +56,15 @@ async def test_somebody_else_may_have_paid(world):
     ({"split_method": m.SPLIT_METHOD_UNSPECIFIED}, None), ({"split_method": 9}, None), ({"shares": []}, None),
     ({"expense_time": Timestamp(seconds=-1)}, None), ({"expense_time": Timestamp(seconds=10**15)}, None),
     ({"payer_account_id": str(uuid.uuid4())}, None), ({"payer_account_id": ""}, None),
-    ("stranger", None), ("twice", None), ("negative", None),
-    ("too little", "SPLIT_MISMATCH"), ("too much", "SPLIT_MISMATCH"),
+    ("stranger", None), ("twice", None), ("negative", None), ("negative percentage", None),
+    ("too little", "SPLIT_MISMATCH"), ("too much", "SPLIT_MISMATCH"), ("not 100%", "SPLIT_MISMATCH"),
 ], ids=str)
 async def test_refused_input_leaves_nothing_behind(world, fails, values, reason):
     group_id, (a, b, _) = world.new_group()
     if isinstance(values, str):
         values = {"stranger": split([a, str(uuid.uuid4())]), "twice": split([a, a]), "negative": split({a: 101, b: -1}),
-                  "too little": split({a: 50, b: 49}),
-                  "too much": split({a: 50, b: 51})}[values]
+                  "negative percentage": percent({a: 10_001, b: -1}), "too little": split({a: 50, b: 49}),
+                  "too much": split({a: 50, b: 51}), "not 100%": percent({a: 5000, b: 4999})}[values]
     with fails("INVALID_ARGUMENT", reason):
         await world.spend(a, group_id, 100, [a, b], **values)
     assert await world.count(Expense, group_id) == 0
