@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ARRAY, Text, any_, func, literal, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.group.v1 import group_pb2
 from circleup_grpc import FailedPrecondition
 
-from .models import Report
+from .models import Group, Report
+from .store import Position, parse_id
 
 DETAILS_LENGTH = 2000
 UNRESOLVED = ("OPEN", "REVIEWING")
@@ -54,6 +56,29 @@ async def close(session: AsyncSession, report: Report, resolver: str, status: st
     report.resolve_time = func.now()
     await session.flush()
     await session.refresh(report)
+
+
+async def find(session: AsyncSession, report_id: str, *, lock: bool = False) -> tuple[Report, str | None] | None:
+    """A report and the organization of its group."""
+    key = parse_id(report_id)
+    if key is None:
+        return None
+    query = select(Report, Group.organization_id).join(Group, Group.group_id == Report.group_id).where(Report.report_id == key)
+    row = (await session.execute(query.with_for_update(of=Report) if lock else query)).one_or_none()
+    return (row[0], row[1]) if row else None
+
+
+async def search(session: AsyncSession, *, organization_ids: Collection[str], independent: bool, status: str,
+                 after: Position | None, limit: int) -> list[Report]:
+    """Reports from groups of these organizations and, if ``independent``, from groups of none. Newest first."""
+    scope = Group.organization_id == any_(literal(sorted(organization_ids), ARRAY(Text)))
+    query = select(Report).join(Group, Group.group_id == Report.group_id).where(
+        or_(scope, Group.organization_id.is_(None)) if independent else scope)
+    if status:
+        query = query.where(Report.status == status)
+    if after:
+        query = query.where(tuple_(Report.create_time, Report.report_id) < after)
+    return list(await session.scalars(query.order_by(Report.create_time.desc(), Report.report_id.desc()).limit(limit)))
 
 
 def message(report: Report) -> group_pb2.Report:

@@ -78,6 +78,7 @@ class Group(Base):
         CheckConstraint("region <> ''", name="region_known"),
         CheckConstraint("organization_id <> ''", name="organization_not_empty"),
         CheckConstraint("version > 0", name="version_positive"),
+        Index(None, "create_time", "group_id"),
     )
 
 

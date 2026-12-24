@@ -1,6 +1,6 @@
 """GroupService RPC handlers for members and other services. The contract is proto/circleup/group/v1/group.proto.
 
-Those for administrators are in rules_api.py and reports_api.py.
+Those for administrators are in rules_api.py, reports_api.py and moderation_api.py.
 
 Override a method to implement it. Methods that are not overridden return
 UNIMPLEMENTED. Raise circleup_grpc errors for expected failures.
@@ -32,6 +32,7 @@ from circleup_grpc import (
 from . import invitations, lifecycle, outbound, paging, policy, rule_store
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
+from .moderation_api import ModerationMethods
 from .policy import Relation
 from .reports_api import ReportMethods
 from .rules_api import RuleMethods
@@ -80,7 +81,7 @@ def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.In
         expire_time=invitation.expire_time, address_hint=invitation.address_hint or "")
 
 
-class GroupService(RuleMethods, ReportMethods):
+class GroupService(RuleMethods, ReportMethods, ModerationMethods):
     # --- CU-059: the rules that apply to a group ---
 
     async def GetEffectiveRules(self, request, context):
@@ -322,10 +323,7 @@ class GroupService(RuleMethods, ReportMethods):
             found = await self._groups.members(session, state.group.group_id, after, size + 1)
         page = found[:size]
         return group_pb2.ListMembersResponse(
-            members=[group_pb2.Member(
-                account_id=m.account_id, join_time=m.join_time,
-                role=(Relation.OWNER if m.membership_id == state.group.owner_membership_id else Relation.MEMBER).role)
-                for m in page],
+            members=[state.role(m) for m in page],
             next_page_token=paging.token((page[-1].join_time, page[-1].membership_id)) if len(found) > size else "")
 
     async def RemoveMember(self, request, context):

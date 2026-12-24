@@ -26,10 +26,10 @@ def operation_name(operation: Any) -> str:
 
 
 async def record(session: AsyncSession, operation: int, *, actor: str, target: str, reason: str,
-                 organization_ids: Collection[str] = ()) -> None:
+                 organization_ids: Collection[str] = (), report_id: str = "") -> None:
     """Record an action of this service."""
     session.add(AuditEntry(entry_id=uuid.uuid4(), operation=operation_name(operation), actor_account_id=actor, target_id=target,
-                           reason=reason, producer=SERVICE_NAME, organization_ids=sorted(organization_ids)))
+                           reason=reason, producer=SERVICE_NAME, organization_ids=sorted(organization_ids), report_id=report_id))
     await session.flush()
 
 

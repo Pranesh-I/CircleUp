@@ -27,10 +27,18 @@ class Authority:
     #: Organizations that the account administers, each with its region.
     organizations: Mapping[str, str]
 
+    def handles(self, organization_id: str | None) -> bool:
+        """Whether reports from a group of this organization, or of none, are theirs to handle."""
+        return organization_id in self.organizations if organization_id else self.platform
 
-async def authority(identity: IdentityClient) -> Authority:
-    """The acting administrator, or a refusal."""
-    account_id = current_actor().account_id
+    def manages(self, organization_id: str | None) -> bool:
+        """Whether they may see, suspend and reinstate a group of this organization, or of none."""
+        return self.platform or self.handles(organization_id)
+
+
+async def authority(identity: IdentityClient, account_id: str | None = None) -> Authority:
+    """The acting administrator, or ``account_id`` when a service asks about somebody. Refuses everybody else."""
+    account_id = current_actor().account_id if account_id is None else account_id
     account = await identity.check(account_id)
     if not is_active(account):
         raise policy.denied("ACCOUNT_NOT_ACTIVE")
