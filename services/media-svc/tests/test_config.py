@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import datetime as dt
+import http.server
+import ssl
+import threading
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from circleup_grpc import ConfigurationError
+from circleup_grpc import ConfigurationError, Unavailable
 from media_svc.config import StorageSettings
 from media_svc.storage import ObjectStorage
 
@@ -59,3 +62,43 @@ async def test_without_a_public_address_links_name_the_ordinary_one(env):
     link = await ObjectStorage(StorageSettings.from_env(env)).download_link("photos/x", 42)
     assert link.url.startswith("https://object-storage:9000/circleup-media/photos/x?")
     assert parse_qs(urlsplit(link.url).query)["X-Amz-Expires"] == ["42"]
+
+
+@pytest.fixture
+def https_storage(pki):
+    """An HTTPS server whose certificate the test's own authority signed. It answers every request with ``x``."""
+
+    class Answer(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "1")
+            self.end_headers()
+            self.wfile.write(b"x")
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pki["media-svc"] / "tls.crt", pki["media-svc"] / "tls.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"https://localhost:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize(("bundle", "trusted"), [("media-svc", True), ("untrusted-server", False), (None, False)])
+async def test_without_a_ca_setting_the_image_decides_whom_to_trust(env, https_storage, pki, monkeypatch, bundle, trusted):
+    """As in production: AWS_CA_BUNDLE comes from the Dockerfile. Verification is never off."""
+    if bundle:
+        monkeypatch.setenv("AWS_CA_BUNDLE", str(pki[bundle] / "ca.crt"))
+    else:
+        monkeypatch.delenv("AWS_CA_BUNDLE", raising=False)
+    storage = ObjectStorage(StorageSettings.from_env(env | {"CIRCLEUP_S3_ENDPOINT": https_storage}))
+    if trusted:
+        assert await storage.read("photos/x", 1) == b"x"
+    else:
+        with pytest.raises(Unavailable) as failed:
+            await storage.read("photos/x", 1)
+        assert "CERTIFICATE_VERIFY_FAILED" in str(failed.value.__cause__)
