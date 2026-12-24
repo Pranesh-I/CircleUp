@@ -38,10 +38,10 @@ The dependency check did not: see the open points.
 
 ## Open points
 
-- **Dependency check: FAILS.** Pillow 13.0.0 has GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940). It is the newest release and every
-  release is affected. The fault is in `ImageMath`, which Media never uses; Media opens only JPEG, PNG and WebP, in a process
-  of its own. `test_images.py` fails if that changes. Proposed: ignore this one advisory, for Media's lock file only, in
-  `scripts/ci/check.mjs` (frozen, waits for approval), and remove the exception with the next Pillow release.
+- **Dependency check: one approved exception.** Pillow 13.0.0 has GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940). It is the newest
+  release and every release is affected. The fault is in `ImageMath`, which Media never uses; Media opens only JPEG, PNG and
+  WebP, in a process of its own. `test_images.py` fails if that changes. Pranesh approved ignoring only this CVE, in
+  `pip-audit` only and for Media's lock file only (`scripts/ci/check.mjs`). **Remove the exception when Pillow releases a fix.**
 - **Compose (frozen):** more memory for `media-svc`, for example `mem_limit: 512m`, would allow WebP photos of
   12 megapixels, after `MAXIMUM_DECODED_BYTES` in `decoder.py` is raised too. Not changed.
 - **Account deletion** has no tracker task. Media does not yet handle `AccountDeleted`.
