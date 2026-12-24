@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
@@ -17,7 +19,7 @@ from circleup_grpc import Conflict, InvalidArgument, PermissionDenied, current_a
 from . import outbound, paging, store, values
 from .app import Dependencies
 from .group import Access, denied
-from .models import Action, Event, Status, idempotency
+from .models import Action, Event, Rsvp, Status, idempotency
 
 #: A change to one of these is told to the people it concerns: the event's time, its place and its start action.
 MATERIAL = ("start_time", "end_time", "time_zone", "place_name", "place_address", "latitude", "longitude",
@@ -120,6 +122,41 @@ class EventService(event_pb2_grpc.EventServiceServicer):
 
         async with self._deps.sessions.begin() as session:
             return await idempotency.run(session, request, e.CancelEventResponse, cancel, group_id=_key(request.group_id))
+
+    # --- Answers --------------------------------------------------------------------------------------
+
+    async def SetRsvp(self, request, context):
+        account_id, answer = current_actor().account_id, values.answer(request.answer)
+        await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_EVENT_RSVP)
+
+        async def reply() -> e.SetRsvpResponse:
+            # Shared, so that answers do not wait for each other, but never slip into a cancelled event.
+            event = await store.find(session, request.group_id, request.event_id, share=True)
+            store.require_open(event)
+            new = insert(Rsvp).values(event_id=event.event_id, account_id=account_id, answer=answer.value,
+                                      answer_time=store.now())
+            # The same answer again keeps the time of the first.
+            await session.execute(new.on_conflict_do_update(
+                index_elements=[Rsvp.event_id, Rsvp.account_id], where=Rsvp.answer != new.excluded.answer,
+                set_={"answer": new.excluded.answer, "answer_time": new.excluded.answer_time}))
+            stored = await session.get_one(Rsvp, (event.event_id, account_id), populate_existing=True)
+            return e.SetRsvpResponse(rsvp=store.rsvp_message(stored))
+
+        async with self._deps.sessions.begin() as session:
+            return await idempotency.run(session, request, e.SetRsvpResponse, reply, group_id=_key(request.group_id))
+
+    async def ListRsvps(self, request, context):
+        size, after = paging.size(request.page_size), paging.after_account(request.page_token)
+        access = await self._deps.group.authorize(
+            current_actor().account_id, request.group_id, actions_pb2.ACTION_EVENT_VIEW)
+        async with self._deps.sessions() as session:
+            event = await store.find(session, request.group_id, request.event_id)
+            rsvps = list(await session.scalars(select(Rsvp).where(
+                Rsvp.event_id == event.event_id, Rsvp.account_id.in_(access.members), Rsvp.account_id > after)
+                .order_by(Rsvp.account_id).limit(size + 1)))
+        more, rsvps = len(rsvps) > size, rsvps[:size]
+        return e.ListRsvpsResponse(rsvps=[store.rsvp_message(r) for r in rsvps],
+                                   next_page_token=paging.token(rsvps[-1].account_id) if more else "")
 
     # --- Who may, and who hears of it -----------------------------------------------------------------
 
