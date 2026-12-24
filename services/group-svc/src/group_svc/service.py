@@ -366,15 +366,21 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         return group_pb2.DeclineInvitationResponse()
 
     async def _changed(self, session: AsyncSession, state: State) -> None:
-        """Raise the version after a membership change, and note the first time the group is large enough."""
-        group = state.group
+        """Raise the version after a membership change, and act on what it did to the group's status.
+
+        ``state`` is from before the change. Notes the first time the group is large enough, and ends sharing and
+        calls when it no longer is.
+        """
+        group, active = state.group, state.status == group_pb2.GROUP_STATUS_ACTIVE
         group.version += 1
         await session.flush()
-        if group.activate_time is None:
-            now = await self._groups.state(session, group.group_id)
-            if now is not None and now.status == group_pb2.GROUP_STATUS_ACTIVE:
+        now = await self._groups.state(session, group.group_id)
+        if now is not None and now.status == group_pb2.GROUP_STATUS_ACTIVE:
+            if group.activate_time is None:
                 group.activate_time = func.now()
                 await session.flush()
+        elif active:
+            await outbound.revoke(session, f"{group.group_id}:{group.version}", "GROUP_NOT_ACTIVE", group_id=group.group_id)
         await session.refresh(group)
 
     # --- CU-039: members and roles ---
@@ -393,7 +399,6 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             next_page_token=paging.token((page[-1].join_time, page[-1].membership_id)) if len(found) > size else "")
 
     async def RemoveMember(self, request, context):
-        """Ends the membership and keeps it on record. Stored revocation requests are CU-056."""
         action = actions_pb2.ACTION_MEMBER_REMOVE
         account_id, state = await self._require(request.group_id, action)
         if request.account_id == account_id:
@@ -404,9 +409,31 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             member = next((m for m in members if m.account_id == request.account_id), None)
             if member is None:
                 raise NotFound("This account is not a member of the group", reason="NOT_A_MEMBER")
-            member.end_time = func.clock_timestamp()
-            await self._changed(session, state)
+            await self._end(session, state, member, "MEMBER_REMOVED")
         return group_pb2.RemoveMemberResponse()
+
+    # --- CU-056: leave, and what every end of a membership does ---
+
+    async def _end(self, session: AsyncSession, state: State, member: Membership, reason: str) -> None:
+        """End a membership, keep it on record, and store the requests that end its sharing and calls."""
+        member.end_time = func.clock_timestamp()
+        await outbound.revoke(session, str(member.membership_id), reason, group_id=member.group_id, account_id=member.account_id)
+        await self._changed(session, state)
+
+    async def LeaveGroup(self, request, context):
+        """Always possible, also in a suspended group and while Identity is down. A repeated request changes nothing."""
+        account_id = current_actor().account_id
+        async with self._deps.sessions.begin() as session:
+            state = await self._groups.state(session, parse_id(request.group_id), lock=True)
+            relation = await self._groups.relation(session, state, account_id)
+            if state is None or relation is Relation.NONE:
+                raise policy.denied("NOT_A_MEMBER")
+            if relation is Relation.OWNER:
+                raise FailedPrecondition("Transfer the group before leaving it", reason="OWNER_MUST_TRANSFER")
+            if relation is Relation.MEMBER:
+                members = await self._groups.members(session, state.group.group_id)
+                await self._end(session, state, next(m for m in members if m.account_id == account_id), "MEMBER_LEFT")
+        return group_pb2.LeaveGroupResponse()
 
     async def AuthorizeProfiles(self, request, context):
         if len(request.target_account_ids) > BATCH_LIMIT:

@@ -8,18 +8,20 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import uuid
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 
 import grpc
 import pytest
 from fake_identity import FakeIdentity, Person
-from fake_services import FakeNotification
+from fake_services import FakeCall, FakeLocation, FakeNotification
 from sqlalchemy import func, select, update
 
+from circleup.call.v1 import call_pb2_grpc
 from circleup.group.v1 import group_pb2 as g
 from circleup.group.v1 import group_pb2_grpc
 from circleup.identity.v1 import identity_pb2_grpc
+from circleup.location.v1 import location_pb2_grpc
 from circleup.notification.v1 import notification_pb2_grpc
 from circleup_db import session_factory
 from circleup_events import JobRunner
@@ -66,7 +68,8 @@ class World:
         self.sessions, self.identity, self.rules = sessions, identity, rules
         self.port, self.connect, self.pki = port, connect, pki
         self.stub = None
-        self.notification, self.outbound = FakeNotification(), None
+        self.notification, self.location, self.calls = FakeNotification(), FakeLocation(), FakeCall()
+        self.outbound: Outbound | None = None
 
     async def work(self) -> None:
         """Run every stored request that waits, as after its delay, once."""
@@ -146,14 +149,17 @@ async def world(db_engine, pki):
                 async with connect("group-svc", port, "api-gateway") as channel:
                     created = World(session_factory(db_engine), identity, rules, port, connect, pki)
                     created.stub = group_pb2_grpc.GroupServiceStub(channel)
-
-                    def add_notification(server):
-                        notification_pb2_grpc.add_NotificationServiceServicer_to_server(created.notification, server)
-
-                    async with serve("notification-svc", [add_notification], pki) as notification_port:
-                        async with connect("notification-svc", notification_port, "group-svc") as to_notification:
-                            created.outbound = Outbound(to_notification)
-                            yield created
+                    channels = []
+                    async with AsyncExitStack() as stack:
+                        for name, add, fake in (
+                                ("notification-svc", notification_pb2_grpc.add_NotificationServiceServicer_to_server,
+                                 created.notification),
+                                ("location-svc", location_pb2_grpc.add_LocationServiceServicer_to_server, created.location),
+                                ("call-svc", call_pb2_grpc.add_CallServiceServicer_to_server, created.calls)):
+                            to = await stack.enter_async_context(serve(name, [lambda s, a=add, f=fake: a(f, s)], pki))
+                            channels.append(await stack.enter_async_context(connect(name, to, "group-svc")))
+                        created.outbound = Outbound(*channels)
+                        yield created
 
 
 @pytest.fixture

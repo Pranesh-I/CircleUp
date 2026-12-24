@@ -50,8 +50,9 @@ class Application:
         try:
             async with (secure_channel("identity-svc", tls) as identity,
                         secure_channel("notification-svc", tls) as notification,
+                        secure_channel("location-svc", tls) as location, secure_channel("call-svc", tls) as call,
                         event_workers(broker, messaging, sessions, {},
-                                      jobs=JobRunner(jobs, sessions, Outbound(notification).handlers()))):
+                                      jobs=JobRunner(jobs, sessions, Outbound(notification, location, call).handlers()))):
                 self._dependencies = Dependencies(sessions, IdentityClient(identity), StoredRules(), lifetime)
                 yield
         finally:

@@ -12,6 +12,8 @@ import grpc
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from circleup.call.v1 import call_pb2, call_pb2_grpc
+from circleup.location.v1 import location_pb2, location_pb2_grpc
 from circleup.notification.v1 import notification_pb2, notification_pb2_grpc
 from circleup_events import Job
 from circleup_events.jobs import JobHandler
@@ -20,6 +22,8 @@ from circleup_grpc.context import idempotency_key_var
 from .models import Group, Invitation, jobs
 
 INVITE = "send_invitation"
+REVOKE_SHARING = "revoke_sharing"
+REVOKE_PARTICIPANTS = "revoke_participants"
 #: A job holds a database connection while it waits.
 TIMEOUT = 3.0
 
@@ -30,12 +34,33 @@ async def send_invitation(session: AsyncSession, invitation: Invitation) -> None
                         {"invitation_id": str(invitation.invitation_id)})
 
 
+async def revoke(session: AsyncSession, key: str, reason: str, *, group_id: uuid.UUID, account_id: str = "") -> None:
+    """End location sharing and calls in a group, of one person or of everybody, if ``session`` commits.
+
+    Two jobs, so that neither service waits for the other. ``key`` names the occasion. The leases in Location and
+    Call end the access within five seconds even if these requests arrive late.
+    """
+    now = (await session.execute(select(func.now()))).scalar_one()
+    for name in (REVOKE_SHARING, REVOKE_PARTICIPANTS):
+        await jobs.schedule(session, name, key, now, {"group_id": str(group_id), "account_id": account_id, "reason": reason})
+
+
 class Outbound:
-    def __init__(self, notification: grpc.aio.Channel) -> None:
+    def __init__(self, notification: grpc.aio.Channel, location: grpc.aio.Channel, call: grpc.aio.Channel) -> None:
         self._notification = notification_pb2_grpc.NotificationServiceStub(notification)
+        self._location = location_pb2_grpc.LocationServiceStub(location)
+        self._call = call_pb2_grpc.CallServiceStub(call)
 
     def handlers(self) -> Mapping[str, JobHandler]:
-        return {INVITE: self._invite}
+        return {INVITE: self._invite, REVOKE_SHARING: self._revoke_sharing, REVOKE_PARTICIPANTS: self._revoke_participants}
+
+    async def _revoke_sharing(self, session: AsyncSession, job: Job) -> None:
+        idempotency_key_var.set(job.job_id)
+        await self._location.RevokeSharing(location_pb2.RevokeSharingRequest(**job.payload), timeout=TIMEOUT)
+
+    async def _revoke_participants(self, session: AsyncSession, job: Job) -> None:
+        idempotency_key_var.set(job.job_id)
+        await self._call.RevokeParticipants(call_pb2.RevokeParticipantsRequest(**job.payload), timeout=TIMEOUT)
 
     async def _invite(self, session: AsyncSession, job: Job) -> None:
         key = uuid.UUID(job.payload["invitation_id"])
