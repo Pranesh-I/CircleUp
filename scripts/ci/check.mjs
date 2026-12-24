@@ -47,7 +47,10 @@ const checks = {
   ],
   secrets: [docker(tools.gitleaks, ['git', '--no-banner', '--redact', '/repo'],
     ['--network', 'none', '-e', 'GIT_CONFIG_COUNT=1', '-e', 'GIT_CONFIG_KEY_0=safe.directory', '-e', 'GIT_CONFIG_VALUE_0=*'])],
-  deps: locks.map(lock => python('pip-audit', '--disable-pip', '--require-hashes', '--progress-spinner', 'off', '-r', lock)),
+  deps: locks.map(lock => python('pip-audit', '--disable-pip', '--require-hashes', '--progress-spinner', 'off', '-r', lock,
+    // Pillow, only in Media: the fault is in ImageMath, which Media never loads (guarded by its tests/test_images.py).
+    // No release has a fix yet. Remove this exception as soon as Pillow releases one.
+    ...(lock === 'services/media-svc/requirements.lock.txt' ? ['--ignore-vuln', 'CVE-2026-137940'] : []))),
   images: [['docker', ['run', '--rm', '-v', '/var/run/docker.sock:/var/run/docker.sock:ro', '--entrypoint', 'sh', tools.trivy,
     '-c', `for n in 1 2 3; do trivy image --quiet --download-db-only && break; sleep 5; done; status=0; for i in ${images.join(' ')}; do echo "== $i"; ${trivy} $i || status=1; done; exit $status`]]],
 };

@@ -1,3 +1,5 @@
 # Extra runtime dependencies for media-svc only. Shared dependencies are already in
 # the platform locks; do not repeat them here. After editing, regenerate:
 #   node scripts/deps/lock.mjs media-svc
+boto3
+pillow

@@ -20,7 +20,8 @@ FROM deps AS extras
 COPY services/media-svc/requirements.lock.txt /tmp/service.lock.txt
 RUN mkdir -p /opt/extra \
  && pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
-      --only-binary=:all: --require-hashes --no-deps --target /opt/extra -r /tmp/service.lock.txt
+      --only-binary=:all: --require-hashes --no-deps --target /opt/extra -r /tmp/service.lock.txt \
+ && rm /opt/extra/botocore/cacert.pem
 
 # --- runtime ---
 FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
@@ -45,7 +46,9 @@ COPY --from=extras /opt/extra /opt/extra
 COPY services/media-svc/src/media_svc /app/media_svc
 # Precompile so the container can run with a read-only root filesystem.
 RUN python -m compileall -q /app
-ENV CIRCLEUP_SERVICE_NAME=media-svc
+# The S3 library's own list of public authorities is removed above. This is the system's, for AWS.
+ENV CIRCLEUP_SERVICE_NAME=media-svc \
+    AWS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 USER 10001:10001
 WORKDIR /app
 EXPOSE 50056
