@@ -190,6 +190,11 @@ async def find(session: AsyncSession, credential: ColumnElement[bool], *, lock: 
     return Found(row[0], row[1])
 
 
+def withdraw(invitation: Invitation) -> None:
+    for name, value in WITHDRAWN.items():
+        setattr(invitation, name, value)
+
+
 def answer(invitation: Invitation, account_id: str, status: str) -> None:
     invitation.status, invitation.responder_account_id = status, account_id
     invitation.respond_time = func.clock_timestamp()

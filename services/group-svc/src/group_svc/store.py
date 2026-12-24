@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ARRAY, ColumnElement, Select, Text, Uuid, any_, column, func, literal, select, tuple_
+from sqlalchemy import ARRAY, ColumnElement, Select, Text, Uuid, and_, any_, column, func, literal, not_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -130,6 +130,21 @@ class Store:
         if after:
             query = query.where(tuple_(Membership.join_time, Membership.membership_id) > after)
         return list(await session.scalars(query.order_by(Membership.join_time, Membership.membership_id).limit(limit)))
+
+    async def invitations_of(self, session: AsyncSession, group_id: uuid.UUID, status: str, after: Position | None,
+                             limit: int) -> list[tuple[Invitation, bool]]:
+        """A group's invitations, newest first, each with whether it expired unanswered. ``status`` may be empty."""
+        expired = and_(Invitation.status == "PENDING", Invitation.expire_time <= func.clock_timestamp())
+        query = select(Invitation, expired).where(Invitation.group_id == group_id)
+        if status == "EXPIRED":
+            query = query.where(expired)
+        elif status:
+            query = query.where(Invitation.status == status, not_(expired))
+        if after:
+            query = query.where(tuple_(Invitation.create_time, Invitation.invitation_id) < after)
+        rows = await session.execute(
+            query.order_by(Invitation.create_time.desc(), Invitation.invitation_id.desc()).limit(limit))
+        return [(invitation, bool(late)) for invitation, late in rows]
 
     async def invitations_to(self, session: AsyncSession, addressed: ColumnElement[bool], after: Position | None,
                              limit: int) -> list[tuple[Invitation, str]]:

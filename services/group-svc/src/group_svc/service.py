@@ -240,6 +240,43 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         message.inviter_account_id = account_id
         return group_pb2.CreateInvitationResponse(invitation=message)
 
+    # --- CU-055: list and withdraw. Resending is withdrawing and inviting again ---
+
+    async def ListGroupInvitations(self, request, context):
+        size, after = paging.read(request.page_size, request.page_token)
+        if request.status not in group_pb2.InvitationStatus.values():
+            raise InvalidArgument("status is unknown")
+        status = group_pb2.InvitationStatus.Name(request.status).removeprefix("INVITATION_STATUS_") if request.status else ""
+        _, state = await self._require(request.group_id, actions_pb2.ACTION_MEMBER_INVITE)
+        async with self._deps.sessions() as session:
+            found = await self._groups.invitations_of(session, state.group.group_id, status, after, size + 1)
+        page = found[:size]
+        reply = group_pb2.ListGroupInvitationsResponse(next_page_token=paging.token(
+            (page[-1][0].create_time, page[-1][0].invitation_id)) if len(found) > size else "")
+        for invitation, expired in page:
+            message = _invitation_message(invitation, state.group.name)
+            message.inviter_account_id = invitation.inviter_account_id
+            if expired:
+                message.status = group_pb2.INVITATION_STATUS_EXPIRED
+            reply.invitations.append(message)
+        return reply
+
+    async def RevokeInvitation(self, request, context):
+        """Accepting locks the group too, so an invitation is either used or withdrawn, never both."""
+        action = actions_pb2.ACTION_MEMBER_INVITE
+        account_id, state = await self._require(request.group_id, action)
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, action)
+            key = parse_id(request.invitation_id)
+            invitation = await session.get(Invitation, key, with_for_update=True) if key else None
+            if invitation is None or invitation.group_id != state.group.group_id:
+                raise invitations.invalid()
+            if invitation.status == "PENDING":
+                invitations.withdraw(invitation)
+            elif invitation.status != "REVOKED":
+                raise invitations.invalid()  # it was already used or declined
+        return group_pb2.RevokeInvitationResponse()
+
     async def ListMyInvitations(self, request, context):
         current_actor()
         size, after = paging.read(request.page_size, request.page_token)
