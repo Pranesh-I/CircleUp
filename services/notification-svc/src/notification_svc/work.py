@@ -12,20 +12,23 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup_events import Job
 from circleup_events.jobs import JobHandler
 
 from . import store, texts
-from .models import Channel, Delivery, DeliveryState, DirectMessage, Notification, NotificationState
+from .models import Channel, Delivery, DeliveryState, Device, DirectMessage, Notification, NotificationState
 from .peers import GroupClient, IdentityClient, PeerUnavailable
-from .providers import Outgoing, PermanentFailure, Provider, Providers, TemporaryFailure
+from .providers import Outgoing, PermanentFailure, Provider, Providers, TemporaryFailure, UnknownAddress
 
 log = logging.getLogger("notification_svc.work")
 
 #: Together with two questions to other services this stays below the 20 seconds that a job has.
 SEND_TIMEOUT = 8.0
+#: Attempts after 5, 10, 20 seconds and so on, up to an hour apart.
+FIRST_DELAY, LONGEST_DELAY = dt.timedelta(seconds=5), dt.timedelta(hours=1)
 #: No attempt starts later than this after a message was accepted, even if it expires later or never.
 RETRY_WINDOW = dt.timedelta(hours=24)
 
@@ -63,14 +66,18 @@ class Work:
         for channel in Channel:
             if not choice.wants(channel, notification.kind):
                 continue
-            if channel is not Channel.PUSH and notification.kind not in texts.LIVE_KINDS:
+            if channel is Channel.PUSH:
+                for device in await store.devices(session, notification.account_id):
+                    await store.start_delivery(session, Delivery(
+                        notification_id=notification.notification_id, channel=channel.value, device_id=device.device_id))
+            elif notification.kind not in texts.LIVE_KINDS:
                 await store.start_delivery(session, Delivery(
                     notification_id=notification.notification_id, channel=channel.value))
         # Last, so that hardly any time passes until the commit makes it visible.
         notification.state, notification.deliver_time = NotificationState.DELIVERED.value, store.now()
 
     async def deliver(self, session: AsyncSession, job: Job) -> None:
-        """One attempt."""
+        """One attempt. Its result, and the time of the next one, commit together."""
         delivery = await session.get(Delivery, uuid.UUID(job.payload["delivery_id"]), with_for_update=True)
         if delivery is None or delivery.state != DeliveryState.PENDING:
             return
@@ -93,10 +100,20 @@ class Work:
             _end(delivery, source, ended.state, ended.category)
         except PermanentFailure as failure:
             _attempted(delivery)
+            if isinstance(failure, UnknownAddress) and delivery.device_id:
+                await session.execute(delete(Device).where(Device.device_id == delivery.device_id)
+                                      .execution_options(synchronize_session=False))
             _end(delivery, source, DeliveryState.FAILED, failure.category)
         except (TemporaryFailure, PeerUnavailable) as failure:
             _attempted(delivery)
-            _end(delivery, source, DeliveryState.FAILED, str(failure))
+            delivery.error = str(failure)
+            due = store.now() + min(LONGEST_DELAY, FIRST_DELAY * 2 ** min(delivery.attempts - 1, 10))
+            if due >= limit:
+                _end(delivery, source, DeliveryState.EXPIRED, delivery.error)
+            else:
+                await store.schedule_attempt(session, delivery, due)
+                log.warning("%s delivery %s failed %d times (%s); it is retried", delivery.channel, delivery.delivery_id,
+                            delivery.attempts, delivery.error)
 
     async def _source(self, session: AsyncSession, delivery: Delivery) -> Notification | DirectMessage:
         found: Notification | DirectMessage | None
@@ -119,10 +136,16 @@ class Work:
         if not (await store.choice(session, source.account_id)).wants(delivery.channel, source.kind):
             raise _Ended(DeliveryState.SKIPPED, "SWITCHED_OFF")
         title, body = texts.NOTICES[source.kind]
-        address = await self.identity.verified_address(source.account_id, delivery.channel)
-        if address is None:
-            raise _Ended(DeliveryState.SKIPPED, "NO_VERIFIED_ADDRESS")
-        return Outgoing(delivery_id, address, title, body, expire_time=source.expire_time)
+        if delivery.channel != Channel.PUSH:
+            address = await self.identity.verified_address(source.account_id, delivery.channel)
+            if address is None:
+                raise _Ended(DeliveryState.SKIPPED, "NO_VERIFIED_ADDRESS")
+            return Outgoing(delivery_id, address, title, body, expire_time=source.expire_time)
+        device = await session.get(Device, delivery.device_id, populate_existing=True)
+        if device is None or device.account_id != source.account_id:  # signed out, or somebody else signed in
+            raise _Ended(DeliveryState.SKIPPED, "NO_DEVICE")
+        data = {**source.data, "notification_id": str(source.notification_id), "kind": source.kind}
+        return Outgoing(delivery_id, device.push_token, title, body, data, device.platform, source.expire_time)
 
     async def _may_see(self, notification: Notification) -> bool:
         return notification.group_id is None or await self.group.may_see(notification.account_id, str(notification.group_id))
@@ -146,7 +169,7 @@ def _in_time(limit: dt.datetime | None) -> bool:
 
 
 def _attempted(delivery: Delivery) -> None:
-    """Also counts an attempt that failed at Group or Identity."""
+    """Also counts an attempt that failed at Group or Identity: the number is part of the next attempt's key."""
     delivery.attempts, delivery.attempt_time = delivery.attempts + 1, store.now()
 
 
