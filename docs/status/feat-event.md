@@ -1,9 +1,12 @@
 # Status: feat/event (Wave 3, Track B)
 
 Tasks CU-095 to CU-099 and CU-106. Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its tests ran
-and passed. On 24 December 2026, on real PostgreSQL: all 151 tests of `services/event-svc` passed, in parts (two halves,
-then the file with the real Group again after a mistake in that test was corrected). They ran on the finished code; the
-commits per task were cut from it afterwards and only linted one by one. **The full suite has not run yet.**
+and passed. On 24 December 2026, with real PostgreSQL, Redis and object storage and on top of `release/v1.0.0` at `0852b6d`, all
+151 tests of `services/event-svc` passed in the full suite. In that run two tests of other services failed because the computer
+was busy: Group's `test_500_sessions_are_answered_well_within_a_second` (0.75 s, limit 0.5 s) and Media's
+`test_everything_else_is_refused[empty]` (the image decoder's 10-second limit). Unchanged and run alone, both passed.
+
+The commits per task were cut from the finished code. Only the finished code was tested; the commits in between were linted.
 
 | Task | Status | Evidence (in `services/event-svc/tests`) |
 | --- | --- | --- |
