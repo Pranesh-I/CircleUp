@@ -55,6 +55,8 @@ calls really end only when Location and Call answer them.
   as an error, without the address.
 - **Location and Call do not end sharing and calls yet.** The requests wait in the `job` tables of Group and Identity, are
   repeated at most hourly, and are logged as errors from the sixth failure on.
+- **A delayed request also ends newer sharing and calls.** If it waited for hours, it ends what the person started after
+  rejoining the group or after being reinstated. They can start again.
 - **Group does not report `AccountDataErased` to Identity.** The event is not used by Group until that is decided.
 - **`UpdateGroup` is not built.** No task of this track covers it.
 - **A search for groups by status looks at up to 1000 groups at a time**, because the status follows from the current rules. A
