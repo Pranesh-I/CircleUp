@@ -224,9 +224,12 @@ class ActiveRules(Base):
     __tablename__ = "active_rules"
     __table_args__ = (
         CheckConstraint(_SCOPES, name="scope"),
+        CheckConstraint("region IS NULL OR scope = 'ORGANIZATION'", name="region_of_organization"),
         ForeignKeyConstraint(["revision_id", "scope", "scope_id"],
                              [f"group_svc.rule_revisions.{c}" for c in ("revision_id", "scope", "scope_id")]),
     )
     scope: Mapped[str] = mapped_column(Text, primary_key=True)
     scope_id: Mapped[str] = mapped_column(Text, primary_key=True, server_default="")
     revision_id: Mapped[uuid.UUID]
+    #: Only for an organization: its region, whose rules apply together with its own.
+    region: Mapped[str | None] = mapped_column(Text)
