@@ -16,6 +16,7 @@ from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
 from .config import StorageSettings
 from .group import GroupClient
+from .images import ImageReader
 from .models import messaging
 
 if TYPE_CHECKING:
@@ -27,6 +28,7 @@ class Dependencies:
     sessions: async_sessionmaker[AsyncSession]
     group: GroupClient
     storage: ObjectStorage
+    images: ImageReader
 
 
 class Application:
@@ -43,7 +45,7 @@ class Application:
         """Connections are opened on first use, so the service starts while its neighbours are down."""
         from .storage import ObjectStorage  # its library is installed for this service only
 
-        storage = ObjectStorage(StorageSettings.from_env())
+        storage, images = ObjectStorage(StorageSettings.from_env()), ImageReader()
         broker = BrokerSettings.from_env()
         engine = create_engine(DatabaseSettings.from_env())
         # An unexpected database error is logged. Its parameters can be somebody's caption.
@@ -52,7 +54,7 @@ class Application:
         try:
             async with (secure_channel("group-svc", TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)) as channel,
                         event_workers(broker, messaging, sessions, {})):
-                self._dependencies = Dependencies(sessions, GroupClient(channel), storage)
+                self._dependencies = Dependencies(sessions, GroupClient(channel), storage, images)
                 yield
         finally:
             self._dependencies = None
