@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func
+from sqlalchemy import ColumnElement, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
@@ -28,7 +28,7 @@ from circleup_grpc import (
     current_actor,
 )
 
-from . import invitations, paging, policy, rule_store
+from . import invitations, outbound, paging, policy, rule_store
 from .app import Dependencies
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
@@ -38,6 +38,8 @@ from .store import State, Store, parse_id, storable
 #: Tries when the age rules change between the Identity check and the commit.
 RULE_RETRIES = 3
 BATCH_LIMIT = 500
+CHANNELS: dict[int, str] = {group_pb2.INVITATION_CHANNEL_LINK: "LINK", group_pb2.INVITATION_CHANNEL_EMAIL: "EMAIL",
+                            group_pb2.INVITATION_CHANNEL_PHONE: "PHONE"}
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,7 @@ def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.In
         invitation_id=str(invitation.invitation_id), group_id=str(invitation.group_id), group_name=group_name,
         channel=f"INVITATION_CHANNEL_{invitation.channel}",
         status=f"INVITATION_STATUS_{invitation.status}",
-        expire_time=invitation.expire_time)
+        expire_time=invitation.expire_time, address_hint=invitation.address_hint or "")
 
 
 class GroupService(group_pb2_grpc.GroupServiceServicer):
@@ -196,14 +198,14 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
         return group_pb2.GetGroupResponse(group=state.message())
 
-    # --- CU-036: invitation links ---
+    # --- CU-036: invitation links. CU-054: invitations to an address ---
 
     async def CreateInvitation(self, request, context):
-        if request.channel == group_pb2.INVITATION_CHANNEL_UNSPECIFIED:
+        channel = CHANNELS.get(request.channel)
+        if channel is None:
             raise InvalidArgument("channel is required")
-        if request.channel != group_pb2.INVITATION_CHANNEL_LINK:
-            # Email and phone invitations are a later task.
-            return await super().CreateInvitation(request, context)
+        if channel != "LINK":
+            return await self._invite_address(request.group_id, channel, request.address)
         if request.address:
             raise InvalidArgument("A link invitation has no address")
         account_id, state = await self._require(request.group_id, actions_pb2.ACTION_MEMBER_INVITE)
@@ -215,33 +217,75 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         message.inviter_account_id = account_id
         return group_pb2.CreateInvitationResponse(invitation=message, token=token)
 
+    async def _invite_address(self, group_id: str, channel: str, address: str) -> group_pb2.CreateInvitationResponse:
+        """The answer is the same whether or not the address belongs to an account: Group never learns it."""
+        action, sessions = actions_pb2.ACTION_MEMBER_INVITE, self._deps.sessions
+        address = invitations.clean_address(channel, address)
+        account_id, state = await self._require(group_id, action)
+        key = state.group.group_id
+        async with sessions.begin() as session:
+            attempt = await invitations.reserve(session, account_id, key)
+        try:
+            reference = await self._deps.identity.contact_reference(channel, address)
+        except Unavailable:
+            async with sessions.begin() as session:
+                await invitations.release(session, attempt)
+            raise
+        async with sessions.begin() as session:
+            state = await self._lock(session, key, account_id, action)
+            invitation = await invitations.issue_to(
+                session, key, account_id, self._deps.invitation_lifetime, channel, address, reference)
+            await outbound.send_invitation(session, invitation)
+            message = _invitation_message(invitation, state.group.name)
+        message.inviter_account_id = account_id
+        return group_pb2.CreateInvitationResponse(invitation=message)
+
+    async def ListMyInvitations(self, request, context):
+        current_actor()
+        size, after = paging.read(request.page_size, request.page_token)
+        references = await self._deps.identity.my_contact_references()
+        async with self._deps.sessions() as session:
+            found = await self._groups.invitations_to(session, invitations.addressed_to(references), after, size + 1)
+        page = found[:size]
+        names = await self._deps.identity.display_names({i.inviter_account_id for i, _ in page})
+        reply = group_pb2.ListMyInvitationsResponse(next_page_token=paging.token(
+            (page[-1][0].create_time, page[-1][0].invitation_id)) if len(found) > size else "")
+        for invitation, group_name in page:
+            message = _invitation_message(invitation, group_name)
+            message.inviter_display_name = names.get(invitation.inviter_account_id, "")
+            reply.invitations.append(message)
+        return reply
+
     # --- CU-037, CU-038: preview, accept and decline ---
 
     async def ResolveInvitation(self, request, context):
         current_actor()
         async with self._deps.sessions() as session:
-            invitation = (await invitations.find(session, request.token)).require_open()
+            invitation = (await invitations.find(session, invitations.by_token(request.token))).require_open()
             state = await self._groups.state(session, invitation.group_id)
         if state is None or state.status in policy.ENDED:
             raise policy.denied("GROUP_NOT_ACTIVE")
         # An invited person learns the inviter's name and nothing else about the members.
         message = _invitation_message(invitation, state.group.name)
-        message.inviter_display_name = await self._deps.identity.display_name(invitation.inviter_account_id)
+        inviter = invitation.inviter_account_id
+        message.inviter_display_name = (await self._deps.identity.display_names({inviter})).get(inviter, "")
         return group_pb2.ResolveInvitationResponse(invitation=message, member_count=state.member_count)
 
-    def _token(self, request) -> str:
-        if request.WhichOneof("credential") is None:
-            raise InvalidArgument("token is required")
-        if not request.token:
-            # An invitation ID is not a secret, so it can never stand in for a link's token.
-            raise invitations.invalid()
-        return request.token
+    async def _credential(self, request, account_id: str) -> ColumnElement[bool]:
+        """Which invitation the caller may answer. An ID is not a secret, so it needs a matching verified contact."""
+        kind = request.WhichOneof("credential")
+        if kind is None:
+            raise InvalidArgument("token or invitation_id is required")
+        if kind == "token":
+            return invitations.by_token(request.token)
+        return invitations.by_id(request.invitation_id, account_id, await self._deps.identity.my_contact_references())
 
     async def AcceptInvitation(self, request, context):
-        account_id, token = current_actor().account_id, self._token(request)
+        account_id = current_actor().account_id
+        credential = await self._credential(request, account_id)
         for _ in range(RULE_RETRIES):
             async with self._deps.sessions() as session:
-                found = await invitations.find(session, token)
+                found = await invitations.find(session, credential)
                 if not found.answered_by(account_id, "ACCEPTED"):
                     found.require_open()
                 group_id = found.invitation.group_id
@@ -251,7 +295,7 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             _require_joinable(await self._deps.identity.check(account_id, before.current.join_ages))
             async with self._deps.sessions.begin() as session:
                 state = await self._groups.state(session, group_id, lock=True)
-                found = await invitations.find(session, token, lock=True)
+                found = await invitations.find(session, credential, lock=True)
                 if state is None or state.status in policy.ENDED:
                     raise policy.denied("GROUP_NOT_ACTIVE")
                 if state.current.join_ages != before.current.join_ages:
@@ -275,10 +319,11 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
         raise _rules_changed()
 
     async def DeclineInvitation(self, request, context):
-        """Always possible, so it asks neither Identity nor the rules."""
-        account_id, token = current_actor().account_id, self._token(request)
+        """Always possible, so it never asks the rules. Only an invitation to an address needs Identity."""
+        account_id = current_actor().account_id
+        credential = await self._credential(request, account_id)
         async with self._deps.sessions.begin() as session:
-            found = await invitations.find(session, token, lock=True)
+            found = await invitations.find(session, credential, lock=True)
             if not found.answered_by(account_id, "DECLINED"):
                 invitations.answer(found.require_open(), account_id, "DECLINED")
         return group_pb2.DeclineInvitationResponse()

@@ -1,12 +1,13 @@
 """A fake of the Identity contract, served over real mTLS until the Identity track is merged."""
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from circleup.identity.v1 import identity_pb2 as i
 from circleup.identity.v1 import identity_pb2_grpc
-from circleup_grpc import NotFound, Unavailable
+from circleup_grpc import InvalidArgument, NotFound, PermissionDenied, Unavailable, current_actor
 
 
 @dataclass
@@ -18,6 +19,14 @@ class Person:
     #: Organization ID to (region, role).
     organizations: dict[str, tuple[str, int]] = field(default_factory=dict)
     name: str = ""
+    #: Verified addresses.
+    contacts: tuple[str, ...] = ()
+
+
+def reference(address: str) -> bytes:
+    """Stands for Identity's keyed hash: 32 bytes, the same for the same address."""
+    return hashlib.sha256(f"key only Identity has:{address}".encode()).digest()
+
 
 
 class FakeIdentity(identity_pb2_grpc.IdentityServiceServicer):
@@ -58,6 +67,23 @@ class FakeIdentity(identity_pb2_grpc.IdentityServiceServicer):
         assert len(request.checks) <= 500
         return i.CheckEligibilityBatchResponse(results=[
             self._answer(c) if c.account_id in self.people else i.CheckEligibilityResponse() for c in request.checks])
+
+    def _caller(self) -> Person:
+        person = self.people[current_actor().account_id]
+        if person.status != i.ACCOUNT_STATUS_ACTIVE:
+            raise PermissionDenied("This account is not active", reason="ACCOUNT_NOT_ACTIVE")
+        return person
+
+    async def GetContactReference(self, request, context):
+        self._enter("GetContactReference")
+        self._caller()
+        if (request.kind == i.CONTACT_KIND_EMAIL) != ("@" in request.address):
+            raise InvalidArgument("Not an address")
+        return i.GetContactReferenceResponse(reference=reference(request.address))
+
+    async def GetMyContactReferences(self, request, context):
+        self._enter("GetMyContactReferences")
+        return i.GetMyContactReferencesResponse(references=[reference(a) for a in self._caller().contacts])
 
     async def GetProfilesForService(self, request, context):
         self._enter("GetProfilesForService")

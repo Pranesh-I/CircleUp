@@ -5,6 +5,7 @@ committed, so every test uses its own random accounts.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
 from contextlib import asynccontextmanager, contextmanager
@@ -13,16 +14,22 @@ from dataclasses import dataclass, field
 import grpc
 import pytest
 from fake_identity import FakeIdentity, Person
+from fake_services import FakeNotification
+from sqlalchemy import func, select, update
 
 from circleup.group.v1 import group_pb2 as g
 from circleup.group.v1 import group_pb2_grpc
 from circleup.identity.v1 import identity_pb2_grpc
+from circleup.notification.v1 import notification_pb2_grpc
 from circleup_db import session_factory
+from circleup_events import JobRunner
 from circleup_grpc import error_reason, secure_channel
 from circleup_grpc.context import actor_var
 from circleup_grpc.testing import client_tls, serve, signed_actor
 from group_svc.app import Dependencies
 from group_svc.identity import IdentityClient
+from group_svc.models import jobs
+from group_svc.outbound import Outbound
 from group_svc.rules import EffectiveRules
 from group_svc.service import GroupService
 
@@ -59,6 +66,25 @@ class World:
         self.sessions, self.identity, self.rules = sessions, identity, rules
         self.port, self.connect, self.pki = port, connect, pki
         self.stub = None
+        self.notification, self.outbound = FakeNotification(), None
+
+    async def work(self) -> None:
+        """Run every stored request that waits, as after its delay, once."""
+        async def run() -> None:  # a task of its own, because a job changes the context
+            async with self.sessions.begin() as session:
+                await session.execute(update(jobs.table).where(
+                    jobs.table.c.finish_time.is_(None), jobs.table.c.due_time <= func.now()).values(
+                    next_attempt_time=func.now()))
+            runner = JobRunner(jobs, self.sessions, self.outbound.handlers())
+            while await runner.run_next():
+                pass
+
+        await asyncio.create_task(run())
+
+    async def job(self, name: str, key: str):
+        async with self.sessions() as session:
+            return (await session.execute(select(jobs.table).where(
+                jobs.table.c.name == name, jobs.table.c.key == key))).one_or_none()
 
     def person(self, **values) -> str:
         account_id = str(uuid.uuid4())
@@ -120,7 +146,14 @@ async def world(db_engine, pki):
                 async with connect("group-svc", port, "api-gateway") as channel:
                     created = World(session_factory(db_engine), identity, rules, port, connect, pki)
                     created.stub = group_pb2_grpc.GroupServiceStub(channel)
-                    yield created
+
+                    def add_notification(server):
+                        notification_pb2_grpc.add_NotificationServiceServicer_to_server(created.notification, server)
+
+                    async with serve("notification-svc", [add_notification], pki) as notification_port:
+                        async with connect("notification-svc", notification_port, "group-svc") as to_notification:
+                            created.outbound = Outbound(to_notification)
+                            yield created
 
 
 @pytest.fixture

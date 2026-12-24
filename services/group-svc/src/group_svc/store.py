@@ -6,13 +6,13 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ARRAY, Select, Text, Uuid, any_, column, func, literal, select, tuple_
+from sqlalchemy import ARRAY, ColumnElement, Select, Text, Uuid, any_, column, func, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from circleup.group.v1 import group_pb2
 
-from .models import Group, Membership
+from .models import Group, Invitation, Membership
 from .policy import Relation, group_status
 from .rules import EffectiveRules, RuleSource
 
@@ -130,6 +130,17 @@ class Store:
         if after:
             query = query.where(tuple_(Membership.join_time, Membership.membership_id) > after)
         return list(await session.scalars(query.order_by(Membership.join_time, Membership.membership_id).limit(limit)))
+
+    async def invitations_to(self, session: AsyncSession, addressed: ColumnElement[bool], after: Position | None,
+                             limit: int) -> list[tuple[Invitation, str]]:
+        """Invitations that can be accepted now, newest first, each with its group's name."""
+        query = select(Invitation, Group.name).join(Group, Group.group_id == Invitation.group_id).where(
+            addressed, Group.close_time.is_(None), Group.suspend_time.is_(None))
+        if after:
+            query = query.where(tuple_(Invitation.create_time, Invitation.invitation_id) < after)
+        rows = await session.execute(
+            query.order_by(Invitation.create_time.desc(), Invitation.invitation_id.desc()).limit(limit))
+        return [(invitation, name) for invitation, name in rows]
 
     async def visible_profiles(self, session: AsyncSession, account_id: str, targets: Collection[str]) -> set[str]:
         """Targets that are or were in a group to which ``account_id`` belongs now."""

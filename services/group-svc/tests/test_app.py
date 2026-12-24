@@ -16,6 +16,7 @@ def environment(monkeypatch, tmp_path, database, pki):
     for name, value in {
         "CIRCLEUP_SERVICE_NAME": "group-svc", "CIRCLEUP_TLS_DIR": str(pki["group-svc"]),
         "CIRCLEUP_DB_HOST": database.app.host, "CIRCLEUP_DB_NAME": database.app.name, "CIRCLEUP_DB_USER": database.app.user,
+        "CIRCLEUP_BROKER_HOST": "127.0.0.1", "CIRCLEUP_BROKER_PASSWORD_FILE": str(password),
         "CIRCLEUP_DB_SCHEMA": "group_svc", "CIRCLEUP_DB_PASSWORD_FILE": str(password),
     }.items():
         monkeypatch.setenv(name, value)
@@ -29,7 +30,9 @@ async def test_lifespan_connects_the_service_to_its_database(environment):
         dependencies = application._dependencies
         assert dependencies.invitation_lifetime.days == 1
         async with dependencies.sessions() as session:
-            assert (await session.connection()).engine.url.username == os.environ["CIRCLEUP_DB_USER"]
+            engine = (await session.connection()).sync_connection.engine
+            assert engine.url.username == os.environ["CIRCLEUP_DB_USER"]
+            assert engine.hide_parameters, "a logged database error would show contact references"
             effective = await dependencies.rules.effective(session, "IN", None)
         rules = effective.rules
         assert (rules.group_minimum_size, rules.group_maximum_size, effective.join_ages) == (2, 20, (18, None))
@@ -38,6 +41,7 @@ async def test_lifespan_connects_the_service_to_its_database(environment):
 
 @pytest.mark.parametrize(("name", "value", "message"), [
     ("CIRCLEUP_DB_HOST", "", "CIRCLEUP_DB_HOST is required"),
+    ("CIRCLEUP_BROKER_HOST", "", "CIRCLEUP_BROKER_HOST is required"),
     ("CIRCLEUP_GROUP_INVITATION_HOURS", "never", "CIRCLEUP_GROUP_INVITATION_HOURS must be")])
 def test_bad_settings_stop_the_process_with_one_line(environment, capsys, name, value, message):
     environment.setenv(name, value)
