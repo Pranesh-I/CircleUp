@@ -14,7 +14,7 @@ from sqlalchemy import func, insert, select, update
 from circleup.group.v1 import group_pb2 as g
 from circleup.identity.v1 import identity_pb2 as i
 from circleup.notification.v1 import notification_pb2 as n
-from circleup_grpc import error_reason
+from circleup_grpc import ConfigurationError, ResourceExhausted, error_reason
 from group_svc import invitations
 from group_svc.models import Group, Invitation, InvitationAttempt, Membership, jobs, messaging
 
@@ -200,9 +200,9 @@ async def test_limit_holds_for_simultaneous_requests_and_before_identity_is_aske
     owner = world.person()
     groups = [(await world.create(owner)).group_id for _ in range(2)]
     if whose == "person":  # their other group counts too
-        await attempts(world, groups[1], invitations.ATTEMPTS_PER_PERSON - 3, owner)
+        await attempts(world, groups[1], invitations.Limits().per_person - 3, owner)
     else:  # what earlier owners sent counts too
-        await attempts(world, groups[0], invitations.ATTEMPTS_PER_GROUP - 3)
+        await attempts(world, groups[0], invitations.Limits().per_group - 3)
     world.identity.calls.clear()
     results = await asyncio.gather(*(send(world, owner, groups[0], new_address()) for _ in range(10)), return_exceptions=True)
     refused = [r for r in results if isinstance(r, grpc.aio.AioRpcError)]
@@ -211,10 +211,35 @@ async def test_limit_holds_for_simultaneous_requests_and_before_identity_is_aske
     assert await count(world, Invitation, Invitation.group_id == uuid.UUID(groups[0])) == 3
 
 
+def test_limits_are_configurable_and_have_the_approved_defaults():
+    person, group = "CIRCLEUP_GROUP_INVITATIONS_PER_PERSON", "CIRCLEUP_GROUP_INVITATIONS_PER_GROUP"
+    assert invitations.limits_from_env({}) == invitations.Limits(per_person=40, per_group=30)
+    assert invitations.limits_from_env({person: "5", group: "1000"}) == invitations.Limits(per_person=5, per_group=1000)
+    for name in (person, group):
+        for value in ("0", "1001", "-1", "x", "1.5"):
+            with pytest.raises(ConfigurationError, match=name):
+                invitations.limits_from_env({name: value})
+
+
+@pytest.mark.parametrize("limits", [invitations.Limits(2, 9), invitations.Limits(9, 2)])
+async def test_configured_limits_apply(world, limits):
+    owner = world.person()
+    key = uuid.UUID((await world.create(owner)).group_id)
+
+    async def reserve():
+        async with world.sessions.begin() as session:
+            await invitations.reserve(session, owner, key, limits)
+
+    await reserve()
+    await reserve()
+    with pytest.raises(ResourceExhausted):
+        await reserve()
+
+
 async def test_an_invalid_address_counts_and_old_attempts_do_not(world, fails):
     owner = world.person()
     group_id = (await world.create(owner)).group_id
-    await attempts(world, group_id, invitations.ATTEMPTS_PER_PERSON, owner, invitations.ATTEMPT_WINDOW)
+    await attempts(world, group_id, invitations.Limits().per_person, owner, invitations.ATTEMPT_WINDOW)
     with fails("INVALID_ARGUMENT"):
         await send(world, owner, group_id, "nonsense")
     assert await count(world, InvitationAttempt, InvitationAttempt.account_id == owner) == 1, "old ones are deleted"
