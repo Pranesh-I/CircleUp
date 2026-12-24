@@ -6,7 +6,7 @@ import uuid
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from pictures import picture
+from pictures import picture, private_picture
 
 from circleup.common.v1 import audit_pb2
 from circleup.media.v1 import media_pb2 as m
@@ -30,6 +30,23 @@ async def test_another_member_downloads_the_same_bytes(world):
     assert link.expire_time.ToDatetime(dt.timezone.utc) <= dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=60)
     assert link.expire_time.ToDatetime(dt.timezone.utc) >= before + dt.timedelta(seconds=50)
     assert world.send(link) == (200, data)
+
+
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
+async def test_the_downloaded_original_does_not_say_where_it_was_taken(world, kind):
+    group_id, (owner, member) = world.new_group()
+    data = private_picture(kind, 6)
+    assert b"GPSLatitude" in data
+    photo = await world.share(member, group_id, data, content_type=f"image/{kind.lower()}")
+    status, received = world.send((await world.call(owner, "CreateDownloadUrl", download(group_id, photo.photo_id))).download)
+    assert status == 200 and b"GPSLatitude" not in received and b"secret" not in received
+    assert (photo.width, photo.height) == (480, 640)
+    # What is recorded and counted is what is stored.
+    assert photo.byte_size == len(received) < len(data)
+    assert await world.usage(owner, group_id) == (len(received), 0)
+    assert await world.books_balance(group_id) == (len(received), 0)
+    await world.run_jobs()  # makes the thumbnail and removes the raw upload, which still had everything in it
+    assert await world.stored(photo.photo_id) == {"photo", "thumbnail"}
 
 
 async def test_a_link_ends_60_seconds_after_the_check_however_long_the_rest_took(world, monkeypatch):

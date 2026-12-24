@@ -46,13 +46,24 @@ async def numbers(sessions, group_id) -> tuple[int, int] | None:
         return (album.used_bytes, album.reserved_bytes) if album else None
 
 
-async def finish(sessions, upload_id, allowed=None, state=None) -> None:
+async def finish(sessions, upload_id, allowed=None, state=None, stored=None) -> None:
     async with sessions.begin() as session:
         album, upload = await store.lock_upload(session, upload_id)
         if state:
             await store.end(session, album, upload, state, "UPLOAD_MISMATCH" if state == "REJECTED" else None)
         else:
-            await store.publish(session, album, upload, allowed or limits(), content_type="image/jpeg", width=1, height=1)
+            await store.publish(session, album, upload, allowed or limits(), content_type="image/jpeg",
+                                byte_size=stored or upload.byte_size, width=1, height=1)
+
+
+async def test_only_what_is_stored_counts(sessions):
+    """The file is smaller without its metadata. The whole reservation is given back."""
+    group_id = uuid.uuid4()
+    upload = new(group_id, 10_000)
+    upload_id = upload.upload_id
+    assert await reserve(sessions, upload, limits())
+    await finish(sessions, upload_id, stored=9_000)
+    assert await numbers(sessions, group_id) == (9_000, 0)
 
 
 async def test_simultaneous_first_reservations_never_exceed_the_limit(sessions):

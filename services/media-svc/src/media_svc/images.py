@@ -14,7 +14,7 @@ import os
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .decoder import REFUSED, NotAnImage
 
@@ -42,6 +42,8 @@ class ImageInfo:
     #: As displayed, after the rotation that the camera recorded.
     width: int
     height: int
+    #: The file without its metadata. Only this may be stored for others.
+    data: bytes = field(default=b"", compare=False, repr=False)
 
 
 class ImageReader:
@@ -65,8 +67,9 @@ class ImageReader:
             self._room.release()
 
     async def inspect(self, data: bytes) -> ImageInfo:
-        """Decode the whole image, so that a damaged file is refused."""
-        return ImageInfo(**json.loads(await self._decode("inspect", data)))
+        """Decode the whole image, so that a damaged file is refused, and remove its metadata."""
+        facts, _, cleaned = (await self._decode("inspect", data)).partition(b"\n")
+        return ImageInfo(**json.loads(facts), data=cleaned)
 
     async def thumbnail(self, data: bytes) -> bytes:
         """A small JPEG without any of the original's metadata, such as the place where it was taken."""

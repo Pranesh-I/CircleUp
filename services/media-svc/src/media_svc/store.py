@@ -96,19 +96,22 @@ async def end(session: AsyncSession, album: Album, upload: Upload, state: Upload
 
 
 async def publish(session: AsyncSession, album: Album, upload: Upload, limits: Limits, *,
-                  content_type: str, width: int, height: int) -> Photo:
-    """Turn a PENDING upload into a photo, within the limits that apply now. Needs the album lock."""
+                  content_type: str, byte_size: int, width: int, height: int) -> Photo:
+    """Turn a PENDING upload into a photo, within the limits that apply now. Needs the album lock.
+
+    ``byte_size`` is that of the stored file, which has less in it than the upload.
+    """
     if upload.state != UploadState.PENDING:
         raise ValueError("only a pending upload can be published")
     if upload.byte_size > limits.file_bytes:
         raise FailedPrecondition("The photo is larger than the group allows now", reason="FILE_TOO_LARGE")
     # Other reservations are not counted: under a tightened limit whoever finishes first gets the space.
-    if album.used_bytes + upload.byte_size > limits.group_bytes:
+    if album.used_bytes + byte_size > limits.group_bytes:
         raise quota_exceeded()
     album.reserved_bytes -= upload.byte_size
-    album.used_bytes += upload.byte_size
+    album.used_bytes += byte_size
     photo = Photo(photo_id=upload.upload_id, group_id=upload.group_id, uploader_account_id=upload.account_id,
-                  content_type=content_type, byte_size=upload.byte_size, width=width, height=height,
+                  content_type=content_type, byte_size=byte_size, width=width, height=height,
                   caption=upload.caption, create_time=now())
     session.add(photo)
     upload.state, upload.caption = UploadState.COMPLETED.value, ""

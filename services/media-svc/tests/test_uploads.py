@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
+import gc
 import uuid
 from contextlib import nullcontext
 
@@ -218,6 +220,48 @@ async def test_many_completions_at_once_hold_few_photos_in_memory(world, monkeyp
         await world.complete(member, group_id, created.upload_id)
     assert len(await world.album(owner, group_id)) == 12
     assert await world.books_balance(group_id) == (12 * len(data), 0)
+
+
+async def test_no_photo_is_held_after_its_room_is_given_back(world, monkeypatch):
+    """Group or the database may be slow afterwards, and any number of requests may wait for them."""
+    group_id, (_, member) = world.new_group()
+    data, alive, waiting, go_on = picture(), [], [], asyncio.Event()
+
+    class Tracked(bytes):
+        def __del__(self):
+            alive.remove(id(self))
+
+    inspect, authorize, seen = world.deps.images.inspect, world.deps.group.authorize, []
+
+    async def tracked_inspect(raw):
+        image = await inspect(raw)
+        cleaned = Tracked(image.data)
+        alive.append(id(cleaned))
+        return dataclasses.replace(image, data=cleaned)
+
+    async def slow_authorize(*args):
+        request = asyncio.current_task()
+        if request in seen:  # the second time, after the photo has been stored
+            waiting.append(request)
+            await go_on.wait()
+        seen.append(request)
+        return await authorize(*args)
+
+    uploads = [await world.announce(member, group_id, data) for _ in range(4)]
+    for created in uploads:
+        assert world.send(created.upload, data)[0] == 200
+    monkeypatch.setattr(world.deps.images, "inspect", tracked_inspect)
+    monkeypatch.setattr(world.deps.group, "authorize", slow_authorize)
+    calls = []
+    for number, created in enumerate(uploads, 1):
+        calls.append(asyncio.create_task(world.complete(member, group_id, created.upload_id)))
+        async with asyncio.timeout(25):
+            while len(waiting) < number:
+                await asyncio.sleep(0.02)
+        gc.collect()
+        assert alive == []
+    go_on.set()
+    assert {p.photo_id for p in await asyncio.gather(*calls)} == {u.upload_id for u in uploads}
 
 
 async def test_room_is_given_back_however_a_completion_ends(world, fails, monkeypatch):

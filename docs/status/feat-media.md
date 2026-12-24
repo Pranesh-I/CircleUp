@@ -1,9 +1,9 @@
 # Status: feat/media (Wave 2, Track C)
 
 Tasks CU-075 to CU-084. Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its tests
-ran and passed. On 24 December 2026 all 175 tests of `services/media-svc` passed on real PostgreSQL and the
-storage emulator, on top of `release/v1.0.0` with Track A. The full suite, lint, types, contracts and secrets passed too.
-The dependency check did not: see the open points.
+ran and passed. On 24 December 2026, on real PostgreSQL and the storage emulator and on top of `release/v1.0.0` at `dc02c27`:
+all 245 tests of `services/media-svc` passed. After one more change to `CompleteUpload`, the tests that complete uploads
+passed again, with a new one. The full suite passed locally at `d7d1ee6`; CI runs it for every push to the pull request.
 
 | Task | Status | Evidence (in `services/media-svc/tests`) |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The dependency check did not: see the open points.
 | CU-076 | DONE | `test_quota.py`: 20 simultaneous reservations, exactly as many as fit |
 | CU-077 | DONE | `test_config.py`, `test_storage.py`, `test_bucket_rules.py`. The real bucket is **not created**, and its rules are not tested on AWS |
 | CU-078 | DONE | `test_storage.py`, `test_album.py`, `test_uploads.py`; with the real Group in `test_with_group.py` |
-| CU-079 | DONE | `test_images.py`, `test_uploads.py` |
+| CU-079 | DONE | `test_images.py`, `test_cleaner.py`, `test_uploads.py`, `test_album.py` |
 | CU-080 | DONE | `test_uploads.py`, `test_album.py`, `test_with_group.py` |
 | CU-081 | DONE | `test_work.py` |
 | CU-082 | DONE | `test_work.py` |
@@ -30,13 +30,28 @@ The dependency check did not: see the open points.
    **the app must then try again**; a thumbnail job without room is retried by the job runner. A repeated `CompleteUpload`
    for the same photo waits for the first one, up to 20 seconds, and takes no room of its own.
 
+5. Media removes the metadata before it stores the original (`cleaner.py`, in the decoder's process). The photo's size and the
+   quota are those of the stored file. The announced checksum belongs to the raw upload; storage checks the stored file's own.
+
+## Decisions
+
+- **24 December 2026, photo metadata:** removed from originals, because a group member could otherwise see where a photo was
+  taken. Decided by the coordination chat, delegated by Pranesh. Location, camera, owner, comments, XMP, IPTC, embedded
+  thumbnails and everything after the picture (second pictures, films) are gone; orientation and colour profile stay. The
+  picture is not compressed again. A broken or unknown structure is refused as `UNSUPPORTED_IMAGE_TYPE`, and so are
+  **animated** PNG and WebP, of which only the first picture would have been checked.
+  Also gone, with the second picture: the HDR gain map of phone JPEGs. A JPEG with loose bytes between its parts is refused.
+- **How long the raw upload exists:** Media deletes it when the upload completes or ends, normally within seconds. An upload
+  that is never completed ends after 20 minutes. A last deletion runs 80 minutes after the reservation, for a link that was
+  used again. While storage or Media is down, deletion waits and is retried. Members never get a link to read it.
+- **24 December 2026, image size limits:** the limits below stay for now. More memory for Media is a possible later change to
+  Compose and needs its own approval.
+
 ## Choices to confirm
 
 - **Large images.** Decoding is limited to 100 MB of memory, because the container has 256 MB. Measured with
   Pillow 13, that allows about 64 megapixels for ordinary JPEG, 14 for progressive JPEG, 22 for opaque PNG,
   11 for transparent PNG and **6 for WebP**. Larger ones are refused as `UNSUPPORTED_IMAGE_TYPE`.
-- **Location in photos.** Originals keep their metadata, which can contain where the photo was taken. Members who
-  download the original can read it. Thumbnails contain none.
 - **Reservation:** 5 minutes longer than the upload link. **Caption:** at most 500 characters. **Thumbnail:** JPEG,
   at most 512 pixels a side. **Reason** for deleting a reported photo: as in Group, 1 to 500 printable characters.
 

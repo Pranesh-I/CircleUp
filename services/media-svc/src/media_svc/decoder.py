@@ -9,6 +9,8 @@ import json
 import sys
 from typing import TYPE_CHECKING
 
+from .cleaner import Broken, clean
+
 if TYPE_CHECKING:  # the service imports this module too, and does not need the decoders in its memory
     from PIL import Image
 
@@ -61,19 +63,36 @@ def _bytes_per_pixel(image: Image.Image) -> float:
     return 7 if image.info.get("progressive") else 0.5
 
 
-def inspect(data: bytes) -> dict[str, str | int]:
+def _orientation(image: Image.Image) -> int:
+    value = image.getexif().get(ORIENTATION, 1)
+    return value if value in range(1, 9) else 1
+
+
+def inspect(data: bytes) -> tuple[dict[str, str | int], bytes]:
+    """What the image is, and the file without its metadata."""
+    from PIL import Image
+
     # Decodes every part of the file, at the smallest scale, which saves memory.
     image, (width, height) = _load(data, draft=1)
-    if image.getexif().get(ORIENTATION, 1) in (5, 6, 7, 8):  # lying on its side
+    content_type, orientation = TYPES[image.format or ""], _orientation(image)
+    del image  # makes room for the second copy of the file
+    try:
+        cleaned = clean(data, content_type, orientation)
+        with Image.open(io.BytesIO(cleaned), formats=["JPEG", "PNG", "WEBP"]) as result:
+            if (TYPES[result.format or ""], result.size) != (content_type, (width, height)):
+                raise Broken("no longer the same picture")
+    except (Broken, OSError, SyntaxError, ValueError) as error:
+        raise NotAnImage from error
+    if orientation >= 5:  # lying on its side
         width, height = height, width
-    return {"content_type": TYPES[image.format or ""], "width": width, "height": height}
+    return {"content_type": content_type, "width": width, "height": height}, cleaned
 
 
 def thumbnail(data: bytes) -> bytes:
     from PIL import Image, ImageOps
 
     image, _ = _load(data, draft=THUMBNAIL_SIDE)
-    orientation = image.getexif().get(ORIENTATION, 1)
+    orientation = _orientation(image)
     if image.mode not in ("RGB", "RGBA", "L"):
         image = image.convert("RGBA" if "transparency" in image.info or image.mode in ("LA", "PA") else "RGB")
     image.thumbnail((THUMBNAIL_SIDE, THUMBNAIL_SIDE))
@@ -108,7 +127,12 @@ def main() -> int:
     _limit_resources()
     data = sys.stdin.buffer.read()
     try:
-        result = json.dumps(inspect(data)).encode() if sys.argv[1] == "inspect" else thumbnail(data)
+        if sys.argv[1] == "inspect":
+            facts, cleaned = inspect(data)
+            sys.stdout.buffer.write(json.dumps(facts).encode() + b"\n")
+            result = cleaned
+        else:
+            result = thumbnail(data)
     except NotAnImage:
         return REFUSED
     sys.stdout.buffer.write(result)

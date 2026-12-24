@@ -13,7 +13,7 @@ import unicodedata
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from google.protobuf.timestamp_pb2 import Timestamp
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -133,12 +133,12 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
     async def _complete(self, request, account_id: str, upload_id: uuid.UUID) -> m.Photo:
         async with self._deps.sessions() as session:
             upload = await self._own_upload(session, request, account_id)
-        image, rejection = None, ""
+        image, stored_bytes, rejection = None, 0, ""
         if upload.state == UploadState.PENDING:  # not, if the request before this one has completed or ended it
             # Without a transaction: reading and checking 10 MB takes a while.
             try:
                 async with self._deps.images.room():
-                    image, rejection = await self._check_and_store(upload)
+                    image, stored_bytes, rejection = await self._check_and_store(upload)
             except NoRoom:
                 raise Unavailable("Too many photos are being checked. Try again") from None
         # Again: membership, the group's state and its limits may have changed since.
@@ -154,20 +154,25 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
                 raise FailedPrecondition("The group no longer accepts this image type", reason="UNSUPPORTED_IMAGE_TYPE")
             if image:
                 return _photo(await store.publish(session, album, upload, limits, content_type=image.content_type,
-                                                  width=image.width, height=image.height))
+                                                  byte_size=stored_bytes, width=image.width, height=image.height))
             await store.end(session, album, upload, UploadState.REJECTED, rejection)
         raise _rejected(rejection)
 
-    async def _check_and_store(self, upload: Upload) -> tuple[ImageInfo | None, str]:
-        """The bytes live only in here, so that they are gone when the room for them is given to the next one."""
+    async def _check_and_store(self, upload: Upload) -> tuple[ImageInfo | None, int, str]:
+        """What the photo is, the size of the stored file, and why it is refused.
+
+        The bytes live only in here, so that they are gone when the room for them is given to the next one.
+        """
         data = await self._deps.storage.read(names.incoming(upload.upload_id), upload.byte_size)
         if data is None:
             raise FailedPrecondition("The file has not been uploaded yet", reason="UPLOAD_MISMATCH")
         image, rejection = await self._check(upload, data)
-        if image:
-            # These bytes, not a copy made by storage: what was checked is what others will download.
-            await self._deps.storage.write(names.original(upload.upload_id), data, image.content_type)
-        return image, rejection
+        if image is None:
+            return None, 0, rejection
+        del data
+        # These bytes, not a copy made by storage: checked, and without the place where the photo was taken.
+        await self._deps.storage.write(names.original(upload.upload_id), image.data, image.content_type)
+        return replace(image, data=b""), len(image.data), ""
 
     async def _check(self, upload: Upload, data: bytes) -> tuple[ImageInfo | None, str]:
         """What the stored bytes really are, or why they are refused for good."""

@@ -146,7 +146,7 @@ def test_no_other_format_is_ever_opened(monkeypatch):
     monkeypatch.setattr(Image, "open", lambda *args, **options: opened.append(options["formats"]) or real(*args, **options))
     decoder.inspect(picture())
     decoder.thumbnail(picture())
-    assert opened == [["JPEG", "PNG", "WEBP"]] * 2
+    assert opened == [["JPEG", "PNG", "WEBP"]] * 3  # the second one is the cleaned file
     assert set(decoder.TYPES) == {"JPEG", "MPO", "PNG", "WEBP"}  # MPO is a JPEG with a second picture inside
 
 
