@@ -319,13 +319,13 @@ services:
       CIRCLEUP_DB_USER: location_svc_app
       CIRCLEUP_DB_SCHEMA: location_svc
 
-  # Writes accepted locations from the Redis stream to location_db (ADR-004). Its program,
-  # location_svc.worker, comes with CU-070. Until then only the `location-worker` profile starts it.
-  # It has its own certificate and Redis user, shares Location's database role, calls Group over
-  # svc_net, listens on no port and has no RabbitMQ access.
+  # Writes accepted locations from the Redis stream to location_db (ADR-004, CU-070). It runs from
+  # Location's image and starts with the other services.
+  # It has its own certificate and Redis user, shares Location's database role,
+  # listens on no port and has no RabbitMQ access.
   location-worker:
     <<: *domain-service
-    profiles: [location-worker]
+    profiles: [services]
     image: circleup/location-svc:dev
     entrypoint: ["python", "-m", "location_svc.worker"]
     secrets:
