@@ -1,24 +1,14 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
-import { type ApiClient, unwrap } from "@/lib/api/client";
+import { unwrap } from "@/lib/api/client";
 import { countMembers, describeGroupStatus, formatTime } from "@/lib/format";
 import { asMember } from "@/server/member";
+import { loadNames } from "@/server/names";
 import { LeaveGroup } from "./leave-group";
 import { MemberList } from "./member-list";
 
 export const metadata: Metadata = { title: "Group" };
-
-/** Names by account ID. The API leaves people out without a reason, so a missing name is normal. */
-async function loadNames(api: ApiClient, accountIds: string[]): Promise<Map<string, string> | undefined> {
-  if (accountIds.length === 0) return new Map();
-  try {
-    const { profiles } = await unwrap(api.GET("/v1/profiles", { params: { query: { accountIds } } }));
-    return new Map(profiles.map((p) => [p.accountId, p.displayName]));
-  } catch {
-    return undefined; // The members are still worth showing.
-  }
-}
 
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[groupId]">) {
   const { groupId } = await params;
@@ -47,6 +37,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       </PageHeader>
       <p className="mb-4 flex flex-wrap items-center gap-3 text-muted"><Badge>{label}</Badge>{countMembers(group.memberCount)}</p>
       {explanation && <Notice>{explanation}</Notice>}
+      <nav aria-label="In this group" className="mb-6 flex flex-wrap gap-3">
+        <ButtonLink href={`${path}/photos`} variant="secondary">Photos</ButtonLink>
+      </nav>
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
         <MemberList

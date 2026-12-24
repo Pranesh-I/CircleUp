@@ -4,11 +4,14 @@ import type { AddressInfo } from "node:net";
 import type { components } from "../../src/lib/api/schema.ts";
 import { checkResponse, match, requestProblems } from "./contract.ts";
 import type { FakeOidc } from "./oidc.ts";
+import { landscape } from "./png.ts";
+import type { FakeStorage } from "./storage.ts";
 
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[] }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album }
+interface Album { photos: Schemas["Photo"][]; limit: number; reserved: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
 interface Call { account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
 
@@ -27,7 +30,7 @@ class Refusal extends Error {
 const invalid = (message: string) => new Refusal(400, "INVALID_ARGUMENT", message);
 
 /**
- * The gateway, Identity and Group as far as the member web app uses them. Requests and
+ * The gateway, Identity, Group and Media as far as the member web app uses them. Requests and
  * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
  * docs/requirements/business-rules-v1.md, for as much as a client can observe.
  */
@@ -36,6 +39,9 @@ export class FakeGateway {
   readonly requests: { username: string; operation: string; key?: string; authorization: string }[] = [];
 
   readonly #oidc: FakeOidc;
+  readonly #storage?: FakeStorage;
+  /** Seconds that signed links of this person work. */
+  readonly #linkSeconds = new Map<string, number>();
   readonly #accounts = new Map<string, Schemas["Account"]>();
   readonly #organizationInvitations = new Map<string, "valid" | "expired">();
   readonly #groups = new Map<string, Group>();
@@ -47,8 +53,9 @@ export class FakeGateway {
   readonly #organization: Schemas["Organization"] = { organizationId: "org-riverside", name: "Riverside Club", region: "IN", memberCount: 12, createTime: later(-HOUR) };
   #server?: http.Server;
 
-  constructor(oidc: FakeOidc) {
+  constructor(oidc: FakeOidc, storage?: FakeStorage) {
     this.#oidc = oidc;
+    this.#storage = storage;
   }
 
   // Controls for tests. Over HTTP: POST /__test/<name> with a JSON array of arguments.
@@ -99,6 +106,39 @@ export class FakeGateway {
     const invitation = this.#newInvitation(group, owner, options.address);
     if (options.expired) invitation.value.expireTime = later(-HOUR);
     return invitation.token;
+  }
+
+  /** Add an invented picture to the album, as if this member had uploaded it. */
+  addPhoto(groupId: string, username: string, caption = "", seed = 0): string {
+    const group = this.#groups.get(groupId)!;
+    const bytes = landscape(seed);
+    const photo: Schemas["Photo"] = {
+      photoId: randomUUID(), groupId, uploaderAccountId: this.#accounts.get(username)!.accountId, status: "PHOTO_STATUS_READY", contentType: "image/png",
+      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime: later(0),
+    };
+    this.#storage!.objects.set(`photos/${photo.photoId}`, { bytes, type: "image/png" });
+    group.album.photos.unshift(photo);
+    return photo.photoId;
+  }
+
+  deletePhoto(groupId: string, photoId: string): void {
+    const { album } = this.#groups.get(groupId)!;
+    album.photos = album.photos.filter((p) => p.photoId !== photoId);
+  }
+
+  /** While held, photos have no preview yet. */
+  holdThumbnails(groupId: string, held: boolean): void {
+    this.#groups.get(groupId)!.album.thumbnailsHeld = held;
+  }
+
+  setStorageLimit(groupId: string, bytes: number): void {
+    this.#groups.get(groupId)!.album.limit = bytes;
+  }
+
+  /** Links this person gets from now on work this long. 0: they have already expired. Null: as usual. */
+  setLinkLifetime(username: string, seconds: number | null): void {
+    if (seconds === null) this.#linkSeconds.delete(username);
+    else this.#linkSeconds.set(username, seconds);
   }
 
   /** Leave this person out of /v1/profiles, as for a deleted account. */
@@ -316,6 +356,23 @@ export class FakeGateway {
       invitation.value.status = "INVITATION_STATUS_REVOKED";
       return {};
     },
+    listPhotos: (call) => {
+      const { album } = this.#albumOf(call);
+      const { items, nextPageToken } = page(album.photos, call.query);
+      return { photos: items.map((p) => ({ ...p, thumbnailReady: !album.thumbnailsHeld })), nextPageToken };
+    },
+    getStorageUsage: (call) => {
+      const { album } = this.#albumOf(call);
+      return { usedBytes: String(usedBytes(album)), reservedBytes: String(album.reserved), limitBytes: String(album.limit) };
+    },
+    createDownloadUrl: (call) => {
+      const { album } = this.#albumOf(call);
+      const photo = album.photos.find((p) => p.photoId === call.path.photoId);
+      if (!photo) throw new Refusal(404, "NOT_FOUND", "No such photo");
+      if (!["PHOTO_VARIANT_ORIGINAL", "PHOTO_VARIANT_THUMBNAIL"].includes(call.body.variant ?? "")) throw invalid("variant is required");
+      if (call.body.variant === "PHOTO_VARIANT_THUMBNAIL" && album.thumbnailsHeld) throw new Refusal(422, "FAILED_PRECONDITION", "The thumbnail is not ready yet");
+      return { download: this.#storage!.sign("GET", `photos/${photo.photoId}`, this.#linkSeconds.get(call.username) ?? 60) };
+    },
     listMyInvitations: ({ account }) => ({
       invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
         .filter((i) => i.value.status === "INVITATION_STATUS_PENDING" && account!.contacts.some((c) => c.verified && c.address === i.address))
@@ -350,6 +407,7 @@ export class FakeGateway {
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
       former: new Set(),
       invitations: [],
+      album: { photos: [], limit: 1_000_000_000, reserved: 0, thumbnailsHeld: false },
     };
     this.#groups.set(group.value.groupId, group);
     return group;
@@ -394,6 +452,13 @@ export class FakeGateway {
     return group;
   }
 
+  /** The album, for as long as the group and its rules allow looking at it. */
+  #albumOf(call: Call): Group {
+    const group = this.#groupOf(call);
+    if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+    return group;
+  }
+
   #ownedGroup(call: Call): Group {
     const group = this.#groupOf(call);
     if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
@@ -412,6 +477,8 @@ export class FakeGateway {
     throw new Refusal(422, "INVITATION_INVALID");
   }
 }
+
+const usedBytes = (album: Album) => album.photos.reduce((sum, photo) => sum + Number(photo.byteSize), 0);
 
 function page<T>(items: T[], query: URLSearchParams): { items: T[]; nextPageToken: string } {
   const start = Number(query.get("pageToken") || 0);

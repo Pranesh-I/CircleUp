@@ -26,6 +26,10 @@ describe("configuration", () => {
     [{ GATEWAY_URL: "http://api-gateway:8080" }, "https"],
     [{ OIDC_ISSUER: "http://localhost.evil.example" }, "https"],
     [{ APP_ORIGIN: "https://app.example.com/base" }, "path"],
+    [{ STORAGE_ORIGIN: "http://photos.example.com" }, "https"],
+    [{ STORAGE_ORIGIN: "https://photos.example.com/bucket" }, "path"],
+    [{ STORAGE_ORIGIN: "https://*.example.com" }, "exact host"],
+    [{ STORAGE_ORIGIN: "https://photos.example.com;x" }, "exact host"],
     [{ SESSION_IDLE_MINUTES: "0" }, "SESSION_IDLE_MINUTES"],
   ])("refuses %j", (change, message) => {
     expect(() => readConfig({ ...env, ...change })).toThrow(message);
@@ -34,6 +38,16 @@ describe("configuration", () => {
   it("allows http on loopback", () => {
     expect(readConfig({ ...env, APP_ORIGIN: "http://localhost:3000" }).appOrigin).toBe("http://localhost:3000");
   });
+});
+
+it("the policy allows the configured storage address and nothing else", () => {
+  const { storageOrigin } = readConfig({ ...env, STORAGE_ORIGIN: "https://photos.example.com/" });
+  const policy = contentSecurityPolicy("abc", false, storageOrigin).split("; ");
+  expect(policy).toContain("img-src 'self' data: https://photos.example.com");
+  expect(policy).toContain("connect-src 'self' https://photos.example.com");
+  expect(policy.filter((p) => p.includes("photos.example.com"))).toHaveLength(2);
+  expect(readConfig(env).storageOrigin).toBeUndefined();
+  expect(contentSecurityPolicy("abc", false)).toContain("connect-src 'self';");
 });
 
 it("the production policy allows no inline or evaluated code without the nonce", () => {

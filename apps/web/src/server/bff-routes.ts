@@ -20,6 +20,7 @@ const ALLOWED: readonly Operation[] = [
   "POST /v1/groups/{groupId}/leave",
   "POST /v1/groups/{groupId}/transfer-ownership",
   "DELETE /v1/groups/{groupId}/members/{accountId}",
+  "POST /v1/groups/{groupId}/photos/{photoId}/download-url",
   "POST /v1/invitations/resolve",
   "POST /v1/invitations/accept",
   "POST /v1/invitations/decline",
