@@ -9,11 +9,13 @@ from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Text,
 from sqlalchemy.orm import Mapped, mapped_column
 
 from circleup_db import service_base
-from circleup_events import Messaging
+from circleup_events import Jobs, Messaging
 
 Base: Any = service_base("identity_svc")
 #: Outbox and inbox. Call ``messaging.publish(session, payload)`` inside a transaction.
 messaging = Messaging(Base.metadata)
+#: Requests to other services, stored with the change that causes them (see revocations.py).
+jobs = Jobs(Base.metadata)
 
 _NOW = func.now()
 
