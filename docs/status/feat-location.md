@@ -55,7 +55,7 @@ sample after its restart, stops with exit code 0, and logs no coordinate. CI onl
 
 ## Limits
 
-- Tests ran on one computer. The real Group and Location have not run together yet, and there is no load measurement.
+- Tests ran on one computer. The real Group and Location run together in `tests/e2e/wave2`. There is no load measurement (CU-162).
 - The container health check only proves that Redis answers the worker, not that the worker makes progress.
 - **5,000 users are not reached.** One process admits 192 live streams. The RPC limit, the memory and the number of
   instances must be decided with measurements (CU-162).
