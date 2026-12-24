@@ -4,7 +4,8 @@ Next.js app for members. It is also their backend for the browser (BFF): it sign
 keeps their tokens on the server and calls the [API gateway](../../docs/gateway.md) for them.
 Task status and open points are in [docs/status/feat-web.md](../../docs/status/feat-web.md) (sign-in, groups and invitations) and
 [docs/status/feat-web-features.md](../../docs/status/feat-web-features.md) (members and photos),
-[docs/status/feat-web-expenses.md](../../docs/status/feat-web-expenses.md) (expenses).
+[docs/status/feat-web-expenses.md](../../docs/status/feat-web-expenses.md) (expenses) and
+[docs/status/feat-web-events.md](../../docs/status/feat-web-events.md) (events).
 
 ## Run it
 
@@ -42,6 +43,7 @@ After a contract change, run `npm run api:generate`.
 | Something that cannot be undone asks first | `src/components/confirm-action.tsx` |
 | Photos: the browser talks to storage directly, with links that it asks for right before use and never keeps | `src/lib/photo-upload.ts`, `src/components/use-signed-image.ts` |
 | Money is `bigint` in the currency's smallest unit, and a decimal string only on the screen. Never a floating-point number | `src/lib/money.ts` |
+| An event's time is entered and shown in the event's own time zone, and also in the device's if that differs | `src/lib/event-time.ts` |
 | Pages may reach `STORAGE_ORIGIN` besides this app, and nothing else | `src/lib/security-headers.ts` |
 | Links say when the next page is loading. There is no `loading.tsx`, see the reason in the file | `src/components/link.tsx` |
 | Invitation tokens travel in the link's fragment, never in a URL a server sees | `src/components/link-token.ts` |

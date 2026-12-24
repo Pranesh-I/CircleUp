@@ -9,7 +9,7 @@ import { Button, type Variant } from "./ui";
 import { useAction } from "./use-action";
 
 /** A button for something that cannot simply be undone. It asks first, in a dialog that says what will happen. */
-export function ConfirmAction({ label, accessibleLabel, variant = "danger", title, children, confirm, confirming, perform, onDone, messages }: {
+export function ConfirmAction({ label, accessibleLabel, variant = "danger", title, children, confirm, confirming, dismiss = "Cancel", perform, onDone, messages }: {
   label: string;
   /** When the same label appears more than once on the page. */
   accessibleLabel?: string;
@@ -19,6 +19,8 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", titl
   children: ReactNode;
   confirm: string;
   confirming: string;
+  /** The way out, when "Cancel" could be misunderstood. */
+  dismiss?: string;
   perform: (api: ApiClient, key: string) => Promise<unknown>;
   onDone: () => void;
   /** Better explanations for this action than the general ones, by reason. */
@@ -53,7 +55,7 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", titl
         <ErrorNotice error={error} messages={messages} />
         <div className="flex flex-wrap gap-3">
           <Button variant={variant === "danger" ? "danger" : "primary"} disabled={pending || done} onClick={start}>{pending ? confirming : confirm}</Button>
-          <Button variant="secondary" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button variant="secondary" disabled={pending} onClick={() => dialog.current?.close()}>{dismiss}</Button>
         </div>
       </dialog>
     </>
