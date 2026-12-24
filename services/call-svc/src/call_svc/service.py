@@ -85,6 +85,16 @@ class CallService(call_pb2_grpc.CallServiceServicer):
         account_id, group_id = current_actor().account_id, identifier(request.group_id, "group_id")
         return c.StartCallResponse(call=await self._start(account_id, group_id, request.kind))
 
+    async def StartEventCall(self, request: c.StartEventCallRequest, context: Context) -> c.StartEventCallResponse:
+        group_id = identifier(request.group_id, "group_id")
+        if not request.account_id:
+            raise InvalidArgument("account_id is required")
+        for name in ("event_id", "trigger_id"):
+            if not 0 < len(getattr(request, name)) <= MAX_ID:
+                raise InvalidArgument(f"{name} is not valid")
+        trigger = store.Trigger(request.event_id, request.trigger_id)
+        return c.StartEventCallResponse(call=await self._start(request.account_id, group_id, request.kind, trigger))
+
     async def _start(self, account_id: str, group_id: uuid.UUID, kind: c.CallKind,
                      trigger: store.Trigger | None = None) -> c.Call:
         if kind not in KINDS:
@@ -144,3 +154,10 @@ class CallService(call_pb2_grpc.CallServiceServicer):
         return c.JoinCallResponse(call=call, server_url=self._d.rooms.server_url, access_token=token.value,
                                   token_expire_time=timestamp(token.expire_time),
                                   join_with_media_off=row.event_id is not None)
+
+    async def DeclineCall(self, request: c.DeclineCallRequest, context: Context) -> c.DeclineCallResponse:
+        account_id, group_id = current_actor().account_id, identifier(request.group_id, "group_id")
+        async with store.transaction(self._d.sessions) as session:
+            await store.decline(session, group_id, identifier(request.call_id, "call_id"), account_id)
+        self._d.upkeep.changed()
+        return c.DeclineCallResponse()

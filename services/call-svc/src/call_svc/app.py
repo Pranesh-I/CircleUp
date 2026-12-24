@@ -16,6 +16,7 @@ from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
 from .config import LiveKitSettings, ring_time
 from .models import jobs, messaging
+from .outbound import Outbound
 from .permissions import Permissions
 from .rooms import NoRooms, Rooms
 from .service import CallService, Dependencies
@@ -61,11 +62,11 @@ class Application:
         engine.sync_engine.hide_parameters = True
         sessions = session_factory(engine)
         try:
-            async with (secure_channel("group-svc", tls) as group,
+            async with (secure_channel("group-svc", tls) as group, secure_channel("notification-svc", tls) as notification,
                         open_rooms(livekit) as rooms):
                 permissions = Permissions(group)
                 upkeep = Upkeep(sessions, rooms, permissions)
-                runner = JobRunner(jobs, sessions, {})
+                runner = JobRunner(jobs, sessions, Outbound(notification).handlers())
                 async with event_workers(broker, messaging, sessions, event_handlers(upkeep), jobs=runner), upkeep.running():
                     self._dependencies = Dependencies(sessions, permissions, rooms, upkeep, ring)
                     yield

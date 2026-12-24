@@ -15,6 +15,7 @@ from fakes import Circle, FakeGroup, FakeLiveKit, FakeNotification
 from sqlalchemy import delete, select, update
 
 from call_svc.models import Call, CallSeat, jobs
+from call_svc.outbound import Outbound
 from call_svc.permissions import Permissions
 from call_svc.service import CallService, Dependencies
 from call_svc.upkeep import Upkeep
@@ -141,12 +142,12 @@ async def world(database, pki):
         serve("notification-svc", [lambda s: notification_pb2_grpc.add_NotificationServiceServicer_to_server(
             notification, s)], pki) as notification_port,
         connect("group-svc", group_port, "call-svc") as to_group,
-        connect("notification-svc", notification_port, "call-svc"),
+        connect("notification-svc", notification_port, "call-svc") as to_notification,
     ):
         permissions = Permissions(to_group)
         upkeep = Upkeep(sessions, livekit, permissions)
         dependencies = Dependencies(sessions, permissions, livekit, upkeep, RING)
-        runner = JobRunner(jobs, sessions, {})
+        runner = JobRunner(jobs, sessions, Outbound(to_notification).handlers())
         register = [lambda s: call_pb2_grpc.add_CallServiceServicer_to_server(CallService(dependencies), s)]
         async with (serve("call-svc", register, pki) as port,
                     connect("call-svc", port, "api-gateway") as channel):
