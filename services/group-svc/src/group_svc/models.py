@@ -246,6 +246,44 @@ class AuditEntry(Base):
     )
 
 
+class Report(Base):
+    """A member's report about an account, group, photo or event. A trigger refuses to reopen or change a closed one."""
+
+    __tablename__ = "reports"
+
+    report_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    #: ReportSubject, ReportCategory and ReportStatus names without their prefix.
+    subject: Mapped[str] = mapped_column(Text)
+    subject_id: Mapped[str] = mapped_column(Text)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.group_id"))
+    reporter_account_id: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text)
+    details: Mapped[str] = mapped_column(Text, server_default="")
+    status: Mapped[str] = mapped_column(Text, server_default="OPEN")
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    reviewer_account_id: Mapped[str | None] = mapped_column(Text)
+    review_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+    resolver_account_id: Mapped[str | None] = mapped_column(Text)
+    resolve_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+    resolution: Mapped[str] = mapped_column(Text, server_default="")
+
+    __table_args__ = (
+        CheckConstraint("subject IN ('ACCOUNT', 'GROUP', 'PHOTO', 'EVENT') AND subject_id <> ''", name="subject_known"),
+        CheckConstraint("category IN ('HARASSMENT', 'INAPPROPRIATE_CONTENT', 'SPAM', 'SAFETY', 'OTHER')", name="category_known"),
+        CheckConstraint("status IN ('OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED')", name="status_known"),
+        CheckConstraint("status <> 'REVIEWING' OR (reviewer_account_id IS NOT NULL AND review_time IS NOT NULL)",
+                        name="review_complete"),
+        CheckConstraint("(status IN ('RESOLVED', 'DISMISSED')) = (resolve_time IS NOT NULL)"
+                        " AND (resolve_time IS NULL) = (resolver_account_id IS NULL)"
+                        " AND (resolve_time IS NULL) = (resolution = '')", name="resolution_complete"),
+        # One open report per person and subject. Reporting again returns it.
+        Index("uq_reports_open", "reporter_account_id", "group_id", "subject", "subject_id", unique=True,
+              postgresql_where=text("resolve_time IS NULL")),
+        Index(None, "create_time", "report_id"),
+        Index(None, "group_id"),
+    )
+
+
 class ActiveRules(Base):
     """Which revision of a scope applies now. A scope without a row adds no rules."""
 

@@ -73,7 +73,8 @@ async def test_who_edits_and_reads_each_scope(governed, fails):
             before = await counts(governed)
             if name in edits[scope]:
                 reply = await create(governed, person, scope, scope_id, rules=rules)
-                assert (reply.revision.author_account_id, reply.revision.scope, reply.revision.scope_id) == (person, scope, scope_id)
+                made = reply.revision
+                assert (made.author_account_id, made.scope, made.scope_id) == (person, scope, scope_id)
             else:
                 with fails(OUTSIDE):
                     await create(governed, person, scope, scope_id, rules=rules)

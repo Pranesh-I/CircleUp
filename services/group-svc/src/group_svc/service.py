@@ -1,6 +1,6 @@
 """GroupService RPC handlers for members and other services. The contract is proto/circleup/group/v1/group.proto.
 
-Those for administrators are in rules_api.py.
+Those for administrators are in rules_api.py and reports_api.py.
 
 Override a method to implement it. Methods that are not overridden return
 UNIMPLEMENTED. Raise circleup_grpc errors for expected failures.
@@ -11,7 +11,6 @@ never held during a network call, and a decision is never based on something tha
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,6 +33,7 @@ from . import invitations, lifecycle, outbound, paging, policy, rule_store
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
 from .policy import Relation
+from .reports_api import ReportMethods
 from .rules_api import RuleMethods
 from .store import State, parse_id, storable
 
@@ -42,14 +42,6 @@ RULE_RETRIES = 3
 BATCH_LIMIT = 500
 CHANNELS: dict[int, str] = {group_pb2.INVITATION_CHANNEL_LINK: "LINK", group_pb2.INVITATION_CHANNEL_EMAIL: "EMAIL",
                             group_pb2.INVITATION_CHANNEL_PHONE: "PHONE"}
-
-
-@dataclass(frozen=True)
-class Decision:
-    #: An ErrorReason name without its prefix. Empty when allowed.
-    reason: str
-    relation: Relation = Relation.NONE
-    state: State | None = None
 
 
 def _clean_name(value: str) -> str:
@@ -88,40 +80,7 @@ def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.In
         expire_time=invitation.expire_time, address_hint=invitation.address_hint or "")
 
 
-class GroupService(RuleMethods):
-    # --- decisions ---
-
-    async def _decide(self, account_id: str, group_id: str, action: int) -> Decision:
-        async with self._deps.sessions() as session:
-            state = await self._groups.state(session, parse_id(group_id))
-            relation = await self._groups.relation(session, state, account_id)
-        if state is None or relation is Relation.NONE:
-            return Decision("NOT_A_MEMBER")  # does not reveal whether the group exists
-        reason = policy.denial(action, relation, state.status, state.member_count, state.current.rules)
-        if not reason:
-            eligibility = await self._deps.identity.check(account_id, state.current.join_ages)
-            reason = policy.account_denial(action, active=is_active(eligibility), age_eligible=eligibility.age_eligible)
-        return Decision(reason, relation, state)
-
-    async def _require(self, group_id: str, action: int) -> tuple[str, State]:
-        """The acting account and the group, or the error that says why the action is refused."""
-        account_id = current_actor().account_id
-        decision = await self._decide(account_id, group_id, action)
-        if decision.reason or decision.state is None:
-            raise policy.denied(decision.reason)
-        return account_id, decision.state
-
-    async def _lock(self, session: AsyncSession, group_id: uuid.UUID, account_id: str, action: int) -> State:
-        """Lock the group and decide again, now that nothing can change until the commit."""
-        state = await self._groups.state(session, group_id, lock=True)
-        relation = await self._groups.relation(session, state, account_id)
-        if state is None:
-            raise policy.denied("NOT_A_MEMBER")
-        reason = policy.denial(action, relation, state.status, state.member_count, state.current.rules)
-        if reason:
-            raise policy.denied(reason)
-        return state
-
+class GroupService(RuleMethods, ReportMethods):
     # --- CU-059: the rules that apply to a group ---
 
     async def GetEffectiveRules(self, request, context):
