@@ -139,6 +139,27 @@ class ExpenseService(expense_pb2_grpc.ExpenseServiceServicer):
                 await session.flush()
             return m.VoidExpenseResponse(expense=_expense(expense, shares, currency))
 
+    # --- Balances -------------------------------------------------------------------------------------
+
+    async def GetBalances(self, request, context):
+        currency, balances = await self._balances(request)
+        return m.GetBalancesResponse(currency_code=currency, balances=[
+            m.Balance(account_id=account, net_minor=net) for account, net in sorted(balances.items())])
+
+    async def GetSimplifiedDebts(self, request, context):
+        currency, balances = await self._balances(request)
+        return m.GetSimplifiedDebtsResponse(currency_code=currency, debts=[
+            m.Debt(debtor_account_id=p.debtor, creditor_account_id=p.creditor, amount_minor=p.amount_minor)
+            for p in money.simplify(balances)])
+
+    async def _balances(self, request) -> tuple[str, dict[str, int]]:
+        """Of all current members, and of former members who still owe or are owed something."""
+        _, group_id, access = await self._authorize(request, actions_pb2.ACTION_EXPENSE_VIEW)
+        async with self._deps.sessions() as session:
+            await store.snapshot(session)
+            found, currency = await store.balances(session, group_id), await _currency(session, group_id)
+        return currency, dict.fromkeys(access.members, 0) | {a: n for a, n in found.items() if n or a in access.members}
+
 
 # --- Reading a request --------------------------------------------------------------------------------
 

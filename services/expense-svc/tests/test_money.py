@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import pytest
 
-from expense_svc.money import WHOLE, SplitMismatch, split_equal, split_exact, split_percentage
+from expense_svc.money import WHOLE, SplitMismatch, simplify, split_equal, split_exact, split_percentage
 
 
 def test_the_example_of_the_architecture():
@@ -64,3 +64,25 @@ def test_a_percentage_split_is_exact_stable_and_less_than_one_unit_off():
         assert all(abs(shares[p] - Fraction(total * points[p], WHOLE)) < 1 for p in people)
         dice.shuffle(people)
         assert split_percentage(total, {p: points[p] for p in people}) == shares
+
+
+def test_simplified_debts_settle_everything_with_few_payments():
+    dice = random.Random(88)
+    for _ in range(1_000):
+        balances = {f"p{n:02}": dice.randint(-10**9, 10**9) for n in range(dice.randint(1, 19))}
+        balances["q"] = -sum(balances.values())
+        payments, left = simplify(balances), dict(balances)
+        for debtor, creditor, amount in payments:
+            assert amount > 0 and balances[debtor] < 0 < balances[creditor]
+            left[debtor] += amount
+            left[creditor] -= amount
+        assert not any(left.values())
+        assert len(payments) <= max(0, sum(1 for n in balances.values() if n) - 1)
+        assert simplify(dict(reversed(balances.items()))) == payments
+
+
+def test_simplified_debts_of_a_chain_and_of_nothing():
+    assert simplify({"a": -10, "b": 0, "c": 10}) == [("a", "c", 10)]
+    assert simplify({}) == simplify({"a": 0}) == []
+    with pytest.raises(ValueError, match="sum to zero"):
+        simplify({"a": 1})
