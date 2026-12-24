@@ -15,7 +15,7 @@ import grpc
 import pytest
 from fake_identity import FakeIdentity, Person
 from fake_services import FakeCall, FakeLocation, FakeNotification
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from circleup.call.v1 import call_pb2_grpc
 from circleup.group.v1 import group_pb2 as g
@@ -30,9 +30,9 @@ from circleup_grpc.context import actor_var
 from circleup_grpc.testing import client_tls, serve, signed_actor
 from group_svc.app import Dependencies
 from group_svc.identity import IdentityClient
-from group_svc.models import jobs
+from group_svc.models import ActiveRules, RuleRevision, jobs
 from group_svc.outbound import Outbound
-from group_svc.rules import EffectiveRules
+from group_svc.rules import EffectiveRules, StoredRules
 from group_svc.service import GroupService
 from group_svc.store import Store
 from group_svc.succession import Succession
@@ -132,7 +132,24 @@ class World:
 
 @pytest.fixture
 async def world(db_engine, pki):
-    identity, rules = FakeIdentity(), FakeRules()
+    async with running(db_engine, pki, FakeRules()) as created:
+        yield created
+
+
+@pytest.fixture
+async def governed(db_engine, pki):
+    """``world`` with the published rules. Afterwards only the approved defaults apply again."""
+    async with running(db_engine, pki, StoredRules()) as created:
+        yield created
+        async with created.sessions.begin() as session:
+            await session.execute(delete(ActiveRules).where(ActiveRules.scope != "GLOBAL"))
+            await session.execute(update(ActiveRules).values(
+                revision_id=select(RuleRevision.revision_id).where(RuleRevision.revision == 1).scalar_subquery()))
+
+
+@asynccontextmanager
+async def running(db_engine, pki, rules):
+    identity = FakeIdentity()
 
     def connect(service, port, workload):
         return secure_channel(service, client_tls(workload, pki), host="127.0.0.1", port=port, retries=False)

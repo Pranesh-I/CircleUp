@@ -136,6 +136,12 @@ class GroupService(group_pb2_grpc.GroupServiceServicer):
             raise policy.denied(reason)
         return state
 
+    # --- CU-059: the rules that apply to a group ---
+
+    async def GetEffectiveRules(self, request, context):
+        _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        return group_pb2.GetEffectiveRulesResponse(rules=state.current.rules, rules_revision=state.current.revision)
+
     # --- CU-026: rules for registration ---
 
     async def GetRegistrationRules(self, request, context):
