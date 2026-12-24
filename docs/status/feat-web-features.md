@@ -18,6 +18,9 @@ Group, Media or storage. The coordination chat tests that later.
 On 24 December 2026, on macOS with Node 24: `npm run verify` passed in full (contract, lint, unit, build with type check, browser
 tests in Chromium). Other browsers, screen readers and real phones were not tested.
 
+The same day `release/v1.0.0` at `ba1346a` (with Event) was merged into this branch, and `npm run verify` passed in full again, once, on
+the merged code.
+
 ## Needs a decision
 
 - **Deleting photos.** The API has `DeletePhoto`, but no task asks for a screen. Without one, members of a full album cannot make room.
