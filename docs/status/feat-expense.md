@@ -59,3 +59,12 @@ The order in which the app names people makes no difference.
 - **Idempotency keys** are kept for ever until the period is decided.
 - **Notices** about changed expenses and settlements are not sent. The contract has kinds for them, but no task asks for it.
 - The web app has no pages for expenses.
+
+## Checks on 24 December 2026, on aa4dffd
+
+- **Expense:** all 115 tests passed in one run.
+- **Full suite, with Redis and storage:** every target passed except Identity, where 1 of 160 tests failed:
+  `test_batch_of_500_is_fast_and_in_order` had a median of 0.534 s, and its limit is 0.5 s. This branch changes nothing in Identity
+  or the shared packages. All 160 Identity tests passed when run again alone, with a median of 0.285 s. The likely cause is the load
+  on the computer, but that is not proven.
+- **Contracts, secrets, deps:** passed. **Lint, types:** passed on the same code before the full suite.
