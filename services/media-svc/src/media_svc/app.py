@@ -1,4 +1,4 @@
-"""Connects the service to its database, Group, object storage and the broker for as long as the server runs."""
+"""Connects the service to its database, Group, object storage and its timed jobs for as long as the server runs."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -11,13 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from circleup.media.v1 import media_pb2_grpc
 from circleup_db import DatabaseSettings, create_engine, session_factory
-from circleup_events import BrokerSettings, event_workers
+from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
 from .config import StorageSettings
 from .group import GroupClient
 from .images import ImageReader
-from .models import messaging
+from .models import jobs, messaging
+from .work import Work
 
 if TYPE_CHECKING:
     from .storage import ObjectStorage
@@ -51,9 +52,10 @@ class Application:
         # An unexpected database error is logged. Its parameters can be somebody's caption.
         engine.sync_engine.hide_parameters = True
         sessions = session_factory(engine)
+        runner = JobRunner(jobs, sessions, Work(storage, images).handlers())
         try:
             async with (secure_channel("group-svc", TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)) as channel,
-                        event_workers(broker, messaging, sessions, {})):
+                        event_workers(broker, messaging, sessions, {}, jobs=runner)):
                 self._dependencies = Dependencies(sessions, GroupClient(channel), storage, images)
                 yield
         finally:
