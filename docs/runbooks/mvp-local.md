@@ -33,6 +33,7 @@ Run everything from the repository root.
    docker compose --env-file .env -f infra/compose/compose.yaml --profile services up -d --wait
    ```
 
+   This also starts object storage. Media does not use it before Wave 2; `node scripts/infra/provision-object-storage.mjs` prepares it.
 5. Build and start the web app. It has no Compose entry yet, so it joins the network by hand. Use the client ID from step 2.
 
    ```sh
@@ -99,7 +100,7 @@ They are recorded in [feat-mvp-gate.md](../status/feat-mvp-gate.md), with dates,
 | --- | --- |
 | Notification (CU-091 onwards) | No email is sent. Adding an address and inviting people to an organization through the API answer 503. An operator creates invitations instead |
 | Listing and withdrawing group invitations (no task) | A link works until it is used or 7 days have passed |
-| Group invitations by email or phone | Not built. It is not decided how Group learns that an address belongs to somebody |
+| Group invitations by email or phone | Not built (CU-054). Identity's part [exists](../identity.md#contact-references) |
 | Leaving a group, transferring ownership, closing a group (Wave 2) | Not in the web app and not built. An owner can remove a member through the API |
 | Deleting an account (no task) | Answers `NOT_IMPLEMENTED` |
 | Locations, photos, expenses, calls, events (Waves 2 and 3) | The services run, but every method answers 501 |
@@ -107,5 +108,4 @@ They are recorded in [feat-mvp-gate.md](../status/feat-mvp-gate.md), with dates,
 | Web app container in Compose, sessions that survive a restart (no task) | Started by hand; a restart signs everybody out |
 
 Before a public launch: OPEN-21 (trust between services) must be settled, and somebody independent must review the
-code. Both are open. The invitation lifetime of 7 days and the code lifetime of 10 minutes are defaults that
-nobody has decided yet.
+code. Both are open.

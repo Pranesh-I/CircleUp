@@ -48,3 +48,16 @@ stores references that it can compare but not make. This also exposes less: no a
 
 Revert the merge commit. There is no migration and no stored data. The unused key file may stay. After Group has started to store
 references (CU-054), keep the key: without it open addressed invitations match nobody.
+
+## Merged and verified, 23 December 2026
+
+**Final release commit before Wave 2: `583778c6fd338896515591c5f9191fb644ea5906`** on `release/v1.0.0`.
+
+| PR | Merge commit | Prerequisite | Release CI on the merge commit |
+| --- | --- | --- | --- |
+| #14 | `a53a368` | PostgreSQL TLS, Redis TLS and users (CU-053) | Included in the runs below |
+| #15 | `b2ae8fc` | Object storage, disposable test backends | 14 of 14 checks passed |
+| #16 | `583778c` | Contact matching, migration generator, revocation retries | 14 of 14 checks passed |
+
+Merged does not mean resolved: WEB-1, WEB-2 and the local browser failures above stay open. The development stack still ran
+`b7c20e0` when this was written; its upgrade has its own [runbook](../runbooks/upgrade-before-wave-2.md).

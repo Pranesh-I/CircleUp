@@ -1,15 +1,15 @@
 # Wave 2 prompts
 
-Prepared by the Gate (`feat/mvp-gate`). **Do not start Wave 2 before the Gate is merged and Pranesh authorizes it.**
+**Do not start before Pranesh authorizes Wave 2.** Final version of 23 December 2026, for `release/v1.0.0` at `583778c` or later. That
+commit has the Gate and all prerequisites: PR #14 (CU-053), #15 (object storage, test backends) and #16 (contact matching,
+migration generator, token revocation). Upgrade the development stack first ([runbook](../runbooks/upgrade-before-wave-2.md)).
 Each prompt below is for its own Claude Code chat. Task names are copied from the tracker, which has no acceptance
 criteria; those come from the [implementation requirements](../requirements/implementation-requirements.md) and the
 [business rules](../requirements/business-rules-v1.md).
 
-## Decide first
+## Decided
 
-These need a change to a shared file or a decision. Without them the tasks named here end as BLOCKED or behind a fake.
-
-| # | Question | Needed for | Proposal |
+| # | Question | Needed for | Answer |
 | --- | --- | --- | --- |
 | 1 | How does Group learn that an email or phone address belongs to the caller? The contract offered no way | CU-054 | **Done**: `GetContactReference` and `GetMyContactReferences`, see [contact references](../identity.md#contact-references) |
 | 2 | Location has no Redis password or address in Compose, and `location-worker` is not a Compose service | CU-069 to CU-072, CU-074 | **Done with CU-053**, see [what Location must do](../private-data-security.md#what-location-must-do) |
@@ -30,6 +30,13 @@ These need a change to a shared file or a decision. Without them the tasks named
   the `account_deleted` handler and the `AccountDataErased` report. That is not a tracker task either, so ask before doing it.
 - **Migrations:** each track adds them only to its own service. Group's next number is `0005`; Location's, Media's and
   Identity's follow their newest file. `scripts/db/new-revision.mjs` writes them and lists the changes: [review them](../database-migrations.md#change-the-schema).
+- **Changes that will need approval:** B asks for one line in Compose at CU-070 (`location-worker` gets the profile `services`). C asks for the web
+  app's Content-Security-Policy when the first photo screen is built.
+- **Image names are shared on this computer.** `circleup/<service>:dev` belongs to the development stack. A track that builds images
+  locally uses other names; otherwise CI does it (`verify-service-images.mjs`, `verify-stack.mjs`).
+- **B and C reuse the Wave 1 clones.** On 23 December 2026 `C:\circleup2` stood on `feat/group` and `C:\circleup3` on `feat/web`, both
+  merged, pushed and without changes. Keep those branches. Run `node scripts/infra/bootstrap-secrets.mjs` there after the switch: it adds the
+  new files and keeps the old ones. Each folder's new secrets fit only its own Compose project.
 - **The development stack runs from `C:\circleup1`** (Compose project `circleup`, with its data). Switching the branch
   there does not change running containers, but `up`, `build` and `down` in that folder do. No track runs them for the project `circleup`.
 - **One computer:** 24 GB of memory is nearly full. Only one chat at a time runs a full suite or a Compose stack.
@@ -57,11 +64,12 @@ First users: CU-056 and CU-062 (jobs), CU-081 and CU-082 (jobs), CU-085 and CU-0
 
 ```text
 CircleUp, Wave 2, Track A: CU-054 to CU-066 (Group administration, rules, moderation).
-Folder: C:\circleup1. Branch: feat/group-rules, created from the latest origin/release/v1.0.0. The Gate PR must be merged first; stop if it is not.
+Folder: C:\circleup1. Branch: feat/group-rules, created from the latest origin/release/v1.0.0. It must contain commit 583778c; stop if it does not.
 
 Read CLAUDE.md, docs/requirements/implementation-requirements.md, docs/requirements/business-rules-v1.md,
 docs/contract-coverage.md (role table), docs/domain-events.md (timed jobs), docs/api-contracts.md (idempotency keys),
-docs/status/feat-group.md, docs/status/feat-identity.md and docs/status/wave-2-prompts.md.
+docs/identity.md (Contact references), docs/database-migrations.md, docs/status/feat-group.md, docs/status/feat-identity.md and
+docs/status/wave-2-prompts.md.
 
 Tasks, in order, one commit each, message starting with the ID:
 CU-054 Group: bind email/phone invites to verified recipient and request notification
@@ -91,7 +99,7 @@ Acceptance criteria:
   (RESOURCE_EXHAUSTED); the same answer for somebody else's, a withdrawn and an unknown invitation; an answer to the inviter that
   never tells whether the address has an account; only a masked hint is kept once the notification is accepted; no address or
   reference in logs, events or errors. If Identity cannot answer, refuse. GetDeliveryContacts stays closed to Group.
-- CU-055: only the owner lists, withdraws and resends. A withdrawn, replaced, used or expired invitation never admits anyone.
+- CU-055: 7 days, as decided. Resending means withdrawing and creating again. Only the owner lists, withdraws and resends. A withdrawn, replaced, used or expired invitation never admits anyone.
 - CU-056: the revocation requests are stored in the same transaction as the removal or leaving, repeated until they
   succeed and resumed after a restart. Use Jobs from circleup_events; the first attempt is immediate. Leaving always works.
 - CU-057: transfer is atomic, and an open group always has exactly one owner. An owner transfers before leaving. A group closes only
@@ -111,11 +119,12 @@ Acceptance criteria:
 Dependencies: Location and Call do not implement RevokeSharing and RevokeParticipants yet, and Notification does not deliver. Use fakes.
 The CU-062 migration for the job table belongs to identity-svc, the one for CU-056 to group-svc (docs/domain-events.md has it).
 
-Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, and CI are frozen: stop and
+Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/ and CI are frozen: stop and
 ask me. Do not edit the Excel tracker. No secrets, certificates or personal data in commits. A task is DONE only when its criteria are
 met and its tests ran and passed; otherwise OPEN or BLOCKED with the reason. Run targeted tests once per change
 (node scripts/test/run.mjs services/group-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
-Do not run docker compose for the project "circleup": the development stack and its data run from this folder.
+Do not run docker compose for the project "circleup", and do not build images named circleup/<service>:dev: the development stack and
+its data run from this folder. CI builds the images.
 Never print apps/web/.env.local. Only one chat runs a heavy suite at a time: ask the others first.
 Do not weaken tests, limits or security checks. Push and open a PR to release/v1.0.0 after each small group of tasks.
 Never merge, force-push or delete branches. Say your plan in a few sentences, then start.
@@ -125,11 +134,11 @@ Never merge, force-push or delete branches. Say your plan in a few sentences, th
 
 ```text
 CircleUp, Wave 2, Track B: CU-067 to CU-074 (Location).
-Folder: C:\circleup2. Branch: feat/location, created from the latest origin/release/v1.0.0. The Gate PR must be merged first; stop if it is not.
+Folder: C:\circleup2 (an existing clone: fetch first, stop if it has uncommitted changes, and keep its old branches). Branch: feat/location, created from the latest origin/release/v1.0.0. It must contain commit 583778c; stop if it does not.
 
 Read CLAUDE.md, docs/requirements/implementation-requirements.md, docs/requirements/business-rules-v1.md (Location lifecycle,
 five-second revocation budget), docs/contract-coverage.md (role table), docs/adr/README.md (ADR-004, 010, 011, 013),
-docs/domain-events.md, docs/gateway.md, proto/circleup/location/v1/location.proto and docs/status/wave-2-prompts.md.
+docs/private-data-security.md, docs/database-migrations.md, docs/domain-events.md, docs/gateway.md, proto/circleup/location/v1/location.proto and docs/status/wave-2-prompts.md.
 
 Tasks, in order, one commit each, message starting with the ID:
 CU-067 Location: create consent session, one-time pin and latest-position schema; migrate
@@ -159,13 +168,18 @@ Acceptance criteria:
 
 Dependencies: Group's Authorize and AuthorizeSessions exist. RulesChanged is published only after CU-060 (Track A);
 the lease must give the guarantee without it. Compose has the Redis settings and the location-worker service (CU-053).
-Use location_svc.redis_client, and follow docs/private-data-security.md, section "What Location must do".
+Use location_svc.redis_client, and follow docs/private-data-security.md, section "What Location must do": it has the keys, the
+transaction for accepting a sample, trimming and the file rewrite. The Redis users refuse everything else. The worker uses the
+certificate location-worker, the database role location_svc_app and the Redis user location-worker, and has no RabbitMQ access.
+Deleting expired locations and pins is an approved rule and must be built. It does not switch on cleanup of idempotency keys, events or jobs.
+CU-070 needs one line in Compose (the worker's profile): prepare it, ask me, and report CU-070 as open until it is approved.
 
-Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/test and CI are frozen: stop and
+Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/ and CI are frozen: stop and
 ask me. Do not edit the Excel tracker. No secrets, certificates or personal data in commits; use synthetic coordinates. A task is DONE
 only when its criteria are met and its tests ran and passed; otherwise OPEN or BLOCKED with the reason. Run targeted tests once per change
 (node scripts/test/run.mjs --with redis services/location-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
-Use your own Compose project, never "circleup". Only one chat runs a heavy suite at a time: ask the others first.
+Use your own Compose project, never "circleup", and never build images named circleup/<service>:dev on this computer: the running
+development stack uses those names. CI builds them. Only one chat runs a heavy suite at a time: ask the others first.
 Do not weaken tests, limits or security checks. Push and open a PR to release/v1.0.0 after each small group of tasks.
 Never merge, force-push or delete branches. Say your plan in a few sentences, then start.
 ```
@@ -174,7 +188,7 @@ Never merge, force-push or delete branches. Say your plan in a few sentences, th
 
 ```text
 CircleUp, Wave 2, Track C: CU-075 to CU-084 (Media).
-Folder: C:\circleup3. Branch: feat/media, created from the latest origin/release/v1.0.0. The Gate PR must be merged first; stop if it is not.
+Folder: C:\circleup3 (an existing clone: fetch first, stop if it has uncommitted changes, and keep its old branches). Branch: feat/media, created from the latest origin/release/v1.0.0. It must contain commit 583778c; stop if it does not.
 
 Read CLAUDE.md, docs/requirements/implementation-requirements.md, docs/requirements/business-rules-v1.md (Feature defaults, Reports,
 Storage), docs/contract-coverage.md (role table), docs/adr/README.md (ADR-013, 015), docs/domain-events.md (timed jobs, audit),
@@ -210,13 +224,18 @@ Acceptance criteria:
 - CU-083, CU-084: tests for each case in the task names, on real PostgreSQL and the emulator, also with decompression bombs and wrong extensions.
 
 Dependencies: Group's Authorize exists. AuthorizeReportedPhoto comes with CU-064 (Track A): use a fake until it is merged.
+CU-082 removes expired reservations and incomplete objects: that is a task, not the cleanup of idempotency keys, events or jobs, which
+stays off. Sign links with the public endpoint and store with the private one (docs/local-object-storage.md, "What Media must do";
+scripts/infra/object-storage/check.py has a tested example). The storage_env fixture gives tests the same settings as Compose.
+infra/s3 must also hold the production rule for link age (s3:signatureAge), because the local proxy does not exist there.
 The job table needs a migration in media-svc (docs/domain-events.md has it). Media's only allowed caller is api-gateway.
 
-Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/test and CI are frozen: stop and
+Rules: Work only on these tasks and folders. Protobufs, gateway OpenAPI, Compose, packages/, scripts/ and CI are frozen: stop and
 ask me. Do not edit the Excel tracker. No secrets, certificates or real photos in commits. A task is DONE only when its criteria are
 met and its tests ran and passed; otherwise OPEN or BLOCKED with the reason. Run targeted tests once per change
 (node scripts/test/run.mjs --with storage services/media-svc) and the full suite, lint, types, contracts, secrets and deps once before the PR.
-Use your own Compose project, never "circleup". Only one chat runs a heavy suite at a time: ask the others first.
+Use your own Compose project, never "circleup", and never build images named circleup/<service>:dev on this computer: the running
+development stack uses those names. CI builds them. Only one chat runs a heavy suite at a time: ask the others first.
 Do not weaken tests, limits or security checks. Push and open a PR to release/v1.0.0 after each small group of tasks.
 Never merge, force-push or delete branches. Say your plan in a few sentences, then start.
 ```
