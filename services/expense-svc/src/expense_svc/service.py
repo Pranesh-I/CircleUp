@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import unicodedata
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from google.protobuf.timestamp_pb2 import Timestamp
 
@@ -35,6 +35,8 @@ from .models import (
     ExpenseShare,
     ExpenseStatus,
     Ledger,
+    Settlement,
+    SettlementStatus,
     SplitMethod,
     idempotency,
 )
@@ -160,6 +162,127 @@ class ExpenseService(expense_pb2_grpc.ExpenseServiceServicer):
             found, currency = await store.balances(session, group_id), await _currency(session, group_id)
         return currency, dict.fromkeys(access.members, 0) | {a: n for a, n in found.items() if n or a in access.members}
 
+    # --- Settlements ----------------------------------------------------------------------------------
+
+    async def ProposeSettlement(self, request, context):
+        account_id, group_id, _ = await self._authorize(request, actions_pb2.ACTION_SETTLEMENT_PROPOSE)
+
+        async def propose() -> m.ProposeSettlementResponse:
+            payer, payee, amount = request.payer_account_id, request.payee_account_id, request.amount_minor
+            if not (payer and payee and (payer + payee).isprintable()):
+                raise InvalidArgument("payer_account_id and payee_account_id are required")
+            if payer == payee:
+                raise InvalidArgument("The payer and the payee must be two people")
+            if amount <= 0:
+                raise InvalidArgument("amount_minor must be positive")
+            if account_id not in (payer, payee):
+                raise PermissionDenied("You can settle only your own debts")
+            ledger = await store.lock_ledger(session, group_id)
+            # Without a ledger there is no debt. The same answer for everybody the caller owes nothing, known or not.
+            debt = await store.direct_debt(session, group_id, payer, payee) if ledger else 0
+            if ledger is None or amount > debt - await store.proposed(session, group_id, payer, payee):
+                raise FailedPrecondition("The payer does not owe the payee this much, or it is already in an open proposal")
+            settlement = Settlement(
+                settlement_id=uuid.uuid4(), group_id=group_id, payer_account_id=payer, payee_account_id=payee,
+                amount_minor=amount, status=SettlementStatus.PROPOSED.value, proposer_account_id=account_id,
+                create_time=store.now())
+            session.add(settlement)
+            await session.flush()
+            return m.ProposeSettlementResponse(settlement=_settlement(settlement, ledger.currency_code))
+
+        async with self._deps.sessions.begin() as session:
+            reply = await idempotency.run(session, request, m.ProposeSettlementResponse, propose, group_id=str(group_id))
+        # Only now, so that no name is stored with the idempotency key.
+        await self._add_names(account_id, [reply.settlement])
+        return reply
+
+    async def ConfirmSettlement(self, request, context):
+        def check(account_id: str, settlement: Settlement) -> None:
+            if settlement.proposer_account_id == account_id:
+                raise PermissionDenied("The other person has to confirm it", reason="SELF_CONFIRMATION")
+
+        return m.ConfirmSettlementResponse(settlement=await self._decide(request, SettlementStatus.CONFIRMED, check))
+
+    async def RejectSettlement(self, request, context):
+        def check(account_id: str, settlement: Settlement) -> None:
+            if settlement.proposer_account_id == account_id:
+                raise PermissionDenied("The other person has to reject it; you can cancel it", reason="SELF_CONFIRMATION")
+
+        return m.RejectSettlementResponse(settlement=await self._decide(request, SettlementStatus.REJECTED, check))
+
+    async def CancelSettlement(self, request, context):
+        def check(account_id: str, settlement: Settlement) -> None:
+            if settlement.proposer_account_id != account_id:
+                raise PermissionDenied("Only the person who proposed it can cancel it; you can reject it")
+
+        return m.CancelSettlementResponse(settlement=await self._decide(request, SettlementStatus.CANCELLED, check))
+
+    async def _decide(self, request, status: SettlementStatus, check: Callable[[str, Settlement], None]) -> m.Settlement:
+        account_id, group_id, _ = await self._authorize(request, actions_pb2.ACTION_SETTLEMENT_DECIDE)
+        async with self._deps.sessions.begin() as session:
+            ledger = await store.lock_ledger(session, group_id)
+            settlement = await store.own_settlement(session, group_id, store.parse_id(request.settlement_id), account_id)
+            if ledger is None or settlement is None:
+                raise NotFound("No such settlement")
+            check(account_id, settlement)
+            if settlement.status != status:  # a repeat changes nothing
+                if settlement.status != SettlementStatus.PROPOSED:
+                    raise FailedPrecondition("The settlement has already been decided", reason="SETTLEMENT_NOT_PENDING")
+                if status is SettlementStatus.CONFIRMED:
+                    # Again: an expense may have been changed or voided since the proposal.
+                    debt = await store.direct_debt(
+                        session, group_id, settlement.payer_account_id, settlement.payee_account_id)
+                    if settlement.amount_minor > debt:
+                        raise FailedPrecondition("The debt is now smaller than this settlement. Propose a new one")
+                    store.pay(session, settlement)
+                settlement.status, settlement.decide_time = status.value, store.now()
+                await session.flush()
+            reply = _settlement(settlement, ledger.currency_code)
+        await self._add_names(account_id, [reply])
+        return reply
+
+    async def ListSettlements(self, request, context):
+        size, after = paging.read(request.page_size, request.page_token)
+        try:
+            status = SettlementStatus(m.SettlementStatus.Name(request.status).removeprefix("SETTLEMENT_STATUS_")
+                                      ) if request.status else None
+        except ValueError:
+            raise InvalidArgument("status is not known") from None
+        only_of = None
+        try:
+            account_id, group_id, _ = await self._authorize(request, actions_pb2.ACTION_EXPENSE_VIEW)
+        except (PermissionDenied, FailedPrecondition):
+            # A former member, or a suspended or closed group: only the settlements of the caller's own debts.
+            account_id, group_id, _ = await self._authorize(request, actions_pb2.ACTION_SETTLEMENT_DECIDE)
+            only_of = account_id
+        async with self._deps.sessions() as session:
+            await store.snapshot(session)
+            found = await store.settlement_page(session, group_id, after, size + 1, status=status, only_of=only_of)
+            currency = await _currency(session, group_id)
+        more, found = len(found) > size, found[:size]
+        settlements = [_settlement(s, currency) for s in found]
+        await self._add_names(account_id, settlements)
+        return m.ListSettlementsResponse(
+            settlements=settlements,
+            next_page_token=paging.token((found[-1].create_time, found[-1].settlement_id)) if more else "")
+
+    async def GetMyObligations(self, request, context):
+        """Needs no permission from Group: whoever has a debt may always see it, and this shows nothing else."""
+        async with self._deps.sessions() as session:
+            found = await store.obligations(session, current_actor().account_id)
+        names = await self._deps.identity.names(o.counterparty for o in found)
+        return m.GetMyObligationsResponse(obligations=[
+            m.Obligation(group_id=str(o.group_id), currency_code=o.currency_code, counterparty_account_id=o.counterparty,
+                         net_minor=o.net_minor, counterparty_display_name=names.get(o.counterparty, "")) for o in found])
+
+    async def _add_names(self, account_id: str, settlements: Iterable[m.Settlement]) -> None:
+        """The other person's name, in the caller's own settlements only."""
+        others = [(s, s.payee_account_id if s.payer_account_id == account_id else s.payer_account_id)
+                  for s in settlements if account_id in (s.payer_account_id, s.payee_account_id)]
+        names = await self._deps.identity.names(other for _, other in others)
+        for settlement, other in others:
+            settlement.counterparty_display_name = names.get(other, "")
+
 
 # --- Reading a request --------------------------------------------------------------------------------
 
@@ -258,3 +381,13 @@ def _expense(expense: Expense, shares: Iterable[ExpenseShare], currency_code: st
         shares=[m.Share(account_id=s.account_id, amount_minor=s.amount_minor, basis_points=s.basis_points or 0) for s in shares],
         status=f"EXPENSE_STATUS_{expense.status}", creator_account_id=expense.creator_account_id,
         expense_time=_timestamp(expense.expense_time), create_time=_timestamp(expense.create_time), version=expense.version)
+
+
+def _settlement(settlement: Settlement, currency_code: str) -> m.Settlement:
+    return m.Settlement(
+        settlement_id=str(settlement.settlement_id), group_id=str(settlement.group_id),
+        payer_account_id=settlement.payer_account_id, payee_account_id=settlement.payee_account_id,
+        currency_code=currency_code, amount_minor=settlement.amount_minor,
+        status=f"SETTLEMENT_STATUS_{settlement.status}",
+        proposer_account_id=settlement.proposer_account_id, create_time=_timestamp(settlement.create_time),
+        decide_time=_timestamp(settlement.decide_time) if settlement.decide_time else None)

@@ -8,6 +8,7 @@ from conftest import amounts, percent, split
 from google.protobuf.timestamp_pb2 import Timestamp
 
 from circleup.expense.v1 import expense_pb2 as m
+from circleup.group.v1 import group_pb2 as g
 from expense_svc.models import Expense, LedgerEntry
 
 
@@ -120,6 +121,25 @@ async def test_voiding_takes_everything_back_once(world, fails):
         await world.change(a, voided)
 
 
+async def test_an_expense_with_somebody_who_left_can_be_voided_but_not_changed(world, fails):
+    """Decided on 24 December 2026."""
+    group_id, (a, b, c) = world.new_group()
+    shared, paid = await world.spend(a, group_id, 100, [a, c]), await world.spend(a, group_id, 60, [a, b], payer_account_id=c)
+    world.group.groups[group_id].leave(c)
+    for expense in (shared, paid):
+        with fails("FAILED_PRECONDITION"):
+            await world.change(a, expense, description="Only the text")
+        with fails("FAILED_PRECONDITION"):
+            await world.change(a, expense, payer_account_id=a, **split([a, b]))
+    assert await world.owed(c, group_id) == {a: -50 + 30, b: 30}
+    await world.void(a, shared)
+    assert await world.owed(c, group_id) == {a: 30, b: 30}
+    await world.void(a, paid)
+    assert await world.owed(c, group_id) == {} == await world.books(group_id)
+    with fails("INVALID_ARGUMENT"):
+        await world.spend(a, group_id, 100, [a, c])
+
+
 async def test_somebody_who_left_cannot_change_their_own_expense(world, fails):
     group_id, (a, b, _) = world.new_group()
     created = await world.spend(b, group_id, 100, [a, b])
@@ -144,3 +164,42 @@ async def test_pages_newest_first(world, fails):
     for values in ({"page_size": -1}, {"page_token": "x"}):
         with fails("INVALID_ARGUMENT"):
             await world.call(b, "ListExpenses", m.ListExpensesRequest(group_id=group_id, **values))
+
+
+async def test_a_new_group_has_no_expenses_and_no_debts(world):
+    group_id, people = world.new_group()
+    reply = await world.call(people[0], "ListExpenses", m.ListExpensesRequest(group_id=group_id))
+    assert (list(reply.expenses), reply.next_page_token) == ([], "")
+    assert await world.balances(people[1], group_id) == dict.fromkeys(people, 0)
+    assert not (await world.call(people[1], "GetSimplifiedDebts", m.GetSimplifiedDebtsRequest(group_id=group_id))).debts
+    assert await world.settlements(people[0], group_id) == []
+
+
+async def test_group_states(world, fails):
+    """Restricted: correct and settle, but add nothing. Suspended or closed: only one's own debts."""
+    group_id, (a, b, _) = world.new_group()
+    created, group = await world.spend(a, group_id, 100, [a, b]), world.group.groups[group_id]
+    group.status = g.GROUP_STATUS_RESTRICTED
+    with fails("FAILED_PRECONDITION", "GROUP_NOT_ACTIVE"):
+        await world.spend(a, group_id, 100, [a, b])
+    created = await world.change(a, created, amount_minor=80)
+    await world.void(a, await world.change(a, created, amount_minor=60))
+    group.status = g.GROUP_STATUS_SUSPENDED
+    for call in (world.change(a, created), world.void(a, created), world.balances(a, group_id),
+                 world.call(a, "GetExpense", view(created))):
+        with fails("FAILED_PRECONDITION", "GROUP_NOT_ACTIVE"):
+            await call
+    group.status, group.expenses_enabled = g.GROUP_STATUS_ACTIVE, False
+    with fails("FAILED_PRECONDITION", "FEATURE_DISABLED"):
+        await world.spend(a, group_id, 100, [a, b])
+
+
+async def test_nothing_is_allowed_while_group_does_not_answer(world, fails):
+    group_id, (a, b, _) = world.new_group()
+    created = await world.spend(a, group_id, 100, [a, b])
+    world.group.down = True
+    for call in (world.spend(a, group_id, 100, [a, b]), world.void(a, created), world.balances(a, group_id),
+                 world.settlements(a, group_id), world.propose(b, group_id, b, a, 50)):
+        with fails("UNAVAILABLE"):
+            await call
+    assert await world.owed(b, group_id) == {a: -50}  # one's own debts need no permission
