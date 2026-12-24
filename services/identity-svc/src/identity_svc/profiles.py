@@ -14,6 +14,7 @@ from circleup_grpc import FailedPrecondition, InvalidArgument, NotFound, Permiss
 from . import rules, store
 from .models import Account, Contact, Membership
 from .organizations import audit
+from .revocations import revoke_everywhere
 
 MAX_PROFILES = 100
 _HTTPS_URL = re.compile(r"https://[a-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*", re.IGNORECASE)
@@ -134,6 +135,8 @@ async def _set_status(self, account_id: str, reason: str, status: str, operation
         if account.status != status:
             account.status = status
             message.status = store.STATUS[status]
+            if status == "SUSPENDED":
+                await revoke_everywhere(session, account.id, "ACCOUNT_SUSPENDED")
             await audit(session, operation, actor, account.id, reason, [o.organization_id for o in message.organizations])
     return message
 

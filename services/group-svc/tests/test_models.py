@@ -96,3 +96,16 @@ async def test_invitation_values_are_checked(db_session):
         ({"group_id": uuid.uuid4()}, "fk_invitations_group_id_groups"),
     ):
         await refused(db_session, invite(**{"token_hash": uuid.uuid4().bytes * 2} | values), constraint)
+
+    addressed = {"channel": "EMAIL", "token_hash": None, "contact_reference": b"r" * 32, "address": "a@b.co",
+                 "address_hint": "a***@b.co"}
+    await db_session.execute(invite(**addressed))
+    answered = {"responder_account_id": "b", "respond_time": NOW}
+    for values, constraint in (
+        ({}, "uq_invitations_group_id_contact_reference"), ({"contact_reference": b"short"}, "reference_length"),
+        ({"token_hash": b"x" * 32}, "credential_matches_channel"), ({"address_hint": None}, "credential_matches_channel"),
+        ({"status": "REVOKED", "contact_reference": None}, "contact_only_while_pending"),
+        ({"status": "ACCEPTED", "address": None, **answered}, "contact_only_while_pending"),
+    ):
+        await refused(db_session, invite(**{**addressed, "contact_reference": b"s" * 32} | values
+                                         if values else addressed), constraint)
