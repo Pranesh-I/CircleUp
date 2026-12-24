@@ -1,6 +1,6 @@
 # Location track: CU-067 to CU-074
 
-Branch `feat/location`, from `release/v1.0.0` at 582987a, with the release of 24 December 2026 (13575c6, Track A) merged in.
+Branch `feat/location`, from `release/v1.0.0` at 582987a, with the release of 24 December 2026 (db3c80a, Track A) merged in.
 
 Status values: OPEN, DONE, BLOCKED. DONE means every criterion was met and its tests ran and passed. The tests use mTLS,
 real PostgreSQL and real Redis with the users and limits of Compose. Group is a fake that answers with Group's own policy
