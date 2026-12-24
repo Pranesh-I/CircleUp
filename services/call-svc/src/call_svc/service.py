@@ -162,6 +162,49 @@ class CallService(call_pb2_grpc.CallServiceServicer):
         self._d.upkeep.changed()
         return c.DeclineCallResponse()
 
+    async def LeaveCall(self, request: c.LeaveCallRequest, context: Context) -> c.LeaveCallResponse:
+        account_id, group_id = current_actor().account_id, identifier(request.group_id, "group_id")
+        async with store.transaction(self._d.sessions) as session:
+            await store.leave(session, group_id, identifier(request.call_id, "call_id"), account_id)
+        self._d.upkeep.changed()
+        return c.LeaveCallResponse()
+
+    async def EndCall(self, request: c.EndCallRequest, context: Context) -> c.EndCallResponse:
+        account_id, group_id = current_actor().account_id, identifier(request.group_id, "group_id")
+        call_id = identifier(request.call_id, "call_id")
+        try:
+            owner = (await self._d.permissions.require(account_id, str(group_id), a.ACTION_CALL_END)).owner
+        except Unavailable:
+            # Without Group, the person who started the call can still end it (OPEN-06).
+            async with store.transaction(self._d.sessions) as session:
+                if (await store.get(session, group_id, call_id)).initiator_account_id != account_id:
+                    raise
+            owner = False
+        async with store.transaction(self._d.sessions) as session:
+            call = await _full(session, await store.end(session, group_id, call_id, account_id, owner=owner))
+        self._d.upkeep.changed()
+        return c.EndCallResponse(call=call)
+
+    async def SetMediaState(self, request: c.SetMediaStateRequest, context: Context) -> c.SetMediaStateResponse:
+        account_id, group_id = current_actor().account_id, identifier(request.group_id, "group_id")
+        async with store.transaction(self._d.sessions) as session:
+            row = await store.set_media(session, group_id, identifier(request.call_id, "call_id"), account_id,
+                                        audio_muted=request.audio_muted, video_muted=request.video_muted)
+            return c.SetMediaStateResponse(participant=_participant(row))
+
+    async def RevokeParticipants(self, request: c.RevokeParticipantsRequest, context: Context) -> c.RevokeParticipantsResponse:
+        if not request.group_id and not request.account_id:
+            raise InvalidArgument("group_id or account_id is required")
+        group_id = identifier(request.group_id, "group_id") if request.group_id else None
+        async with store.transaction(self._d.sessions) as session:
+            calls = await store.calls_of(session, group_id, request.account_id)
+        count = 0
+        for call_id in calls:
+            async with store.transaction(self._d.sessions) as session:
+                count += await store.revoke(session, call_id, request.account_id)
+        self._d.upkeep.changed()
+        return c.RevokeParticipantsResponse(revoked_count=count)
+
     async def HandleProviderEvent(self, request: c.HandleProviderEventRequest,
                                   context: Context) -> c.HandleProviderEventResponse:
         """A webhook only says that something happened in a room. What is true there is then read from LiveKit, so a
