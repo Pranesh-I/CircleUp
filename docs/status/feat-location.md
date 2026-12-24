@@ -49,7 +49,7 @@ sample after its restart, stops with exit code 0, and logs no coordinate. CI onl
 | Pins per member and group | 20 | Against abuse |
 | Live streams per process | Three quarters of the RPC limit, 192 of 256 | Stopping and revoking always find a free call |
 | Live streams per account and process | 8 | One member cannot take every place |
-| Samples older than 45 minutes in the queue | Removed, even if never stored | After a long outage the one-hour rule comes first |
+| Samples older than 45 minutes in the queue | Removed with a warning, even if never stored | After a long outage the one-hour rule comes first |
 | Rewrite of Redis's file | Every 10 minutes | Together with the 45 minutes this stays below one hour |
 | A second `StartSharing` in the same group | Stops the first session | One consent, one session |
 
@@ -62,6 +62,8 @@ sample after its restart, stops with exit code 0, and logs no coordinate. CI onl
 - If Location itself is down for more than about 3 seconds, active sharing ends, because no lease is renewed.
 - While the worker or Redis is down, queued coordinates cannot be removed. They are removed when it is back.
 - While PostgreSQL is down, stored positions cannot be deleted. They are hidden, and deleted when it is back.
+- Nobody reads the queues `location-svc.group.rules_changed` and `location-svc.identity.account_deleted` yet, so
+  their events collect there until a consumer exists. It needs a task.
 - Deleting is not secure erasure: old row versions stay until PostgreSQL's next vacuum, and backups follow OPEN-12.
 - Ended sessions stay as rows without coordinates. No retention period is decided for them.
 - Browsers cannot set an `Authorization` header on a WebSocket, so the web app needs its server in between.
