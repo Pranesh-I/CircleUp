@@ -9,7 +9,7 @@ fakes. `test_with_event.py` uses the real sending code of Event.
 | CU-091 | DONE | `test_models.py`, `test_app.py`, `test_inbox.py`; the shared test in `packages/circleup-db` upgrades, downgrades and compares migration `0003` with the models |
 | CU-092 | DONE | `test_accept.py`, `test_delivery.py`, `test_inbox.py`; `gateway/tests/test_notification_stream.py` |
 | CU-093 | BLOCKED: no email or SMS provider account. Everything up to the provider is built and tested | `test_accept.py`, `test_delivery.py`, with fake providers |
-| CU-094 | OPEN: the provider for Android (Firebase, `fcm.py`) is built and tested against a fake of Google. Missing: the key, its setting in Compose, and a push to a real phone. iOS has no provider | `test_delivery.py`, `test_fcm.py` |
+| CU-094 | OPEN: the provider for Android (Firebase, `fcm.py`) is built and tested against a fake of Google. Missing: the key, and a push to a real phone. iOS has no provider | `test_delivery.py`, `test_fcm.py` |
 | CU-107 | DONE | `test_delivery.py`, `test_accept.py`, `test_with_event.py` |
 
 ## What is blocked
@@ -23,7 +23,7 @@ Notifications still appear in the app's list and live stream. Until there is a p
 - A push, email or SMS delivery of a notification ends as `FAILED` with `NO_PROVIDER`, and is not sent later.
 
 To turn on push: give the service the key as a secret file and name it in `CIRCLEUP_FCM_KEY_FILE`. A key that cannot be used stops the
-service at the start. It needs a setting in Compose, which is a shared file.
+service at the start. In Compose, `infra/compose/push.yaml` does this; its first lines say where the key belongs.
 
 To unblock email and SMS: choose the providers, create the accounts, and give the credentials as secret files. Each provider is then
 one class with one method (`providers.py`).
