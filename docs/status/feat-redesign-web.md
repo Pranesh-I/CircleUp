@@ -4,8 +4,8 @@ The first part of the new design for the web app: the shared parts. The branch s
 
 | Part | State |
 | --- | --- |
-| Colours, fonts (Baloo 2, Inter), buttons, fields, cards, badges, faces | OPEN, tests see below |
-| A group's pages in its colour, with the half oval instead of the list of pages | OPEN, tests see below |
+| Colours, fonts (Baloo 2, Inter), buttons, fields, cards, badges, faces | DONE |
+| A group's pages in its colour, with the half oval instead of the list of pages | DONE |
 | Home with the oval and wallpaper, Settings, All groups, the narrow menu | OPEN, not started. **For the Mac** |
 | Call screen, photos, expenses, events and map in the layout of the design | OPEN, not started. They only have the new colours. **For the Mac** |
 
@@ -18,3 +18,10 @@ The first part of the new design for the web app: the shared parts. The branch s
   own page there is no oval. Members has the place of Chat, which is not built.
 - Changed browser test: the pages of a group are now in the oval on every screen size, so `groups.spec.ts` no longer expects them in the sidebar.
 - The dark design is gone: the new one is light only.
+
+## Checks, 26 December 2026
+
+- GitHub, PR #53: `web-verify` passed, with all browser tests. All other checks passed too, except one about a space at the end of two licence lines, which is fixed since.
+- On the laptop (Windows) contract, lint and build passed. In the last full run 2 of 239 unit tests and 3 of 126 browser tests ran out of time. The design from before
+  failed there in the same way (`calls.spec.ts`, `map-source.test.ts`), so this is the laptop and not the new look.
+- **NOT RUN:** with the real services, a screen reader, contrast measured in all nine colours.
