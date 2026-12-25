@@ -1,4 +1,4 @@
-# CU-147: lint, types, tests, contract compatibility, Compose build and scans, member web.
+# CU-147: lint, types, tests, contract compatibility, Compose build and scans, the three apps.
 # Every check can be run locally; see docs/pull-request-checks.md.
 name: CircleUp pull request
 
@@ -135,11 +135,85 @@ jobs:
         timeout-minutes: 12
         run: npm run verify
 
+  admin:
+    # The administration app against fakes of Cognito and the gateway, started by its own tests.
+    # It needs no credential, database or network access to CircleUp services.
+    name: admin-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/admin
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      # The steps below start with the pull request that adds the app.
+      - name: Set up Node.js
+        if: hashFiles('apps/admin/package.json') != ''
+        # actions/setup-node v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+      - name: Install locked dependencies
+        if: hashFiles('apps/admin/package.json') != ''
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+      - name: Install the browser that the locked Playwright version needs
+        if: hashFiles('apps/admin/package.json') != ''
+        timeout-minutes: 5
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify contract, lint, unit tests, build and browser tests
+        if: hashFiles('apps/admin/package.json') != ''
+        timeout-minutes: 12
+        run: npm run verify
+
+  mobile:
+    # The mobile app without a phone: contract, lint, types and unit tests. The Android build runs on a developer computer.
+    # It needs no credential, database or network access to CircleUp services.
+    name: mobile-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      # The steps below start with the pull request that adds the app.
+      - name: Set up Node.js
+        if: hashFiles('apps/mobile/package.json') != ''
+        # actions/setup-node v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install locked dependencies
+        if: hashFiles('apps/mobile/package.json') != ''
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+      - name: Verify contract, lint, types and unit tests
+        if: hashFiles('apps/mobile/package.json') != ''
+        timeout-minutes: 12
+        run: npm run verify
+
   pr-checks:
     # One stable name for branch protection, whatever the jobs above are called.
     name: pr-checks
     if: always()
-    needs: [check, unit-tests, compose, web]
+    needs: [check, unit-tests, compose, web, admin, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

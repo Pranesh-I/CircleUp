@@ -14,6 +14,8 @@ request into `release/*` or `main`, and after each merge.
 | `database-provisioning` in [ci-database.yml](../.github/workflows/ci-database.yml): PostgreSQL, Redis and object storage | `verify-private-data.mjs` and `verify-object-storage.mjs` in `scripts/infra`; `node scripts/test/run.mjs --with redis,storage services/location-svc services/media-svc` |
 | `compose-build-and-scan`: build, migrate, run, scan images | `node scripts/platform/verify-stack.mjs`, then `node scripts/ci/check.mjs images` |
 | `web-verify`: contract, lint, unit tests, build and browser tests of the member web app | In `apps/web`: `npm ci`, `npx playwright install chromium`, then `npm run verify` |
+| `admin-verify`: the same for the administration app | In `apps/admin`, the same commands |
+| `mobile-verify`: contract, lint, types and unit tests of the mobile app | In `apps/mobile`: `npm ci`, then `npm run verify`. The Android build runs on a developer computer, not in CI |
 
 `node scripts/ci/check.mjs` without arguments runs all its checks in parallel. The
 local commands need Docker and Node.js only. `web-verify` runs against fakes and needs no Docker.
