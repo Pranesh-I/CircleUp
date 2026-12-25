@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, Notice } from "@/components/ui";
+import { useIsReady } from "@/components/button";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
 import { formatBytes } from "@/lib/format";
 
@@ -52,9 +53,10 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
 }
 
 function OpenButton({ photo, onOpen, children }: { photo: GalleryPhoto; onOpen: () => void; children: React.ReactNode }) {
+  const isReady = useIsReady();
   return (
     <button
-      type="button" aria-haspopup="dialog" aria-label={`Open: ${describe(photo)}`} onClick={onOpen}
+      type="button" disabled={!isReady} aria-haspopup="dialog" aria-label={`Open: ${describe(photo)}`} onClick={onOpen}
       className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-tint p-0 text-sm text-muted"
     >
       {children}
