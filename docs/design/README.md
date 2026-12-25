@@ -4,6 +4,8 @@ One design for the member web app, the mobile app and the administration app. Ch
 with the large faces of direction B on the map and on the incoming call.
 
 - [tokens.css](tokens.css) holds the colours. It is the source: a table below that differs from it is wrong.
+- **The next look** is in [tokens-2.css](tokens-2.css), made from [tokens-2.json](tokens-2.json), which also has the points of the half oval. An app that
+  has moved to it no longer follows the rest of this page.
 - [reference.html](reference.html) shows the design in light and dark. Open it in a browser, about 1700 pixels wide. It is a picture, not
   app code. People, places and amounts are invented, and faces, photos and map are drawn.
 
