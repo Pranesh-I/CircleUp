@@ -16,14 +16,15 @@ tests ran and passed.
 
 ## Test runs (25 December 2026)
 
-On `8fa4bde`, which contains `release/v1.0.0` at `4bd6d5b`. Every target that has tests passed. They ran in batches of two targets
-at a time, because all at once took too much memory on this computer.
+On `8fa4bde`, which contains `release/v1.0.0` at `4bd6d5b`, with the test files that were committed unchanged right afterwards
+as `52bc153` and `d994178`. Every target that has tests passed. A first attempt with all targets at once was stopped by a memory
+guard after 63 seconds, without results. The suite then ran in batches, two targets at a time.
 
 | Target | Passed |
 | --- | --- |
 | `services/call-svc`, `gateway` | 124, 65 |
 | `services/group-svc`, `identity-svc`, `event-svc`, `expense-svc`, `location-svc` | 283, 160, 151, 115, 101 |
-| `services/media-svc` | 246, with the repository copied into the test container: Windows mounts are too slow for its 10-second limit |
+| `services/media-svc` | 246, with the repository copied into the test container. Through the Windows mount its 10-second limit is known to be too short |
 | `packages/*`, `tests/contract` | grpc 152, proto 136, events 46, db 45, contract 7 |
 | `services/notification-svc` | No tests on this branch, so the runner reports "FAIL" for the empty folder. They come with PR 26 |
 
