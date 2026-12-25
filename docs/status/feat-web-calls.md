@@ -32,6 +32,8 @@ signalling of `/rtc/v1` and passes real WebRTC sound and pictures through a hidd
 
 ## Choices to know about
 
+- The page for starting a call names no limits. An administrator can change them, and the API tells members the number of people and the end only for a
+  call that exists already.
 - Everybody, also the person who starts a call, sees the microphone and camera switches first and then presses "Join call". The camera starts off.
 - A call from an event is joined with everything off, as the API demands (`joinWithMediaOff`).
 - Leaving stops sound and picture first and tells the API afterwards. If that fails, Call notices the absence after 10 seconds.
@@ -44,7 +46,11 @@ signalling of `/rtc/v1` and passes real WebRTC sound and pictures through a hidd
 - Two browsers see and hear each other. The token is looked for in addresses, headers, request bodies, the page, its storage and the console, also after a
   failed connection and after a reconnection.
 - The tests for starting a call from an event are back. "Offers no calls, but keeps one that another app has planned" stays, and runs without LiveKit.
-- `npm run verify` in full on `f14cb2c`, with `release/v1.0.0` at `4e91914` merged in, 25 December 2026, macOS, Node 24: passed. Contract, lint, build,
+- `npm run verify` in full on `3503f68`, 25 December 2026, macOS, Node 24: passed. 123 unit tests and 126 browser tests in Chromium.
+- Web-verify failed in CI on PR #35 with a false alarm: the tests looked for `eyJ`, and Next's random cache code in an address contained it. They now look
+  for `eyJhbGciOi`, the coded start of a real token header, in all the same places. Both fakes refuse to issue a token that starts differently. Shown once
+  with a token put into an address on purpose (undone): the test failed at "addresses".
+- The first run, before that: `npm run verify` in full on `f14cb2c`, with `release/v1.0.0` at `4e91914` merged in, 25 December 2026, macOS, Node 24: passed. Contract, lint, build,
   123 unit tests and 126 browser tests in Chromium.
 - The full run before that failed in one browser test, and it was right: a second quick press on the microphone switch was lost, so the microphone stayed off.
   Fixed in `f14cb2c`. The last press now counts, the switch keeps the keyboard focus, and the test covers both.
