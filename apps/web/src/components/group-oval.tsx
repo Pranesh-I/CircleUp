@@ -15,9 +15,9 @@ export function GroupOval({ base, name, memberCount, canInvite, hasCalls }: { ba
   const item = (href: string, label: string, icon: Parameters<typeof Icon>[0]["name"], at: number) => {
     const isChosen = href === base ? path === base : path.startsWith(href);
     return (
-      <li key={label} className={`oval-item oval-${at} ${isChosen ? "is-chosen" : ""}`}>
+      <div key={label} className={`oval-item oval-${at} ${isChosen ? "is-chosen" : ""}`}>
         <Link href={href} aria-current={path === href ? "page" : undefined}><span className="oval-button"><Icon name={icon} /></span><span className="oval-label">{label}</span></Link>
-      </li>
+      </div>
     );
   };
   // The third place from both sides leaves the middle to the group itself.
@@ -29,12 +29,10 @@ export function GroupOval({ base, name, memberCount, canInvite, hasCalls }: { ba
         <p className="text-sm font-medium">{countMembers(memberCount)}</p>
         {canInvite && <Link href={`${base}/invitations`} className="oval-pill">Invite people</Link>}
       </div>
-      <nav aria-label="This group">
-        <ul>
-          {item(base, "Members", "people", 1)}
-          {pages.map(([page, label, icon], i) => item(`${base}/${page}`, label, icon, places[i]!))}
-          <li className="oval-item oval-4"><Link href={base} aria-label={name}><span aria-hidden="true" className="oval-group">{initialsOf(name) || "?"}</span></Link></li>
-        </ul>
+      <nav aria-label="This group" className="oval-buttons">
+        {item(base, "Members", "people", 1)}
+        {pages.map(([page, label, icon], i) => item(`${base}/${page}`, label, icon, places[i]!))}
+        <div className="oval-item oval-4"><Link href={base} aria-label={name}><span aria-hidden="true" className="oval-group">{initialsOf(name) || "?"}</span></Link></div>
       </nav>
     </div>
   );

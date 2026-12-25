@@ -12,12 +12,9 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { currentSession } from "@/server/session";
 import "./globals.css";
 
-const inter = localFont({
-  src: [{ path: "./fonts/Inter-Regular.ttf", weight: "400" }, { path: "./fonts/Inter-Medium.ttf", weight: "500" }, { path: "./fonts/Inter-SemiBold.ttf", weight: "600" }, { path: "./fonts/Inter-Bold.ttf", weight: "700" }],
-  variable: "--font-inter",
-});
+const inter = localFont({ src: "./fonts/inter-latin.woff2", weight: "100 900", variable: "--font-inter" });
 /** Headings, names of groups and initials. */
-const baloo = localFont({ src: [{ path: "./fonts/Baloo2-Bold.ttf", weight: "700" }, { path: "./fonts/Baloo2-ExtraBold.ttf", weight: "800" }], variable: "--font-baloo" });
+const baloo = localFont({ src: "./fonts/baloo-2-latin.woff2", weight: "400 800", variable: "--font-baloo" });
 
 export const metadata: Metadata = {
   title: { default: "CircleUp", template: "%s | CircleUp" },

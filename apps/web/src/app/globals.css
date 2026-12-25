@@ -138,6 +138,15 @@ h2 {
   color: var(--ink);
   background: var(--surface);
 }
+/* Over the oval, but only the buttons can be pressed. */
+.oval-buttons {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.oval-buttons a {
+  pointer-events: auto;
+}
 .oval-item {
   position: absolute;
   width: 0;
