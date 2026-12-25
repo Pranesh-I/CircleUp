@@ -23,7 +23,8 @@ const redisUsers = ['location_svc_redis', 'location_worker_redis', 'redis_health
 // Object storage: its administrator, and Media's account for its own bucket.
 const storageUsers = ['object_storage', 'media_svc_storage'];
 // Identity's key for contact references. No other service gets it (docs/identity.md).
-const keys = ['identity_svc_contact_reference_key'];
+// CU-100: Call's API secret for LiveKit. Only Call and LiveKit get it.
+const keys = ['identity_svc_contact_reference_key', 'livekit_api_secret'];
 const names = ['postgres', 'redis', 'rabbitmq', ...databaseRoles, ...brokerUsers, ...redisUsers, ...storageUsers].map(name => `${name}_password`).concat(keys);
 
 // Exclusive creation preserves existing passwords. Raw ASCII avoids the CRLF/BOM

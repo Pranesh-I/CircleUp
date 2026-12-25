@@ -76,14 +76,15 @@ only to networks required by their actual dependencies.
 | `media-svc` | `svc_net`, `data_net`, `storage_net` |
 | `object-storage` | `storage_net` |
 | `object-storage-edge` | `storage_net`, `media_net` |
-| `call-svc` | `svc_net`, `data_net`; `media_net` only if direct LiveKit access is required |
+| `call-svc` | `svc_net`, `data_net`; `media_net` with `livekit.yaml`, to reach LiveKit's room API |
 | `event-svc` | `svc_net`, `data_net` |
 | `notification-svc` | `svc_net`, `data_net` |
 | `postgres` | `data_net` |
 | `redis` | `data_net` |
 | `rabbitmq` | `data_net` |
-| `livekit` | `media_net`; additional access only for approved dependencies |
-| `turn` | `media_net`, if separately deployed |
+| `livekit-net` | `media_net`, `edge_net`. Holds the network that `livekit` and `livekit-edge` share |
+| `livekit` | That of `livekit-net`. TURN is part of LiveKit |
+| `livekit-edge` | That of `livekit-net`; `edge_net` only for LiveKit's webhooks to the gateway |
 | `location-worker` | `data_net`; `svc_net` if RPC access is required |
 | Outbox publishers and consumers | `data_net` and/or `svc_net`, according to dependencies |
 | `prometheus` | Authorized metrics networks only |
@@ -100,8 +101,8 @@ for convenience.
 Exact worker, media and observability network attachments must be
 reviewed when their runtime configurations are implemented.
 
-The registry's `livekit`/`turn` memberships describe the self-hosted deployment
-option.
+The `livekit` rows describe the self-hosted LiveKit of the opt-in
+`infra/compose/livekit.yaml` ([LiveKit for calls](../infra/livekit/README.md)).
 The existing managed `circleup-dev` Cloud project is an optional external
 development target, not a Compose container or an additional domain service.
 See [CU-010 LiveKit development access](livekit-development.md) for the mode
@@ -150,10 +151,10 @@ Each unit uses `circleup-<service>-1` as its default container name.
 Host bindings below apply only to local development once the unit
 is implemented.
 
-LiveKit/TURN rows reserve ports for a future self-hosted runtime. Connecting to
+The LiveKit rows apply only with the opt-in `livekit.yaml` (CU-100). Connecting to
 LiveKit Cloud does not require publishing those ports on the development host;
 Cloud connectivity follows the provider's endpoints and firewall requirements.
-No local LiveKit/TURN service or port publication is implemented by CU-010.
+`compose.yaml` itself contains no LiveKit and publishes no port for it.
 
 | Compose service / DNS | Container listener | Planned local host binding | Purpose |
 | --- | --- | --- | --- |
@@ -167,18 +168,21 @@ No local LiveKit/TURN service or port publication is implemented by CU-010.
 | `rabbitmq` | 15672/TCP | None | Optional management UI, disabled or private |
 | `object-storage` | 9000/TCP | None | Private S3-compatible storage over TLS, local and CI only |
 | `object-storage-edge` | 8080/TCP | `127.0.0.1:9480:8080`, port from `CIRCLEUP_STORAGE_PORT` | Signed object requests from a browser on this computer. Opt-in, in `storage-browser.yaml` |
-| `livekit` | 7880/TCP | None | HTTPS/WSS signaling through approved media edge |
+| `livekit` | 7880/TCP | None | Signalling, on loopback of the shared network only |
+| `livekit-edge` | 7443/TCP | `127.0.0.1:7443:7443/tcp` | HTTPS/WSS signalling for apps |
+| `livekit-edge` | 7444/TCP | None | LiveKit's room API over TLS, for Call |
+| `livekit-edge` | 7890/TCP, 7891/TCP | None | Webhooks to the gateway and the health check, on loopback of the shared network only |
 | `livekit` | 7881/TCP | `127.0.0.1:7881:7881/tcp` | Direct RTC TCP fallback |
-| `livekit` | 50000-60000/UDP | `127.0.0.1:50000-60000:50000-60000/udp` | Direct WebRTC UDP media |
-| `turn` | 5349/TCP | `127.0.0.1:5349:5349/tcp`, if enabled | TURN over TLS |
-| `turn` | 3478/UDP | `127.0.0.1:3478:3478/udp`, if enabled | UDP TURN |
+| `livekit` | 50000-60000/UDP | `127.0.0.1:50000-50099:50000-50099/udp` locally | Direct WebRTC UDP media |
+| `livekit` | 5349/TCP | `127.0.0.1:5349:5349/tcp` | TURN over TLS |
+| `livekit` | 3478/UDP | `127.0.0.1:3478:3478/udp` | UDP TURN |
 | `prometheus` | 9090/TCP | None | Private metrics collection |
 | `grafana` | 3000/TCP | None | Private monitoring dashboards |
 | `otel-collector` | 4317/TCP | None | OTLP gRPC telemetry ingestion |
 | `location-worker` | None | None | Redis Streams to PostgreSQL/outbox processing. Starts with the other services since CU-070 |
 
-TURN may be integrated with LiveKit or deployed separately.
-Only one approved runtime may own each published TURN port.
+TURN is part of LiveKit. Its relay ports, 30000-30999/UDP, are used inside the shared
+network only and are not published.
 
 Additional domain outbox publishers and RabbitMQ consumers are named
 when their runtime boundaries are implemented. Reserve no inbound
@@ -203,7 +207,8 @@ TLS; its proxy accepts plain HTTP, on 127.0.0.1 only.
 
 Self-hosted LiveKit must use the registered UDP media range of 50000-60000.
 
-Configure its RTC port range accordingly when implementing the runtime.
+Local development publishes the first 100 of them, because Docker Desktop starts a proxy for
+each published port.
 Do not enable single-port UDP mux on port 7882 under this contract.
 
 These local listener settings do not configure or prove the managed provider's
