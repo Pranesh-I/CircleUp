@@ -26,8 +26,9 @@ const services = fs.readdirSync(path.join(root, 'services'));
 const locks = ['packages/circleup-grpc', 'packages/circleup-db', 'packages/circleup-events', 'gateway', ...services.map(s => `services/${s}`)]
   .map(d => `${d}/requirements.lock.txt`).concat('requirements-dev.lock.txt', 'scripts/infra/object-storage/requirements.lock.txt')
   .filter(f => /^[a-z].*==/im.test(fs.readFileSync(path.join(root, f), 'utf8')));
-const images = [...services, 'api-gateway'].map(s => `circleup/${s}:dev`)
-  .concat(['compose.yaml', 'storage-browser.yaml'].flatMap(f => fs.readFileSync(path.join(root, 'infra/compose', f), 'utf8').match(/cgr\.dev\/chainguard\/\S+/g)));
+const images = [...services, 'api-gateway', 'livekit'].map(s => `circleup/${s}:dev`)
+  .concat([...new Set(['compose.yaml', 'storage-browser.yaml', 'livekit.yaml']
+    .flatMap(f => fs.readFileSync(path.join(root, 'infra/compose', f), 'utf8').match(/cgr\.dev\/chainguard\/\S+/g)))]);
 // Fail on fixable HIGH and CRITICAL findings; others have no action to take yet.
 const trivy = 'trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-version-check --skip-db-update';
 

@@ -1,0 +1,128 @@
+# Opt-in, together with compose.yaml: a local LiveKit for calls (CU-100). See infra/livekit/README.md.
+#   docker compose -f infra/compose/compose.yaml -f infra/compose/livekit.yaml --profile services up -d --build
+# Every published port is bound to this computer. No LiveKit Cloud, no account, no cost.
+services:
+  # Owns the network of the two containers below and does nothing else. LiveKit and its edge can each restart and find
+  # the same loopback again. If one of them owned it, the other would keep the old one after a restart.
+  livekit-net:
+    profiles: [services]
+    # Here only for its `sleep` and `healthcheck`.
+    image: circleup/livekit:dev
+    # Built below. Without this, Compose would first look for the name on Docker Hub.
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 16
+    mem_limit: 32m
+    networks:
+      media_net:
+        aliases: [livekit]
+      # Only for the webhook to the gateway, over verified TLS.
+      edge_net: {}
+    ports:
+      - "127.0.0.1:7443:7443/tcp"
+      - "127.0.0.1:7881:7881/tcp"
+      - "127.0.0.1:5349:5349/tcp"
+      - "127.0.0.1:3478:3478/udp"
+      - "127.0.0.1:50000-50099:50000-50099/udp"
+    # The edge answers only while it reaches LiveKit. Its own image has no program for a check.
+    healthcheck:
+      test: ["CMD", "/healthcheck", "http://127.0.0.1:7891/healthy"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  livekit:
+    profiles: [services]
+    # LiveKit v1.14.1 from its official source; see infra/livekit/Dockerfile.
+    image: circleup/livekit:dev
+    build:
+      context: ../livekit
+    pull_policy: build
+    entrypoint: ["/bin/sh", "/etc/livekit/entrypoint.sh"]
+    user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+    environment:
+      # The address that the apps are told for media.
+      NODE_IP: 127.0.0.1
+      # 100 of the 10,001 registered ports: Docker Desktop starts a proxy for each published one.
+      LIVEKIT_RTC_PORT_RANGE_END: "50099"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
+    secrets:
+      - livekit_api_secret
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: livekit_tls_cert
+        target: tls.crt
+      - source: livekit_tls_key
+        target: tls.key
+    volumes:
+      - ../livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+      - ../livekit/entrypoint.sh:/etc/livekit/entrypoint.sh:ro
+      - ./runtime/read-password.sh:/etc/circleup/read-password.sh:ro
+    network_mode: "service:livekit-net"
+    depends_on: [livekit-net]
+    healthcheck:
+      test: ["CMD", "/healthcheck", "http://127.0.0.1:7880/"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # TLS for LiveKit, which has none of its own. In the same network namespace, so plain HTTP stays on loopback.
+  livekit-edge:
+    profiles: [services]
+    # HAProxy
+    image: cgr.dev/chainguard/haproxy@sha256:21fe558874f21bca466cf234a40d391bc8b3021ce21eb48600bb439c70d73fd4
+    entrypoint: ["/usr/bin/haproxy"]
+    command: ["-W", "-db", "-f", "/etc/livekit/edge.cfg"]
+    user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+    network_mode: "service:livekit-net"
+    depends_on: [livekit-net]
+    read_only: true
+    cap_drop: [ALL]
+    # The program file carries this capability and does not start without it.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: livekit_tls_cert
+        target: tls.crt
+      - source: livekit_tls_key
+        target: tls.key
+    volumes:
+      - ../livekit/edge.cfg:/etc/livekit/edge.cfg:ro
+    restart: unless-stopped
+
+  call-svc:
+    secrets:
+      - livekit_api_secret
+    environment:
+      CIRCLEUP_LIVEKIT_URL: https://livekit:7444
+      CIRCLEUP_LIVEKIT_PUBLIC_URL: wss://localhost:7443
+      CIRCLEUP_LIVEKIT_API_KEY: circleup-call
+      CIRCLEUP_LIVEKIT_API_SECRET_FILE: /run/secrets/livekit_api_secret
+      CIRCLEUP_LIVEKIT_CA_FILE: /run/secrets/ca.crt
+    networks:
+      - media_net
+
+secrets:
+  livekit_api_secret:
+    file: ./secrets/livekit_api_secret.txt
+  livekit_tls_cert:
+    file: ./secrets/pki/runtime/livekit/tls.crt
+  livekit_tls_key:
+    file: ./secrets/pki/runtime/livekit/tls.key
