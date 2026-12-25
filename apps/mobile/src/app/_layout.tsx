@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useColorScheme } from "react-native";
 import { session, useSessionState } from "@/auth";
 import { Ringer } from "@/calls/ringer";
+import { SharingFrame } from "@/location/sharing-bar";
 import { registration } from "@/push";
 import { PushRegistration } from "@/push/setup";
 import { Loading, Page } from "@/ui/parts";
@@ -21,6 +22,7 @@ export default function Layout() {
   return (
     <ThemeProvider value={{ ...base, colors: { ...base.colors, primary: colours.accent, background: colours.page, card: colours.page, text: colours.ink, border: colours.line } }}>
       <StatusBar style="auto" />
+      <SharingFrame isIn={isIn}>
       <Stack screenOptions={{ headerTintColor: colours.accent, headerTitleStyle: { fontFamily: font, fontWeight: "700" }, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={isIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -31,6 +33,18 @@ export default function Layout() {
           <Stack.Screen name="groups/[groupId]/index" options={{ title: "Group" }} />
           <Stack.Screen name="groups/[groupId]/calls/index" options={{ title: "Calls" }} />
           <Stack.Screen name="groups/[groupId]/calls/[callId]" options={{ title: "Call" }} />
+          <Stack.Screen name="groups/[groupId]/map/index" options={{ title: "Map" }} />
+          <Stack.Screen name="groups/[groupId]/map/share" options={{ title: "Share your location" }} />
+          <Stack.Screen name="groups/[groupId]/map/pin" options={{ title: "Add a pin" }} />
+          <Stack.Screen name="groups/[groupId]/expenses/index" options={{ title: "Expenses" }} />
+          <Stack.Screen name="groups/[groupId]/expenses/new" options={{ title: "Add an expense" }} />
+          <Stack.Screen name="groups/[groupId]/expenses/payments" options={{ title: "Payments" }} />
+          <Stack.Screen name="groups/[groupId]/expenses/[expenseId]/index" options={{ title: "Expense" }} />
+          <Stack.Screen name="groups/[groupId]/expenses/[expenseId]/edit" options={{ title: "Change an expense" }} />
+          <Stack.Screen name="groups/[groupId]/events/index" options={{ title: "Events" }} />
+          <Stack.Screen name="groups/[groupId]/events/new" options={{ title: "Plan an event" }} />
+          <Stack.Screen name="groups/[groupId]/events/[eventId]/index" options={{ title: "Event" }} />
+          <Stack.Screen name="groups/[groupId]/events/[eventId]/edit" options={{ title: "Change an event" }} />
           <Stack.Screen name="incoming/[groupId]/[callId]" options={{ headerShown: false, animation: "fade" }} />
         </Stack.Protected>
         <Stack.Protected guard={!isIn}>
@@ -38,6 +52,7 @@ export default function Layout() {
         </Stack.Protected>
         <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
       </Stack>
+      </SharingFrame>
       {isIn && <><Ringer /><PushRegistration /></>}
     </ThemeProvider>
   );

@@ -2,5 +2,6 @@
 import { registerGlobals } from "@livekit/react-native";
 import "expo-router/entry";
 import "@/calls/decline";
+import "@/location";
 
 registerGlobals();
