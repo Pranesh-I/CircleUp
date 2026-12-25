@@ -10,6 +10,13 @@ const env = (name: string, fallback: string) => process.env[name]?.trim() || fal
 /** Firebase's description of this app, not committed. Without it the app builds and works, but cannot receive push messages. */
 const FIREBASE = "./google-services.json";
 
+/** Built into the app. "Atkinson" is the present look; the new design has "Baloo 2" for headings and "Inter" for everything else. */
+const FONTS: Record<string, { file: string; weights: Record<string, number> }> = {
+  Atkinson: { file: "AtkinsonHyperlegibleNext", weights: { Regular: 400, SemiBold: 600, Bold: 700 } },
+  "Baloo 2": { file: "Baloo2", weights: { SemiBold: 600, Bold: 700, ExtraBold: 800 } },
+  Inter: { file: "Inter", weights: { Regular: 400, Medium: 500, SemiBold: 600, Bold: 700 } },
+};
+
 const config: ExpoConfig = {
   name: "CircleUp",
   slug: "circleup",
@@ -35,10 +42,10 @@ const config: ExpoConfig = {
     "expo-web-browser",
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#0a5a66", defaultChannel: "general", sounds: ["./assets/sounds/ring.wav"] }],
     ["expo-font", {
-      android: { fonts: [{ fontFamily: "Atkinson", fontDefinitions: [["Regular", 400], ["SemiBold", 600], ["Bold", 700]].map(([name, weight]) => ({
-        path: `./assets/fonts/AtkinsonHyperlegibleNext-${name}.ttf`, weight: weight as number,
-      })) }] },
-      ios: { fonts: ["Regular", "SemiBold", "Bold"].map((name) => `./assets/fonts/AtkinsonHyperlegibleNext-${name}.ttf`) },
+      android: { fonts: Object.entries(FONTS).map(([fontFamily, { file, weights }]) => ({
+        fontFamily, fontDefinitions: Object.entries(weights).map(([name, weight]) => ({ path: `./assets/fonts/${file}-${name}.ttf`, weight })),
+      })) },
+      ios: { fonts: Object.values(FONTS).flatMap(({ file, weights }) => Object.keys(weights).map((name) => `./assets/fonts/${file}-${name}.ttf`)) },
     }],
     "@livekit/react-native-expo-plugin",
     ["@config-plugins/react-native-webrtc", {
