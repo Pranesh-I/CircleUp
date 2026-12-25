@@ -22,6 +22,19 @@ class GroupStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     GROUP_STATUS_SUSPENDED: _ClassVar[GroupStatus]
     GROUP_STATUS_CLOSED: _ClassVar[GroupStatus]
 
+class GroupColour(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    GROUP_COLOUR_UNSPECIFIED: _ClassVar[GroupColour]
+    GROUP_COLOUR_BLUE: _ClassVar[GroupColour]
+    GROUP_COLOUR_ORANGE: _ClassVar[GroupColour]
+    GROUP_COLOUR_YELLOW: _ClassVar[GroupColour]
+    GROUP_COLOUR_GREEN: _ClassVar[GroupColour]
+    GROUP_COLOUR_TEAL: _ClassVar[GroupColour]
+    GROUP_COLOUR_PINK: _ClassVar[GroupColour]
+    GROUP_COLOUR_VIOLET: _ClassVar[GroupColour]
+    GROUP_COLOUR_RED: _ClassVar[GroupColour]
+    GROUP_COLOUR_LIME: _ClassVar[GroupColour]
+
 class MemberRole(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     MEMBER_ROLE_UNSPECIFIED: _ClassVar[MemberRole]
@@ -88,6 +101,16 @@ GROUP_STATUS_ACTIVE: GroupStatus
 GROUP_STATUS_RESTRICTED: GroupStatus
 GROUP_STATUS_SUSPENDED: GroupStatus
 GROUP_STATUS_CLOSED: GroupStatus
+GROUP_COLOUR_UNSPECIFIED: GroupColour
+GROUP_COLOUR_BLUE: GroupColour
+GROUP_COLOUR_ORANGE: GroupColour
+GROUP_COLOUR_YELLOW: GroupColour
+GROUP_COLOUR_GREEN: GroupColour
+GROUP_COLOUR_TEAL: GroupColour
+GROUP_COLOUR_PINK: GroupColour
+GROUP_COLOUR_VIOLET: GroupColour
+GROUP_COLOUR_RED: GroupColour
+GROUP_COLOUR_LIME: GroupColour
 MEMBER_ROLE_UNSPECIFIED: MemberRole
 MEMBER_ROLE_MEMBER: MemberRole
 MEMBER_ROLE_OWNER: MemberRole
@@ -183,7 +206,7 @@ class RuleRevision(_message.Message):
     def __init__(self, revision_id: _Optional[str] = ..., revision: _Optional[int] = ..., scope: _Optional[_Union[RuleScope, str]] = ..., scope_id: _Optional[str] = ..., rules: _Optional[_Union[RuleSet, _Mapping]] = ..., reason: _Optional[str] = ..., author_account_id: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Group(_message.Message):
-    __slots__ = ("group_id", "name", "description", "status", "region", "organization_id", "owner_account_id", "member_count", "create_time", "version")
+    __slots__ = ("group_id", "name", "description", "status", "region", "organization_id", "owner_account_id", "member_count", "create_time", "version", "colour")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
@@ -194,6 +217,7 @@ class Group(_message.Message):
     MEMBER_COUNT_FIELD_NUMBER: _ClassVar[int]
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
+    COLOUR_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     name: str
     description: str
@@ -204,7 +228,8 @@ class Group(_message.Message):
     member_count: int
     create_time: _timestamp_pb2.Timestamp
     version: int
-    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., status: _Optional[_Union[GroupStatus, str]] = ..., region: _Optional[str] = ..., organization_id: _Optional[str] = ..., owner_account_id: _Optional[str] = ..., member_count: _Optional[int] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., version: _Optional[int] = ...) -> None: ...
+    colour: GroupColour
+    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., status: _Optional[_Union[GroupStatus, str]] = ..., region: _Optional[str] = ..., organization_id: _Optional[str] = ..., owner_account_id: _Optional[str] = ..., member_count: _Optional[int] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., version: _Optional[int] = ..., colour: _Optional[_Union[GroupColour, str]] = ...) -> None: ...
 
 class Member(_message.Message):
     __slots__ = ("account_id", "role", "join_time")
@@ -431,16 +456,18 @@ class GetGroupResponse(_message.Message):
     def __init__(self, group: _Optional[_Union[Group, _Mapping]] = ...) -> None: ...
 
 class UpdateGroupRequest(_message.Message):
-    __slots__ = ("group_id", "name", "description", "expected_version")
+    __slots__ = ("group_id", "name", "description", "expected_version", "colour")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_VERSION_FIELD_NUMBER: _ClassVar[int]
+    COLOUR_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     name: str
     description: str
     expected_version: int
-    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., expected_version: _Optional[int] = ...) -> None: ...
+    colour: GroupColour
+    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., expected_version: _Optional[int] = ..., colour: _Optional[_Union[GroupColour, str]] = ...) -> None: ...
 
 class UpdateGroupResponse(_message.Message):
     __slots__ = ("group",)
