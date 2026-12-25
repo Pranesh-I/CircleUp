@@ -42,10 +42,11 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; children: ReactNode }) {
-  const danger = tone === "danger";
+const NOTICE = { info: "bg-tint text-ink", warn: "bg-warn-tint text-warn", danger: "bg-danger-tint text-danger" };
+
+export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "danger"; children: ReactNode }) {
   return (
-    <div role={danger ? "alert" : "status"} className={`mb-4 rounded-md px-4 py-3 ${danger ? "bg-danger-tint text-danger" : "bg-tint text-ink"}`}>
+    <div role={tone === "info" ? "status" : "alert"} className={`mb-4 rounded-md px-4 py-3 ${NOTICE[tone]}`}>
       {children}
     </div>
   );
@@ -65,10 +66,10 @@ export function Badge({ children }: { children: ReactNode }) {
   return <span className="inline-block rounded-sm bg-tint px-2.5 py-0.5 text-[0.9375rem] leading-5.5 font-medium whitespace-nowrap text-ink">{children}</span>;
 }
 
-type FieldProps = ComponentProps<"input"> & { name: string; label: string; hint?: string; error?: string };
+type FieldProps = ComponentProps<"input"> & { name: string; label: string; hint?: string; error?: string; note?: ReactNode };
 
-export function Field({ label, hint, error, name, id = name, ...props }: FieldProps) {
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+export function Field({ label, hint, error, note, name, id = name, ...props }: FieldProps) {
+  const described = [hint && `${id}-hint`, error && `${id}-error`, note && `${id}-note`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="mb-4">
       <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
@@ -82,6 +83,7 @@ export function Field({ label, hint, error, name, id = name, ...props }: FieldPr
         {...props}
       />
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}
+      {note && <div id={`${id}-note`} className="mt-1">{note}</div>}
     </div>
   );
 }

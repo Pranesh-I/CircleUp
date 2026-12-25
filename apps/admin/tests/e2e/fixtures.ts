@@ -1,23 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test as base } from "@playwright/test";
 import type { FakeGateway } from "../fakes/gateway.ts";
+import type { World } from "../fakes/world.ts";
 
-/** Call a test control of the fake gateway. */
-export async function gateway<K extends keyof FakeGateway>(
-  name: K, ...args: FakeGateway[K] extends (...a: infer A) => unknown ? A : never
-): Promise<FakeGateway[K] extends (...a: never) => infer R ? R : never> {
-  const response = await fetch(`http://127.0.0.1:4111/__test/${name}`, { method: "POST", body: JSON.stringify(args) });
-  if (!response.ok) throw new Error(`${name} failed: ${await response.text()}`);
+type Controls<T> = <K extends keyof T>(name: K, ...args: T[K] extends (...a: infer A) => unknown ? A : never) => Promise<T[K] extends (...a: never) => infer R ? R : never>;
+
+async function control(path: string, args: unknown[]): Promise<never> {
+  const response = await fetch(`http://127.0.0.1:4111/__test/${path}`, { method: "POST", body: JSON.stringify(args) });
+  if (!response.ok) throw new Error(`${path} failed: ${await response.text()}`);
   return ((await response.json()) as { result: never }).result;
 }
+/** Call a test control of the fake gateway. */
+export const gateway: Controls<FakeGateway> = (name, ...args) => control(name, args);
 
 interface Fixtures {
-  /** A username no other test uses. */
+  /** Somebody in a world that no other test uses. Others in it: `${username}-name`. */
   username: string;
+  /** Call a test control of this test's world. */
+  world: Controls<World>;
 }
 
 export const test = base.extend<Fixtures>({
-  username: async ({}, provide) => { await provide(`user-${randomUUID().slice(0, 8)}`); },
+  username: async ({}, provide) => { await provide(`w${randomUUID().slice(0, 8)}.user`); },
+  world: async ({ username }, provide) => { await provide((name, ...args) => control(`${name}/${username}`, args)); },
   page: async ({ page }, provide) => {
     // Fail on anything the Content-Security-Policy blocks and on uncaught errors.
     const problems: string[] = [];
@@ -47,16 +52,16 @@ export async function isReady(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
 }
 
-export async function platformAdmin(username: string, name = "Priya Shah"): Promise<string> {
-  const accountId = await gateway("register", username, name);
-  await gateway("setPlatformAdmin", username);
+export async function platformAdmin(world: Controls<World>, username: string, name = "Priya Shah"): Promise<string> {
+  const accountId = await world("register", username, name);
+  await world("setPlatformAdmin", username);
   return accountId;
 }
 
 /** An administrator of a new organization. */
-export async function organizationAdmin(username: string, organization: string, region = "IN"): Promise<{ accountId: string; organizationId: string }> {
-  const accountId = await gateway("register", username, "Omar Haddad");
-  const organizationId = await gateway("addOrganization", organization, region);
-  await gateway("setRole", organizationId, username, "ADMIN");
+export async function organizationAdmin(world: Controls<World>, username: string, organization: string, region = "IN"): Promise<{ accountId: string; organizationId: string }> {
+  const accountId = await world("register", username, "Omar Haddad");
+  const organizationId = await world("addOrganization", organization, region);
+  await world("setRole", organizationId, username, "ADMIN");
   return { accountId, organizationId };
 }

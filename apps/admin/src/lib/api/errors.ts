@@ -46,8 +46,12 @@ const MESSAGES: Record<string, string> = {
   IDEMPOTENCY_KEY_REUSED: "This was already submitted with different details. Reload the page and check before trying again.",
 };
 
+/** The services call a rule by its field name, for example group_minimum_size. */
+const readable = (message: string) => message.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (name) => name.replaceAll("_", " "));
+
 /** Text for a person. Unknown reasons fall back to the message the API sent. */
 export function describeError(error: unknown): string {
   if (!(error instanceof ApiError)) return MESSAGES.INTERNAL!;
-  return MESSAGES[error.reason] ?? (error.status >= 500 ? MESSAGES.UNAVAILABLE! : error.message);
+  if (error.reason === "CONTRADICTORY_RULES") return `These rules do not fit together. ${readable(error.message)}.`;
+  return MESSAGES[error.reason] ?? (error.status >= 500 ? MESSAGES.UNAVAILABLE! : readable(error.message));
 }

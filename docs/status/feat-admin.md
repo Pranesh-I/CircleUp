@@ -8,7 +8,7 @@ Status values: OPEN, DONE.
 | Task | Status | What |
 | --- | --- | --- |
 | CU-135 | DONE against fakes, OPEN with the real services | App, sign-in, protected pages, "you are no administrator", the frame with the menu (A1) |
-| CU-136 | OPEN | Rules in force and the rule editor: age, group size, features (A2, A3) |
+| CU-136 | DONE against fakes, OPEN with the real services | Rules in force and the rule editor: age, group size, features (A2, A3) |
 | CU-137 | OPEN | Photos, storage and calls in the editor, earlier versions, audit log (A4, A5, A6) |
 | CU-138 | OPEN | Accounts, groups and organizations (A7, A8, A9, A12, A13) |
 | CU-139 | OPEN | Reports (A10, A11) |
@@ -17,3 +17,39 @@ Status values: OPEN, DONE.
 **The fakes do not prove that the real services work.** The fake gateway follows `services/group-svc` and `services/identity-svc`
 as read from their code, and checks every request and answer against the OpenAPI document. No real gateway, Cognito or database
 was used here.
+
+## Choices to know about
+
+- **The sign-in reuses the web client of Cognito** for the demo. Two addresses must be registered there: the callback
+  `http://localhost:3200/auth/callback` **and the sign-out address `http://localhost:3200/`**. Without the second one, signing out
+  ends the session here, and then Cognito shows an error page.
+- Cookies are called `circleup_admin_session` and `circleup_admin_login`. A test signs in here next to a cookie of the member app.
+- The role is read from Identity again for every page, and the services check it again for every request.
+- **Switching a feature off** takes one button on the rules page, a reason and a confirmation. The editor has all rules on one page.
+- Publishing replaces all rules of a scope. So the app sends everything that is set, not only what was changed.
+- **If somebody else published in between**, nothing is overwritten. The page shows who, why and what changed, and keeps the entries. What
+  this person did not touch follows the newer version.
+- Regions and organizations can only be stricter. Their switch "on" therefore means: nothing is set here.
+- Administrators of an organization may not read the wider rules. They see the wider limit only where it follows from what is in force.
+- A region is offered as soon as an organization lies in it. Rules of a region without one would reach nobody.
+- A start page says what the signed-in person administers. The design does not name it.
+
+## Found in the services, not changed
+
+- `CreateRuleRevision` does not know a repeated request. A repeat after a timeout is refused as `STALE_VERSION`. The page then says that
+  the newer version is this person's own.
+- `GetActiveRules` leaves out the region's rules when a platform administrator asks for an organization that has no rules of its own,
+  because Group does not know its region then. The app shows the rules of the region instead.
+
+## Checks
+
+- Block A1, 25 December 2026, macOS, Node 24: `npm run verify` in full passed. Contract, lint, build with type check, 122 unit tests and
+  24 browser tests in Chromium.
+- The pages were looked at in light and dark at 1280 and 360 px: nothing too wide, no target under 44 px.
+- The CI job `admin-verify` is on `chore/demo-ci-and-phone-gateway` (`428b178`). It runs `npm ci`, installs Chromium and runs
+  `npm run verify` with Node 22.18.0. The scripts here fit it. It has not run yet, and Node 22.18 was not tested here.
+
+## Open
+
+- Everything with the real gateway, Cognito and database (CU-140).
+- Not tested: other browsers, a screen reader.

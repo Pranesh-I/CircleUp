@@ -127,3 +127,43 @@ body {
   .switch::after { background: ButtonText; }
 }
 
+
+/* A table on a wide screen, rows of labelled values below 1024 px. */
+.table-rows {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.table-rows th { font-weight: 600; }
+.table-rows :is(th, td) {
+  padding: 0.625rem 1rem 0.625rem 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.table-rows tr { border-bottom: 1px solid var(--line); }
+.table-rows thead th {
+  font-size: 1rem;
+  color: var(--muted);
+}
+.table-rows .cell-label { display: none; }
+@media (max-width: 63.99rem) {
+  .table-rows, .table-rows :is(tbody, tr, th) { display: block; }
+  .table-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table-rows tr { padding: 0.5rem 0; }
+  .table-rows :is(th, td) { padding: 0.125rem 0; }
+  .table-rows td {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .table-rows .cell-label {
+    display: block;
+    color: var(--muted);
+  }
+}

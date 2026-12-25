@@ -14,6 +14,12 @@ export function safeReturnTo(value: string | null | undefined): string {
   return url.pathname.startsWith("//") ? "/" : url.pathname + url.search;
 }
 
+/** The address of the page that is being shown. */
+export function withQuery(path: string, query: Record<string, string | string[] | undefined>): string {
+  const text = new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString();
+  return text ? `${path}?${text}` : path;
+}
+
 export function signInPath(returnTo: string, reason?: string): string {
   const query = new URLSearchParams({ ...(reason && { reason }), returnTo: safeReturnTo(returnTo) });
   return `/signin?${query}`;

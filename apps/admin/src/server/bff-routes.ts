@@ -10,6 +10,7 @@ type Operation = { [P in keyof paths]: { [M in Writable]: paths[P][M] extends { 
  * screen really uses. What this administrator may do is decided by the services, on every request.
  */
 const ALLOWED: readonly Operation[] = [
+  "POST /v1/admin/rules",
 ];
 
 const PATTERNS = ALLOWED.map((operation) => {

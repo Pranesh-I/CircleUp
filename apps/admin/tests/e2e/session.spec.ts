@@ -2,8 +2,8 @@ import { expect, gateway, isReady, platformAdmin, signIn, test } from "./fixture
 
 const start = "Hello, Priya Shah";
 
-test("signs out here and at the provider", async ({ page, username, context }) => {
-  await platformAdmin(username);
+test("signs out here and at the provider", async ({ page, username, context, world }) => {
+  await platformAdmin(world, username);
   await signIn(page, username);
   await expect(page.getByRole("heading", { name: start })).toBeVisible();
   const [cookie] = await context.cookies();
@@ -22,8 +22,8 @@ test("signs out here and at the provider", async ({ page, username, context }) =
   await expect(page.getByRole("heading", { name: start })).toBeHidden();
 });
 
-test("refreshes the token without the person noticing", async ({ page, username }) => {
-  await platformAdmin(username);
+test("refreshes the token without the person noticing", async ({ page, username, world }) => {
+  await platformAdmin(world, username);
   await gateway("setTokenLifetime", username, 5);
   await signIn(page, username);
   await expect(page.getByRole("heading", { name: start })).toBeVisible();
@@ -32,8 +32,8 @@ test("refreshes the token without the person noticing", async ({ page, username 
   await expect(page.getByRole("heading", { name: start })).toBeVisible();
 });
 
-test("asks to sign in again when the session cannot be refreshed", async ({ page, username }) => {
-  await platformAdmin(username);
+test("asks to sign in again when the session cannot be refreshed", async ({ page, username, world }) => {
+  await platformAdmin(world, username);
   await signIn(page, username);
   await expect(page.getByRole("heading", { name: start })).toBeVisible();
   await gateway("rejectCurrentToken", username);
@@ -43,8 +43,8 @@ test("asks to sign in again when the session cannot be refreshed", async ({ page
   await expect(page.getByRole("status")).toContainText("Your session ended");
 });
 
-test("offers another attempt when the API is unavailable", async ({ page, username }) => {
-  await platformAdmin(username);
+test("offers another attempt when the API is unavailable", async ({ page, username, world }) => {
+  await platformAdmin(world, username);
   for (let i = 0; i < 2; i += 1) await gateway("failNext", username, "getMyAccount", { status: 503, reason: "UNAVAILABLE" });
   await signIn(page, username);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
@@ -52,16 +52,16 @@ test("offers another attempt when the API is unavailable", async ({ page, userna
   await expect(page.getByRole("heading", { name: start })).toBeVisible();
 });
 
-test("an unknown address says so", async ({ page, username }) => {
+test("an unknown address says so", async ({ page, username, world }) => {
   expect((await page.goto("/nowhere"))!.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await platformAdmin(username);
+  await platformAdmin(world, username);
   await signIn(page, username);
 });
 
-test("below 1024 px the menu is behind a button", async ({ page, username }) => {
+test("below 1024 px the menu is behind a button", async ({ page, username, world }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await platformAdmin(username);
+  await platformAdmin(world, username);
   await page.goto("/start");
   await page.getByRole("link", { name: "Continue to sign in" }).click();
   await page.getByLabel("Username").fill(username);

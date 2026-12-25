@@ -14,12 +14,14 @@ const oidc = await new FakeOidc(appOrigin).start(Number(process.env.FAKE_OIDC_PO
 const gateway = await new FakeGateway(oidc).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4110));
 
 if (mode === "dev") {
-  gateway.register("priya", "Priya Shah");
-  gateway.setPlatformAdmin("priya");
-  gateway.register("omar", "Omar Haddad");
-  gateway.setRole(gateway.addOrganization("Riverside Club"), "omar", "ADMIN");
-  gateway.register("ravi", "Ravi Kumar");
-  console.log(`Sign in as "priya" (platform administrator), "omar" (administrator of Riverside Club) or "ravi" (no administrator).`);
+  const world = gateway.worldOf("demo.priya");
+  world.register("demo.priya", "Priya Shah");
+  world.setPlatformAdmin("demo.priya");
+  world.register("demo.omar", "Omar Haddad");
+  world.setRole(world.addOrganization("Riverside Club"), "demo.omar", "ADMIN");
+  world.addOrganization("Hill School", "DE");
+  world.register("demo.ravi", "Ravi Kumar");
+  console.log(`Sign in as "demo.priya" (platform administrator), "demo.omar" (administrator of Riverside Club) or "demo.ravi" (no administrator).`);
 }
 
 // Started through Node directly, not npm, so that stopping this process also stops the app.

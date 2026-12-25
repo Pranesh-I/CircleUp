@@ -4,4 +4,5 @@ export interface Section { href: string; label: string; icon: IconName; about: s
 
 /** The menu. A page that is not built yet is not in it. */
 export const SECTIONS: readonly Section[] = [
+  { href: "/rules", label: "Rules", icon: "rules", about: "Ages, group size and which features are on" },
 ];

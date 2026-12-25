@@ -43,5 +43,8 @@ export function useAction<Input, Output>(perform: (api: ApiClient, input: Input,
     }
   }
 
-  return { ...state, run };
+  /** Forget an error that has been read. An unclear outcome still keeps its key. */
+  const clear = () => setState((now) => (now.pending ? now : { pending: false }));
+
+  return { ...state, run, clear };
 }
