@@ -3,7 +3,7 @@ import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } f
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { config } from "@/config";
 import { Button, Face, Note, Text } from "@/ui/parts";
-import { EDGE, light } from "@/ui/theme";
+import { EDGE, light, useColours } from "@/ui/theme";
 import { mapStyle } from "./map-style";
 import { at, CLOSE_ZOOM, gather, type Place, type Position, viewOf } from "./places";
 
@@ -15,6 +15,7 @@ const LABEL = 30;
 
 /** Large faces and pins. The list below the map says the same, so a screen reader skips what stands on it. */
 export function MapView({ ref, places, height, onCrowd }: { ref: Ref<MapHandle>; places: Place[]; height: number; onCrowd: () => void }) {
+  const colours = useColours();
   const map = useRef<MapRef>(null);
   const camera = useRef<CameraRef>(null);
   const hasView = useRef(false);
@@ -50,7 +51,7 @@ export function MapView({ ref, places, height, onCrowd }: { ref: Ref<MapHandle>;
         >
           <Camera ref={camera} maxZoom={18} initialViewState={{ center: [0, 20], zoom: 1 }} />
           {pins.map(({ id, text, position }) => (
-            <Marker key={id} id={id} lngLat={at(position)}><Spot label={text}><View style={styles.pin}><Text kind="label" style={{ color: light.accent }}>⚑</Text></View></Spot></Marker>
+            <Marker key={id} id={id} lngLat={at(position)}><Spot label={text}><View style={[styles.pin, { borderColor: colours.accent }]}><Text kind="label" tone="accent">⚑</Text></View></Spot></Marker>
           ))}
           {crowds.map((people) => {
             const [first] = people as [Place];
@@ -58,8 +59,8 @@ export function MapView({ ref, places, height, onCrowd }: { ref: Ref<MapHandle>;
             return (
               <Marker key={`${first.id} ${isCrowd}`} id={`${first.id} ${isCrowd}`} lngLat={at(first.position)}>
                 <Spot label={isCrowd ? `${people.length} people` : first.text} onPress={isCrowd ? onCrowd : undefined}>
-                  <View style={styles.ring}>
-                    {isCrowd ? <View style={styles.crowd}><Text kind="title" style={{ color: light.ink }}>{people.length}</Text></View> : <Face accountId={first.accountId} name={first.text} size={72} />}
+                  <View style={[styles.ring, { borderColor: colours.accent }]}>
+                    {isCrowd ? <View style={[styles.crowd, { backgroundColor: colours.tint }]}><Text kind="title" style={{ color: light.ink }}>{people.length}</Text></View> : <Face accountId={first.accountId} name={first.text} size={72} />}
                   </View>
                 </Spot>
               </Marker>
@@ -82,7 +83,7 @@ export function MapView({ ref, places, height, onCrowd }: { ref: Ref<MapHandle>;
   );
 }
 
-/** The middle of the face or pin is the place, so what is below it is balanced by the same room above. The map is light in both modes. */
+/** The middle of the face or pin is the place, so what is below it is balanced by the same room above. */
 function Spot({ label, onPress, children }: { label: string; onPress?: () => void; children: React.ReactNode }) {
   return (
     <Pressable disabled={!onPress} onPress={onPress} pointerEvents={onPress ? "auto" : "none"} style={{ alignItems: "center", maxWidth: 160 }}>
@@ -96,8 +97,8 @@ function Spot({ label, onPress, children }: { label: string; onPress?: () => voi
 }
 
 const styles = StyleSheet.create({
-  ring: { borderRadius: 45, borderWidth: 4, borderColor: light.accent, backgroundColor: light.page, padding: 4 },
-  crowd: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: light.tint },
-  pin: { width: 44, height: 44, borderRadius: 8, borderWidth: 2, borderColor: light.accent, backgroundColor: light.page, alignItems: "center", justifyContent: "center" },
-  label: { fontSize: 15, lineHeight: 22, color: light.ink, backgroundColor: light.page, borderWidth: 1, borderColor: light.line, borderRadius: 6, paddingHorizontal: 8, overflow: "hidden" },
+  ring: { borderRadius: 45, borderWidth: 4, backgroundColor: light.surface, padding: 4 },
+  crowd: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center" },
+  pin: { width: 44, height: 44, borderRadius: 8, borderWidth: 2, backgroundColor: light.surface, alignItems: "center", justifyContent: "center" },
+  label: { fontSize: 15, lineHeight: 22, color: light.ink, backgroundColor: light.surface, borderWidth: 1, borderColor: light.line, borderRadius: 6, paddingHorizontal: 8, overflow: "hidden" },
 });

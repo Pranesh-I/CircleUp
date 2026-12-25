@@ -30,6 +30,6 @@ function Preview({ photo }: { photo: Schemas["Photo"] }) {
 
 const styles = StyleSheet.create({
   cell: { width: "47%", flexGrow: 1, gap: 4 },
-  picture: { aspectRatio: 1, borderWidth: 1, borderRadius: 6, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  picture: { aspectRatio: 1, borderWidth: 1, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   words: { padding: 8, gap: 8, textAlign: "center" },
 });

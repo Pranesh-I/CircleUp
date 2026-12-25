@@ -8,7 +8,7 @@ export function ProgressBar({ label, value }: { label: string; value: number }) 
   return (
     <View
       accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: percent }}
-      style={{ height: 10, borderRadius: 5, borderWidth: 1, borderColor: colours.field, backgroundColor: colours.page, overflow: "hidden" }}
+      style={{ height: 10, borderRadius: 5, borderWidth: 1, borderColor: colours.field, backgroundColor: colours.surface, overflow: "hidden" }}
     >
       <View style={{ height: "100%", width: `${percent}%`, backgroundColor: colours.accent }} />
     </View>

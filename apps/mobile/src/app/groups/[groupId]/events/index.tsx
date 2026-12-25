@@ -6,7 +6,7 @@ import { answerLabel, CLOSED, eventLabel } from "@/events/status";
 import { describeTimes } from "@/events/time";
 import { Badge, Problem, Screen } from "@/expenses/parts";
 import { monthOf } from "@/lib/event-time";
-import { Button, Loading, Note, Row, Text } from "@/ui/parts";
+import { Button, Card, Halves, Loading, Note, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -27,11 +27,12 @@ export default function Events() {
   };
   const list = typeof data?.list === "object" ? data.list : undefined;
   return (
-    <Screen title="Events" reload={reload}>
+    <Screen section="events" reload={reload}>
+      <Halves options={["Coming up", "Plan event"]} current={0} onChoose={() => router.replace({ pathname: "/groups/[groupId]/events/new", params: { groupId } })} />
       <Problem error={error} onRetry={reload} />
       {typeof data?.list === "string" && <Note>{CLOSED[data.list]}</Note>}
-      {list && (data?.isActive ? <Button label="Plan an event" onPress={() => router.push({ pathname: "/groups/[groupId]/events/new", params: { groupId } })} />
-        : <Note>Events can be planned and answered while the group is active.</Note>)}
+      {list && !data?.isActive && <Note>Events can be planned and answered while the group is active.</Note>}
+      <Card>
       <Text kind="heading">{month ? month.name : "Coming up"}</Text>
       {!data && !error && <Loading />}
       {list?.items.length === 0 && <Text>{month ? "There are no events in this month." : "Nothing is planned yet."}</Text>}
@@ -46,6 +47,7 @@ export default function Events() {
         );
       })}
       {list?.next ? <Button kind="ordinary" label="Show more" busyLabel="Loading" isBusy={more.isPending} onPress={() => void more.run(undefined)} /> : null}
+      </Card>
       {month ? (
         <>
           <Button kind="ordinary" label="Month before" onPress={() => show(month.previous)} />

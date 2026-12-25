@@ -8,7 +8,7 @@ import { countMembers } from "@/lib/format";
 import { currentPosition, loadSharing, sharing } from "@/location";
 import { formatClock } from "@/location/places";
 import { Button, ErrorNote, Loading, Page, Switch, Text } from "@/ui/parts";
-import { useColours } from "@/ui/theme";
+import { radius, useColours } from "@/ui/theme";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -48,7 +48,7 @@ export default function Share() {
           return (
             <Pressable
               key={one[0]} accessibilityRole="radio" accessibilityState={{ checked: isChosen }} onPress={() => setDuration(one)}
-              style={{ minHeight: 52, borderRadius: 8, borderWidth: isChosen ? 3 : 1, borderColor: isChosen ? colours.accent : colours.field, backgroundColor: isChosen ? colours.tint : colours.page, justifyContent: "center", paddingHorizontal: 16 }}
+              style={{ minHeight: 52, borderRadius: radius.control, borderWidth: isChosen ? 3 : 1, borderColor: isChosen ? colours.accent : colours.field, backgroundColor: isChosen ? colours.tint : colours.surface, justifyContent: "center", paddingHorizontal: 16 }}
             >
               <Text kind="label">{isChosen ? "✓ " : ""}{one[1]}</Text>
             </Pressable>

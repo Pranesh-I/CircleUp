@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import { allMembers, loadNames, UNKNOWN } from "@/lib/people";
 import { ConfirmButton } from "@/ui/forms";
-import { ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
+import { Card, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
 import { useData } from "@/ui/use-data";
 
 /** Members, leave, remove, hand over the group (M7). Group checks again who may do what. */
@@ -22,16 +22,18 @@ export default function Members() {
     ]);
     return group && { group, me: account?.accountId, members, names: await loadNames(api, members.map((one) => one.accountId)) };
   });
-  if (!data) return <Page><ErrorNote error={error} />{!error && <Loading />}</Page>;
+  if (!data) return <Page section="members"><ErrorNote error={error} />{!error && <Loading />}</Page>;
   const { group, me, members, names } = data;
   const isOwner = group.ownerAccountId === me;
   const isAlone = members.length <= 1;
   const canManage = isOwner && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
   const finish = (text: string) => { setMessage(text); void reload(); };
   return (
-    <Page>
+    <Page section="members">
       <ErrorNote error={error} />
       {message && <Note>{message}</Note>}
+      <Card>
+      <Text kind="heading">Members</Text>
       {members.map(({ accountId, joinTime }) => {
         const name = names[accountId] ?? UNKNOWN;
         return (
@@ -64,6 +66,8 @@ export default function Members() {
           </View>
         );
       })}
+      </Card>
+      <Card>
       <Text kind="heading">Leave this group</Text>
       {isOwner && !isAlone ? (
         <Text>{canManage ? "You own this group. Make another member the owner first. Then you can leave."
@@ -80,6 +84,7 @@ export default function Members() {
           />
         </>
       )}
+      </Card>
     </Page>
   );
 }
