@@ -1,7 +1,7 @@
 import { Button, type Variant } from "./button";
 import Link from "./link";
 import { VARIANTS } from "./variants";
-import type { ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 export { Button, type Variant };
 
@@ -91,13 +91,24 @@ export function SelectField({ label, hint, name, id = name, ...props }: SelectPr
   );
 }
 
+type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { name: string; label: string };
+
+export function TextAreaField({ label, name, id = name, ...props }: TextAreaProps) {
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
+      <textarea id={id} name={name} className="w-full rounded-md border border-line bg-surface px-3 py-2" {...props} />
+    </div>
+  );
+}
+
 /** Lists are paged with the API's opaque token, which only leads forward. */
-export function Pagination({ path, current, next }: { path: string; current?: string; next: string }) {
+export function Pagination({ path, query, current, next }: { path: string; query?: Record<string, string>; current?: string; next: string }) {
   if (!current && !next) return null;
   return (
     <nav aria-label="Pages" className="mt-4 flex gap-3">
-      {current && <ButtonLink href={path} variant="secondary">First page</ButtonLink>}
-      {next && <ButtonLink href={`${path}?${new URLSearchParams({ page: next })}`} variant="secondary">Next page</ButtonLink>}
+      {current && <ButtonLink href={query ? `${path}?${new URLSearchParams(query)}` : path} variant="secondary">First page</ButtonLink>}
+      {next && <ButtonLink href={`${path}?${new URLSearchParams({ ...query, page: next })}`} variant="secondary">Next page</ButtonLink>}
     </nav>
   );
 }

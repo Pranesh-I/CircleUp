@@ -57,6 +57,7 @@ const MESSAGES: Record<string, string> = {
   SPLIT_MISMATCH: "The shares do not add up to the whole amount.",
   SETTLEMENT_NOT_PENDING: "This payment was already confirmed, rejected or cancelled.",
   SELF_CONFIRMATION: "The other person has to answer this.",
+  EVENT_NOT_OPEN: "This event was cancelled, has started or is over. Reload the page to see its current state.",
   REGION_UNKNOWN: "We could not determine the region for this action. Contact support.",
   IDEMPOTENCY_KEY_REUSED: "This was already submitted with different details. Reload the page and check before trying again.",
 };
