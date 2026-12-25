@@ -20,10 +20,10 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
   const { page } = await searchParams;
   const pageToken = typeof page === "string" ? page : undefined;
   const path = `/groups/${encodeURIComponent(groupId)}/photos`;
-  const { group, album } = await asMember(path, async (api) => {
+  const { me, group, album } = await asMember(path, async (api) => {
     const inGroup = { path: { groupId } };
-    const { group } = await unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }));
-    if (!group) throw new Error("the API returned no group");
+    const [{ account: me }, { group }] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }))]);
+    if (!me || !group) throw new Error("the API returned no group or account");
     try {
       const [list, storage, rules] = await Promise.all([
         unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { ...inGroup, query: { pageSize: 24, pageToken } } })),
@@ -31,9 +31,9 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
         // For hints in the form only. Media applies the rules itself.
         unwrap(api.GET("/v1/groups/{groupId}/rules", { params: inGroup })).then((r) => r.rules, () => undefined),
       ]);
-      return { group, album: { ...list, storage, limits: uploadLimits(rules), names: await loadNames(api, list.photos.map((p) => p.uploaderAccountId)) } };
+      return { me, group, album: { ...list, storage, limits: uploadLimits(rules), names: await loadNames(api, list.photos.map((p) => p.uploaderAccountId)) } };
     } catch (error) {
-      if (error instanceof ApiError && CLOSED.has(error.reason)) return { group, album: error.reason };
+      if (error instanceof ApiError && CLOSED.has(error.reason)) return { me, group, album: error.reason };
       throw error;
     }
   });
@@ -54,15 +54,16 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
             : <p className="text-muted">Photos can be added while the group is active. The ones that are here stay visible.</p>}
           </Card>
           {!album.names && <Notice>Names are temporarily unavailable.</Notice>}
-          {album.photos.length === 0 ? <Card><p className="text-muted">There are no photos {pageToken ? "on this page" : "yet"}.</p></Card> : (
-            <Gallery
-              photos={album.photos.map((photo) => ({
-                groupId: group.groupId, photoId: photo.photoId, caption: photo.caption, contentType: photo.contentType,
-                uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: formatTime(photo.createTime),
-                byteSize: Number(photo.byteSize), width: photo.width, height: photo.height, thumbnailReady: photo.thumbnailReady,
-              }))}
-            />
-          )}
+          {/* Also without photos: it says that the last one was deleted. */}
+          <Gallery
+            photos={album.photos.map((photo) => ({
+              groupId: group.groupId, photoId: photo.photoId, caption: photo.caption, contentType: photo.contentType,
+              uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: formatTime(photo.createTime),
+              byteSize: Number(photo.byteSize), width: photo.width, height: photo.height, thumbnailReady: photo.thumbnailReady,
+              canDelete: photo.uploaderAccountId === me.accountId || group.ownerAccountId === me.accountId,
+            }))}
+          />
+          {album.photos.length === 0 && <Card><p className="text-muted">There are no photos {pageToken ? "on this page" : "yet"}.</p></Card>}
           <Pagination path={path} current={pageToken} next={album.nextPageToken} />
         </>
       )}
