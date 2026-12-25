@@ -37,9 +37,9 @@ Chromium), after that merge. The map was also looked at once with the real provi
 ## Needs a decision or a look
 
 - **Production needs `MAP_ORIGIN`** (`https://tiles.openfreemap.org`) and a way out to it. Without it the page shows only the list.
-  OpenFreeMap is free, without a contract or a guarantee.
+  OpenFreeMap is free, without a contract or a guarantee. Approved for the pilot on 25 December 2026 ([ADR-022](../adr/README.md#decisions-added-on-25-december-2026)).
 - **The way to the gateway must allow WebSockets,** and whatever stands before the web app must not collect or delay `text/event-stream`.
-- **The limits count for one web server.** Sessions are in its memory too, so several servers need a shared store first.
+- **The limits count for one web server.** Sessions are in its memory too, so several servers need a shared store first. Approved like this for the demo and the pilot (ADR-025).
 - **A browser sends only while CircleUp is open,** and phones pause pages in the background. The form says so. The mobile app has to do better.
 
 ## Why an inactive session stays open while sharing
