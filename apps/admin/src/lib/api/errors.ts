@@ -43,6 +43,7 @@ const MESSAGES: Record<string, string> = {
   ACCOUNT_NOT_REGISTERED: "This sign-in has no CircleUp account.",
   ACCOUNT_NOT_ACTIVE: "This account is not active.",
   LAST_ORGANIZATION_ADMIN: "This is the last administrator with an active account. Make somebody else an administrator first.",
+  REPORT_NOT_OPEN: "This report was closed in the meantime. It cannot be opened again.",
   GROUP_NOT_ACTIVE: "The current status of this group does not allow this.",
   STALE_VERSION: "This was changed in the meantime. Check the current version and try again.",
   IDEMPOTENCY_KEY_REUSED: "This was already submitted with different details. Reload the page and check before trying again.",

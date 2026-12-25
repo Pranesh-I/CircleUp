@@ -18,6 +18,6 @@ export default defineConfig({
   // The production build against the fakes. Run `npm run build` first.
   webServer: {
     command: "node tests/fakes/serve.ts start", url: `http://localhost:${port}`,
-    env: { PORT: String(port), FAKE_OIDC_PORT: "4211", FAKE_GATEWAY_PORT: "4111" }, reuseExistingServer: false, timeout: 30_000,
+    env: { PORT: String(port), FAKE_OIDC_PORT: "4211", FAKE_GATEWAY_PORT: "4111", FAKE_STORAGE_PORT: "4311" }, reuseExistingServer: false, timeout: 30_000,
   },
 });

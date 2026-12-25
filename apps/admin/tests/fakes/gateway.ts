@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { checkResponse, match, requestProblems } from "./contract.ts";
 import type { FakeOidc } from "./oidc.ts";
 import { invalid, Refusal } from "./refusal.ts";
+import type { FakeStorage } from "./storage.ts";
 import { World } from "./world.ts";
 
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
@@ -21,14 +22,16 @@ export class FakeGateway {
   readonly requests: { username: string; operation: string; key?: string; authorization: string }[] = [];
 
   readonly #oidc: FakeOidc;
+  readonly #storage?: FakeStorage;
   readonly #worlds = new Map<string, World>();
   readonly #failures = new Map<string, Failure[]>();
   readonly #results = new Map<string, { request: string; status: number; body: unknown }>();
   readonly #lastToken = new Map<string, string>();
   #server?: http.Server;
 
-  constructor(oidc: FakeOidc) {
+  constructor(oidc: FakeOidc, storage?: FakeStorage) {
     this.#oidc = oidc;
+    this.#storage = storage;
   }
 
   // Controls for tests. Over HTTP: POST /__test/<name> with a JSON array of arguments.
@@ -37,7 +40,7 @@ export class FakeGateway {
   worldOf(username: string): World {
     const name = username.split(".")[0]!;
     let world = this.#worlds.get(name);
-    if (!world) this.#worlds.set(name, (world = new World()));
+    if (!world) this.#worlds.set(name, (world = new World(this.#storage)));
     return world;
   }
 

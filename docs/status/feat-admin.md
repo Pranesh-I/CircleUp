@@ -11,7 +11,7 @@ Status values: OPEN, DONE.
 | CU-136 | DONE against fakes, OPEN with the real services | Rules in force and the rule editor: age, group size, features (A2, A3) |
 | CU-137 | DONE against fakes, OPEN with the real services | Photos, storage and calls in the editor, earlier versions, audit log (A4, A5, A6) |
 | CU-138 | DONE against fakes, OPEN with the real services | Accounts and groups with search, suspend and reinstate; organizations with members, roles and invitations (A7, A8, A9, A12, A13) |
-| CU-139 | OPEN | Reports (A10, A11) |
+| CU-139 | DONE against fakes, OPEN with the real services | Reports: list, review, look at or delete the reported photo, resolve or dismiss (A10, A11) |
 | CU-140 | OPEN, not part of this work | Tested on 27 December against the real services |
 
 **The fakes do not prove that the real services work.** The fake gateway follows `services/group-svc` and `services/identity-svc`
@@ -45,6 +45,10 @@ was used here.
   reason. Identity leaves the rest to the organization's own administrators, so the app does not offer it.
 - Changing a role or removing a member asks first, but has no reason: the API has no field for one there.
 - The list of invitations opens with those that wait for an answer, because Identity returns the oldest first.
+- **A reported photo is loaded only when the button is pressed**, and the page says before that this is written to the audit log. A link that
+  no longer works is not replaced without asking, because each look is one more entry. When the report is closed, the photo disappears.
+- The page shows who reported something. Members are not told what was decided.
+- The reports open with the status "Open", newest first. There is no notification of a new report.
 - A start page says what the signed-in person administers. The design does not name it.
 
 ## Found in the services, not changed
@@ -58,6 +62,8 @@ was used here.
   page says that nothing was sent.
 - Accounts come oldest first and cannot be sorted: the API has no order to choose. The search finds a part of the name, or a whole address.
 
+- Administrators cannot open a reported event: the API has no way to it. The page says so, and shows only what the member wrote.
+
 ## Checks
 
 - Block A1, 25 December 2026, macOS, Node 24: `npm run verify` in full passed. Contract, lint, build with type check, 122 unit tests and
@@ -67,10 +73,14 @@ was used here.
   looked at at 1280 px in light and 360 px in dark.
 - Block A3, 25 December 2026, same computer: `npm run verify` in full passed, with 154 unit tests and 41 browser tests. The new pages were
   measured at 1280 px in light and 360 px in dark: nothing too wide, no target under 44 px.
+- Block A4, 25 December 2026, same computer: `npm run verify` in full passed, with 159 unit tests and 45 browser tests. The new pages were
+  measured in the same way as in block A3.
 - The CI job `admin-verify` is on `chore/demo-ci-and-phone-gateway` (`428b178`). It runs `npm ci`, installs Chromium and runs
   `npm run verify` with Node 22.18.0. The scripts here fit it. It has not run yet, and Node 22.18 was not tested here.
 
 ## Open
 
+- **`STORAGE_ORIGIN` must be set for the demo**, as in the member app, to the address in Media's `CIRCLEUP_S3_PUBLIC_ENDPOINT`. Without it the
+  app says that the photo cannot be shown, and everything else works.
 - Everything with the real gateway, Cognito and database (CU-140).
 - Not tested: other browsers, a screen reader.

@@ -23,6 +23,26 @@ export const INVITATION_STATUS: Partial<Record<Schemas["OrganizationInvitationSt
   ORGANIZATION_INVITATION_STATUS_EXPIRED: { text: "Expired" },
 };
 
+export const REPORT_STATUS: Partial<Record<Schemas["ReportStatus"], Label>> = {
+  REPORT_STATUS_OPEN: { text: "Open", isBad: true },
+  REPORT_STATUS_REVIEWING: { text: "In review" },
+  REPORT_STATUS_RESOLVED: { text: "Resolved" },
+  REPORT_STATUS_DISMISSED: { text: "Dismissed" },
+};
+export const REPORT_CATEGORY: Partial<Record<Schemas["ReportCategory"], Label>> = {
+  REPORT_CATEGORY_HARASSMENT: { text: "Harassment" },
+  REPORT_CATEGORY_INAPPROPRIATE_CONTENT: { text: "Inappropriate content" },
+  REPORT_CATEGORY_SPAM: { text: "Spam" },
+  REPORT_CATEGORY_SAFETY: { text: "Safety" },
+  REPORT_CATEGORY_OTHER: { text: "Something else" },
+};
+export const REPORT_SUBJECT: Partial<Record<Schemas["ReportSubject"], Label>> = {
+  REPORT_SUBJECT_ACCOUNT: { text: "A member" },
+  REPORT_SUBJECT_GROUP: { text: "The group" },
+  REPORT_SUBJECT_PHOTO: { text: "A photo" },
+  REPORT_SUBJECT_EVENT: { text: "An event" },
+};
+
 type Labels<Value extends string> = Partial<Record<Value, Label>>;
 export const labelOf = <Value extends string>(labels: Labels<Value>, value: Value): Label => labels[value] ?? { text: "Unknown" };
 /** What the address asks for, if it is a value that the API knows. */

@@ -28,6 +28,10 @@ describe("configuration", () => {
     [{ OIDC_ISSUER: "http://localhost.evil.example" }, "https"],
     [{ APP_ORIGIN: "https://app.example.com/base" }, "path"],
     [{ GATEWAY_URL: "https://key:secret@api-gateway:8080" }, "credentials"],
+    [{ STORAGE_ORIGIN: "http://photos.example.com" }, "https"],
+    [{ STORAGE_ORIGIN: "https://photos.example.com/bucket" }, "path"],
+    [{ STORAGE_ORIGIN: "https://*.example.com" }, "exact host"],
+    [{ STORAGE_ORIGIN: "https://photos.example.com;x" }, "exact host"],
     [{ SESSION_IDLE_MINUTES: "0" }, "SESSION_IDLE_MINUTES"],
   ])("refuses %j", (change, message) => {
     expect(() => readConfig({ ...env, ...change })).toThrow(message);
@@ -51,6 +55,13 @@ it("pages reach nothing outside this app and use no camera, microphone or locati
   expect(policy).toContain("img-src 'self' data:");
   expect(policy.join()).not.toMatch(/https?:|blob:|\*/);
   expect(SECURITY_HEADERS["Permissions-Policy"]).toBe("camera=(), microphone=(), geolocation=()");
+});
+
+it("pages may load pictures, and nothing else, from the one address of the photos", () => {
+  const { storageOrigin } = readConfig({ ...env, STORAGE_ORIGIN: "https://photos.example.com/" });
+  const policy = contentSecurityPolicy("abc", false, storageOrigin).split("; ");
+  expect(policy.filter((rule) => rule.includes("photos.example.com"))).toEqual(["img-src 'self' data: https://photos.example.com"]);
+  expect(readConfig(env).storageOrigin).toBeUndefined();
 });
 
 it("the app has the colours of the design", () => {

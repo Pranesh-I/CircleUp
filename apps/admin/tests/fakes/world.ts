@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { components } from "../../src/lib/api/schema.ts";
 import { invalid, Refusal } from "./refusal.ts";
 import { FakeRules } from "./rules.ts";
+import type { FakeStorage } from "./storage.ts";
 
 type Schemas = components["schemas"];
 type Account = Schemas["Account"];
@@ -24,6 +25,15 @@ export class World {
   readonly #invitations: { value: Schemas["OrganizationInvitation"]; address: string }[] = [];
   /** Newest first. */
   readonly #audit: { value: Schemas["AuditEntry"]; organizationIds: string[] }[] = [];
+
+  readonly #reports: Schemas["Report"][] = [];
+  readonly #photos = new Map<string, Schemas["Photo"]>();
+  readonly #storage?: FakeStorage;
+  #linkSeconds = 60;
+
+  constructor(storage?: FakeStorage) {
+    this.#storage = storage;
+  }
 
   accountOf(username: string): Account | undefined {
     return this.#accounts.get(username);
@@ -90,6 +100,42 @@ export class World {
       },
     });
     return groupId;
+  }
+
+  /** Somebody reports something of a group. A reported photo comes into being with its report. */
+  addReport(username: string, groupId: string, subject: "ACCOUNT" | "GROUP" | "PHOTO" | "EVENT", { subject: other, category = "OTHER", details = "" }: { subject?: string; category?: string; details?: string } = {}): string {
+    const subjectId = subject === "ACCOUNT" ? this.#accounts.get(other!)!.accountId : subject === "GROUP" ? groupId : randomUUID();
+    if (subject === "PHOTO") {
+      this.#storage?.objects.set(`photos/${subjectId}`, { bytes: PICTURE, type: "image/png" });
+      this.#photos.set(subjectId, {
+        photoId: subjectId, groupId, uploaderAccountId: this.#groups.get(groupId)!.value.ownerAccountId, status: "PHOTO_STATUS_READY", contentType: "image/png", byteSize: String(PICTURE.length),
+        width: 1, height: 1, thumbnailReady: true, caption: "At the lake", createTime: later(0),
+      });
+    }
+    const reportId = randomUUID();
+    this.#reports.unshift({
+      reportId, subject: `REPORT_SUBJECT_${subject}`, subjectId, groupId, reporterAccountId: this.#accounts.get(username)!.accountId, details, status: "REPORT_STATUS_OPEN", resolution: "",
+      category: `REPORT_CATEGORY_${category}` as Schemas["ReportCategory"], createTime: later(0),
+    });
+    return reportId;
+  }
+
+  reportOf(reportId: string): Schemas["Report"] {
+    return this.#reports.find((r) => r.reportId === reportId)!;
+  }
+
+  /** Another administrator closes it. */
+  closeReport(reportId: string): void {
+    Object.assign(this.reportOf(reportId), { status: "REPORT_STATUS_DISMISSED", resolution: "Closed elsewhere", resolveTime: later(0) });
+  }
+
+  /** How long the links to photos work from now on. */
+  setLinkSeconds(seconds: number): void {
+    this.#linkSeconds = seconds;
+  }
+
+  photoExists(reportId: string): boolean {
+    return this.#photos.has(this.reportOf(reportId).subjectId);
   }
 
   /** Write an entry, as if another service had sent it. */
@@ -177,6 +223,47 @@ export class World {
     },
     suspendGroup: (call) => ({ group: this.#setGroupSuspended(call, true) }),
     reinstateGroup: (call) => ({ group: this.#setGroupSuspended(call, false) }),
+    listReports: ({ account, query }) => {
+      requireAdmin(account);
+      const [organizationId, status] = [query.get("organizationId"), query.get("status")];
+      if (organizationId && !handles(account, organizationId)) throw outside();
+      const { items, nextPageToken } = page(this.#reports.filter((r) => {
+        const from = this.#groups.get(r.groupId)!.value.organizationId;
+        return (organizationId ? from === organizationId : handles(account, from)) && (!status || r.status === status);
+      }), query);
+      return { reports: items, nextPageToken };
+    },
+    getReport: (call) => ({ report: this.#handledReport(call).report }),
+    startReportReview: (call) => {
+      const { report } = this.#handledReport(call, true);
+      report.status = "REPORT_STATUS_REVIEWING";
+      return { report };
+    },
+    resolveReport: (call) => {
+      const { status, resolution } = call.body as Schemas["ResolveReportBody"];
+      if (status !== "REPORT_STATUS_RESOLVED" && status !== "REPORT_STATUS_DISMISSED") throw invalid("status must be RESOLVED or DISMISSED");
+      const text = cleanReason(resolution, "resolution");
+      const { report, organizationIds } = this.#handledReport(call, true);
+      Object.assign(report, { status, resolution: text, resolveTime: later(0) });
+      this.#record(call.account, "REPORT_RESOLVED", report.reportId, text, organizationIds, report.subject === "REPORT_SUBJECT_PHOTO" ? { reportId: report.reportId } : {});
+      return { report };
+    },
+    viewReportedPhoto: (call) => {
+      const { report, organizationIds } = this.#handledReport(call, true, true);
+      const photo = this.#photos.get(report.subjectId);
+      if (!photo) throw notFound("Photo");
+      this.#record(call.account, "REPORTED_PHOTO_VIEWED", photo.photoId, "", organizationIds, { reportId: report.reportId });
+      return { photo, download: this.#storage!.sign(`photos/${photo.photoId}`, this.#linkSeconds) };
+    },
+    deleteReportedPhoto: (call) => {
+      const reason = cleanReason(call.body.reason as string);
+      const { report, organizationIds } = this.#handledReport(call, true, true);
+      if (this.#photos.delete(report.subjectId)) {
+        this.#storage?.objects.delete(`photos/${report.subjectId}`);
+        this.#record(call.account, "REPORTED_PHOTO_DELETED", report.subjectId, reason, organizationIds, { reportId: report.reportId });
+      }
+      return {};
+    },
     createOrganization: ({ account, body }) => {
       if (!isPlatform(account)) throw new Refusal(403, "PERMISSION_DENIED", "Only platform administrators can do this");
       const name = label(body.name, "name");
@@ -269,6 +356,16 @@ export class World {
     return { ...organization, memberCount };
   }
 
+  /** The report, if it is theirs to handle. Outside their scope it looks like an unknown one. */
+  #handledReport({ account, path }: Call, mustBeOpen = false, mustBePhoto = false) {
+    requireAdmin(account);
+    const report = this.#reports.find((r) => r.reportId === path.reportId);
+    const organizationId = report && this.#groups.get(report.groupId)!.value.organizationId;
+    if (!report || organizationId === undefined || !handles(account, organizationId) || (mustBePhoto && report.subject !== "REPORT_SUBJECT_PHOTO")) throw outside();
+    if (mustBeOpen && report.status !== "REPORT_STATUS_OPEN" && report.status !== "REPORT_STATUS_REVIEWING") throw new Refusal(422, "REPORT_NOT_OPEN", "The report is closed");
+    return { report, organizationIds: organizationId ? [organizationId] : [] };
+  }
+
   #managedGroup(account: Account, groupId: string) {
     requireAdmin(account);
     const group = this.#groups.get(groupId);
@@ -331,6 +428,10 @@ export class World {
 }
 
 const isPlatform = (account: Account) => account.platformRole === "PLATFORM_ROLE_ADMIN";
+/** Whose reports these are to handle: an organization's administrators, or the platform's for groups of none. */
+const handles = (account: Account, organizationId: string) => (organizationId ? administered(account).some((o) => o.organizationId === organizationId) : isPlatform(account));
+/** One green pixel. */
+const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==", "base64");
 const INVITED = "ORGANIZATION_INVITATION_STATUS_PENDING";
 const roleIn = (account: Account, organizationId: string) => account.organizations.find((o) => o.organizationId === organizationId)?.role;
 const memberOf = (account: Account, organizationId: string): Schemas["OrganizationMember"] => ({
