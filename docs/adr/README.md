@@ -29,6 +29,26 @@ These are decisions, not finished work. What must be built is in the [implementa
 | ADR-014 | Call and Event ask Notification directly to ring and remind | RabbitMQ `call.ring` (p. 23) | The caller stores the pending request with its own change, repeats it with the same deduplication ID until it is accepted or expires, and resumes after a restart. An expired ring is never delivered | T-07, T-08 |
 | ADR-015 | The app refreshes the album. There is no live album update | Broadcast album update (p. 25) | The 5-second photo target measures when another member can download the photo, not when it appears by itself | T-05 |
 
+## Decisions added on 25 December 2026
+
+Approved by Pranesh on 25 December 2026. ADR-001 to ADR-015 stay in force, except that ADR-016 will complete what CU-029 began in place of ADR-009. Context, options and automated
+tests are in [ADR-016](ADR-016-verified-user-between-services.md) and [ADR-017 to ADR-025](ADR-017-to-025-decisions-since-wave-1.md).
+
+**ADR-016 is approved but NOT BUILT, so the gate OPEN-21 stays open.**
+
+| ID | Decision | Conditions and consequences | Tests |
+| --- | --- | --- | --- |
+| ADR-016 | Option C: work for a user needs the principal signed by Identity, and background work gets its own, narrower methods | **To be built only after the review on 28 December 2026.** No public launch until it is built and somebody independent has checked it. It changes the frozen contracts and the shared library. The risk that stays must be accepted in writing | T-09, T-10, T-11 |
+| ADR-017 | Only Identity holds the key for matching addresses. Group stores and compares references | A stolen Group database reveals no address. If the key is lost, open invitations must be sent again | T-02 |
+| ADR-018 | Media removes a photo's metadata before publishing it, and refuses animated pictures | Members do not get the exact original file. Orientation and colours stay | T-05 |
+| ADR-019 | Only direct debts can be settled. The simplified list is a suggestion | A suggested payment between people without a direct debt cannot be recorded. An expense with a former member can be voided, not changed | T-06 |
+| ADR-020 | LiveKit is built from its source with patched libraries. Call alone opens rooms, admits and removes | Rebuild it for every security fix, and go back to an official image that passes the scan. If every Call process is down, nobody removes people from a running call | T-07 |
+| ADR-021 | The browser's call token stays in memory, lives 30 seconds and goes only to the configured LiveKit address | Microphone, camera and this address only on the call page. `ws` only on a developer's own computer, never deployed | T-07 |
+| ADR-022 | Map tiles come through CircleUp's own server, from OpenFreeMap for the pilot | The provider does not learn who looks. It gives no contract and no guarantee, so look at it again before a public launch (OPEN-14) | T-04 |
+| ADR-023 | Besides the list in the app only push is on by default. Reminders go to those who said yes or maybe, and to the creator unless they said no. A planned call does not start if its creator has left | Invitations and codes always go to their address. Without a push provider, a reminder is seen only in the app (CU-094) | T-08 |
+| ADR-024 | Images stay on Alpine until the load test (CU-162) | Permission checks are slower there. The 5,000-user target is not met today. After the measurement: a fast protobuf for Alpine, or another base image | T-11 |
+| ADR-025 | Web sessions stay in one server's memory for the demo and the pilot | One server for each app, and a restart signs everybody out. **A shared store is needed before a second server or a public launch.** It is not built | T-11 |
+
 ## V1 approval consequences
 
 OPEN-01 through OPEN-12 are approved. ADR identifiers and eight-service boundaries are unchanged. ADR-005's managed-provider preference is conditional, ADR-007 retains independent review despite solo staffing, and ADR-008 is refined to local-first development with a paid-provisioning gate. Pranesh is the solo developer; the source's parallel staffing assumption is superseded. No automatic release is scheduled for the 28 December review.
