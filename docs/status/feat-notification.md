@@ -1,7 +1,8 @@
 # Status: feat/notification (Wave 3, Track A)
 
-Tasks CU-091 to CU-094 and CU-107, from `release/v1.0.0` at bfb6e65. Status values: OPEN, DONE, BLOCKED. DONE means every criterion
-was met and its tests ran and passed. The tests use mTLS and real PostgreSQL. Group, Identity and the three providers are fakes. `test_with_event.py` uses the real sending code of Event.
+Tasks CU-091 to CU-094 and CU-107, on top of `release/v1.0.0` at 4bd6d5b. Status values: OPEN, DONE, BLOCKED. DONE means every
+criterion was met and its tests ran and passed. The tests use mTLS and real PostgreSQL. Group, Identity and the three providers are
+fakes. `test_with_event.py` uses the real sending code of Event.
 
 | Task | Status | Evidence (in `services/notification-svc/tests`) |
 | --- | --- | --- |
@@ -9,7 +10,7 @@ was met and its tests ran and passed. The tests use mTLS and real PostgreSQL. Gr
 | CU-092 | DONE | `test_accept.py`, `test_delivery.py`, `test_inbox.py`; `gateway/tests/test_notification_stream.py` |
 | CU-093 | BLOCKED: no email or SMS provider account. Everything up to the provider is built and tested | `test_accept.py`, `test_delivery.py`, with fake providers |
 | CU-094 | BLOCKED: no FCM or APNs credentials. Everything up to the provider, with retries and delivery status, is built and tested | `test_delivery.py`, with a fake provider |
-| CU-107 | DONE | `test_delivery.py`, `test_accept.py` |
+| CU-107 | DONE | `test_delivery.py`, `test_accept.py`, `test_with_event.py` |
 
 ## What is blocked
 
@@ -40,8 +41,12 @@ with one method (`providers.py`). It also needs settings in Compose, which is a 
 7. **Live stream.** `/v1/me/notifications/stream` sends new notifications. The app reads the list after connecting, and may see one
    twice with the same ID.
 
-**Known limit:** if the service stops between sending a message and storing the result, the message is sent again. Both attempts
-have the same delivery ID, which a provider can use to drop the second one, where it supports that.
+### Known limits
+
+- If the service stops between sending a message and storing the result, the message is sent again. Both attempts have the same
+  delivery ID, which a provider can use to drop the second one, where it supports that.
+- A notification without a group is not checked against the state of the account, so a suspended account could still receive it by
+  push. Email and SMS are not affected: Identity gives addresses of active accounts only.
 
 ## Decision by Pranesh, 24 December 2026
 
@@ -62,8 +67,13 @@ have the same delivery ID, which a provider can use to drop the second one, wher
 - **Retention:** notifications and delivery records are kept for ever until the period is decided.
 - The web app has no pages for notifications.
 
-## Checks on 24 December 2026
+## Checks on 25 December 2026
 
-- **Notification:** 96 tests passed. The 4 in `test_with_event.py` were added after that and have not run yet. **Gateway:** the 6 tests of the notification stream passed. **Migration:** passed.
-- **Lint, types:** passed.
-- **Full suite, contracts, secrets, deps:** not yet run.
+- **Full suite, with Redis and storage, on c2a78ba:** every target passed except Media. That includes all 100 Notification tests,
+  the gateway and the migration tests. Afterwards only the web app and status files changed.
+- **Media:** 3 of 246 tests failed, because checking an image took more than its limit of 10 seconds. Run again alone, 3 other tests
+  failed for the same reason. This branch changes nothing in Media or the shared packages.
+  - **Cause:** the tests on this computer read the source files through the Windows mount. Each image check starts a new Python
+    process, which took 5 to 7 seconds that way, and 0.25 seconds with the same files inside the container.
+  - **Result:** with the repository copied into the test container, and the same runner, tests and limits, all 246 passed.
+- **Contracts, secrets, deps, lint, types:** passed.
