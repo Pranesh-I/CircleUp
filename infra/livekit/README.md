@@ -20,6 +20,7 @@ Without `livekit.yaml`, Call starts without LiveKit and answers `UNAVAILABLE` wh
 | `healthcheck.go` | The health check of the containers; the base image has no `wget` |
 | `entrypoint.sh` | Reads the API secret from its secret file |
 | `edge.cfg` | HAProxy: TLS in front of LiveKit, and the way of the webhooks to the gateway |
+| `edge-local.cfg` | Signalling without TLS on this computer, only with `livekit-local.yaml` |
 
 ## Connections
 
@@ -30,6 +31,18 @@ Without `livekit.yaml`, Call starts without LiveKit and answers `UNAVAILABLE` wh
 | 7880/TCP, 7890/TCP | LiveKit and its edge, loopback of their shared network namespace | Never leave the namespace |
 | 7881/TCP, 50000-60000/UDP | Apps: media | Encrypted by WebRTC |
 | 5349/TCP, 3478/UDP | Apps: TURN, for networks that block the above | TLS; WebRTC inside |
+
+## Without TLS on this computer
+
+An antivirus program may replace the certificate of `wss://localhost:7443` by its own, as AVG does. Browsers then refuse the connection, and calls
+do not work. With `livekit-local.yaml` the apps use `ws://localhost:7442` instead, also a phone on a USB cable:
+
+```bash
+docker compose -f infra/compose/compose.yaml -f infra/compose/livekit.yaml -f infra/compose/livekit-local.yaml --profile services up -d --build
+```
+
+Set `LIVEKIT_ORIGIN=ws://localhost:7442` for the web app: it must be the same address. The token of a call, valid for 30 seconds to connect, is then
+readable for programs on this computer and on the cable. Sound and video stay encrypted by WebRTC. Never use this file for a deployment.
 
 ## Settings that Call relies on
 
@@ -45,7 +58,7 @@ Changing one of these weakens the removal of people from calls:
 | Variable | Meaning |
 | --- | --- |
 | `CIRCLEUP_LIVEKIT_URL` | The room API, `https://` |
-| `CIRCLEUP_LIVEKIT_PUBLIC_URL` | Where apps connect, `wss://` |
+| `CIRCLEUP_LIVEKIT_PUBLIC_URL` | Where apps connect, `wss://`. `ws://` is accepted for `localhost` and loopback addresses only |
 | `CIRCLEUP_LIVEKIT_API_KEY` | Name of the key: `circleup-call` |
 | `CIRCLEUP_LIVEKIT_API_SECRET_FILE` | File with the secret |
 | `CIRCLEUP_LIVEKIT_CA_FILE` | CA of the room API's certificate; optional |
