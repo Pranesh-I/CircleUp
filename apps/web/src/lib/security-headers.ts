@@ -9,6 +9,7 @@ export function contentSecurityPolicy(nonce: string, isDevelopment: boolean, sto
     `img-src 'self' data:${storage}`,
     "font-src 'self'",
     `connect-src 'self'${storage}`,
+    "worker-src 'self'", // The map draws in one.
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -21,6 +22,6 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "X-Frame-Options": "DENY",
   // Not no-referrer: that would make browsers send `Origin: null` on our own form posts.
   "Referrer-Policy": "same-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
 };

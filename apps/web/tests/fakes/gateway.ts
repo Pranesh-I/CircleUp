@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { type WebSocket, WebSocketServer } from "ws";
 import type { components } from "../../src/lib/api/schema.ts";
 import { FakeCalendar } from "./calendar.ts";
 import { checkResponse, match, requestProblems } from "./contract.ts";
 import { FakeLedger } from "./ledger.ts";
 import type { FakeOidc } from "./oidc.ts";
+import { FakePlaces } from "./places.ts";
 import { landscape } from "./png.ts";
 import { invalid, Refusal } from "./refusal.ts";
 import type { FakeStorage } from "./storage.ts";
@@ -13,7 +15,7 @@ import type { FakeStorage } from "./storage.ts";
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces }
 interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
 interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
@@ -23,7 +25,7 @@ const HOUR = 3_600_000;
 const later = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 /**
- * The gateway, Identity, Group, Media, Expense and Event as far as the member web app uses them. Requests and
+ * The gateway, Identity, Group, Media, Expense, Event and Location as far as the member web app uses them. Requests and
  * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
  * docs/requirements/business-rules-v1.md, for as much as a client can observe.
  */
@@ -45,6 +47,9 @@ export class FakeGateway {
   readonly #lastToken = new Map<string, string>();
   readonly #organization: Schemas["Organization"] = { organizationId: "org-riverside", name: "Riverside Club", region: "IN", memberCount: 12, createTime: later(-HOUR) };
   #server?: http.Server;
+  readonly #sockets = new WebSocketServer({ noServer: true, autoPong: false });
+  readonly #watching = new Map<WebSocket, string>();
+  readonly #silent = new Set<string>();
 
   constructor(oidc: FakeOidc, storage?: FakeStorage) {
     this.#oidc = oidc;
@@ -117,8 +122,49 @@ export class FakeGateway {
     return this.#groups.get(groupId)!.calendar.triggered;
   }
 
+  /** Share a position as this person, from another device. Again: move. */
+  shareAs(groupId: string, username: string, latitude: number, longitude: number): string {
+    const { places } = this.#groups.get(groupId)!;
+    const { accountId } = this.#accounts.get(username)!;
+    const sessionId = places.active().find((s) => s.value.accountId === accountId)?.value.sessionId
+      ?? places.start(accountId, { duration: "SHARING_DURATION_ONE_HOUR", consent: true }).sessionId;
+    places.publish(sessionId, accountId, { sequence: String(Date.now()), position: { latitude, longitude, accuracyMeters: 12, captureTime: later(0) } });
+    return sessionId;
+  }
+
+  endSharing(groupId: string, username: string): void {
+    this.#groups.get(groupId)!.places.revoke(this.#accounts.get(username)!.accountId);
+  }
+
+  /** What this person's own device has sent, and whether it still shares. */
+  sharedBy(groupId: string, username: string): { isActive: boolean; position?: Schemas["Position"] } {
+    const { accountId } = this.#accounts.get(username)!;
+    const last = [...this.#groups.get(groupId)!.places.sharing.values()].filter((s) => s.value.accountId === accountId).at(-1);
+    return { isActive: last?.value.status === "SHARING_STATUS_ACTIVE", position: last?.position };
+  }
+
+  pinAs(groupId: string, username: string, label: string, latitude: number, longitude: number): string {
+    return this.#groups.get(groupId)!.places.addPin(this.#accounts.get(username)!.accountId, { label, position: { latitude, longitude, captureTime: later(0) } }).pinId;
+  }
+
+  /** Open live connections of this person. */
+  watching(username: string): number {
+    return [...this.#watching.values()].filter((name) => name === username).length;
+  }
+
+  /** The connections stay open, but nothing arrives any more, as after a network failure. */
+  silence(username: string, silent = true): void {
+    if (silent) this.#silent.add(username);
+    else this.#silent.delete(username);
+  }
+
+  dropConnections(username: string): void {
+    for (const [socket, name] of this.#watching) if (name === username) socket.terminate();
+  }
+
   setGroupStatus(groupId: string, status: Schemas["GroupStatus"]): void {
     this.#groups.get(groupId)!.value.status = status;
+    if (status !== "GROUP_STATUS_ACTIVE") this.#groups.get(groupId)!.places.revoke();
   }
 
   /** Remove somebody, as if the owner had done it elsewhere. */
@@ -219,6 +265,16 @@ export class FakeGateway {
         },
       );
     });
+    this.#server.on("upgrade", (request, socket, head) => {
+      this.#watcher(request).then(
+        ({ username, account, group }) => this.#sockets.handleUpgrade(request, socket, head, (opened) => this.#watch(opened, username, account, group)),
+        (error: unknown) => {
+          const { status, reason, message } = error instanceof Refusal ? error : new Refusal(500, "INTERNAL", "Internal error");
+          const body = JSON.stringify({ error: { code: reason, reason, message, requestId: "" } });
+          socket.end(`HTTP/1.1 ${status} Refused\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
+        },
+      );
+    });
     this.#server.keepAliveTimeout = 120_000; // Longer than any pause between a test's requests.
     await new Promise<void>((resolve) => this.#server!.listen(port, "127.0.0.1", resolve));
     this.origin = `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
@@ -226,8 +282,51 @@ export class FakeGateway {
   }
 
   async stop(): Promise<void> {
+    for (const socket of this.#watching.keys()) socket.terminate();
     this.#server?.closeAllConnections();
     await new Promise((resolve) => this.#server?.close(resolve));
+  }
+
+  /** Who may open the live WebSocket of gateway/src/circleup_gateway/routers/location.py. */
+  async #watcher(request: http.IncomingMessage) {
+    const authorization = request.headers.authorization ?? "";
+    const username = await this.#oidc.userOf(authorization.replace(/^Bearer /, ""));
+    if (!username) throw new Refusal(401, "UNAUTHENTICATED", "Sign in to continue");
+    this.#lastToken.set(username, authorization.replace(/^Bearer /, ""));
+    this.requests.push({ username, operation: "watchLiveLocations", authorization });
+    const account = this.#accounts.get(username);
+    if (account?.status !== "ACCOUNT_STATUS_ACTIVE") throw new Refusal(403, "ACCOUNT_NOT_ACTIVE");
+    const failure = this.#failures.get(`${username} watchLiveLocations`)?.shift();
+    if (failure) throw new Refusal(failure.status, failure.reason, failure.message);
+    return { username, account, group: this.#groups.get(/^\/v1\/groups\/([^/]+)\/location\/live\/stream$/.exec(request.url!)?.[1] ?? "") };
+  }
+
+  /** Current positions, then changes. Ends when access ends, with the reason. */
+  #watch(socket: WebSocket, username: string, account: Schemas["Account"], group: Group | undefined): void {
+    this.#watching.set(socket, username);
+    const sent = new Map<string, string>();
+    const look = () => {
+      if (this.#silent.has(username)) return;
+      const reason = account.status !== "ACCOUNT_STATUS_ACTIVE" ? "ACCOUNT_NOT_ACTIVE" : !group || !memberIds(group).has(account.accountId) ? "NOT_A_MEMBER"
+        : group.value.status !== "GROUP_STATUS_ACTIVE" ? "GROUP_NOT_ACTIVE" : undefined;
+      if (reason) {
+        clearInterval(timer);
+        socket.send(JSON.stringify({ error: { code: reason, reason, message: "Refused", requestId: "" } }));
+        return socket.close(1008);
+      }
+      const live = new Map(group!.places.live().map((one) => [one.sessionId, one]));
+      for (const id of sent.keys()) if (!live.has(id) && sent.delete(id)) socket.send(JSON.stringify({ endedSessionId: id }));
+      for (const [id, one] of live) {
+        const text = JSON.stringify({ updated: one });
+        if (sent.get(id) !== text) socket.send(text);
+        sent.set(id, text);
+      }
+    };
+    const timer = setInterval(look, 50);
+    socket.on("ping", (data) => { if (!this.#silent.has(username)) socket.pong(data); });
+    socket.on("error", () => undefined);
+    socket.on("close", () => { clearInterval(timer); this.#watching.delete(socket); });
+    look();
   }
 
   async #handle(request: http.IncomingMessage): Promise<{ status: number; body: unknown }> {
@@ -519,6 +618,28 @@ export class FakeGateway {
       const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
       return { rsvps: items, nextPageToken };
     },
+    startSharing: (call) => ({ session: this.#active(call).places.start(call.account!.accountId, call.body as Schemas["StartSharingBody"]) }),
+    listMySharing: ({ account }) => ({
+      sessions: [...this.#groups.values()].flatMap(({ places }) => places.active().map((s) => s.value)).filter((s) => s.accountId === account!.accountId),
+    }),
+    // Always allowed for the person who shares.
+    stopSharing: ({ account, path }) => {
+      const group = this.#groups.get(path.groupId!);
+      if (!group) throw new Refusal(404, "NOT_FOUND");
+      return { session: group.places.stop(path.sessionId!, account!.accountId) };
+    },
+    publishPosition: ({ account, path, body }) => {
+      const group = this.#groups.get(path.groupId!);
+      if (!group) throw new Refusal(404, "NOT_FOUND");
+      return { acceptedSequence: group.places.publish(path.sessionId!, account!.accountId, body as Schemas["PublishPositionBody"]) };
+    },
+    getLiveLocations: (call) => ({ locations: this.#active(call).places.live() }),
+    createPin: (call) => ({ pin: this.#active(call).places.addPin(call.account!.accountId, call.body as Schemas["CreatePinBody"]) }),
+    listPins: (call) => ({ pins: this.#viewed(call).places.current() }),
+    deletePin: ({ account, path }) => {
+      this.#groups.get(path.groupId!)?.places.deletePin(path.pinId!, account!.accountId);
+      return {};
+    },
     listMyInvitations: ({ account }) => ({
       invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
         .filter((i) => i.value.status === "INVITATION_STATUS_PENDING" && account!.contacts.some((c) => c.verified && c.address === i.address))
@@ -556,9 +677,11 @@ export class FakeGateway {
       album: { photos: [], uploads: new Map(), limit: 1_000_000_000, thumbnailsHeld: false },
       ledger: new FakeLedger(""),
       calendar: new FakeCalendar(""),
+      places: new FakePlaces(""),
     };
     group.ledger = new FakeLedger(group.value.groupId);
     group.calendar = new FakeCalendar(group.value.groupId);
+    group.places = new FakePlaces(group.value.groupId);
     this.#groups.set(group.value.groupId, group);
     return group;
   }
@@ -574,8 +697,9 @@ export class FakeGateway {
     if (!group.members.some((m) => m.accountId === accountId)) throw new Refusal(404, "NOT_A_MEMBER");
     group.members = group.members.filter((m) => m.accountId !== accountId);
     group.former.add(accountId);
+    group.places.revoke(accountId);
     group.value.memberCount = group.members.length;
-    if (group.members.length < 2 && group.value.status === "GROUP_STATUS_ACTIVE") group.value.status = "GROUP_STATUS_RESTRICTED";
+    if (group.members.length < 2 && group.value.status === "GROUP_STATUS_ACTIVE") this.setGroupStatus(group.value.groupId, "GROUP_STATUS_RESTRICTED");
   }
 
   #newInvitation(group: Group, inviter: Schemas["Account"], address?: string): Invitation {

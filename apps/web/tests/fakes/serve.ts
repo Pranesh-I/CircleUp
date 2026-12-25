@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { FakeGateway } from "./gateway.ts";
+import { FakeMap } from "./map.ts";
 import { FakeOidc } from "./oidc.ts";
 import { FakeStorage } from "./storage.ts";
 
@@ -14,6 +15,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const oidc = await new FakeOidc(appOrigin).start(Number(process.env.FAKE_OIDC_PORT ?? 4200));
 const storage = await new FakeStorage(appOrigin).start(Number(process.env.FAKE_STORAGE_PORT ?? 4300));
 const gateway = await new FakeGateway(oidc, storage).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4100));
+const map = await new FakeMap().start(Number(process.env.FAKE_MAP_PORT ?? 4400));
 
 if (mode === "dev") {
   gateway.register("asha", "Asha");
@@ -22,6 +24,8 @@ if (mode === "dev") {
   ["Morning at the ridge", "Lake view", "Last light", "The long way down"].forEach((caption, i) => gateway.addPhoto(hikers, i % 2 ? "ravi" : "asha", caption, i));
   gateway.addExpense(hikers, "asha", "Train tickets", "100000", ["asha", "ravi"]);
   gateway.addEvent(hikers, "ravi", "Sunrise walk", 3 * 1440, { place: { name: "Old bridge" }, reminderMinutesBefore: [60] });
+  gateway.pinAs(hikers, "ravi", "Meeting point", 12.9716, 77.5946);
+  gateway.shareAs(hikers, "ravi", 12.975, 77.6);
   console.log(`Sign in as "asha" or "ravi", who have accounts, or as anybody else to register.
 Registration link: ${appOrigin}/onboarding#${gateway.inviteToOrganization()}
 Contact verification code: 123456`);
@@ -36,6 +40,7 @@ const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", mode, "-
     APP_ORIGIN: appOrigin,
     GATEWAY_URL: gateway.origin,
     STORAGE_ORIGIN: storage.origin,
+    MAP_ORIGIN: process.env.MAP_ORIGIN ?? map.origin,
     OIDC_ISSUER: oidc.origin,
     OIDC_CLIENT_ID: oidc.clientId,
     OIDC_CLIENT_SECRET: "",

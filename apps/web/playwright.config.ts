@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: {
     command: "node tests/fakes/serve.ts start",
     url: `http://localhost:${port}`,
-    env: { PORT: String(port), FAKE_OIDC_PORT: "4201", FAKE_GATEWAY_PORT: "4101", FAKE_STORAGE_PORT: "4301" },
+    env: { PORT: String(port), FAKE_OIDC_PORT: "4201", FAKE_GATEWAY_PORT: "4101", FAKE_STORAGE_PORT: "4301", FAKE_MAP_PORT: "4401" },
     reuseExistingServer: false,
     timeout: 30_000,
   },

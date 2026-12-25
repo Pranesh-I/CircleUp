@@ -8,6 +8,8 @@ export interface WebConfig {
   gatewayUrl: string;
   /** Where signed photo links lead. The only other origin that pages may reach. Without it there are no photos. */
   storageOrigin?: string;
+  /** The map provider. Only this server talks to it. Without it there is a list and no map. */
+  mapOrigin?: string;
   oidc: { issuer: string; clientId: string; clientSecret?: string; scopes: string };
   sessionIdleMs: number;
   sessionMaxMs: number;
@@ -33,7 +35,7 @@ function url(env: NodeJS.ProcessEnv, name: string): URL {
   return parsed;
 }
 
-/** Goes into the Content-Security-Policy, so it must be one exact origin: no path, no wildcard. */
+/** For the Content-Security-Policy or a fixed provider, so it must be one exact origin: no path, no wildcard. */
 function exactOrigin(env: NodeJS.ProcessEnv, name: string): string | undefined {
   if (!env[name]) return undefined;
   const { origin, pathname, hostname } = url(env, name);
@@ -56,6 +58,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): WebConfig {
     appOrigin: origin.origin,
     gatewayUrl: url(env, "GATEWAY_URL").href.replace(/\/$/, ""),
     storageOrigin: exactOrigin(env, "STORAGE_ORIGIN"),
+    mapOrigin: exactOrigin(env, "MAP_ORIGIN"),
     oidc: {
       issuer: url(env, "OIDC_ISSUER").href.replace(/\/$/, ""),
       clientId: env.OIDC_CLIENT_ID,
