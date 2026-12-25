@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Link from "@/components/link";
-import { Card, PageHeader } from "@/components/ui";
+import { BackLink, Card, PageHeader } from "@/components/ui";
 import { timeZones } from "@/lib/event-time";
 import { EventForm } from "../../event-form";
 import { loadEvent } from "../load";
@@ -15,7 +14,7 @@ export default async function EditEventPage({ params }: PageProps<"/groups/[grou
   if (!canChange) redirect(back);
   return (
     <>
-      <p className="mb-3"><Link href={back} className="text-accent underline">Back to the event</Link></p>
+      <BackLink href={back}>Back to the event</BackLink>
       <PageHeader title="Change an event">If the time, the place or the start changes, everybody who answered yes or maybe is told.</PageHeader>
       <Card><EventForm groupId={groupId} zones={timeZones()} event={event} /></Card>
     </>

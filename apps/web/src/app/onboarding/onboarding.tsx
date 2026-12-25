@@ -99,7 +99,7 @@ export function Onboarding({ signedIn }: { signedIn: boolean }) {
     <>
       <PageHeader title="Set up your account">This takes a minute. You can change your name later.</PageHeader>
       <Card>
-        <form onSubmit={submit} noValidate className="max-w-md">
+        <form onSubmit={submit} noValidate className="max-w-[35rem]">
           <ErrorNotice error={field ? undefined : error} />
           <Field name="displayName" label="Display name" hint="Members of your groups will see this." autoComplete="name" maxLength={100} error={errorAt("displayName")} />
           <Field

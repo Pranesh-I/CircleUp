@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { Badge, ButtonLink, Card, Notice, PageHeader } from "@/components/ui";
+import { Face } from "@/components/face";
+import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatDate, formatTime } from "@/lib/format";
 import { formatMoney, toDecimal } from "@/lib/money";
@@ -20,7 +20,7 @@ export default async function ExpensePage({ params }: PageProps<"/groups/[groupI
   const isVoided = expense.status === "EXPENSE_STATUS_VOIDED";
   return (
     <>
-      <p className="mb-3"><Link href={back} className="text-accent underline">Back to expenses</Link></p>
+      <BackLink href={back}>Back to expenses</BackLink>
       <PageHeader title={expense.description} action={isVoided && <Badge>Voided</Badge>}>
         {formatMoney(expense.amountMinor, expense.currencyCode)}, paid by {nameOf(expense.payerAccountId)} on {formatDate(expense.expenseTime)}
       </PageHeader>
@@ -29,7 +29,7 @@ export default async function ExpensePage({ params }: PageProps<"/groups/[groupI
         <ul className="divide-y divide-line">
           {expense.shares.map((share) => (
             <li key={share.accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <span className="min-w-0 break-words">{nameOf(share.accountId!)}</span>
+              <span className="flex min-w-0 items-center gap-3"><Face accountId={share.accountId!} name={nameOf(share.accountId!)} /><span className="min-w-0 break-words">{nameOf(share.accountId!)}</span></span>
               <span>
                 {expense.splitMethod === "SPLIT_METHOD_PERCENTAGE" && <span className="mr-3 text-muted">{toDecimal(BigInt(share.basisPoints ?? 0), 2)}%</span>}
                 {formatMoney(share.amountMinor ?? "0", expense.currencyCode)}

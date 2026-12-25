@@ -92,7 +92,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
     <Context value={value}>
       {sharing.length > 0 && (
         <section aria-label="Your location" className="border-b border-line bg-tint">
-          <ul className="mx-auto max-w-4xl divide-y divide-line px-4">
+          <ul className="divide-y divide-line px-4.5 lg:px-10">
             {sharing.map((one) => (
               <SharingBar
                 key={one.sessionId} sharing={one} isSending={sending.has(one.sessionId)} position={position} deviceProblem={deviceProblem}

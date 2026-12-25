@@ -27,7 +27,7 @@ export function SignOutButton() {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       {state === "failed" && <span role="alert" className="text-sm text-danger">You are still signed in. Reload the page and try again.</span>}
       {state === "sharing" && <span role="alert" className="text-sm text-danger">We could not stop sharing your location. Try to stop it, or sign out anyway.</span>}
       <Button variant="secondary" onClick={signOut} disabled={state === "pending"}>{state === "sharing" ? "Sign out anyway" : "Sign out"}</Button>

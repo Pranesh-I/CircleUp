@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Link from "@/components/link";
-import { Card, PageHeader } from "@/components/ui";
+import { BackLink, Card, PageHeader } from "@/components/ui";
 import { ExpenseForm } from "../../expense-form";
 import { loadExpense } from "../load";
 
@@ -14,7 +13,7 @@ export default async function EditExpensePage({ params }: PageProps<"/groups/[gr
   if (!canChange) redirect(back); // Which says why.
   return (
     <>
-      <p className="mb-3"><Link href={back} className="text-accent underline">Back to the expense</Link></p>
+      <BackLink href={back}>Back to the expense</BackLink>
       <PageHeader title="Change an expense">Debts are corrected. What was already paid stays recorded.</PageHeader>
       <Card><ExpenseForm groupId={groupId} me={me.accountId} people={people} currency={expense.currencyCode} currencies={[]} expense={expense} /></Card>
     </>

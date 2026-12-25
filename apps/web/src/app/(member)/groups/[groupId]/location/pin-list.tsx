@@ -68,7 +68,7 @@ export function PinList({ groupId, me, nameOf, pins, canAdd, show, middle }: {
         </ul>
       )}
       {canAdd && (
-        <form onSubmit={(event) => event.preventDefault()} className="max-w-md">
+        <form onSubmit={(event) => event.preventDefault()} className="max-w-[35rem]">
           <h3 className="mb-2 font-medium">Add a pin</h3>
           <p className="mb-3 text-sm text-muted">Everybody in the group sees it, with your name, for 24 hours.</p>
           <ErrorNotice error={add.error} messages={{ NETWORK: UNCLEAR, UNAVAILABLE: UNCLEAR, DEADLINE_EXCEEDED: UNCLEAR, RESOURCE_EXHAUSTED: "You have 20 pins, which is the most. Delete one first." }} />

@@ -49,7 +49,7 @@ export function InvitationLink({ groupId }: { groupId: string }) {
             <input
               ref={input} id="invitation-link" aria-describedby="invitation-link-hint" readOnly value={link.url}
               onFocus={(event) => event.currentTarget.select()}
-              className="min-h-11 min-w-0 flex-1 basis-64 rounded-md border border-line bg-page px-3 py-2"
+              className="min-h-11 min-w-0 flex-1 basis-64 rounded-md border border-field bg-page px-3 py-2"
             />
             <Button onClick={copyLink}>Copy link</Button>
           </div>

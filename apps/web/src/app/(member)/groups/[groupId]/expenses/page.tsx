@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { DebtList } from "@/components/debt-list";
+import { Face } from "@/components/face";
 import Link from "@/components/link";
-import { Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
@@ -17,7 +18,7 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
   const { page } = await searchParams;
   const pageToken = typeof page === "string" ? page : undefined;
   const path = `/groups/${encodeURIComponent(groupId)}/expenses`;
-  const { me, group, debts, book } = await asMember(path, async (api) => {
+  const { me, myName, group, debts, book } = await asMember(path, async (api) => {
     const inGroup = { path: { groupId } };
     const [{ account }, { group }] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }))]);
     if (!account || !group) throw new Error("the API returned no group or account");
@@ -36,14 +37,14 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
       throw error;
     });
     const [mine, shown] = await Promise.all([debts, book]);
-    return { me, group, debts: mine, book: shown };
+    return { me, myName: account.displayName, group, debts: mine, book: shown };
   });
   const isOpen = typeof book !== "string";
   const nameOf = (id: string) => (id === me ? "You" : (isOpen && book.names?.get(id)) || "Unknown member");
 
   return (
     <>
-      <p className="mb-3"><Link href={`/groups/${group.groupId}`} className="text-accent underline">Back to {group.name}</Link></p>
+      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title="Expenses" action={isOpen && group.status === "GROUP_STATUS_ACTIVE" && <ButtonLink href={`${path}/new`}>Add an expense</ButtonLink>}>
         Who paid, who takes part, and who owes whom.
       </PageHeader>
@@ -53,7 +54,7 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
 
       <Card title="Your debts in this group">
         {debts.length === 0 ? <p className="text-muted">You owe nothing here, and nobody owes you anything.</p> : <DebtList debts={debts} />}
-        <p className="mt-4"><Link href={`${path}/payments`} className="text-accent underline">All payments</Link></p>
+        <p className="mt-4"><ButtonLink href={`${path}/payments`} variant="secondary">All payments</ButtonLink></p>
       </Card>
 
       {isOpen && (
@@ -64,9 +65,9 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
                 {book.expenses.map((expense) => {
                   const isVoided = expense.status === "EXPENSE_STATUS_VOIDED";
                   return (
-                    <li key={expense.expenseId} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <li key={expense.expenseId} className="relative flex hover:bg-tint flex-wrap items-center justify-between gap-2 py-3">
                       <div className="min-w-0">
-                        <Link href={`${path}/${expense.expenseId}`} className="break-words text-accent underline">{expense.description}</Link>
+                        <Link href={`${path}/${expense.expenseId}`} className="font-medium break-words text-accent after:absolute after:inset-0">{expense.description}</Link>
                         <p className="text-sm break-words text-muted">{nameOf(expense.payerAccountId)} paid, {formatDate(expense.expenseTime)}</p>
                       </div>
                       <p className="flex flex-wrap items-center gap-3">
@@ -89,7 +90,7 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
                   const [getsBack, owes] = accountId === me ? ["Get back", "Owe"] : ["Gets back", "Owes"];
                   return (
                     <li key={accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <span className="min-w-0 break-words">{nameOf(accountId)}</span>
+                      <span className="flex min-w-0 items-center gap-3"><Face accountId={accountId} name={accountId === me ? myName : nameOf(accountId)} /><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
                       <span>{net === 0n ? "Even" : `${net > 0n ? getsBack : owes} ${formatMoney(net > 0n ? net : -net, book.currencyCode)}`}</span>
                     </li>
                   );

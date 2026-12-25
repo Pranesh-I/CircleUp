@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { Face } from "@/components/face";
 import { Badge, Notice } from "@/components/ui";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -30,9 +31,12 @@ export function MemberList({ groupId, groupName, members, canManage }: {
       <ul className="divide-y divide-line">
         {members.map(({ accountId, name, joined, isMe, isOwner }) => (
           <li key={accountId} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="min-w-0">
-              <p className="break-words">{name}{isMe && " (you)"}</p>
-              <p className="text-sm text-muted">Joined {joined}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <Face accountId={accountId} name={name} />
+              <div className="min-w-0">
+                <p className="font-medium break-words">{name}{isMe && " (you)"}</p>
+                <p className="text-sm text-muted">Joined {joined}</p>
+              </div>
             </div>
             {isOwner && <Badge>Owner</Badge>}
             {canManage && !isMe && (

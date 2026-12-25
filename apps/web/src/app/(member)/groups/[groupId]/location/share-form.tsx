@@ -36,7 +36,7 @@ export function ShareForm({ groupId, groupName }: { groupId: string; groupName: 
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-md">
+    <form onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={start.error} />
       <fieldset className="mb-3">
         <legend className="mb-1 font-medium">For how long?</legend>

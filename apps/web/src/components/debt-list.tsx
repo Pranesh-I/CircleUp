@@ -6,6 +6,7 @@ import { unwrap, withKey } from "@/lib/api/client";
 import { currencyDigits, formatMoney, parseDecimal, toDecimal } from "@/lib/money";
 import { ConfirmAction } from "./confirm-action";
 import { ErrorNotice } from "./error-notice";
+import { Face } from "./face";
 import { Button, Field, Notice } from "./ui";
 import { useAction } from "./use-action";
 
@@ -44,9 +45,12 @@ function DebtItem({ debt }: { debt: Debt }) {
   return (
     <li className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+        <Face accountId={debt.accountId} name={debt.name} />
         <p className="min-w-0 break-words">
           {net === 0n ? <>You and {debt.name} owe each other nothing.</> : net < 0n ? <>You owe {debt.name} <strong>{amount}</strong></> : <>{debt.name} owes you <strong>{amount}</strong></>}
         </p>
+        </div>
         {!recording && debt.availableMinor !== "0" && (
           <Button variant="secondary" aria-label={`Record a payment with ${debt.name}`} onClick={() => { setMessage(""); setRecording(true); }}>Record a payment</Button>
         )}
@@ -85,7 +89,7 @@ function RecordPayment({ debt, onCancel, onDone }: { debt: Debt; onCancel: () =>
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-4 max-w-md">
+    <form onSubmit={submit} noValidate className="mt-4 max-w-[35rem]">
       <ErrorNotice error={error} messages={{ FAILED_PRECONDITION: "The debt has changed, or a payment for it already waits for an answer. Check the amount." }} />
       <Field
         id={`payment-${debt.accountId}`} name="payment" label={`Amount in ${debt.currency}`} inputMode="decimal" autoComplete="off" autoFocus error={invalid}

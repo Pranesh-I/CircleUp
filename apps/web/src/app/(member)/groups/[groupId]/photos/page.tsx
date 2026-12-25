@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { Card, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
-import Link from "@/components/link";
+import { BackLink, Card, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatBytes, formatTime } from "@/lib/format";
@@ -41,7 +40,7 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
 
   return (
     <>
-      <p className="mb-3"><Link href={`/groups/${group.groupId}`} className="text-accent underline">Back to {group.name}</Link></p>
+      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title="Photos">Only members of {group.name} can see them.</PageHeader>
       {typeof album === "string" ? (
         <Card><p>{album === "FEATURE_DISABLED" ? "Photos are switched off for this group." : "The photos of this group cannot be opened in its current state."}</p></Card>
@@ -84,7 +83,7 @@ function uploadLimits(rules: Schemas["RuleSet"] | undefined): { types: string[];
 /** Space that running uploads hold counts as used, as it does for the next upload. */
 function Storage({ used, limit }: { used: number; limit: number }) {
   return (
-    <div className="mb-6 max-w-md">
+    <div className="mb-6 max-w-[35rem]">
       <label htmlFor="storage" className="text-sm text-muted">{formatBytes(used)} of {formatBytes(limit)} used</label>
       <ProgressBar id="storage" value={Math.min(used, limit)} max={limit || 1} />
     </div>

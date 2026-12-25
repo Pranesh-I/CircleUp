@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { Badge, Card, Notice, PageHeader } from "@/components/ui";
+import { BackLink, Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { currentName, describeReminder, formatEventTime } from "@/lib/event-time";
 import { asMember } from "@/server/member";
@@ -38,7 +37,7 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
 
   return (
     <>
-      <p className="mb-3"><Link href={back} className="text-accent underline">Back to events</Link></p>
+      <BackLink href={back}>Back to events</BackLink>
       <PageHeader title={event.title} action={label && <Badge>{label}</Badge>}>
         <p>{formatEventTime(event.startTime, event.endTime, event.timeZone)} ({currentName(event.timeZone)})</p>
         <YourTime start={event.startTime} end={event.endTime} zone={event.timeZone} />
