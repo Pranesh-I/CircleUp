@@ -370,6 +370,14 @@ test("warns before the time limit, shows who speaks, and works with the keyboard
   await expect(person(page, "Asha (you)")).toContainText("Microphone off");
   await microphone(page).press("Space");
   await expect(person(page, "Asha (you)")).toContainText("Microphone on");
+  // The switch keeps the focus, and of several quick presses the last one counts.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Space");
+  await expect(microphone(page)).not.toBeChecked();
+  await expect(person(page, "Asha (you)")).toContainText("Microphone off");
+  await expect.poll(() => gateway("inCall", groupId, callId, username)).toMatchObject({ audioMuted: true });
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Space");
+  await expect(microphone(page)).toBeChecked();
+  await expect(person(page, "Asha (you)")).toContainText("Microphone on");
   await gateway("speakAs", username, true);
   await expect(person(page, "Asha (you)")).toContainText("Speaking");
   await gateway("speakAs", username, false);

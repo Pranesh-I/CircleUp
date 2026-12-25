@@ -49,14 +49,27 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
   const [problems, setProblems] = useState<Partial<Record<Device, DeviceProblem>>>({});
   /** What was asked for and is not done yet. */
   const [turning, setTurning] = useState<Partial<Record<Device, boolean>>>({});
+  const asked = useRef<Partial<Record<Device, boolean>>>({});
   const [isLeaving, setLeaving] = useState(false);
   const connection = useRef<CallConnection>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => () => connection.current?.close(), []);
 
+  /** The switch can be pressed again while the device is still busy. The last press counts. */
   async function turn(device: Device, isOn: boolean) {
+    const isBusy = asked.current[device] !== undefined;
+    asked.current[device] = isOn;
     setTurning((current) => ({ ...current, [device]: isOn }));
-    const problem = await connection.current?.turn(device, isOn);
+    if (isBusy) return;
+    let next = isOn;
+    let problem: DeviceProblem | undefined;
+    for (;;) {
+      problem = await connection.current?.turn(device, next);
+      const last = asked.current[device];
+      if (last === undefined || last === next) break;
+      next = last;
+    }
+    asked.current[device] = undefined;
     setProblems((current) => ({ ...current, [device]: problem }));
     setTurning((current) => ({ ...current, [device]: undefined }));
   }
@@ -80,8 +93,8 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
     setProblems({});
     void join.run(null, async (joinWithMediaOff) => {
       if (joinWithMediaOff) return;
-      if (wanted.microphone) await turn("microphone", true);
-      if (hasCamera && wanted.camera) await turn("camera", true);
+      // Both at once, so that neither starts later against a press made in the meantime.
+      await Promise.all([wanted.microphone && turn("microphone", true), hasCamera && wanted.camera && turn("camera", true)]);
     }, (error) => { if (error instanceof ApiError && !error.isAmbiguous && error.status !== 401) router.refresh(); });
   }
 
@@ -177,8 +190,8 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
       {endForAll && <div className="mb-6">{endForAll}</div>}
       <section aria-label="Your microphone and camera" className="call-controls">
         <div className="lg:flex lg:gap-8">
-          <Switch icon="mic" label="Microphone" checked={turning.microphone ?? view.microphone} disabled={isLeaving || turning.microphone !== undefined} onChange={(on) => void turn("microphone", on)} />
-          {hasCamera && <Switch icon="video" label="Camera" checked={turning.camera ?? view.camera} disabled={isLeaving || turning.camera !== undefined} onChange={(on) => void turn("camera", on)} />}
+          <Switch icon="mic" label="Microphone" checked={turning.microphone ?? view.microphone} disabled={isLeaving} onChange={(on) => void turn("microphone", on)} />
+          {hasCamera && <Switch icon="video" label="Camera" checked={turning.camera ?? view.camera} disabled={isLeaving} onChange={(on) => void turn("camera", on)} />}
         </div>
         <div className="grid min-h-14 lg:min-w-48"><Button variant="danger" disabled={isLeaving} onClick={() => void goAway()}>{isLeaving ? "Leaving…" : "Leave call"}</Button></div>
       </section>
