@@ -20,9 +20,10 @@ export class Registration {
     this.#ports = ports;
   }
 
-  start(): Promise<void> {
+  /** `renewed` is the address that Firebase has just reported. Asking for it again would report it again, without end. */
+  start(renewed?: string): Promise<void> {
     return this.#next(async () => {
-      const token = await this.#ports.token();
+      const token = renewed ?? await this.#ports.token();
       if (token === this.#token) return;
       this.#deviceId = await this.#ports.register(token);
       this.#token = token;

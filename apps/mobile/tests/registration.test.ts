@@ -20,6 +20,17 @@ describe("registration for push messages", () => {
     expect(phone.register).toHaveBeenLastCalledWith("token-2");
   });
 
+  it("does not ask for an address that Firebase has just reported", async () => {
+    const phone = ports();
+    const registration = new Registration(phone);
+    // As on the phone: asking also reports the address.
+    phone.token.mockImplementation(async () => { void registration.start("token-1"); return "token-1"; });
+    await registration.start();
+    await registration.start("token-1");
+    expect(phone.token).toHaveBeenCalledOnce();
+    expect(phone.register).toHaveBeenCalledOnce();
+  });
+
   it("tries again after a failure", async () => {
     const phone = ports();
     phone.register.mockRejectedValueOnce(new Error("offline"));

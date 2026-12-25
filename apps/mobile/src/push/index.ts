@@ -1,18 +1,20 @@
+import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
 import { api } from "@/auth";
-import { unwrap } from "@/lib/api/client";
-import { Registration } from "./registration";
+import { unwrap, withKey } from "@/lib/api/client";
+import { Registration, type Ports } from "./registration";
 
 /** A channel's sound cannot be changed later: a new sound needs a new ID, also in Notification's fcm.py. */
 const CALLS = "calls";
 const GENERAL = "general";
 
-export const registration = new Registration({
+export const ports: Ports = {
   token: async () => String((await Notifications.getDevicePushTokenAsync()).data),
   forgetToken: () => Notifications.unregisterForNotificationsAsync(),
-  register: async (pushToken) => (await unwrap(api.POST("/v1/me/devices", { body: { platform: "DEVICE_PLATFORM_ANDROID", pushToken } }))).deviceId,
-  unregister: async (deviceId) => void await unwrap(api.DELETE("/v1/me/devices/{deviceId}", { params: { path: { deviceId } } })),
-});
+  register: async (pushToken) => (await unwrap(api.POST("/v1/me/devices", { params: { header: withKey(Crypto.randomUUID()) }, body: { platform: "DEVICE_PLATFORM_ANDROID", pushToken } }))).deviceId,
+  unregister: async (deviceId) => void await unwrap(api.DELETE("/v1/me/devices/{deviceId}", { params: { path: { deviceId }, header: withKey(Crypto.randomUUID()) } })),
+};
+export const registration = new Registration(ports);
 
 /** Android asks for the permission only when a channel exists. */
 export async function prepareChannels(): Promise<void> {

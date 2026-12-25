@@ -9,14 +9,14 @@ import { prepareChannels, registration } from ".";
 export function PushRegistration() {
   useEffect(() => {
     // Without a network it is tried again when the app comes back to the front.
-    const register = async () => {
+    const register = async (renewed?: string) => {
       await prepareChannels();
-      if ((await Notifications.getPermissionsAsync()).granted) await registration.start();
+      if ((await Notifications.getPermissionsAsync()).granted) await registration.start(renewed);
     };
-    const attempt = () => void register().catch(() => undefined);
+    const attempt = (renewed?: string) => void register(renewed).catch((error: unknown) => { if (__DEV__) console.warn("This phone is not registered for push messages:", String(error)); });
     attempt();
     const back = AppState.addEventListener("change", (state) => { if (state === "active") attempt(); });
-    const renewed = Notifications.addPushTokenListener(attempt);
+    const renewed = Notifications.addPushTokenListener(({ data }) => attempt(String(data)));
     return () => {
       back.remove();
       renewed.remove();
