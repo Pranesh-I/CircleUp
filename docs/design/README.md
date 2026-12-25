@@ -154,7 +154,7 @@ the top bar. The top bar has the title and at most one action.
 **Member web below 1024:** the same tabs without Notifications, because the web has no such page yet. Back stands above the title, and the
 bar on top has the name CircleUp and Sign out.
 
-- A feature that the rules switch off is not in the menu. Its address says that it is switched off.
+- A feature that the rules switch off keeps its menu item in V1. Its page says that it is switched off (Pranesh, 25 December 2026).
 - A page that is not built yet gets no menu item.
 - While you share your location, a bar with "Stop sharing" is on every page. It is never hidden behind a menu.
 - An incoming call and a running call cover the tabs. A running call always shows Leave.
@@ -211,7 +211,7 @@ CU-119 (development build, navigation, API client) builds the frame: the four ta
 | M14 | Payments: propose, confirm, reject, cancel | CU-129 | |
 | M15 | Debts of all groups | CU-129 | A tab. Also works after leaving a group |
 | M16 | Events: list, one event, answer, reminders | CU-130 | |
-| M17 | Events: plan, change, cancel | CU-130, to be confirmed | The title names events in general, but not planning |
+| M17 | Events: plan, change, cancel | CU-130 | |
 | M18 | Start a call, in a call | CU-131, CU-120 | Up to 8 people. Microphone, camera and Leave are at least 56 high |
 | M19 | Incoming call | CU-132 | Large face. Microphone and camera as switches, Join, Decline |
 | M20 | Notifications | **No task** | A tab. CU-132 covers push for calls, CU-130 the reminders. The tab stays out until the page exists |
@@ -238,8 +238,8 @@ page still works and shows the way to the settings. Sharing while the app is in 
 | A9 | Groups: list, search, one group, suspend, reinstate | CU-138 | |
 | A10 | Reports: list by status | CU-139 | Organization administrators: reports from groups of their organization. Platform administrators: all others |
 | A11 | One report: start the review, look at or delete the reported photo, resolve or dismiss | CU-139 | Looking at the photo is a button that says it is written to the audit log. A closed report cannot be opened again: say so before |
-| A12 | Organizations: list, new, change | **No task** | |
-| A13 | One organization: members, roles, invitations | **No task** | Without invitations to an organization, nobody can register. The last administrator cannot leave or step down |
+| A12 | Organizations: list, new, change | CU-138, proposed | Pranesh decides |
+| A13 | One organization: members, roles, invitations | CU-138, proposed | Pranesh decides. Without invitations to an organization, nobody can register. The last administrator cannot leave or step down |
 
 An action that this administrator may not do is not shown. The server still decides.
 
@@ -248,7 +248,4 @@ An action that this administrator may not do is not shown. The server still deci
 `apps/web/src/app/globals.css` has the colours of `tokens.css`; a unit test compares the two. `src/components` has the shared parts: `ui.tsx`,
 `face.tsx`, `icon.tsx` and `navigation.tsx`. The security policy allows no inline styles in production, so the colour of a face is a class.
 
-Not yet as described above:
-
-- A feature that is switched off still has its menu item. The page says that it is switched off. Hiding it needs the rules on every page.
-- There are no switches yet. The call screens (CU-117) bring the first ones.
+There are no switches yet. The call screens (CU-117) bring the first ones.

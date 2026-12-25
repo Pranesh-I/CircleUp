@@ -1,6 +1,6 @@
 # Status: feat/web-design (design step C)
 
-From `design/ui-foundation` at 0e2e80c (PR #33). Status values: OPEN, DONE.
+With `release/v1.0.0` at afc3af0 merged in (PR #33, the design, is in it). Status values: OPEN, DONE.
 
 | Part | Status |
 | --- | --- |
@@ -40,15 +40,22 @@ their code. Nothing here has run against the real gateway.
   The scroll hint that MapLibre lays over the map is not in this measurement. It is white on 75% black, at least 10:1 by calculation.
 - Not tested: other browsers, a screen reader, a real phone, text at 200%.
 
-## No task covers
+## Screens without a task
 
-- **Web:** "What is going on" on the group page (W3), notifications (W12), reporting (W13), sign out everywhere and delete account (W14).
-- **Mobile:** invite people (M8), notifications (M20), what to be told about (M21), profile (M22), sign out everywhere and delete account (M23),
-  reporting (M24). Planning events (M17) should be confirmed as a part of CU-130.
-- **Administration:** organizations (A12, A13).
+The numbers are those of `docs/design/README.md`.
+
+| App | Screens |
+| --- | --- |
+| Web | "What is going on" on the group page (W3), notifications and what to be told about (W12), report something (W13), sign out everywhere and delete account (W14) |
+| Mobile | Invite people (M8), notifications (M20), what to be told about (M21), profile (M22), sign out everywhere and delete account (M23), report something (M24) |
+
+## Decided by Pranesh, 25 December 2026
+
+- CU-130 includes planning, changing and cancelling events on mobile.
+- A feature that is switched off keeps its menu item in V1, and the page explains it.
 
 ## Open
 
-- A feature that is switched off keeps its menu item, and the page explains it. The design would hide it. That needs the rules on every page.
+- **For Pranesh:** organizations with their members and invitations (A12, A13) are proposed for CU-138. People need such an invitation to register.
 - `unit/live-stream.test.ts` ("ends when the gateway falls silent") once ran into its limit of 5 seconds while the build ran beside it. It normally needs 2
-  seconds, and this branch does not touch the code. Its limit was not changed.
+  seconds, and this branch does not touch the code. Its limit stays as it is. If it happens again, the cause has to be found.
