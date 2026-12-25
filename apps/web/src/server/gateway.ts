@@ -38,15 +38,15 @@ async function refresh(sessionId: string, refreshToken: string): Promise<Tokens>
   return tokens;
 }
 
-/** A usable access token. `rejected` is one the gateway has just refused. */
-async function accessToken(sessionId: string, rejected?: string): Promise<string> {
-  const session = await sessions().get(sessionId);
+/** Usable tokens. `rejected` is one the gateway has just refused. */
+export async function usableTokens(sessionId: string, rejected?: string): Promise<Tokens> {
+  const session = await sessions().peek(sessionId); // Whoever read the cookie has counted the activity.
   if (!session) throw sessionExpired();
   const { tokens } = session;
   const isRejected = tokens.accessToken === rejected;
-  if (!isRejected && tokens.expiresAt - Date.now() > EXPIRY_MARGIN_MS) return tokens.accessToken;
+  if (!isRejected && tokens.expiresAt - Date.now() > EXPIRY_MARGIN_MS) return tokens;
   if (!tokens.refreshToken) {
-    if (!isRejected && tokens.expiresAt > Date.now()) return tokens.accessToken;
+    if (!isRejected && tokens.expiresAt > Date.now()) return tokens;
     await sessions().delete(sessionId);
     throw sessionExpired();
   }
@@ -56,10 +56,10 @@ async function accessToken(sessionId: string, rejected?: string): Promise<string
     refreshes.set(sessionId, pending);
   }
   try {
-    return (await pending).accessToken;
+    return await pending;
   } catch (error) {
     // The provider is down, but the current token still has some seconds left.
-    if (error instanceof ApiError && error.status === 503 && !isRejected && tokens.expiresAt > Date.now()) return tokens.accessToken;
+    if (error instanceof ApiError && error.status === 503 && !isRejected && tokens.expiresAt > Date.now()) return tokens;
     throw error;
   }
 }
@@ -93,11 +93,11 @@ async function sendWithRetry(request: Request, body: ArrayBuffer | undefined, to
 /** Call the gateway as the signed-in person, refreshing the access token when needed. */
 export async function gatewayFetch(sessionId: string, request: Request): Promise<Response> {
   const body = request.body ? await request.arrayBuffer() : undefined;
-  const token = await accessToken(sessionId);
+  const token = (await usableTokens(sessionId)).accessToken;
   const response = await sendWithRetry(request, body, token);
   if (response.status !== 401) return response;
   // The gateway authenticates before doing anything, so repeating even a write is safe.
-  const retried = await sendWithRetry(request, body, await accessToken(sessionId, token));
+  const retried = await sendWithRetry(request, body, (await usableTokens(sessionId, token)).accessToken);
   if (retried.status !== 401) return retried;
   await sessions().delete(sessionId);
   throw sessionExpired();

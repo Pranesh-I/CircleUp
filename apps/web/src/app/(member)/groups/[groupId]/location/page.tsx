@@ -40,7 +40,7 @@ export default async function LocationPage({ params }: PageProps<"/groups/[group
       <p className="mb-3"><Link href={`/groups/${group.groupId}`} className="text-accent underline">Back to {group.name}</Link></p>
       <PageHeader title="Map" />
       {typeof pins === "string" ? <Notice>{CLOSED[pins]}</Notice> : (
-        <Places groupId={group.groupId} me={me.accountId} names={names} pins={pins} hasMap={!!config().mapOrigin} isActive={group.status === "GROUP_STATUS_ACTIVE"} />
+        <Places groupId={group.groupId} groupName={group.name} me={me.accountId} names={names} pins={pins} hasMap={!!config().mapOrigin} isActive={group.status === "GROUP_STATUS_ACTIVE"} />
       )}
     </>
   );

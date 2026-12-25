@@ -100,7 +100,7 @@ test("explains a group that is suspended, a feature that is off, and too few mem
   await signIn(page, username, "/groups");
   await gateway("setGroupStatus", groupId, "GROUP_STATUS_RESTRICTED");
   await page.goto(path);
-  await expect(page.getByText("Pins can be added while the group is active.")).toBeVisible();
+  await expect(page.getByText("Pins can be added, and locations shared, while the group is active.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Pin where I am" })).toHaveCount(0);
   await gateway("failNext", username, "listPins", { status: 403, reason: "FEATURE_DISABLED" });
   await page.goto(path);
