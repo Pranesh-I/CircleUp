@@ -1,13 +1,13 @@
 import { Image } from "expo-image";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { api } from "@/auth";
-import { Problem, Screen } from "@/expenses/parts";
+import { ConfirmAction, Problem, Screen } from "@/expenses/parts";
 import type { Schemas } from "@/lib/api/client";
 import { formatBytes, formatTime } from "@/lib/format";
 import { storageOrigin } from "@/photos/config";
 import { savePhoto } from "@/photos/files";
-import { describePhoto, fileName, loadPhoto, photoLink, VIEWING } from "@/photos/load";
+import { deletePhoto, describePhoto, fileName, loadPhoto, photoLink, VIEWING } from "@/photos/load";
 import { useSignedImage } from "@/photos/use-signed-image";
 import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
@@ -22,6 +22,7 @@ const MESSAGES = {
 
 export default function Photo() {
   const { groupId, photoId } = useLocalSearchParams<{ groupId: string; photoId: string }>();
+  const router = useRouter();
   const { data, error, reload } = useData(`${groupId} ${photoId}`, () => loadPhoto(api, groupId, photoId));
   // Other failures keep what is already shown.
   const isGone = ["NOT_A_MEMBER", "NOT_FOUND"].includes((error as { reason?: string } | undefined)?.reason ?? "");
@@ -34,6 +35,16 @@ export default function Photo() {
           <Text kind="heading">{describePhoto(data.photo, data.uploader)}</Text>
           <Text kind="extra">{`${data.uploader}, ${formatTime(data.photo.createTime)}. ${data.photo.width} × ${data.photo.height} pixels, ${formatBytes(Number(data.photo.byteSize))}`}</Text>
           {storageOrigin ? <><Large photo={data.photo} label={describePhoto(data.photo, data.uploader)} /><Download photo={data.photo} /></> : <Note>Photos are not set up in this app.</Note>}
+          {data.canDelete && (
+            <ConfirmAction
+              label="Delete photo" title="Delete this photo?" confirm="Delete" confirming="Deleting"
+              messages={{ ...MESSAGES, PERMISSION_DENIED: "Only the person who added this photo or the group’s owner can delete it." }}
+              perform={(key) => deletePhoto(api, groupId, photoId, key)} onRefused={() => void reload()}
+              onDone={() => (router.canGoBack() ? router.back() : router.replace({ pathname: "/groups/[groupId]/photos", params: { groupId } }))}
+            >
+              It disappears for everybody in the group, and its space becomes free. Copies that somebody has downloaded stay. This cannot be undone.
+            </ConfirmAction>
+          )}
         </>
       )}
     </Screen>

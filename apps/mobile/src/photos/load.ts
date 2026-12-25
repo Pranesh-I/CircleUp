@@ -49,10 +49,26 @@ export async function loadAlbum(api: ApiClient, groupId: string, pages: number) 
   return { isActive: group.status === "GROUP_STATUS_ACTIVE", album };
 }
 
+/** One photo, who added it, and whether this person may delete it. Media checks that again. */
 export async function loadPhoto(api: ApiClient, groupId: string, photoId: string) {
-  const { photo } = await unwrap(api.GET("/v1/groups/{groupId}/photos/{photoId}", { params: { path: { groupId, photoId } } }));
-  if (!photo) throw new Error("the API returned no photo");
-  return { photo, uploader: (await loadNames(api, [photo.uploaderAccountId]))[photo.uploaderAccountId] || UNKNOWN };
+  const [{ account }, { group }, { photo }] = await Promise.all([
+    unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: { path: { groupId } } })),
+    unwrap(api.GET("/v1/groups/{groupId}/photos/{photoId}", { params: { path: { groupId, photoId } } })),
+  ]);
+  if (!account || !group || !photo) throw new Error("the API returned no photo, group or account");
+  return {
+    photo, uploader: (await loadNames(api, [photo.uploaderAccountId]))[photo.uploaderAccountId] || UNKNOWN,
+    canDelete: photo.uploaderAccountId === account.accountId || group.ownerAccountId === account.accountId,
+  };
+}
+
+export async function deletePhoto(api: ApiClient, groupId: string, photoId: string, key: string): Promise<void> {
+  try {
+    await unwrap(api.DELETE("/v1/groups/{groupId}/photos/{photoId}", { params: { path: { groupId, photoId }, header: withKey(key) } }));
+  } catch (error) {
+    // Already gone, for example after a lost answer.
+    if (!(error instanceof ApiError && error.status === 404 && error.reason === "NOT_FOUND")) throw error;
+  }
 }
 
 export type Variant = "PHOTO_VARIANT_ORIGINAL" | "PHOTO_VARIANT_THUMBNAIL";

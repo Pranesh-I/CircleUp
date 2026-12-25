@@ -8,7 +8,7 @@ seen yet, so both tasks stay OPEN until they were tried on the phone.
 | Task | Status | What | Evidence (in `apps/mobile/tests`) |
 | --- | --- | --- | --- |
 | CU-127 | OPEN: NOT RUN on a phone | M11: choose or take several photos, upload each with progress, error and "Try again" | `photos-upload`, `photos-queue` |
-| CU-128 | OPEN: NOT RUN on a phone | M12: album, one photo, download, space used | `photos-album` |
+| CU-128 | OPEN: NOT RUN on a phone | M12: album, one photo, download, delete, space used | `photos-album` |
 
 The tests cover the logic. Screens, the system picker, the camera and saving to the phone have no automated test.
 
@@ -51,6 +51,8 @@ These files belong to laptop 1. Without changes 1 to 3 the pages only say that p
 - **Saving:** Android 11 and later let an app add pictures without a permission. Android 10 and older would need one that `app.config.ts` blocks,
   so there the person chooses a folder.
 - **Nothing is kept:** pictures from storage stay in memory. Copies made by the picker and for a download are in the cache and are deleted after use.
+- **Deleting** is offered to the person who added the photo and to the group's owner, and asks first. Media checks that again. A photo that is already
+  gone counts as deleted. The same for the web is on `feat/web-photo-delete`.
 - **A new preview** is looked for every 2 seconds, at most 15 times.
 
 ## To try on the phone
@@ -62,11 +64,12 @@ These files belong to laptop 1. Without changes 1 to 3 the pages only say that p
 5. A full group, a group with photos switched off, an ended group, and a member who is removed while the album is open.
 6. While pictures load, and after stopping storage so that they fail: `adb logcat | grep -c X-Amz-Signature` must print 0. The library for pictures writes its own
    errors to the phone's log. We expect no address in them, but could not confirm it without a phone.
-7. Large text (200%), dark colours, TalkBack.
+7. Delete your own photo, and somebody else's as the owner. The album and the space used must be up to date after going back. A member who is
+   neither must not see the button.
+8. Large text (200%), dark colours, TalkBack.
 
 ## Known limits
 
-- **Photos cannot be deleted.** The API can do it, but the web app has no such button, and the task allows it only if the web does. This needs a decision.
 - Leaving "Add photos" stops the uploads that are not finished.
 - HEIC pictures are refused, as on the web. So is a camera picture above the limit: the app does not make it smaller.
 - The code has a branch for iOS, which was not tried.
