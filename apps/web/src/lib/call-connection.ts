@@ -108,7 +108,13 @@ export class CallConnection {
     const me = this.#room?.localParticipant;
     if (!me || this.#isClosed) return undefined;
     try {
-      await (device === "microphone" ? me.setMicrophoneEnabled(isOn) : me.setCameraEnabled(isOn));
+      if (isOn && !me.getTrackPublication(device as Track.Source)) {
+        // First the device, then the call: otherwise a refusal also leaves an error behind inside the library.
+        const { createLocalAudioTrack, createLocalVideoTrack } = await import("livekit-client");
+        const track = await (device === "microphone" ? createLocalAudioTrack() : createLocalVideoTrack());
+        if (this.#isClosed) track.stop();
+        else await me.publishTrack(track);
+      } else await (device === "microphone" ? me.setMicrophoneEnabled(isOn) : me.setCameraEnabled(isOn));
       return undefined;
     } catch (error) {
       return problemOf(error);

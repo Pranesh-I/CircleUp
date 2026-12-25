@@ -199,6 +199,11 @@ export class FakeGateway {
     this.#livekit!.refuse(this.#accounts.get(username)!.accountId, isRefused);
   }
 
+  /** LiveKit ends this person's connection for a reason of its own. */
+  failMedia(username: string): void {
+    this.#livekit!.fail(this.#accounts.get(username)!.accountId);
+  }
+
   dropMedia(username: string): void {
     this.#livekit!.drop(this.#accounts.get(username)!.accountId);
   }

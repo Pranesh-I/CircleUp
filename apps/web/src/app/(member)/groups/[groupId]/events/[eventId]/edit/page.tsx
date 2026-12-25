@@ -4,6 +4,7 @@ import { BackLink, Card, PageHeader } from "@/components/ui";
 import { timeZones } from "@/lib/event-time";
 import { EventForm } from "../../event-form";
 import { loadEvent } from "../load";
+import { config } from "@/server/config";
 
 export const metadata: Metadata = { title: "Change an event" };
 
@@ -16,7 +17,7 @@ export default async function EditEventPage({ params }: PageProps<"/groups/[grou
     <>
       <BackLink href={back}>Back to the event</BackLink>
       <PageHeader title="Change an event">If the time, the place or the start changes, everybody who answered yes or maybe is told.</PageHeader>
-      <Card><EventForm groupId={groupId} zones={timeZones()} event={event} /></Card>
+      <Card><EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} event={event} /></Card>
     </>
   );
 }

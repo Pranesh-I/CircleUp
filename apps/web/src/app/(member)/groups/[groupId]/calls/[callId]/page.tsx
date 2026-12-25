@@ -41,7 +41,7 @@ export default async function CallPage({ params }: PageProps<"/groups/[groupId]/
         <p>{group.name}</p>
         {isOver(call) && <p>{describeLength(call)}</p>}
       </PageHeader>
-      <CallRoom call={call} me={me.accountId} names={names} livekitOrigin={livekitOrigin} />
+      <CallRoom call={call} me={me.accountId} canEnd={call.initiatorAccountId === me.accountId || group.ownerAccountId === me.accountId} names={names} livekitOrigin={livekitOrigin} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
-import { expect, gateway, isReady, signIn, test } from "./fixtures";
+import { APP_WITHOUT_CALLS, expect, gateway, gatewayWithoutCalls, isReady, signIn, test } from "./fixtures";
 
 // Chromium's own invented microphone and camera.
 test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }, permissions: ["microphone", "camera"] });
@@ -185,12 +185,12 @@ test("does not connect to a server that is not the configured one", async ({ pag
 });
 
 test("without LiveKit there is no sign of calls", async ({ username, browser }) => {
-  const control = async (name: string, ...args: unknown[]) => ((await (await fetch(`http://127.0.0.1:4102/__test/${name}`, { method: "POST", body: JSON.stringify(args) })).json()) as { result: string }).result;
+  const control = gatewayWithoutCalls;
   await control("register", username, "Asha");
   await control("register", `${username}-r`, "Ravi");
   const groupId = await control("createGroup", "Weekend hikers", [username, `${username}-r`]);
   const eventId = await control("addEvent", groupId, username, "Sunrise walk", 60);
-  const context = await browser.newContext({ baseURL: "http://localhost:3101" });
+  const context = await browser.newContext({ baseURL: APP_WITHOUT_CALLS });
   const page = await context.newPage();
   await signIn(page, username, `/groups/${groupId}`);
   await expect(page.getByRole("link", { name: "Events" }).first()).toBeVisible();
@@ -208,4 +208,226 @@ test("without LiveKit there is no sign of calls", async ({ username, browser }) 
   const headers = (await context.request.get(`/groups/${groupId}/calls/some-call`)).headers();
   expect(headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=(self)");
   await context.close();
+});
+
+const DAY = 24 * 60;
+const callOn = (page: Page) => page.getByRole("region", { name: "Call" });
+
+test("somebody who is called can decline, on the group's page and on the call's", async ({ page, username, browser }) => {
+  const { ravi, meera, groupId, group, path } = await trio(username);
+  await signIn(page, ravi, group);
+  await expect(callOn(page)).toHaveCount(0);
+  const callId = await gateway("callAs", groupId, username);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // Coming back to the window.
+  await expect(callOn(page)).toContainText("Asha is calling");
+  await gateway("failNext", ravi, "declineCall", { status: 503, reason: "UNAVAILABLE" });
+  await callOn(page).getByRole("button", { name: "Decline" }).click();
+  await expect(callOn(page).getByRole("alert")).toContainText("temporarily unavailable");
+  await callOn(page).getByRole("button", { name: "Decline" }).dblclick();
+  await expect(callOn(page)).toContainText("Audio call now"); // It still rings for Meera, and Ravi may change his mind.
+  await expect(callOn(page).getByRole("button", { name: "Decline" })).toHaveCount(0);
+  await expect(callOn(page).getByRole("link", { name: "Open call" })).toBeVisible();
+  expect((await gateway("inCall", groupId, callId, ravi))?.status).toBe("PARTICIPANT_STATUS_DECLINED");
+
+  const other = await another(browser, meera, `${path}/${callId}`);
+  await other.page.getByRole("button", { name: "Decline" }).click();
+  await expect(other.page).toHaveURL(path);
+  await expect(other.page.getByRole("listitem").filter({ hasText: "Audio call, started by Asha" })).toContainText("Nobody joined");
+  await expect(callOn(other.page)).toHaveCount(0); // Nobody is left to answer.
+  await other.context.close();
+});
+
+test("the person who started a call and the owner can end it for everybody, others cannot", async ({ page, username, browser }) => {
+  const { ravi, meera, groupId, path } = await trio(username);
+  const callId = await gateway("callAs", groupId, ravi, "VIDEO");
+  await gateway("joinAs", groupId, callId, ravi);
+  const other = await another(browser, meera, `${path}/${callId}`);
+  await join(other.page).click();
+  await expect(person(other.page, "Ravi")).toBeVisible();
+  await expect(other.page.getByRole("button", { name: "End call for everybody" })).toHaveCount(0);
+
+  await signIn(page, username, `${path}/${callId}`);
+  await join(page).click();
+  await expect(person(page, "Meera")).toBeVisible();
+  await page.getByRole("button", { name: "End call for everybody" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Keep call" }).click();
+  await expect(inside(page)).toBeVisible();
+  await page.getByRole("button", { name: "End call for everybody" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End call" }).click();
+  await expect(page).toHaveURL(path);
+  await expect(other.page.getByText("The call has ended.")).toBeVisible();
+  await expect(join(other.page)).toHaveCount(0);
+  await expect(other.page.locator("video, audio")).toHaveCount(0);
+  await other.context.close();
+});
+
+test("explains a full call and one that has ended in the meantime", async ({ page, username }) => {
+  const { ravi, meera, groupId, path } = await trio(username);
+  await gateway("setCallLimit", groupId, 1);
+  const callId = await gateway("callAs", groupId, ravi);
+  await gateway("joinAs", groupId, callId, ravi);
+  await signIn(page, meera, `${path}/${callId}`);
+  await join(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This call is full" })).toBeVisible();
+  await gateway("endCallAs", groupId, callId, username);
+  await join(page).click();
+  await expect(page.getByText("The call has ended.")).toBeVisible();
+  await expect(join(page)).toHaveCount(0);
+});
+
+test("comes back by itself after an interruption, and offers to join again when the connection is lost", async ({ page, username }) => {
+  const { ravi, groupId, path } = await trio(username);
+  const callId = await gateway("callAs", groupId, ravi, "VIDEO");
+  await gateway("joinAs", groupId, callId, ravi);
+  await signIn(page, username, `${path}/${callId}`);
+  const seen = listen(page);
+  await join(page).click();
+  await expect(person(page, "Asha (you)")).toContainText("Microphone on");
+  await gateway("refuseMedia", username, true);
+  await gateway("dropMedia", username);
+  await expect(page.getByText("The connection is interrupted.")).toBeVisible();
+  await expect(leave(page)).toBeEnabled();
+  await gateway("refuseMedia", username, false);
+  await expect(page.getByText("The connection is interrupted.")).toHaveCount(0);
+  await expect(person(page, "Ravi")).toBeVisible();
+  // The newer token of the reconnection too was only in the address of the socket.
+  expect(await keptIn(page)).not.toContain("eyJ");
+  expect([...seen.addresses, ...seen.bodies].filter((text) => text.includes("eyJ"))).toEqual([]);
+
+  await gateway("failMedia", username);
+  await expect(page.getByRole("alert").filter({ hasText: "connection to the call was lost" })).toBeVisible();
+  await page.getByRole("button", { name: "Join again" }).click();
+  await expect(inside(page)).toBeVisible();
+  await expect(person(page, "Ravi")).toBeVisible();
+});
+
+test("a second window takes the call over, and whoever is removed from the group is out", async ({ page, username, browser }) => {
+  const { ravi, meera, groupId, path } = await trio(username);
+  const callId = await gateway("callAs", groupId, meera);
+  await gateway("joinAs", groupId, callId, meera);
+  await signIn(page, ravi, `${path}/${callId}`);
+  await join(page).click();
+  await expect(inside(page)).toBeVisible();
+  const other = await another(browser, ravi, `${path}/${callId}`);
+  await join(other.page).click();
+  await expect(inside(other.page)).toBeVisible();
+  await expect(page.getByText("It goes on there.")).toBeVisible();
+  await expect(person(other.page, "Ravi")).toHaveCount(1);
+  await gateway("removeFromGroup", groupId, ravi);
+  await expect(other.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(other.page.locator("audio")).toHaveCount(0);
+  await other.context.close();
+});
+
+test("says what is wrong with a microphone or camera, and the call goes on", async ({ page, username }) => {
+  const { ravi, groupId, path } = await trio(username);
+  const callId = await gateway("callAs", groupId, ravi, "VIDEO");
+  await gateway("joinAs", groupId, callId, ravi);
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async (wanted) => { throw new DOMException("No", wanted?.audio ? "NotAllowedError" : "NotFoundError"); };
+  });
+  await signIn(page, username, `${path}/${callId}`);
+  await join(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "does not let CircleUp use the microphone" })).toBeVisible();
+  await expect(microphone(page)).not.toBeChecked();
+  await camera(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "No camera was found" })).toBeVisible();
+  await expect(camera(page)).not.toBeChecked();
+  await expect(person(page, "Asha (you)")).toContainText("Microphone off");
+});
+
+test("an event's call is joined with microphone and camera off", async ({ page, username }) => {
+  const { groupId, group } = await trio(username);
+  const eventId = await gateway("addEvent", groupId, username, "Video evening", DAY, { startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
+  await signIn(page, username, `${group}/events/${eventId}`);
+  await page.getByRole("button", { name: "Start a call now" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start call" }).click();
+  await expect(page.getByText("The call was requested.")).toBeVisible();
+  await page.getByRole("link", { name: "Go to calls" }).click();
+  await expect(callOn(page)).toContainText("It was started by an event.");
+  await callOn(page).getByRole("link", { name: "Open call" }).click();
+  await expect(page.getByText("You join with microphone and camera off")).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await join(page).click();
+  await expect(inside(page)).toBeVisible();
+  await expect(microphone(page)).not.toBeChecked();
+  await expect(camera(page)).not.toBeChecked();
+  await microphone(page).check();
+  await expect(person(page, "Asha (you)")).toContainText("Microphone on");
+  await expect.poll(() => gateway("inCall", groupId, page.url().split("/").pop()!, username)).toMatchObject({ audioMuted: false, videoMuted: true });
+});
+
+test("warns before the time limit, shows who speaks, and works with the keyboard", async ({ page, username }) => {
+  const { ravi, groupId, path } = await trio(username);
+  const callId = await gateway("callAs", groupId, ravi);
+  await gateway("joinAs", groupId, callId, ravi);
+  await signIn(page, username, `${path}/${callId}`);
+  await join(page).press("Enter");
+  await expect(inside(page)).toBeFocused();
+  await expect(page.getByText("because a call has a time limit")).toHaveCount(0);
+  await expect(microphone(page)).toBeChecked();
+  await microphone(page).press("Space");
+  await expect(person(page, "Asha (you)")).toContainText("Microphone off");
+  await microphone(page).press("Space");
+  await expect(person(page, "Asha (you)")).toContainText("Microphone on");
+  await gateway("speakAs", username, true);
+  await expect(person(page, "Asha (you)")).toContainText("Speaking");
+  await gateway("speakAs", username, false);
+  await expect(person(page, "Asha (you)")).toContainText("Microphone on");
+  await gateway("setCallDeadline", groupId, callId, 200);
+  await page.reload();
+  await join(page).click();
+  await expect(page.getByText("because a call has a time limit")).toBeVisible();
+  await leave(page).press("Enter");
+  await expect(page).toHaveURL(path);
+});
+
+test("explains a suspended group, a feature that is off, and hides calls from strangers", async ({ page, username }) => {
+  const { ravi, groupId, path } = await trio(username);
+  const callId = await gateway("callAs", groupId, username);
+  await signIn(page, ravi, path);
+  for (const [status, reason, text] of [[422, "FEATURE_DISABLED", "Calls are switched off for this group."], [403, "AGE_NOT_ELIGIBLE", "do not meet the age requirement"]] as const) {
+    await gateway("failNext", ravi, "getCall", { status, reason });
+    await gateway("failNext", ravi, "listCalls", { status, reason });
+    await gateway("failNext", ravi, "listCalls", { status, reason });
+    await page.goto(`${path}/${callId}`); // The list explains it.
+    await expect(page).toHaveURL(path);
+    await expect(page.getByText(text)).toBeVisible();
+  }
+  await gateway("setGroupStatus", groupId, "GROUP_STATUS_SUSPENDED");
+  await page.reload();
+  await expect(page.getByText("cannot be opened in its current state")).toBeVisible();
+  await gateway("setGroupStatus", groupId, "GROUP_STATUS_ACTIVE");
+  await gateway("removeFromGroup", groupId, ravi);
+  for (const target of [path, `${path}/${callId}`]) {
+    await page.goto(target);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  }
+});
+
+test("eight people fit a phone, and leaving is always in view", async ({ page, username }) => {
+  const others = ["Ravi", "Meera Krishnan", "Tomas", "Lina", "Kofi", "Zoë", "W".repeat(60)];
+  await gateway("register", username, "Asha");
+  for (const [i, name] of others.entries()) await gateway("register", `${username}-${i}`, name);
+  const groupId = await gateway("createGroup", "Weekend hikers", [username, ...others.map((_, i) => `${username}-${i}`)]);
+  const callId = await gateway("callAs", groupId, username, "VIDEO");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signIn(page, username, `/groups/${groupId}/calls/${callId}`);
+  for (const i of others.keys()) await gateway("joinAs", groupId, callId, `${username}-${i}`);
+  await join(page).click();
+  await expect(page.getByRole("list", { name: "In the call" }).getByRole("listitem")).toHaveCount(8);
+  for (const target of [microphone(page), camera(page), leave(page)]) {
+    await expect(target).toBeInViewport({ ratio: 1 });
+    expect(await target.evaluate((element) => (element.closest("label") ?? element).getBoundingClientRect().height)).toBeGreaterThanOrEqual(56);
+  }
+  // Nothing hides behind them: the last thing on the page can be seen above.
+  const end = page.getByRole("button", { name: "End call for everybody" });
+  await end.focus();
+  const bar = (await page.getByRole("region", { name: "Your microphone and camera" }).boundingBox())!;
+  await expect.poll(async () => { const box = (await end.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(bar.y);
+  for (const path of ["", "/calls", `/calls/${callId}`]) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
+    await page.goto(`/groups/${groupId}${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
 });

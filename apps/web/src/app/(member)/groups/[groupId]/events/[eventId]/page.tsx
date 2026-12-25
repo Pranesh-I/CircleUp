@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BackLink, Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { currentName, describeReminder, formatEventTime } from "@/lib/event-time";
+import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
 import { allMembers, allPages } from "@/server/pages";
@@ -80,7 +81,7 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
           ))}
         </dl>
       </Card>
-      {canCancel && <EventControls groupId={groupId} event={event} canChange={canChange} />}
+      {canCancel && <EventControls groupId={groupId} event={event} canChange={canChange} hasCalls={!!config().livekitOrigin} />}
     </>
   );
 }

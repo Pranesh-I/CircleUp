@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BackLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { timeZones } from "@/lib/event-time";
+import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { EventForm } from "../event-form";
 
@@ -15,7 +16,7 @@ export default async function NewEventPage({ params }: PageProps<"/groups/[group
     <>
       <BackLink href={back}>Back to events</BackLink>
       <PageHeader title="Plan an event" />
-      <Card>{group?.status === "GROUP_STATUS_ACTIVE" ? <EventForm groupId={groupId} zones={timeZones()} /> : <p>Events can be planned while the group is active.</p>}</Card>
+      <Card>{group?.status === "GROUP_STATUS_ACTIVE" ? <EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} /> : <p>Events can be planned while the group is active.</p>}</Card>
     </>
   );
 }

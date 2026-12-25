@@ -9,7 +9,6 @@ import { useAction } from "@/components/use-action";
 import { useTimeZone } from "@/components/use-time-zone";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { currentName, describeReminder, formatEventTime, knownZone, MAXIMUM_AHEAD, MAXIMUM_REMINDERS, toInstant, toWallTime } from "@/lib/event-time";
-import { HAS_CALLS } from "./status";
 
 const REMINDERS = [10, 60, 1440, 10_080];
 const STARTS = [["NOTIFY", "Notify everybody"], ["AUDIO", "Start an audio call"], ["VIDEO", "Start a video call"]] as const;
@@ -26,7 +25,7 @@ function actionOf(start: Start): Pick<Schemas["CreateEventBody"], "startAction" 
 }
 
 /** Plan an event, or change this one. A change sends only what is different, because Event keeps what is left out. */
-export function EventForm({ groupId, zones, event }: { groupId: string; zones: string[]; event?: Schemas["Event"] }) {
+export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string; zones: string[]; hasCalls: boolean; event?: Schemas["Event"] }) {
   const router = useRouter();
   const isReady = useIsReady();
   const deviceZone = useTimeZone();
@@ -39,8 +38,8 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
   const [reminders, setReminders] = useState(() => new Set(event ? event.reminderMinutesBefore : [60]));
   const [errors, setErrors] = useState<Partial<Record<"title" | Times | "reminders", string>>>({});
   const [saved, setSaved] = useState(false);
-  // A call that another app has planned stays, until somebody chooses differently.
-  const starts = STARTS.filter(([value]) => HAS_CALLS || value === "NOTIFY" || value === startOf(event));
+  // Where calls are not set up, one that another app has planned stays, until somebody chooses differently.
+  const starts = STARTS.filter(([value]) => hasCalls || value === "NOTIFY" || value === startOf(event));
   // Once it has started, its start, start action and reminders are fixed. The end and the time zone are not.
   const hasStarted = event?.status === "EVENT_STATUS_STARTED";
 

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ConfirmAction } from "@/components/confirm-action";
+import { DeclineCall } from "@/components/decline-call";
 import { ErrorNotice } from "@/components/error-notice";
 import { Icon } from "@/components/icon";
 import { Switch } from "@/components/switch";
@@ -29,7 +31,13 @@ const PROBLEMS: Record<DeviceProblem, (device: Device) => string> = {
 const WARN_MS = 5 * 60_000;
 
 /** Before, during and after one's own stay in a call. */
-export function CallRoom({ call, me, names, livekitOrigin }: { call: Schemas["Call"]; me: string; names: Record<string, string>; livekitOrigin: string }) {
+export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
+  call: Schemas["Call"];
+  me: string;
+  /** The person who started it, and the group's owner. */
+  canEnd: boolean;
+  names: Record<string, string>; livekitOrigin: string;
+}) {
   useOwnDocument();
   const router = useRouter();
   const { groupId, callId } = call;
@@ -85,6 +93,19 @@ export function CallRoom({ call, me, names, livekitOrigin }: { call: Schemas["Ca
     loadPage(`/groups/${groupId}/calls`);
   }
 
+  const endForAll = canEnd && (
+    <ConfirmAction
+      label="End call for everybody" title="End the call for everybody?" confirm="End call" confirming="Ending…" dismiss="Keep call"
+      perform={(api, key) => unwrap(api.POST("/v1/groups/{groupId}/calls/{callId}/end", { params: { path, header: withKey(key) } }))}
+      onDone={() => {
+        connection.current?.close();
+        loadPage(`/groups/${groupId}/calls`);
+      }}
+    >
+      Everybody who is in it leaves at once, and it stops ringing. To go on without you, choose “Leave call” instead.
+    </ConfirmAction>
+  );
+
   // The API tells the others who are not in the call yet. What counts inside the call comes from LiveKit.
   const report = useAction((api, body: Schemas["SetMediaStateBody"], key) => unwrap(
     api.PUT("/v1/groups/{groupId}/calls/{callId}/media-state", { params: { path, header: withKey(key) }, body }),
@@ -127,6 +148,8 @@ export function CallRoom({ call, me, names, livekitOrigin }: { call: Schemas["Ca
           )}
           <div className="flex flex-wrap gap-3">
             <Button disabled={join.pending} onClick={enter}><Icon name="call" />{join.pending ? "Connecting…" : ending ? "Join again" : "Join call"}</Button>
+            {withStatus(call, "RINGING").includes(me) && <DeclineCall call={call} onDone={() => loadPage(`/groups/${groupId}/calls`)} />}
+            {endForAll}
           </div>
         </div>
       </>
@@ -151,6 +174,7 @@ export function CallRoom({ call, me, names, livekitOrigin }: { call: Schemas["Ca
           {declined.length > 0 && <p className="break-words">Declined: {listNames(declined)}</p>}
         </Card>
       )}
+      {endForAll && <div className="mb-6">{endForAll}</div>}
       <section aria-label="Your microphone and camera" className="call-controls">
         <div className="lg:flex lg:gap-8">
           <Switch icon="mic" label="Microphone" checked={turning.microphone ?? view.microphone} disabled={isLeaving || turning.microphone !== undefined} onChange={(on) => void turn("microphone", on)} />

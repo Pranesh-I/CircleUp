@@ -100,6 +100,10 @@ export class FakeLiveKit {
     for (const guest of this.#guests.values()) if (accountOf(guest.info.identity) === accountId) guest.socket?.terminate();
   }
 
+  fail(accountId: string): void {
+    for (const guest of this.#guests.values()) if (accountOf(guest.info.identity) === accountId) this.#dismiss(guest, DisconnectReason.SERVER_SHUTDOWN);
+  }
+
   speak(accountId: string, active: boolean): void {
     const guest = [...this.#guests.values()].find((one) => accountOf(one.info.identity) === accountId)!;
     this.#tell(guest.room, { case: "speakersChanged", value: new SpeakersChanged({ speakers: [new SpeakerInfo({ sid: guest.info.sid, active, level: active ? 0.8 : 0 })] }) });

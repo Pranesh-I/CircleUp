@@ -2,14 +2,18 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test as base } from "@playwright/test";
 import type { FakeGateway } from "../fakes/gateway.ts";
 
-/** Call a test control of the fake gateway. */
-export async function gateway<K extends keyof FakeGateway>(
+const controls = (port: number) => async <K extends keyof FakeGateway>(
   name: K, ...args: FakeGateway[K] extends (...a: infer A) => unknown ? A : never
-): Promise<FakeGateway[K] extends (...a: never) => infer R ? R : never> {
-  const response = await fetch(`http://127.0.0.1:4101/__test/${name}`, { method: "POST", body: JSON.stringify(args) });
+): Promise<FakeGateway[K] extends (...a: never) => infer R ? R : never> => {
+  const response = await fetch(`http://127.0.0.1:${port}/__test/${name}`, { method: "POST", body: JSON.stringify(args) });
   if (!response.ok) throw new Error(`${name} failed: ${await response.text()}`);
   return ((await response.json()) as { result: never }).result;
-}
+};
+/** Call a test control of the fake gateway. */
+export const gateway = controls(4101);
+/** The second app of playwright.config.ts has no LiveKit. */
+export const APP_WITHOUT_CALLS = "http://localhost:3101";
+export const gatewayWithoutCalls = controls(4102);
 
 interface Fixtures {
   /** A username no other test uses. */
