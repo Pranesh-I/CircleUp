@@ -5,10 +5,10 @@ tests ran and passed.
 
 | Task | Status | Evidence (in `services/call-svc/tests`) |
 | --- | --- | --- |
-| CU-100 | OPEN | Configuration in `infra/livekit`. The Compose change is prepared and waits for approval |
+| CU-100 | OPEN | The LiveKit check below passed, within the limits listed there. Approved on 25 December. Open until CI is green |
 | CU-101 | DONE | `test_models.py` |
 | CU-102 | DONE | `test_calls.py`, `test_races.py`, `test_livekit_rooms.py` |
-| CU-103 | DONE | `test_ringing.py`, with a fake Notification that follows the proto |
+| CU-103 | DONE | `test_ringing.py`; `test_with_notification.py` with the real Notification service |
 | CU-104 | DONE | `test_webhooks.py`, `gateway/tests/test_call_webhook.py` |
 | CU-105 | DONE | `test_lifecycle.py`, `test_revocation.py` |
 | CU-108 | DONE | `test_races.py`, `test_calls.py` |
@@ -28,6 +28,10 @@ guard after 63 seconds, without results. The suite then ran in batches, two targ
 | `packages/*`, `tests/contract` | grpc 152, proto 136, events 46, db 45, contract 7 |
 | `services/notification-svc` | No tests on this branch, so the runner reports "FAIL" for the empty folder. They come with PR 26 |
 
+After merging `release/v1.0.0` at `54cecf3`, with Notification, as `cbd8f18`, these ran again and passed: `call-svc` 128 with
+the new `test_with_notification.py` (committed unchanged as `9d0fb3d`), `notification-svc` 100, `gateway` 71, and
+`packages/circleup-db` 45 with the shared migration test. The other results above are from `8fa4bde`.
+
 Measured on this computer on 24 December in three runs, with 126 calls of 8 people for the first and last row:
 
 | What | Seconds | Limit |
@@ -37,15 +41,19 @@ Measured on this computer on 24 December in three runs, with 126 calls of 8 peop
 | `RulesChanged` until the person is out | 0.09 to 0.11 | 1.5 |
 | Renewing 1,008 leases | 0.69 to 1.13 | 2 |
 
-## LiveKit check (24 December 2026)
+## LiveKit check (24 and 25 December 2026)
 
-With the prepared Compose change, in a separate throwaway project with its own keys, on 127.0.0.1 only.
+With the Compose change of CU-100, in a separate throwaway project with its own keys, on 127.0.0.1 only. The final image is
+`sha256:b1c4149bbf88`. The checks without a date ran on 24 December with an earlier image: the same pinned sources, with the
+health check program added on top.
 
 | Checked | Result |
 | --- | --- |
 | Scan of the official image v1.14.1 | FAILED: 12 HIGH, all fixable. So `infra/livekit/Dockerfile` builds the same release |
-| Scan of our image | No finding, also without `--ignore-unfixed`. Before the health check program was added |
-| Complete build of the final `Dockerfile` | OPEN: stopped twice for lack of memory. Tested was the earlier image plus the program |
+| Final image: complete build by Compose with no image present, healthy, no pull attempt (25 December) | Passed, in 342 seconds; 32 MB |
+| Final image: scan (25 December) | No finding in its 3 parts, also without `--ignore-unfixed` |
+| Final image: sound directly over UDP, from another container (25 December) | Passed |
+| Final image: sound through TURN over TLS, certificate verified, from another container (25 December) | Passed; refused without our CA |
 | No root, read-only, no capabilities (the edge has one), healthy | Passed |
 | TLS signalling and room API; internal ports closed | Passed |
 | Removed, renewed and old tokens refused; webhooks signed | Passed |
@@ -119,7 +127,6 @@ Limits and notes of CU-100:
 - **Load:** each second, one question to Group per call for its limits, and one to LiveKit per room. `AuthorizeSessions` could
   return the limits as well; that is a change to the protobufs. Measure with CU-162.
 - **Deleted accounts:** Call does not handle `account_deleted` yet. No tracker task covers it.
-- **Notification** is not merged: the pair has not run together. By reading PR 26, it accepts what Call sends.
 - **Event** and Call have not run together either. `test_ringing.py` sends the request exactly as Event does, with its 3 seconds
   per try. Group is asked again on every repeat: if an answer was lost and the person then loses the right to start calls, the
   repeat is refused although the group was rung.
