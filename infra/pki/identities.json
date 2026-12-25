@@ -13,5 +13,6 @@
   "postgres",
   "redis",
   "object-storage",
+  "livekit",
   "infra-verifier"
 ]

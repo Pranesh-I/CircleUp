@@ -37,7 +37,7 @@ function validate(names = identities) {
     const keyPath = path.join(runtime, name, 'tls.key');
     const cert = new X509Certificate(fs.readFileSync(certPath));
     assert.ok(!cert.ca && cert.verify(ca.publicKey), `${name}: issuer verification failed`);
-    assert.equal(cert.checkHost(name), name, `${name}: DNS identity mismatch`);
+    for (const host of [name, ...localNames[name] ?? []]) assert.equal(cert.checkHost(host), host, `${name}: DNS identity mismatch`);
     assert.ok(cert.subjectAltName.split(', ').includes(`URI:spiffe://circleup.local/${name}`), `${name}: URI identity mismatch`);
     assert.ok(cert.keyUsage.includes('1.3.6.1.5.5.7.3.1') && cert.keyUsage.includes('1.3.6.1.5.5.7.3.2'), `${name}: missing TLS usage`);
     const publicKey = createPublicKey(createPrivateKey(fs.readFileSync(keyPath))).export({ type: 'spki', format: 'der' });
@@ -59,6 +59,9 @@ function validate(names = identities) {
   console.log('PASS: public manifest matches runtime certificates');
 }
 
+/** Names besides its own under which this computer's browsers and apps reach a workload. */
+const localNames = { livekit: ['localhost', 'livekit.localhost'] };
+
 /** Create one key and CA-signed certificate in `runtimeDir`; returns its public manifest entry. */
 function issue(name, runtimeDir, work, authorityDir, caCert) {
   const serviceDir = path.join(runtimeDir, name);
@@ -67,7 +70,7 @@ function issue(name, runtimeDir, work, authorityDir, caCert) {
   const cert = path.join(serviceDir, 'tls.crt');
   const csr = path.join(work, `${name}.csr`);
   const extensions = path.join(work, `${name}.ext`);
-  fs.writeFileSync(extensions, `basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=DNS:${name},URI:spiffe://circleup.local/${name}\n`, { mode: 0o600 });
+  fs.writeFileSync(extensions, `basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=${[name, ...localNames[name] ?? []].map(host => `DNS:${host}`).join(',')},URI:spiffe://circleup.local/${name}\n`, { mode: 0o600 });
   ssl(['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', csr, '-subj', `/CN=${name}`]);
   ssl(['x509', '-req', '-in', csr, '-CA', caCert, '-CAkey', path.join(authorityDir, 'ca.key'), '-passin', `file:${path.join(authorityDir, 'ca.pass')}`,
     '-set_serial', `0x${randomBytes(16).toString('hex')}`, '-days', '30', '-sha256', '-extfile', extensions, '-out', cert]);
