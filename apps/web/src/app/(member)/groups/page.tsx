@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Badge, ButtonLink, Card, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { countMembers, describeGroupStatus } from "@/lib/format";

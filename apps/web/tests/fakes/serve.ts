@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { FakeGateway } from "./gateway.ts";
 import { FakeOidc } from "./oidc.ts";
+import { FakeStorage } from "./storage.ts";
 
 const mode = process.argv[2] === "start" ? "start" : "dev";
 const port = process.env.PORT ?? "3000";
@@ -11,12 +12,14 @@ const appOrigin = `http://localhost:${port}`;
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
 const oidc = await new FakeOidc(appOrigin).start(Number(process.env.FAKE_OIDC_PORT ?? 4200));
-const gateway = await new FakeGateway(oidc).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4100));
+const storage = await new FakeStorage(appOrigin).start(Number(process.env.FAKE_STORAGE_PORT ?? 4300));
+const gateway = await new FakeGateway(oidc, storage).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4100));
 
 if (mode === "dev") {
   gateway.register("asha", "Asha");
   gateway.register("ravi", "Ravi");
-  gateway.createGroup("Weekend hikers", ["asha", "ravi"]);
+  const hikers = gateway.createGroup("Weekend hikers", ["asha", "ravi"]);
+  ["Morning at the ridge", "Lake view", "Last light", "The long way down"].forEach((caption, i) => gateway.addPhoto(hikers, i % 2 ? "ravi" : "asha", caption, i));
   console.log(`Sign in as "asha" or "ravi", who have accounts, or as anybody else to register.
 Registration link: ${appOrigin}/onboarding#${gateway.inviteToOrganization()}
 Contact verification code: 123456`);
@@ -30,6 +33,7 @@ const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", mode, "-
     ...process.env,
     APP_ORIGIN: appOrigin,
     GATEWAY_URL: gateway.origin,
+    STORAGE_ORIGIN: storage.origin,
     OIDC_ISSUER: oidc.origin,
     OIDC_CLIENT_ID: oidc.clientId,
     OIDC_CLIENT_SECRET: "",

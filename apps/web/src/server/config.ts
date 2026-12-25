@@ -6,6 +6,8 @@ export interface WebConfig {
   /** Public origin of this app. Redirects and the CSRF check use it, never the Host header. */
   appOrigin: string;
   gatewayUrl: string;
+  /** Where signed photo links lead. The only other origin that pages may reach. Without it there are no photos. */
+  storageOrigin?: string;
   oidc: { issuer: string; clientId: string; clientSecret?: string; scopes: string };
   sessionIdleMs: number;
   sessionMaxMs: number;
@@ -31,6 +33,15 @@ function url(env: NodeJS.ProcessEnv, name: string): URL {
   return parsed;
 }
 
+/** Goes into the Content-Security-Policy, so it must be one exact origin: no path, no wildcard. */
+function exactOrigin(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  if (!env[name]) return undefined;
+  const { origin, pathname, hostname } = url(env, name);
+  if (pathname !== "/") throw new ConfigurationError(`${name} must not contain a path`);
+  if (!/^([a-z0-9.-]+|\[[0-9a-f:.]+\])$/.test(hostname)) throw new ConfigurationError(`${name} must name one exact host`);
+  return origin;
+}
+
 function minutes(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
   const value = Number(env[name] || fallback);
   if (!Number.isInteger(value) || value < 1) throw new ConfigurationError(`${name} must be a positive whole number`);
@@ -44,6 +55,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): WebConfig {
   return {
     appOrigin: origin.origin,
     gatewayUrl: url(env, "GATEWAY_URL").href.replace(/\/$/, ""),
+    storageOrigin: exactOrigin(env, "STORAGE_ORIGIN"),
     oidc: {
       issuer: url(env, "OIDC_ISSUER").href.replace(/\/$/, ""),
       clientId: env.OIDC_CLIENT_ID,

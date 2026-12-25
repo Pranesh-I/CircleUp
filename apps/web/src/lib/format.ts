@@ -17,6 +17,12 @@ export function countMembers(count: number): string {
   return `${count} ${count === 1 ? "member" : "members"}`;
 }
 
+/** Decimal units, as the limits are defined: 1 GB is 1,000,000,000 bytes. */
+export function formatBytes(bytes: number): string {
+  const [unit, size] = bytes >= 1e9 ? ["GB", 1e9] as const : bytes >= 1e6 ? ["MB", 1e6] as const : ["kB", 1e3] as const;
+  return `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 }).format(bytes / size)} ${unit}`;
+}
+
 /** In UTC, so that the server and the browser render the same text. */
 export function formatTime(timestamp: string | undefined): string {
   const date = new Date(timestamp ?? "");
