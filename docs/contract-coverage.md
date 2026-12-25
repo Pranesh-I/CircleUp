@@ -141,11 +141,16 @@ All seven are approved, each with a condition. They are recorded as ADR-009 to A
 
 Decided on 23 December 2026: invitations live 7 days, contact verification codes 10 minutes.
 
-These are open and do not affect the contracts: ringing time, how long an
-unfinished upload reserves space, who receives event reminders, whether an expense
-that includes a former member can be edited, what happens when an event should start a
-call but its creator has left, how long a closed group's data is kept apart from
-outstanding debts, and how long idempotency results are kept (the PDF suggests 24 hours).
+Decided on 24 and 25 December 2026:
+
+- A call rings for 45 seconds. An unused seat is free again after 35 seconds, and a seat is kept for 10 seconds after a lost connection.
+- Event reminders go to everybody who answered yes or maybe, and to the creator unless they answered no.
+- If the creator has left when an event should start a call, no call starts and the members are notified.
+- An expense that includes a former member can be voided, not edited.
+- A muted kind of notification still appears in the app's list. Calls are never sent by email or SMS. An account keeps 20 devices.
+
+These are open and do not affect the contracts: how long an unfinished upload reserves space, how long a closed
+group's data is kept apart from outstanding debts, and how long idempotency results are kept (the PDF suggests 24 hours).
 
 ## Traceability matrix
 

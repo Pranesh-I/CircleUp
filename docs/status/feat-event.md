@@ -46,15 +46,15 @@ These close two open points of the [coverage report](../contract-coverage.md#val
 - **The creator may not start calls** (calls switched off, or the age rules): the members are notified, as if the creator had left.
 - **Automatic start in a pending or restricted group:** the event counts as started, and nobody is called or notified.
 - **Time** includes the end time and the time zone, and **start action** includes audio or video.
-- **After the start**, time, start action and reminders are fixed. Place, title and description can change, answers are
-  accepted, and the event can be cancelled, until its end time.
-- **Without an end time** an event stays "started".
+- **After the start**, the start time, start action and reminders are fixed. The end time, time zone, place, title and description
+  can change, answers are accepted, and the event can be cancelled, until its end time.
+- **Without an end time** an event stays "started". An end time can be added or changed, but not removed: `UpdateEvent` keeps
+  what a request leaves out, and has no way to say "none".
 - **Answers of people who have left** are neither shown nor counted. They count again if the person comes back.
 
 ## Known limits
 
-- **Notification and `StartEventCall` are fakes** that follow the protos, until Tracks A and C are merged. Group is also tested as the
-  real service (`test_with_group.py`).
+- **Notification and Call are fakes** in this service's tests. `tests/e2e/wave3` runs Event with the real ones and the real Group.
 - **Finding the members after the creator has left:** `Authorize` names the members only to a member. Event asks for the people who
   answered and those who were members at the last change of the event. If all of them have left, nobody is notified.
 - **An accepted reminder** is with Notification. If the event changes after that, Event cannot take it back.
