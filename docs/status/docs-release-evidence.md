@@ -8,24 +8,23 @@ CU-148 is the SBOM, CU-164 the threat model, CU-168 the requirement-to-test tabl
 | Task | Status | What |
 | --- | --- | --- |
 | CU-148 | OPEN: draft written | [SBOM](../sbom/README.md) for the lock files and pinned images. Packages inside the built images are missing |
-| CU-164 | OPEN: draft written | [Threat model](../threat-model/README.md) and [ADR-016](../adr/drafts/ADR-016-verified-user-between-services.md), a proposal for OPEN-21. The repository describes CU-164 as OPEN-21 itself, which is not built or independently checked |
-| CU-168 | OPEN: draft written | [Requirement-to-test table](../requirements/requirement-tests.md) and [ADR-017 to ADR-025](../adr/drafts/ADR-017-to-025-decisions-since-wave-1.md) |
+| CU-164 | OPEN: draft written | [Threat model](../threat-model/README.md) and [ADR-016](../adr/ADR-016-verified-user-between-services.md) for OPEN-21, approved but not built. The repository describes CU-164 as OPEN-21 itself, which is not built or independently checked |
+| CU-168 | OPEN: draft written | [Requirement-to-test table](../requirements/requirement-tests.md) and [ADR-017 to ADR-025](../adr/ADR-017-to-025-decisions-since-wave-1.md), approved |
 
-They stay OPEN until Pranesh has read them, and because much of what they describe is NOT RUN.
+The decision records are approved. The tasks stay OPEN until Pranesh has read the other documents, and because much of what they describe is NOT RUN.
 
 ## For Pranesh
 
-1. ADR-016 (OPEN-21): is option C approved, to be built after the review?
-2. ADR-017 to ADR-024: confirm. ADR-022 needs the choice of OpenFreeMap, and ADR-024 has no recorded approver. ADR-025 is a proposal.
+1. Done on 25 December 2026: ADR-016 to ADR-025 are approved and in the [decision register](../adr/README.md#decisions-added-on-25-december-2026).
+2. ADR-016 is not built, so OPEN-21 stays open. The risk that stays must be accepted in writing before it is closed.
 3. Account deletion, a request limit at the gateway, renewal of certificates and HSTS have no task.
 4. CI does not check npm packages for known vulnerabilities. Changing that touches the shared workflow.
 
 ## Choices to know about
 
-- Only new files. The decision register, the README and the shared files are unchanged, so nothing links to these documents yet.
+- The first version had only new files. Since the approval, the decision register links to the decision records.
 - `web-verify` failed on `b9066f5` because of a [race in one test](../requirements/requirement-tests.md#the-failed-web-verify), not a fault of the app. The table keeps
   FAIL for that commit. Laptop 1 repairs the test.
-- All decision records stay drafts until Pranesh confirms them.
 - The SBOM includes the admin portal. It adds no package that the member app does not have. After the merge of the mobile app run
   `node docs/sbom/generate.mjs` again.
 - PASS in the table means a CI result on `b9066f5`, or an earlier run that is named as such. The results of the member web app are from `e862ea1`.

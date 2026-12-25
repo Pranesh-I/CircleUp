@@ -1,0 +1,36 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { useColorScheme } from "react-native";
+import { session, useSessionState } from "@/auth";
+import { Ringer } from "@/calls/ringer";
+import { Loading, Page } from "@/ui/parts";
+import { font, useColours } from "@/ui/theme";
+
+export default function Layout() {
+  const state = useSessionState();
+  const colours = useColours();
+  const base = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
+  useEffect(() => { void session.restore(); }, []);
+  if (state === "loading") return <Page><Loading /></Page>;
+  const isIn = state === "signed-in";
+  return (
+    <ThemeProvider value={{ ...base, colors: { ...base.colors, primary: colours.accent, background: colours.page, card: colours.page, text: colours.ink, border: colours.line } }}>
+      <StatusBar style="auto" />
+      <Stack screenOptions={{ headerTintColor: colours.accent, headerTitleStyle: { fontFamily: font, fontWeight: "700" }, headerBackButtonDisplayMode: "minimal" }}>
+        <Stack.Protected guard={isIn}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="groups/[groupId]/index" options={{ title: "Group" }} />
+          <Stack.Screen name="groups/[groupId]/calls/index" options={{ title: "Calls" }} />
+          <Stack.Screen name="groups/[groupId]/calls/[callId]" options={{ title: "Call" }} />
+          <Stack.Screen name="incoming/[groupId]/[callId]" options={{ headerShown: false, animation: "fade" }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!isIn}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+      </Stack>
+      {isIn && <Ringer />}
+    </ThemeProvider>
+  );
+}

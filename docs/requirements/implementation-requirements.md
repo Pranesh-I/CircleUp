@@ -80,5 +80,5 @@ library, caller lists per method, and the [event library](../domain-events.md).
 | CU-071 | Added 23 December 2026, for the gateway's WebSocket routes: leases for the account of every open connection, renewed with `CheckEligibilityBatch`. |
 | CU-153 | Alerts for dead-letter queues, for revocation requests that keep failing and for lease checks slower than 1 second |
 | CU-162 | The 5,000-user load test includes open gRPC streams and lease renewals for 4,000 call seats, 1,000 sharers and all connections. ADR-011 stays conditional until it passes |
-| CU-164 | OPEN-21: verifiable actor identity and authorization, before any public launch |
+| CU-164 | OPEN-21: verifiable actor identity and authorization, before any public launch. How: [ADR-016](../adr/ADR-016-verified-user-between-services.md), option C, approved on 25 December 2026. **Not built**; to be built after the review |
 | CU-166 | Stop and restart Group, Identity, Notification, RabbitMQ and each worker. No revocation, reminder, ring or event is lost, and nothing happens twice |

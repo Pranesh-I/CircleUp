@@ -79,7 +79,8 @@ On 23 December 2026 Pranesh used the web app at `http://localhost:3000` with a r
 
 - Sessions are in the memory of one process. A restart signs everybody out, and two instances
   would not share sessions. `SessionStore` is the place for a shared store; the web app has no
-  network path to Redis in the port registry.
+  network path to Redis in the port registry. Approved for the demo and the pilot on 25 December 2026; a shared store comes before a
+  second server or a public launch ([ADR-025](../adr/README.md#decisions-added-on-25-december-2026)).
 - Until CU-051 stores idempotency results, a person who retries after a lost answer can create
   a duplicate. The web app already sends the right key.
 - Not built, because no task here asks for it: leaving a group, removing members, transferring
