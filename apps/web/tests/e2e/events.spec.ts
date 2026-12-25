@@ -155,7 +155,7 @@ test("changes only what is different, and never removes the end", async ({ page,
   expect(await stored(groupId, id)).toMatchObject({ title: "Sunset walk", place: { name: "Lake" } });
 });
 
-test("after the start, only the title, place and description can change", async ({ page, username }) => {
+test("after the start, the start is fixed, and the title, place and description can change", async ({ page, username }) => {
   const { groupId, path } = await trio(username);
   const id = await gateway("addEvent", groupId, username, "Sunrise walk", 5);
   await gateway("shiftEvent", groupId, id, 10);
@@ -168,6 +168,43 @@ test("after the start, only the title, place and description can change", async 
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "Sunrise walk" })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: "Lake" })).toBeVisible();
+});
+
+test("after the start, the end and the time zone can still change", async ({ page, username }) => {
+  const { groupId, path } = await trio(username);
+  const startTime = new Date(Date.now() + 5 * 60_000).toISOString();
+  const id = await gateway("addEvent", groupId, username, "Sunrise walk", 5, { startTime, timeZone: "Asia/Kolkata", reminderMinutesBefore: [60] });
+  await gateway("shiftEvent", groupId, id, 10);
+  const before = await stored(groupId, id);
+  await signIn(page, username, `${path}/${id}`);
+  await page.getByRole("link", { name: "Change event" }).click();
+  await expect(page.getByText(/^Started: /)).toBeVisible();
+  const end = page.getByLabel("End (optional)");
+  await end.fill(wall(-HOUR));
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(end).toHaveAccessibleDescription(/The end must be after the start\.$/);
+  await expect(end).toBeFocused();
+  await end.fill(wall(2 * HOUR));
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { name: "Sunrise walk" })).toBeVisible();
+  const ended = await stored(groupId, id);
+  expect(toWallTime(ended.endTime as string, "Asia/Kolkata")).toBe(wall(2 * HOUR));
+  expect(ended).toMatchObject({ startTime: before.startTime, status: "EVENT_STATUS_STARTED", reminderMinutesBefore: [60], timeZone: "Asia/Kolkata" });
+
+  // Another zone: the end keeps what the clock shows, the start keeps its moment.
+  await page.goto(`${path}/${id}/edit`);
+  await page.getByLabel("Time zone").selectOption("Asia/Dubai");
+  const shown = await end.inputValue();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(/\(Asia\/Dubai\)/)).toBeVisible();
+  const moved = await stored(groupId, id);
+  expect(toWallTime(moved.endTime as string, "Asia/Dubai")).toBe(shown);
+  expect(moved).toMatchObject({ startTime: before.startTime, timeZone: "Asia/Dubai" });
+
+  await page.goto(`${path}/${id}/edit`);
+  await end.fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(end).toHaveAccessibleDescription(/but not removed\.$/);
 });
 
 test("the owner starts, and cancels, somebody else's event", async ({ page, username }) => {
