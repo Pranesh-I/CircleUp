@@ -28,6 +28,8 @@ tests in Chromium). Other browsers, screen readers and real phones were not test
 
 ## How it works
 
+- **The form is locked until the page's JavaScript runs,** as the one for expenses. Before, a time zone or a reminder chosen too early was
+  shown, but not saved.
 - **Time zones.** The form starts with the device's zone. Times are entered and shown in the event's zone, and also in the reader's if
   that differs. A time that the clocks skip is refused. Of two equal times, when clocks go back, the first is used.
 - **A change sends only what is different.** Times that were not touched keep their exact moment. A cleared end is explained in the form,

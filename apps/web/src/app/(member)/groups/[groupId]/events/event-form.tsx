@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { useIsReady } from "@/components/button";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, Field, SelectField, TextAreaField } from "@/components/ui";
 import { useAction } from "@/components/use-action";
@@ -26,6 +27,7 @@ function actionOf(start: Start): Pick<Schemas["CreateEventBody"], "startAction" 
 /** Plan an event, or change this one. A change sends only what is different, because Event keeps what is left out. */
 export function EventForm({ groupId, zones, event }: { groupId: string; zones: string[]; event?: Schemas["Event"] }) {
   const router = useRouter();
+  const isReady = useIsReady();
   const deviceZone = useTimeZone();
   const [chosenZone, setZone] = useState(event && knownZone(event.timeZone) === event.timeZone ? currentName(event.timeZone) : undefined);
   const zone = chosenZone ?? deviceZone ?? "UTC";
@@ -113,7 +115,10 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-md">
+    // Nothing can be entered, or brought back by the browser, before this code runs. The page would show it, but another time zone
+    // or other reminders would be saved.
+    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-md">
+      <fieldset disabled={!isReady} className="contents">
       <ErrorNotice error={create.error ?? update.error} />
       <Field name="title" label="Title" maxLength={200} autoComplete="off" defaultValue={event?.title} error={errors.title} />
       {!hasStarted && (
@@ -163,6 +168,7 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
         </>
       )}
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : event ? "Save changes" : "Plan event"}</Button>
+      </fieldset>
     </form>
   );
 }
