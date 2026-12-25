@@ -1,8 +1,7 @@
 # Threat model (CU-164)
 
-Status: **DRAFT** for review, 25 December 2026, for release commit `e862ea1`. Written from the code, the tests and the documents of this repository. It
-covers the local Compose stack and the member web app. The admin portal (pull request #37) is assessed from its branch; the mobile app and any AWS
-deployment are **not assessed**.
+Status: **DRAFT** for review, 25 December 2026, for release commit `b9066f5`. Written from the code, the tests and the documents of this repository. It
+covers the local Compose stack, the member web app and the admin portal. The mobile app and any AWS deployment are **not assessed**.
 
 **Nobody independent has reviewed the system, and no penetration test has been run.** "Tested" below means that an automated test of the project
 checks the control. For the test runs see the [requirement-to-test table](../requirements/requirement-tests.md).
@@ -73,7 +72,8 @@ The risk is an estimate by the author: the damage if it happens, and how easily 
 ## Threats and controls
 
 **State:** *Tested*: the control exists and automated tests check it. *Partly*: something named in the last column is missing. *Open*: no sufficient control.
-Test files are in the `tests` folder of the service, unless a path is given.
+Test files are in the `tests` folder of the service, unless a path is given. The admin portal has the same controls for sign-in, session and
+requests, with tests of the same names in `apps/admin/tests`; it has no map, no photo upload and no calls.
 
 ### From outside
 
