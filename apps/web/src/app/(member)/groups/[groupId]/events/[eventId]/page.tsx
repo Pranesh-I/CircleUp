@@ -1,0 +1,87 @@
+import type { Metadata } from "next";
+import Link from "@/components/link";
+import { Badge, Card, Notice, PageHeader } from "@/components/ui";
+import { unwrap } from "@/lib/api/client";
+import { currentName, describeReminder, formatEventTime } from "@/lib/event-time";
+import { asMember } from "@/server/member";
+import { loadNames } from "@/server/names";
+import { allMembers, allPages } from "@/server/pages";
+import { openOr } from "@/server/closed";
+import { ANSWERS, eventLabel, isOpen } from "../status";
+import { YourTime } from "../your-time";
+import { Answer } from "./answer";
+import { EventControls } from "./controls";
+import { loadEvent } from "./load";
+
+export const metadata: Metadata = { title: "Event" };
+
+export default async function EventPage({ params }: PageProps<"/groups/[groupId]/events/[eventId]">) {
+  const { groupId, eventId } = await params;
+  const back = `/groups/${encodeURIComponent(groupId)}/events`;
+  const path = `${back}/${encodeURIComponent(eventId)}`;
+  const { me, event, isActive, canAnswer, canCancel, canChange } = await loadEvent(path, groupId, eventId);
+  const { rsvps, members, names } = await asMember(path, (api) => openOr(back, async () => {
+    const [rsvps, members] = await Promise.all([
+      allPages(async (pageToken) => {
+        const list = await unwrap(api.GET("/v1/groups/{groupId}/events/{eventId}/rsvps", { params: { path: { groupId, eventId }, query: { pageSize: 100, pageToken } } }));
+        return { items: list.rsvps, next: list.nextPageToken };
+      }),
+      allMembers(api, groupId),
+    ]);
+    return { rsvps, members, names: await loadNames(api, [...members.map((m) => m.accountId), event.creatorAccountId].filter(Boolean)) };
+  }));
+  const nameOf = (id: string) => (id === me.accountId ? `${me.displayName} (you)` : names?.get(id) || "Unknown member");
+  const label = eventLabel(event.status);
+  const { place } = event;
+  const silent = members.filter((m) => !rsvps.some((r) => r.accountId === m.accountId));
+  const answers = [...ANSWERS.map(([value, text]) => ({ text, people: rsvps.filter((r) => r.answer === value) })), { text: "No answer yet", people: silent }];
+
+  return (
+    <>
+      <p className="mb-3"><Link href={back} className="text-accent underline">Back to events</Link></p>
+      <PageHeader title={event.title} action={label && <Badge>{label}</Badge>}>
+        <p>{formatEventTime(event.startTime, event.endTime, event.timeZone)} ({currentName(event.timeZone)})</p>
+        <YourTime start={event.startTime} end={event.endTime} zone={event.timeZone} />
+      </PageHeader>
+      <Card title="Details">
+        {event.description && <p className="mb-4 break-words whitespace-pre-wrap">{event.description}</p>}
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[auto_1fr]">
+          {place && (
+            <>
+              <dt className="text-muted">Place</dt>
+              <dd className="min-w-0 break-words">
+                {place.name && <p>{place.name}</p>}
+                {place.address && <p>{place.address}</p>}
+                {place.latitude !== undefined && place.longitude !== undefined && <p className="text-sm text-muted">Position: {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}</p>}
+              </dd>
+            </>
+          )}
+          {event.status === "EVENT_STATUS_SCHEDULED" && (
+            <>
+              <dt className="text-muted">At the start</dt>
+              <dd>{event.startAction !== "START_ACTION_CALL" ? "Everybody is notified" : event.callKind === "CALL_KIND_VIDEO" ? "A video call starts" : "An audio call starts"}</dd>
+              <dt className="text-muted">Reminders</dt>
+              <dd>{event.reminderMinutesBefore.map(describeReminder).join(", ") || "None"}</dd>
+            </>
+          )}
+          <dt className="text-muted">Planned by</dt>
+          <dd className="min-w-0 break-words">{event.creatorAccountId ? nameOf(event.creatorAccountId) : "Somebody who has deleted their account"}</dd>
+        </dl>
+      </Card>
+      <Card title="Answers">
+        {canAnswer && <Answer groupId={groupId} eventId={event.eventId} current={event.myRsvp} />}
+        {isOpen(event.status) && !isActive && <Notice>Events can be answered and changed while the group is active.</Notice>}
+        {!names && <Notice>Names are temporarily unavailable.</Notice>}
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[auto_1fr]">
+          {answers.filter(({ people }) => people.length).map(({ text, people }) => (
+            <div key={text} className="contents">
+              <dt className="text-muted">{text} ({people.length})</dt>
+              <dd className="min-w-0 break-words">{people.map((p) => nameOf(p.accountId)).join(", ")}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      {canCancel && <EventControls groupId={groupId} event={event} canChange={canChange} />}
+    </>
+  );
+}

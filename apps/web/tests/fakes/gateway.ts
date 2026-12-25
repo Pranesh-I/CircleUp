@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { components } from "../../src/lib/api/schema.ts";
+import { FakeCalendar } from "./calendar.ts";
 import { checkResponse, match, requestProblems } from "./contract.ts";
 import { FakeLedger } from "./ledger.ts";
 import type { FakeOidc } from "./oidc.ts";
@@ -12,7 +13,7 @@ import type { FakeStorage } from "./storage.ts";
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar }
 interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
 interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
@@ -22,7 +23,7 @@ const HOUR = 3_600_000;
 const later = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 /**
- * The gateway, Identity, Group, Media and Expense as far as the member web app uses them. Requests and
+ * The gateway, Identity, Group, Media, Expense and Event as far as the member web app uses them. Requests and
  * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
  * docs/requirements/business-rules-v1.md, for as much as a client can observe.
  */
@@ -90,6 +91,30 @@ export class FakeGateway {
     return group.ledger.create(id(payer), memberIds(group), {
       description, currencyCode, amountMinor, payerAccountId: id(payer), splitMethod: "SPLIT_METHOD_EQUAL", shares: usernames.map((u) => ({ accountId: id(u) })),
     }).expenseId;
+  }
+
+  /** Plan an event that starts in this many minutes. */
+  addEvent(groupId: string, creator: string, title: string, inMinutes: number, options: Schemas["CreateEventBody"] = {}): string {
+    return this.#groups.get(groupId)!.calendar.create(this.#accounts.get(creator)!.accountId, {
+      title, startTime: later(inMinutes * 60_000), timeZone: "Asia/Kolkata", startAction: "START_ACTION_NOTIFY", ...options,
+    }).eventId;
+  }
+
+  /** Let an event come closer by this many minutes, or begin. */
+  shiftEvent(groupId: string, eventId: string, minutes: number): void {
+    this.#groups.get(groupId)!.calendar.shift(eventId, minutes);
+  }
+
+  forgetEventCreator(groupId: string, eventId: string): void {
+    this.#groups.get(groupId)!.calendar.forgetCreator(eventId);
+  }
+
+  eventAsStored(groupId: string, eventId: string): unknown {
+    return this.#groups.get(groupId)!.calendar.find(eventId);
+  }
+
+  triggeredIn(groupId: string): string[] {
+    return this.#groups.get(groupId)!.calendar.triggered;
   }
 
   setGroupStatus(groupId: string, status: Schemas["GroupStatus"]): void {
@@ -376,7 +401,7 @@ export class FakeGateway {
       return { rules: { imagesEnabled: true, acceptedImageTypes: ["IMAGE_TYPE_JPEG", "IMAGE_TYPE_PNG", "IMAGE_TYPE_WEBP"], maximumImageBytes: "10000000", groupStorageBytes: "1000000000" }, rulesRevision: "1" };
     },
     createUpload: (call) => {
-      const { album } = this.#activeAlbumOf(call);
+      const { album } = this.#active(call);
       const { contentType = "", sha256 = "", caption = "" } = call.body;
       const byteSize = Number(call.body.byteSize);
       if (!(byteSize > 0)) throw invalid("byte_size must be positive");
@@ -391,7 +416,7 @@ export class FakeGateway {
       return { uploadId, upload: this.#storage!.sign("PUT", `incoming/${uploadId}`, this.#linkSeconds.get(call.username) ?? 900, headers, byteSize) };
     },
     completeUpload: (call) => {
-      const { album, upload } = this.#uploadOf(call, this.#activeAlbumOf(call));
+      const { album, upload } = this.#uploadOf(call, this.#active(call));
       const photoId = call.path.uploadId!;
       const published = album.photos.find((p) => p.photoId === photoId);
       if (upload.state === "completed" && published) return { photo: published };
@@ -473,6 +498,27 @@ export class FakeGateway {
     confirmSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "CONFIRMED"), call) }),
     rejectSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "REJECTED"), call) }),
     cancelSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "CANCELLED"), call) }),
+    createEvent: (call) => {
+      const { calendar } = this.#active(call);
+      return { event: this.#event(call, calendar.create(call.account!.accountId, call.body as Schemas["CreateEventBody"])) };
+    },
+    listEvents: (call) => {
+      const { items, nextPageToken } = page(this.#viewed(call).calendar.list(call.query.get("startAfter"), call.query.get("startBefore")), call.query);
+      return { events: items.map((e) => this.#event(call, e)), nextPageToken };
+    },
+    getEvent: (call) => ({ event: this.#event(call, this.#viewed(call).calendar.find(call.path.eventId!)) }),
+    updateEvent: (call) => {
+      const { calendar } = this.#active(call);
+      return { event: this.#event(call, calendar.update(call.path.eventId!, call.account!.accountId, this.#owns(call), call.body as Schemas["UpdateEventBody"])) };
+    },
+    cancelEvent: (call) => ({ event: this.#event(call, this.#viewed(call).calendar.cancel(call.path.eventId!, call.account!.accountId, this.#owns(call))) }),
+    callOrNotify: (call) => ({ callId: this.#active(call).calendar.trigger(call.path.eventId!, call.account!.accountId, this.#owns(call), call.body as Schemas["CallOrNotifyBody"]) }),
+    setRsvp: (call) => ({ rsvp: this.#active(call).calendar.answer(call.path.eventId!, call.account!.accountId, call.body.answer as Schemas["RsvpAnswer"]) }),
+    listRsvps: (call) => {
+      const group = this.#viewed(call);
+      const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
+      return { rsvps: items, nextPageToken };
+    },
     listMyInvitations: ({ account }) => ({
       invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
         .filter((i) => i.value.status === "INVITATION_STATUS_PENDING" && account!.contacts.some((c) => c.verified && c.address === i.address))
@@ -509,8 +555,10 @@ export class FakeGateway {
       invitations: [],
       album: { photos: [], uploads: new Map(), limit: 1_000_000_000, thumbnailsHeld: false },
       ledger: new FakeLedger(""),
+      calendar: new FakeCalendar(""),
     };
     group.ledger = new FakeLedger(group.value.groupId);
+    group.calendar = new FakeCalendar(group.value.groupId);
     this.#groups.set(group.value.groupId, group);
     return group;
   }
@@ -579,10 +627,19 @@ export class FakeGateway {
     return group;
   }
 
-  #activeAlbumOf(call: Call): Group {
+  #active(call: Call): Group {
     const group = this.#viewed(call);
     if (group.value.status !== "GROUP_STATUS_ACTIVE") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     return group;
+  }
+
+  #owns(call: Call): boolean {
+    return this.#groupOf(call).value.ownerAccountId === call.account!.accountId;
+  }
+
+  #event(call: Call, event: ReturnType<FakeCalendar["find"]>): Schemas["Event"] {
+    const group = this.#groupOf(call);
+    return group.calendar.view(event, call.account!.accountId, memberIds(group));
   }
 
   #uploadOf({ account, path }: Call, { album }: Group): { album: Album; upload: Upload } {
