@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { FakeGateway } from "./gateway.ts";
+import { FakeLiveKit } from "./livekit.ts";
 import { FakeMap } from "./map.ts";
 import { FakeOidc } from "./oidc.ts";
 import { FakeStorage } from "./storage.ts";
@@ -14,7 +15,9 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 
 const oidc = await new FakeOidc(appOrigin).start(Number(process.env.FAKE_OIDC_PORT ?? 4200));
 const storage = await new FakeStorage(appOrigin).start(Number(process.env.FAKE_STORAGE_PORT ?? 4300));
-const gateway = await new FakeGateway(oidc, storage).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4100));
+// LIVEKIT_ORIGIN="" shows the app without calls.
+const livekit = process.env.LIVEKIT_ORIGIN === "" ? undefined : await new FakeLiveKit().start(Number(process.env.FAKE_LIVEKIT_PORT ?? 4500));
+const gateway = await new FakeGateway(oidc, storage, livekit).start(Number(process.env.FAKE_GATEWAY_PORT ?? 4100));
 const map = await new FakeMap().start(Number(process.env.FAKE_MAP_PORT ?? 4400));
 
 if (mode === "dev") {
@@ -41,6 +44,7 @@ const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", mode, "-
     GATEWAY_URL: gateway.origin,
     STORAGE_ORIGIN: storage.origin,
     MAP_ORIGIN: process.env.MAP_ORIGIN ?? map.origin,
+    LIVEKIT_ORIGIN: livekit?.origin ?? "",
     OIDC_ISSUER: oidc.origin,
     OIDC_CLIENT_ID: oidc.clientId,
     OIDC_CLIENT_SECRET: "",

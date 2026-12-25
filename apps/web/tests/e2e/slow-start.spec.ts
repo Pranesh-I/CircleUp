@@ -83,10 +83,11 @@ test("no page offers a button before it works", async ({ page, username }) => {
   await gateway("register", `${username}-other`, "Ravi");
   const groupId = await gateway("createGroup", "Weekend hikers", [username, `${username}-other`]);
   await gateway("addPhoto", groupId, username, "Lake view");
+  const callId = await gateway("callAs", groupId, `${username}-other`, "VIDEO");
   await signIn(page, username, "/groups");
-  for (const path of ["/groups/new", "/profile", `/groups/${groupId}`, `/groups/${groupId}/invitations`, `/groups/${groupId}/photos`, `/groups/${groupId}/expenses/new`, `/groups/${groupId}/events/new`, `/groups/${groupId}/location`]) {
+  for (const path of ["/groups/new", "/profile", `/groups/${groupId}`, `/groups/${groupId}/invitations`, `/groups/${groupId}/photos`, `/groups/${groupId}/expenses/new`, `/groups/${groupId}/events/new`, `/groups/${groupId}/location`, `/groups/${groupId}/calls/${callId}`]) {
     const html = await (await page.request.get(path)).text();
-    const buttons = html.match(/<button[^>]*>/g) ?? [];
+    const buttons = html.match(/<button[^>]*>|<input[^>]*role="switch"[^>]*>/g) ?? [];
     expect(buttons.length, path).toBeGreaterThan(0);
     expect(buttons.filter((button) => !/ disabled=""/.test(button)), path).toEqual([]);
   }

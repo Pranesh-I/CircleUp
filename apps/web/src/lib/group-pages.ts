@@ -1,4 +1,7 @@
 import type { IconName } from "@/components/icon";
 
-/** The pages of a group: address, name, icon. */
-export const GROUP_PAGES: [string, string, IconName][] = [["photos", "Photos", "photo"], ["expenses", "Expenses", "money"], ["events", "Events", "event"], ["location", "Map", "map"]];
+type GroupPage = [address: string, name: string, icon: IconName];
+const PAGES: GroupPage[] = [["photos", "Photos", "photo"], ["expenses", "Expenses", "money"], ["events", "Events", "event"], ["location", "Map", "map"]];
+
+/** Calls only where LiveKit is configured. */
+export const groupPages = (hasCalls: boolean): GroupPage[] => (hasCalls ? [...PAGES, ["calls", "Calls", "call"]] : PAGES);

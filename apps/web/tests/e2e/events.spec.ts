@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { toWallTime } from "../../src/lib/event-time.ts";
-import { expect, gateway, signIn, test } from "./fixtures";
+import { APP_WITHOUT_CALLS, expect, gateway, gatewayWithoutCalls, signIn, test } from "./fixtures";
 
 test.use({ timezoneId: "Asia/Kolkata" });
 
@@ -10,17 +10,17 @@ const DAY = 24 * HOUR;
 const wall = (minutes: number) => toWallTime(Date.now() + minutes * 60_000, "Asia/Kolkata");
 
 /** Asha (`username`) owns the group. Ravi and Meera are members. */
-async function trio(username: string) {
+async function trio(username: string, control = gateway) {
   const [ravi, meera] = [`${username}-r`, `${username}-m`];
-  await gateway("register", username, "Asha");
-  await gateway("register", ravi, "Ravi");
-  await gateway("register", meera, "Meera");
-  const groupId = await gateway("createGroup", "Weekend hikers", [username, ravi, meera]);
+  await control("register", username, "Asha");
+  await control("register", ravi, "Ravi");
+  await control("register", meera, "Meera");
+  const groupId = await control("createGroup", "Weekend hikers", [username, ravi, meera]);
   return { ravi, meera, groupId, path: `/groups/${groupId}/events` };
 }
 const plan = (page: Page) => page.getByRole("button", { name: "Plan event" });
 const answer = (page: Page, name: string) => page.getByRole("group", { name: "Your answer" }).getByRole("button", { name, exact: true });
-const stored = async (groupId: string, eventId: string) => (await gateway("eventAsStored", groupId, eventId)) as Record<string, unknown>;
+const stored = async (groupId: string, eventId: string, control = gateway) => (await control("eventAsStored", groupId, eventId)) as Record<string, unknown>;
 
 test("plans an event in the device's time zone", async ({ page, username }) => {
   const { groupId } = await trio(username);
@@ -221,6 +221,14 @@ test("the owner starts, and cancels, somebody else's event", async ({ page, user
   await expect(page.getByText("Started", { exact: true })).toBeVisible();
   expect(await gateway("triggeredIn", groupId)).toEqual(["NOTIFY"]); // Once, despite the repeats.
 
+  await gateway("failNext", username, "callOrNotify", { status: 422, reason: "FEATURE_DISABLED" });
+  await page.getByRole("button", { name: "Start a call now" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start call" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Calls are switched off");
+  await page.getByRole("dialog").getByRole("button", { name: "Start call" }).click();
+  await expect(page.getByText("The call was requested.")).toBeVisible();
+  expect(await gateway("triggeredIn", groupId)).toEqual(["NOTIFY", "AUDIO"]);
+
   await page.getByRole("button", { name: "Cancel event" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Keep event" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -231,10 +239,29 @@ test("the owner starts, and cancels, somebody else's event", async ({ page, user
   await expect(page.getByRole("button", { name: "Cancel event" })).toHaveCount(0);
 });
 
-// Until the screens for calls exist (CU-117).
-test("offers no calls, but keeps one that another app has planned", async ({ page, username }) => {
+test("plans an event that starts a call, and changes the kind", async ({ page, username }) => {
   const { groupId, path } = await trio(username);
-  const id = await gateway("addEvent", groupId, username, "Video evening", DAY, { startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
+  await signIn(page, username, `${path}/new`);
+  await expect(page.getByRole("radio", { name: "Notify everybody" })).toBeChecked();
+  await page.getByLabel("Title").fill("Video evening");
+  await page.getByLabel("Start", { exact: true }).fill(wall(DAY));
+  await page.getByRole("radio", { name: "Start a video call" }).check();
+  await plan(page).click();
+  await expect(page.getByText("A video call starts")).toBeVisible();
+  const id = page.url().split("/").pop()!;
+  expect(await stored(groupId, id)).toMatchObject({ startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
+  await page.goto(`${path}/${id}/edit`);
+  await page.getByRole("radio", { name: "Start an audio call" }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("An audio call starts")).toBeVisible();
+  expect(await stored(groupId, id)).toMatchObject({ startAction: "START_ACTION_CALL", callKind: "CALL_KIND_AUDIO" });
+});
+
+test.describe("without LiveKit", () => {
+test.use({ baseURL: APP_WITHOUT_CALLS });
+test("offers no calls, but keeps one that another app has planned", async ({ page, username }) => {
+  const { groupId, path } = await trio(username, gatewayWithoutCalls);
+  const id = await gatewayWithoutCalls("addEvent", groupId, username, "Video evening", DAY, { startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
   await signIn(page, username, `${path}/new`);
   await expect(page.getByText("Everybody in the group is notified at the start.")).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
@@ -247,11 +274,12 @@ test("offers no calls, but keeps one that another app has planned", async ({ pag
   await page.getByLabel("Title").fill("Film evening");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "Film evening" })).toBeVisible();
-  expect(await stored(groupId, id)).toMatchObject({ startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
+  expect(await stored(groupId, id, gatewayWithoutCalls)).toMatchObject({ startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
   await page.goto(`${path}/${id}/edit`);
   await page.getByRole("radio", { name: "Notify everybody" }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Everybody is notified")).toBeVisible();
+});
 });
 
 test("in a group with too few members an event can only be cancelled", async ({ page, username }) => {

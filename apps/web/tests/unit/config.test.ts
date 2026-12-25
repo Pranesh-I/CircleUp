@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicy, SECURITY_HEADERS } from "@/lib/security-headers";
+import { contentSecurityPolicy, isCallPage, SECURITY_HEADERS } from "@/lib/security-headers";
 import { readConfig } from "@/server/config";
 
 const env = {
@@ -32,6 +32,11 @@ describe("configuration", () => {
     [{ STORAGE_ORIGIN: "https://photos.example.com;x" }, "exact host"],
     [{ MAP_ORIGIN: "http://tiles.example.com" }, "https"],
     [{ MAP_ORIGIN: "https://tiles.example.com/planet" }, "path"],
+    [{ LIVEKIT_ORIGIN: "ws://livekit.example.com" }, "wss"],
+    [{ LIVEKIT_ORIGIN: "https://livekit.example.com" }, "wss"],
+    [{ LIVEKIT_ORIGIN: "wss://livekit.example.com/rtc" }, "path"],
+    [{ LIVEKIT_ORIGIN: "wss://*.livekit.cloud" }, "exact host"],
+    [{ LIVEKIT_ORIGIN: "wss://key:secret@livekit.example.com" }, "credentials"],
     [{ SESSION_IDLE_MINUTES: "0" }, "SESSION_IDLE_MINUTES"],
   ])("refuses %j", (change, message) => {
     expect(() => readConfig({ ...env, ...change })).toThrow(message);
@@ -50,6 +55,16 @@ it("the policy allows the configured storage address and nothing else", () => {
   expect(policy.filter((p) => p.includes("photos.example.com"))).toHaveLength(2);
   expect(readConfig(env).storageOrigin).toBeUndefined();
   expect(contentSecurityPolicy("abc", false)).toContain("connect-src 'self';");
+});
+
+it("a call's page may reach LiveKit at one wss address, and nothing else changes", () => {
+  const { livekitOrigin } = readConfig({ ...env, LIVEKIT_ORIGIN: "wss://livekit.example.com:7443/" });
+  expect(livekitOrigin).toBe("wss://livekit.example.com:7443");
+  const usual = contentSecurityPolicy("abc", false, "https://photos.example.com");
+  expect(contentSecurityPolicy("abc", false, "https://photos.example.com", livekitOrigin)).toBe(usual.replace("connect-src 'self' https://photos.example.com", "connect-src 'self' https://photos.example.com wss://livekit.example.com:7443"));
+  expect(readConfig(env).livekitOrigin).toBeUndefined();
+  expect(["/groups/g/calls/c", "/groups/g/calls/c/"].filter(isCallPage)).toHaveLength(2);
+  expect(["/", "/groups/g/calls", "/groups/g/calls/", "/groups/g/calls/c/d", "/groups/g", "/x/groups/g/calls/c", "/groups/g/events/c"].filter(isCallPage)).toEqual([]);
 });
 
 it("the production policy allows no inline or evaluated code without the nonce", () => {

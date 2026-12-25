@@ -68,6 +68,7 @@ export class FakeCalendar {
     return event;
   }
 
+  /** The kind of the call to start, or "". */
   trigger(eventId: string, accountId: string, isOwner: boolean, { action, callKind }: Schemas["CallOrNotifyBody"]): string {
     const isCall = action === "START_ACTION_CALL";
     if (!isCall && action !== "START_ACTION_NOTIFY") throw invalid("The action must be NOTIFY or CALL");
@@ -76,7 +77,7 @@ export class FakeCalendar {
     this.#requireOpen(event);
     if (event.status === "EVENT_STATUS_SCHEDULED") this.begin(eventId);
     this.triggered.push(isCall ? (callKind ?? "CALL_KIND_AUDIO").replace("CALL_KIND_", "") : "NOTIFY");
-    return isCall ? randomUUID() : "";
+    return isCall ? (callKind ?? "CALL_KIND_AUDIO") : "";
   }
 
   begin(eventId: string): void {

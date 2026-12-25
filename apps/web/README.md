@@ -5,8 +5,9 @@ keeps their tokens on the server and calls the [API gateway](../../docs/gateway.
 Task status and open points are in [docs/status/feat-web.md](../../docs/status/feat-web.md) (sign-in, groups and invitations) and
 [docs/status/feat-web-features.md](../../docs/status/feat-web-features.md) (members and photos),
 [docs/status/feat-web-expenses.md](../../docs/status/feat-web-expenses.md) (expenses),
-[docs/status/feat-web-events.md](../../docs/status/feat-web-events.md) (events) and
-[docs/status/feat-web-locations.md](../../docs/status/feat-web-locations.md) (map and live locations).
+[docs/status/feat-web-events.md](../../docs/status/feat-web-events.md) (events),
+[docs/status/feat-web-locations.md](../../docs/status/feat-web-locations.md) (map and live locations) and
+[docs/status/feat-web-calls.md](../../docs/status/feat-web-calls.md) (calls).
 
 ## Run it
 
@@ -19,7 +20,8 @@ npm run dev:fake     # http://localhost:3000 with a fake identity provider and g
 
 It prints who can sign in and a registration link. To use real services, copy
 [.env.example](.env.example) to `.env.local`, set the ID of the Cognito client
-`circleup-dev-web`, and run `npm run dev`. Photos also need `STORAGE_ORIGIN`, the address that signed links lead to, and the map needs `MAP_ORIGIN`.
+`circleup-dev-web`, and run `npm run dev`. Photos also need `STORAGE_ORIGIN`, the address that signed links lead to, the map needs `MAP_ORIGIN`, and calls need `LIVEKIT_ORIGIN`.
+The fake LiveKit of `dev:fake` passes real sound and pictures on through a hidden Chromium, so it needs the browser that the next section installs.
 
 ## Check it
 
@@ -48,7 +50,9 @@ After a contract change, run `npm run api:generate`.
 | Buttons are disabled until the page's JavaScript runs. Use `Button`, not `<button>`: otherwise an early click loses the entry and puts it into the address | `src/components/button.tsx` |
 | Live positions reach the browser through one stream, which ends with the session and never outlives its access token. The page forgets them after two seconds of silence | `src/server/live-stream.ts`, `src/lib/live-feed.ts` |
 | The map comes through this server, so its provider never learns who looks at it. Everything on it is also in a list | `src/server/map-source.ts` |
-| Pages may reach `STORAGE_ORIGIN` besides this app, and nothing else | `src/lib/security-headers.ts` |
+| Calls: the token goes from the answer to "join" straight into the address of LiveKit's WebSocket. It is not kept, logged or shown, and web requests to LiveKit, which would repeat it, are refused | `src/lib/call-connection.ts` |
+| Only the page of a call may use the microphone, the camera and LiveKit. Browsers keep what the first page allowed, so the way in and out is a full page load: use `HardLink` or `loadPage` | `src/lib/security-headers.ts`, `calls/[callId]/own-document.ts` |
+| Pages may reach `STORAGE_ORIGIN` besides this app, a call's page also `LIVEKIT_ORIGIN`, and nothing else | `src/lib/security-headers.ts` |
 | Links say when the next page is loading. There is no `loading.tsx`, see the reason in the file | `src/components/link.tsx` |
 | Invitation tokens travel in the link's fragment, never in a URL a server sees | `src/components/link-token.ts` |
 

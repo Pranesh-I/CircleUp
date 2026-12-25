@@ -4,8 +4,10 @@ import type { AddressInfo } from "node:net";
 import { type WebSocket, WebSocketServer } from "ws";
 import type { components } from "../../src/lib/api/schema.ts";
 import { FakeCalendar } from "./calendar.ts";
+import { FakeCalls } from "./calls.ts";
 import { checkResponse, match, requestProblems } from "./contract.ts";
 import { FakeLedger } from "./ledger.ts";
+import type { FakeLiveKit } from "./livekit.ts";
 import type { FakeOidc } from "./oidc.ts";
 import { FakePlaces } from "./places.ts";
 import { landscape } from "./png.ts";
@@ -15,7 +17,7 @@ import type { FakeStorage } from "./storage.ts";
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces; calls: FakeCalls }
 interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
 interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
@@ -25,7 +27,7 @@ const HOUR = 3_600_000;
 const later = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 /**
- * The gateway, Identity, Group, Media, Expense, Event and Location as far as the member web app uses them. Requests and
+ * The gateway, Identity, Group, Media, Expense, Event, Location and Call as far as the member web app uses them. Requests and
  * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
  * docs/requirements/business-rules-v1.md, for as much as a client can observe.
  */
@@ -35,6 +37,7 @@ export class FakeGateway {
 
   readonly #oidc: FakeOidc;
   readonly #storage?: FakeStorage;
+  readonly #livekit?: FakeLiveKit;
   /** Seconds that signed links of this person work. */
   readonly #linkSeconds = new Map<string, number>();
   readonly #accounts = new Map<string, Schemas["Account"]>();
@@ -51,9 +54,10 @@ export class FakeGateway {
   readonly #watching = new Map<WebSocket, string>();
   readonly #silent = new Set<string>();
 
-  constructor(oidc: FakeOidc, storage?: FakeStorage) {
+  constructor(oidc: FakeOidc, storage?: FakeStorage, livekit?: FakeLiveKit) {
     this.#oidc = oidc;
     this.#storage = storage;
+    this.#livekit = livekit;
   }
 
   // Controls for tests. Over HTTP: POST /__test/<name> with a JSON array of arguments.
@@ -147,6 +151,72 @@ export class FakeGateway {
     return this.#groups.get(groupId)!.places.addPin(this.#accounts.get(username)!.accountId, { label, position: { latitude, longitude, captureTime: later(0) } }).pinId;
   }
 
+  /** Start a call as this person, from another device. */
+  callAs(groupId: string, username: string, kind: "AUDIO" | "VIDEO" = "AUDIO"): string {
+    const group = this.#groups.get(groupId)!;
+    return group.calls.start(this.#accounts.get(username)!.accountId, `CALL_KIND_${kind}`, memberIds(group)).callId;
+  }
+
+  /** Take a seat as this person, without a browser: they are in the call, but neither heard nor seen. */
+  joinAs(groupId: string, callId: string, username: string): void {
+    const { accountId } = this.#accounts.get(username)!;
+    this.#groups.get(groupId)!.calls.join(callId, accountId);
+    this.#livekit!.seat(callId, this.#groups.get(groupId)!.calls.identityOf(callId, accountId)!);
+  }
+
+  declineAs(groupId: string, callId: string, username: string): void {
+    this.#groups.get(groupId)!.calls.decline(callId, this.#accounts.get(username)!.accountId);
+  }
+
+  leaveAs(groupId: string, callId: string, username: string): void {
+    this.#groups.get(groupId)!.calls.leave(callId, this.#accounts.get(username)!.accountId);
+  }
+
+  endCallAs(groupId: string, callId: string, username: string): void {
+    this.#groups.get(groupId)!.calls.end(callId, this.#accounts.get(username)!.accountId, true);
+  }
+
+  callAsStored(groupId: string, callId: string): Schemas["Call"] {
+    return this.#groups.get(groupId)!.calls.find(callId);
+  }
+
+  /** What this person's row in the call says. */
+  inCall(groupId: string, callId: string, username: string): Schemas["Participant"] | undefined {
+    const { accountId } = this.#accounts.get(username)!;
+    return this.#groups.get(groupId)!.calls.find(callId).participants.find((p) => p.accountId === accountId);
+  }
+
+  setCallLimit(groupId: string, people: number): void {
+    this.#groups.get(groupId)!.calls.maximum = people;
+  }
+
+  /** Let the call reach its time limit in this many seconds. */
+  setCallDeadline(groupId: string, callId: string, seconds: number): void {
+    this.#groups.get(groupId)!.calls.find(callId).endDeadline = later(seconds * 1000);
+  }
+
+  refuseMedia(username: string, isRefused: boolean): void {
+    this.#livekit!.refuse(this.#accounts.get(username)!.accountId, isRefused);
+  }
+
+  /** LiveKit ends this person's connection for a reason of its own. */
+  failMedia(username: string): void {
+    this.#livekit!.fail(this.#accounts.get(username)!.accountId);
+  }
+
+  dropMedia(username: string): void {
+    this.#livekit!.drop(this.#accounts.get(username)!.accountId);
+  }
+
+  speakAs(username: string, active: boolean): void {
+    this.#livekit!.speak(this.#accounts.get(username)!.accountId, active);
+  }
+
+  /** Every request that has reached LiveKit. */
+  livekitRequests(): FakeLiveKit["requests"] {
+    return this.#livekit!.requests;
+  }
+
   /** Open live connections of this person. */
   watching(username: string): number {
     return [...this.#watching.values()].filter((name) => name === username).length;
@@ -165,6 +235,7 @@ export class FakeGateway {
   setGroupStatus(groupId: string, status: Schemas["GroupStatus"]): void {
     this.#groups.get(groupId)!.value.status = status;
     if (status !== "GROUP_STATUS_ACTIVE") this.#groups.get(groupId)!.places.revoke();
+    if (status !== "GROUP_STATUS_ACTIVE") this.#groups.get(groupId)!.calls.revoke();
   }
 
   /** Remove somebody, as if the owner had done it elsewhere. */
@@ -611,13 +682,34 @@ export class FakeGateway {
       return { event: this.#event(call, calendar.update(call.path.eventId!, call.account!.accountId, this.#owns(call), call.body as Schemas["UpdateEventBody"])) };
     },
     cancelEvent: (call) => ({ event: this.#event(call, this.#viewed(call).calendar.cancel(call.path.eventId!, call.account!.accountId, this.#owns(call))) }),
-    callOrNotify: (call) => ({ callId: this.#active(call).calendar.trigger(call.path.eventId!, call.account!.accountId, this.#owns(call), call.body as Schemas["CallOrNotifyBody"]) }),
+    callOrNotify: (call) => {
+      const group = this.#active(call);
+      const eventId = call.path.eventId!;
+      const kind = group.calendar.trigger(eventId, call.account!.accountId, this.#owns(call), call.body as Schemas["CallOrNotifyBody"]);
+      return { callId: kind && group.calls.start(call.account!.accountId, kind, memberIds(group), eventId).callId };
+    },
     setRsvp: (call) => ({ rsvp: this.#active(call).calendar.answer(call.path.eventId!, call.account!.accountId, call.body.answer as Schemas["RsvpAnswer"]) }),
     listRsvps: (call) => {
       const group = this.#viewed(call);
       const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
       return { rsvps: items, nextPageToken };
     },
+    startCall: (call) => {
+      const group = this.#active(call);
+      return { call: group.calls.start(call.account!.accountId, call.body.kind, memberIds(group)) };
+    },
+    listCalls: (call) => {
+      const status = call.query.get("status");
+      const { items, nextPageToken } = page(this.#viewed(call).calls.calls.filter((c) => !status || c.status === status), call.query);
+      return { calls: items, nextPageToken };
+    },
+    getCall: (call) => ({ call: this.#viewed(call).calls.find(call.path.callId!) }),
+    joinCall: (call) => this.#active(call).calls.join(call.path.callId!, call.account!.accountId),
+    endCall: (call) => ({ call: this.#viewed(call).calls.end(call.path.callId!, call.account!.accountId, this.#owns(call)) }),
+    // The next three never ask Group.
+    declineCall: ({ account, path }) => { this.#callsOf(path).decline(path.callId!, account!.accountId); return {}; },
+    leaveCall: ({ account, path }) => { this.#callsOf(path).leave(path.callId!, account!.accountId); return {}; },
+    setMediaState: ({ account, path, body }) => ({ participant: this.#callsOf(path).setMedia(path.callId!, account!.accountId, body as Schemas["SetMediaStateBody"]) }),
     startSharing: (call) => ({ session: this.#active(call).places.start(call.account!.accountId, call.body as Schemas["StartSharingBody"]) }),
     listMySharing: ({ account }) => ({
       sessions: [...this.#groups.values()].flatMap(({ places }) => places.active().map((s) => s.value)).filter((s) => s.accountId === account!.accountId),
@@ -678,10 +770,12 @@ export class FakeGateway {
       ledger: new FakeLedger(""),
       calendar: new FakeCalendar(""),
       places: new FakePlaces(""),
+      calls: new FakeCalls(""),
     };
     group.ledger = new FakeLedger(group.value.groupId);
     group.calendar = new FakeCalendar(group.value.groupId);
     group.places = new FakePlaces(group.value.groupId);
+    group.calls = new FakeCalls(group.value.groupId, this.#livekit);
     this.#groups.set(group.value.groupId, group);
     return group;
   }
@@ -698,6 +792,7 @@ export class FakeGateway {
     group.members = group.members.filter((m) => m.accountId !== accountId);
     group.former.add(accountId);
     group.places.revoke(accountId);
+    group.calls.revoke(accountId);
     group.value.memberCount = group.members.length;
     if (group.members.length < 2 && group.value.status === "GROUP_STATUS_ACTIVE") this.setGroupStatus(group.value.groupId, "GROUP_STATUS_RESTRICTED");
   }
@@ -764,6 +859,12 @@ export class FakeGateway {
   #event(call: Call, event: ReturnType<FakeCalendar["find"]>): Schemas["Event"] {
     const group = this.#groupOf(call);
     return group.calendar.view(event, call.account!.accountId, memberIds(group));
+  }
+
+  #callsOf(path: Record<string, string>): FakeCalls {
+    const group = this.#groups.get(path.groupId!);
+    if (!group) throw new Refusal(404, "NOT_FOUND", "No such call");
+    return group.calls;
   }
 
   #uploadOf({ account, path }: Call, { album }: Group): { album: Album; upload: Upload } {

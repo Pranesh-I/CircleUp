@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeGateway } from "../fakes/gateway.ts";
+import { TOKEN_START } from "../fakes/jwt.ts";
 import type { FakeOidc } from "../fakes/oidc.ts";
 import { APP, Browser, signIn, startOidc } from "./helpers";
 
@@ -57,8 +58,8 @@ describe("write proxy", () => {
     expect(response.headers.get("x-request-id")).toBe("req-7");
     const text = await response.text();
     expect(JSON.parse(text)).toMatchObject({ account: { displayName: "New name" } });
-    expect(text).not.toContain("eyJ");
-    expect(gateway.requests).toMatchObject([{ operation: "updateMyProfile", key: "key-1", authorization: expect.stringMatching(/^Bearer eyJ/) }]);
+    expect(text).not.toContain(TOKEN_START);
+    expect(gateway.requests).toMatchObject([{ operation: "updateMyProfile", key: "key-1", authorization: expect.stringMatching(new RegExp(`^Bearer ${TOKEN_START}`)) }]);
   });
 
   it.each([

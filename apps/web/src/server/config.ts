@@ -10,6 +10,8 @@ export interface WebConfig {
   storageOrigin?: string;
   /** The map provider. Only this server talks to it. Without it there is a list and no map. */
   mapOrigin?: string;
+  /** LiveKit, for sound and video. Only the page of a call may connect to it. Without it calls are not offered. */
+  livekitOrigin?: string;
   oidc: { issuer: string; clientId: string; clientSecret?: string; scopes: string };
   sessionIdleMs: number;
   sessionMaxMs: number;
@@ -17,7 +19,7 @@ export interface WebConfig {
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-function url(env: NodeJS.ProcessEnv, name: string): URL {
+function url(env: NodeJS.ProcessEnv, name: string, scheme: "http" | "ws" = "http"): URL {
   const value = env[name];
   if (!value) throw new ConfigurationError(`${name} is required`);
   let parsed: URL;
@@ -26,8 +28,8 @@ function url(env: NodeJS.ProcessEnv, name: string): URL {
   } catch {
     throw new ConfigurationError(`${name} must be an absolute URL`);
   }
-  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname))) {
-    throw new ConfigurationError(`${name} must use https unless it is a loopback address`);
+  if (parsed.protocol !== `${scheme}s:` && !(parsed.protocol === `${scheme}:` && LOOPBACK.has(parsed.hostname))) {
+    throw new ConfigurationError(`${name} must use ${scheme}s unless it is a loopback address`);
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new ConfigurationError(`${name} must not contain credentials, a query or a fragment`);
@@ -36,9 +38,9 @@ function url(env: NodeJS.ProcessEnv, name: string): URL {
 }
 
 /** For the Content-Security-Policy or a fixed provider, so it must be one exact origin: no path, no wildcard. */
-function exactOrigin(env: NodeJS.ProcessEnv, name: string): string | undefined {
+function exactOrigin(env: NodeJS.ProcessEnv, name: string, scheme?: "ws"): string | undefined {
   if (!env[name]) return undefined;
-  const { origin, pathname, hostname } = url(env, name);
+  const { origin, pathname, hostname } = url(env, name, scheme);
   if (pathname !== "/") throw new ConfigurationError(`${name} must not contain a path`);
   if (!/^([a-z0-9.-]+|\[[0-9a-f:.]+\])$/.test(hostname)) throw new ConfigurationError(`${name} must name one exact host`);
   return origin;
@@ -59,6 +61,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): WebConfig {
     gatewayUrl: url(env, "GATEWAY_URL").href.replace(/\/$/, ""),
     storageOrigin: exactOrigin(env, "STORAGE_ORIGIN"),
     mapOrigin: exactOrigin(env, "MAP_ORIGIN"),
+    livekitOrigin: exactOrigin(env, "LIVEKIT_ORIGIN", "ws"),
     oidc: {
       issuer: url(env, "OIDC_ISSUER").href.replace(/\/$/, ""),
       clientId: env.OIDC_CLIENT_ID,

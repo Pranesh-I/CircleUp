@@ -1,3 +1,4 @@
+import { TOKEN_START } from "../fakes/jwt.ts";
 import { expect, gateway, signIn, submitLogin, test } from "./fixtures";
 
 test("signs in, returns to the requested page and hides the tokens", async ({ page, username, context }) => {
@@ -9,8 +10,7 @@ test("signs in, returns to the requested page and hides the tokens", async ({ pa
   expect(cookies.map((c) => c.name)).toEqual(["circleup_session"]);
   expect(cookies[0]).toMatchObject({ httpOnly: true, sameSite: "Lax" });
   expect(await page.evaluate(() => document.cookie)).toBe("");
-  // An access token is a JWT, which always starts like this.
-  expect(await page.content()).not.toContain("eyJ");
+  expect(await page.content()).not.toContain(TOKEN_START);
 });
 
 test("explains a cancelled sign-in and lets the person try again", async ({ page, username }) => {
