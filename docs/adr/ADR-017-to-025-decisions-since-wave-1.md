@@ -1,25 +1,22 @@
-# ADR-017 to ADR-025: decisions since Wave 1 (DRAFTS)
+# ADR-017 to ADR-025: decisions since Wave 1
 
-Status: **DRAFT**, 25 December 2026 (CU-168). These decisions stand in status files, but not in the [decision register](../README.md), which ends at ADR-015. The numbers are
-provisional. Nothing here changes a decision; the text only records it.
+Status: **APPROVED** by Pranesh on 25 December 2026 (CU-168). This is the detail behind the [decision register](README.md#decisions-added-on-25-december-2026).
+"First decided" says when and by whom a choice was made before that. For OPEN-21 see [ADR-016](ADR-016-verified-user-between-services.md).
 
-**For Pranesh:** confirm each row. Three need more than that: **ADR-022** and **ADR-024**, for which no approval of the choice itself is recorded, and **ADR-025**, which nobody has decided.
-After that the rows can be copied to the register. For OPEN-21 see [ADR-016](ADR-016-verified-user-between-services.md).
-
-| ID | Decision | Decided | Source |
+| ID | Decision | First decided | Source |
 | --- | --- | --- | --- |
-| ADR-017 | Only Identity holds the key for matching addresses | Pranesh, 23 December 2026 | [Identity](../../identity.md#contact-references) |
-| ADR-018 | Photos lose their metadata; animated pictures are refused | Coordination chat, delegated by Pranesh, 24 December 2026 | [Media](../../status/feat-media.md#decisions) |
-| ADR-019 | Only direct debts can be settled | Pranesh, 24 December 2026 | [Expense](../../status/feat-expense.md#decisions-by-pranesh-24-december-2026) |
-| ADR-020 | LiveKit is built from its source; Call alone admits and removes | Approved with CU-100, 25 December 2026 | [Call](../../status/feat-call.md) |
-| ADR-021 | The browser's call token goes to one address only | Pranesh, 25 December 2026 | [Web calls](../../status/feat-web-calls.md#decided-by-pranesh-25-december-2026-and-how-it-is-built) |
-| ADR-022 | Map tiles come through CircleUp's own server, from OpenFreeMap | Conditions: Pranesh, no date recorded. **Provider: to confirm** | [Web locations](../../status/feat-web-locations.md) |
-| ADR-023 | Quiet defaults for messages and planned calls | Pranesh, 24 December 2026 | [Notification](../../status/feat-notification.md), [Event](../../status/feat-event.md) |
-| ADR-024 | Images stay on Alpine until the load test | Recorded 24 December 2026, **approver not recorded** | [Wave 2](../../status/test-wave-2-joint.md) |
-| ADR-025 | Where web sessions are stored | **Open: a proposal** | [Web](../../status/feat-web.md#known-limits) |
+| ADR-017 | Only Identity holds the key for matching addresses | Pranesh, 23 December 2026 | [Identity](../identity.md#contact-references) |
+| ADR-018 | Photos lose their metadata; animated pictures are refused | Coordination chat, delegated by Pranesh, 24 December 2026 | [Media](../status/feat-media.md#decisions) |
+| ADR-019 | Only direct debts can be settled | Pranesh, 24 December 2026 | [Expense](../status/feat-expense.md#decisions-by-pranesh-24-december-2026) |
+| ADR-020 | LiveKit is built from its source; Call alone admits and removes | Approved with CU-100, 25 December 2026 | [Call](../status/feat-call.md) |
+| ADR-021 | The browser's call token goes to one address only | Pranesh, 25 December 2026 | [Web calls](../status/feat-web-calls.md#decided-by-pranesh-25-december-2026-and-how-it-is-built) |
+| ADR-022 | Map tiles come through CircleUp's own server, from OpenFreeMap | Conditions: Pranesh, no date recorded. Provider: with the approval on 25 December 2026 | [Web locations](../status/feat-web-locations.md) |
+| ADR-023 | Quiet defaults for messages and planned calls | Pranesh, 24 December 2026 | [Notification](../status/feat-notification.md), [Event](../status/feat-event.md) |
+| ADR-024 | Images stay on Alpine until the load test | Recorded 24 December 2026 without an approver. Approved on 25 December 2026 | [Wave 2](../status/test-wave-2-joint.md) |
+| ADR-025 | Web sessions stay in one server's memory for the demo and the pilot | With the approval on 25 December 2026 | [Web](../status/feat-web.md#known-limits) |
 
 "Tests" names automated tests in the service's `tests` folder. The acceptance tests are all **NOT RUN**
-([table](../../requirements/requirement-tests.md)).
+([table](../requirements/requirement-tests.md)).
 
 ## ADR-017: only Identity holds the key for matching addresses
 
@@ -70,7 +67,7 @@ After that the rows can be copied to the register. For OPEN-21 see [ADR-016](ADR
 - **Decision:** the web server fetches the tiles from one fixed address, without cookies, tokens or addresses of people. The list of positions works without the map.
 - **Consequences:** the provider still sees which areas CircleUp's server asks for, but not for whom. OpenFreeMap is free and gives no contract and no guarantee. Limits count for one
   web server only.
-- **To confirm:** OpenFreeMap for the pilot. Look at it again before a public launch (OPEN-14).
+- **Provider:** OpenFreeMap for the pilot. Look at it again before a public launch (OPEN-14).
 - **Links:** FR-03, T-04. **Tests:** `apps/web/tests/unit/map-source.test.ts`, `e2e/location.spec.ts`.
 
 ## ADR-023: quiet defaults for messages and planned calls
@@ -88,12 +85,12 @@ After that the rows can be copied to the register. For OPEN-21 see [ADR-016](ADR
 - **Consequences:** the target of 5,000 users (NFR-04) is not met today. More instances are needed in any case.
 - **Links:** ADR-011, NFR-04, T-11. **Tests:** NOT RUN.
 
-## ADR-025: where web sessions are stored (PROPOSED)
+## ADR-025: where web sessions are stored
 
 - **Context:** the member app and the admin portal keep sessions in the memory of one process. A restart signs everybody out, and a second server would not know the sessions. The limits
   for map tiles and live streams also count for each process.
 - **Options:** (a) keep it, with one server for each app; (b) a shared, encrypted store such as Redis, with a user of its own; (c) an encrypted cookie, which cannot be withdrawn at
   once.
-- **Proposal:** (a) for the review and a small pilot, (b) before a second server or a public launch.
+- **Decision:** (a) for the demo and the pilot, (b) before a second server or a public launch. The shared store is not built.
 - **Consequences of (b):** the web apps need a network path to Redis, which the port registry does not allow today. Compose and the registry are shared files.
 - **Links:** NFR-04, T-11. **Tests:** NOT RUN for more than one server.

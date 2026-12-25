@@ -1,0 +1,52 @@
+import type { ExpoConfig } from "expo/config";
+
+/**
+ * Nothing here is secret: an app can be unpacked by anybody. The defaults are the development setup with a phone on a USB cable
+ * (README.md). CIRCLEUP_DEV_CA names the certificate of the local authority on this computer; it is read at build time and never committed.
+ */
+const env = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
+
+const config: ExpoConfig = {
+  name: "CircleUp",
+  slug: "circleup",
+  scheme: "circleup",
+  version: "0.1.0",
+  orientation: "portrait",
+  userInterfaceStyle: "automatic",
+  icon: "./assets/icon.png",
+  ios: { bundleIdentifier: "app.circleup.mobile", supportsTablet: false },
+  android: {
+    package: "app.circleup.mobile",
+    allowBackup: false, // Tokens and photos must not travel to a backup.
+    // Libraries ask for these. Photos come from the system's own picker, which needs no permission.
+    blockedPermissions: [
+      "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "READ_MEDIA_AUDIO", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED",
+    ].map((name) => `android.permission.${name}`),
+    adaptiveIcon: { backgroundColor: "#0a5a66", foregroundImage: "./assets/android-icon-foreground.png" },
+  },
+  plugins: [
+    "expo-router",
+    "expo-secure-store",
+    "expo-web-browser",
+    ["expo-font", {
+      android: { fonts: [{ fontFamily: "Atkinson", fontDefinitions: [["Regular", 400], ["SemiBold", 600], ["Bold", 700]].map(([name, weight]) => ({
+        path: `./assets/fonts/AtkinsonHyperlegibleNext-${name}.ttf`, weight: weight as number,
+      })) }] },
+      ios: { fonts: ["Regular", "SemiBold", "Bold"].map((name) => `./assets/fonts/AtkinsonHyperlegibleNext-${name}.ttf`) },
+    }],
+    "@livekit/react-native-expo-plugin",
+    ["@config-plugins/react-native-webrtc", {
+      cameraPermission: "CircleUp uses the camera in video calls, when you turn it on.",
+      microphonePermission: "CircleUp uses the microphone in calls, when you turn it on.",
+    }],
+    "./plugins/with-long-paths.js",
+    ["./plugins/with-development-network", { authority: process.env.CIRCLEUP_DEV_CA }],
+  ],
+  extra: {
+    apiUrl: env("CIRCLEUP_API_URL", "http://localhost:9490"),
+    livekitOrigin: env("CIRCLEUP_LIVEKIT_ORIGIN", "ws://localhost:7442"),
+    oidcIssuer: env("CIRCLEUP_OIDC_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_vpSKW3G8p"),
+    oidcClientId: env("CIRCLEUP_OIDC_CLIENT_ID", "7js93n4rrtsr5m1j7j76fa7ua0"),
+  },
+};
+export default config;
