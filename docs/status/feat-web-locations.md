@@ -1,6 +1,6 @@
 # Status: feat/web-locations (Wave 4, Track D, PR 4)
 
-Tasks CU-111 and CU-112, based on `feat/web-events` (CU-116) at 7576e5b. Status values: OPEN, DONE, BLOCKED. DONE means every criterion below was
+Tasks CU-111 and CU-112, with `release/v1.0.0` at d8e6b09 merged in (CU-116 is in it as PR #30). Status values: OPEN, DONE, BLOCKED. DONE means every criterion below was
 met and its tests ran and passed **against the fakes**. The criteria were written for this track, because the repository defines none per
 task. They derive from the [business rules](../requirements/business-rules-v1.md), the [API contracts](../api-contracts.md), the code of
 Location and the conditions with which Pranesh approved the design.
@@ -15,8 +15,7 @@ tests that later, above all the five seconds after a removal, of which Location 
 | CU-112 live sharing | DONE | `e2e/live-location.spec.ts`, `unit/live-stream.test.ts`, `unit/live-feed.test.ts`, `unit/sharing-session.test.ts` |
 
 On 25 December 2026, on macOS with Node 24: `npm run verify` passed in full (contract, lint, unit, build with type check, browser tests in
-Chromium). Afterwards `feat/web-events` was merged again and the repeat for still devices was added. Since then only the build, lint, the new unit
-test and the browser tests of live sharing ran, and passed. The full run follows before the PR. The map was also looked at once with the real provider. Other browsers, screen readers and real phones were not tested.
+Chromium), after that merge. The map was also looked at once with the real provider. Other browsers, screen readers and real phones were not tested.
 
 ## The conditions, and where they are met
 
