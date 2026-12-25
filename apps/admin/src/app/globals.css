@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/* The design is described in docs/design/README.md. A unit test compares these colours with docs/design/tokens.css. */
+@theme inline {
+  --color-page: var(--page);
+  --color-side: var(--side);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-weight-medium: 600;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.4375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5625rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.625rem;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 2.3125rem;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+}
+
+:root {
+  color-scheme: light dark;
+  --page: #ffffff; --side: #eef5f4; --ink: #10262b; --muted: #48606a; --line: #cfdcdd; --field: #48606a;
+  --accent: #0a5a66; --on-accent: #ffffff; --tint: #d9ecec;
+  --warn: #8a4b00; --warn-tint: #fdeed3; --danger: #a8242f; --danger-tint: #fbe9ea;
+  --face-ink: #10262b;
+  --face-1: #f2c09f; --face-2: #f0d47c; --face-3: #c5dc9a; --face-4: #9fdcc4;
+  --face-5: #9fd3e8; --face-6: #b9c6f5; --face-7: #dcbcf0; --face-8: #f3b5c6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1b1f; --side: #15262b; --ink: #e6f0f1; --muted: #a5bbc0; --line: #2c4249; --field: #a5bbc0;
+    --accent: #83d0d6; --on-accent: #06282d; --tint: #1c3f46;
+    --warn: #ffcf87; --warn-tint: #3d2d10; --danger: #ff9ca2; --danger-tint: #3b1d22;
+  }
+}
+
+body {
+  font-size: 1.0625rem;
+  line-height: 1.5625rem;
+  background: var(--page);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A quick page change should not flash a message. */
+.appear-late {
+  animation: appear 1ms 250ms backwards;
+}
+@keyframes appear {
+  from { visibility: hidden; }
+}
+
+/* A person without a picture: initials on one of eight colours, the same in light and dark. */
+.face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--face-ink);
+}
+.face-0 { color: var(--ink); background: var(--tint); }
+.face-1 { background: var(--face-1); }
+.face-2 { background: var(--face-2); }
+.face-3 { background: var(--face-3); }
+.face-4 { background: var(--face-4); }
+.face-5 { background: var(--face-5); }
+.face-6 { background: var(--face-6); }
+.face-7 { background: var(--face-7); }
+.face-8 { background: var(--face-8); }
+
+/* A checkbox drawn as a switch. The track is 50 x 30, the control around it 52 x 44. */
+.switch {
+  position: relative;
+  flex: none;
+  appearance: none;
+  width: 52px;
+  height: 44px;
+  border-radius: 8px;
+  cursor: inherit;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 7px 1px;
+  border-radius: 15px;
+  background: var(--muted);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--page);
+}
+.switch:checked::before { background: var(--accent); }
+.switch:checked::after { left: 24px; }
+@media (forced-colors: active) {
+  .switch::before { border: 2px solid ButtonText; }
+  .switch::after { background: ButtonText; }
+}
+
