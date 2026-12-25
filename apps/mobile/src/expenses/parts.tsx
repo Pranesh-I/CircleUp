@@ -136,17 +136,20 @@ export function Select({ label, hint, error, value, options, onChange }: { label
   );
 }
 
+/** Today on this phone's clock. */
+const today = (now = new Date()) => new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+
 /**
  * A day (`2026-12-26`) or a time of day (`18:30`), as clocks show it. The picker works in UTC with these numbers, so that the phone's own
  * time zone never moves them.
  */
 export function WallField({ mode, label, hint, error, value, empty, initial, onChange }: {
   mode: "date" | "time"; label: string; hint?: string; error?: string; value: string; empty: string;
-  /** Where the picker starts while there is no value. */
-  initial: string; onChange: (value: string) => void;
+  /** Where the picker starts while there is no value: otherwise today, or noon. */
+  initial?: string; onChange: (value: string) => void;
 }) {
   const [isOpen, setOpen] = useState(false);
-  const shown = value || initial;
+  const shown = value || initial || (mode === "date" ? today() : "12:00");
   const at = new Date(mode === "date" ? `${shown}T12:00:00Z` : `2026-01-01T${shown}:00Z`);
   const choose = (date: Date) => onChange(mode === "date" ? date.toISOString().slice(0, 10) : date.toISOString().slice(11, 16));
   const options = {

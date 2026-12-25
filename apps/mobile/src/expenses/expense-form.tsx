@@ -11,8 +11,6 @@ import { describeRest, type Draft, METHODS, type Person, type Problems, readDraf
 import { Choice, Field, Select, WallField } from "./parts";
 
 const currencyOptions = CURRENCIES.map((code) => ({ value: code, label: `${code} – ${CURRENCY_NAMES[code] ?? code}` }));
-/** Today on this phone's clock. */
-const today = (now = new Date()) => new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
 /** Add an expense, or change this one. Its props must stay the same while it is open: see useFormData. */
 export function ExpenseForm({ groupId, me, people, currency, expense, onStartAgain, isStarting }: {
@@ -58,7 +56,7 @@ export function ExpenseForm({ groupId, me, people, currency, expense, onStartAga
       )}
       <Field label={`Amount in ${draft.currency}`} keyboardType="decimal-pad" value={draft.amount} onChangeText={(amount) => change({ amount })} error={problems.amount} />
       <Select label="Who paid?" options={people.map((p) => ({ value: p.accountId, label: p.name }))} value={draft.payer} onChange={(payer) => change({ payer })} />
-      <WallField mode="date" label="Date" empty="Today" initial={today()} value={draft.day} onChange={(day) => change({ day })} />
+      <WallField mode="date" label="Date" empty="Today" value={draft.day} onChange={(day) => change({ day })} />
 
       <View accessibilityRole="radiogroup" accessibilityLabel="How is it divided?">
         <Text kind="label">How is it divided?</Text>
