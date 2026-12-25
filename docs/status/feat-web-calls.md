@@ -44,7 +44,11 @@ signalling of `/rtc/v1` and passes real WebRTC sound and pictures through a hidd
 - Two browsers see and hear each other. The token is looked for in addresses, headers, request bodies, the page, its storage and the console, also after a
   failed connection and after a reconnection.
 - The tests for starting a call from an event are back. "Offers no calls, but keeps one that another app has planned" stays, and runs without LiveKit.
-- VERIFY_RESULT
+- `npm run verify` in full on `f14cb2c`, with `release/v1.0.0` at `4e91914` merged in, 25 December 2026, macOS, Node 24: passed. Contract, lint, build,
+  123 unit tests and 126 browser tests in Chromium.
+- The full run before that failed in one browser test, and it was right: a second quick press on the microphone switch was lost, so the microphone stayed off.
+  Fixed in `f14cb2c`. The last press now counts, the switch keeps the keyboard focus, and the test covers both.
+- The call screens were measured at 1280 and 360 px, light and dark: no contrast under 4.5, no target under 44 px, nothing too wide.
 
 ## To check with the real LiveKit
 
@@ -58,4 +62,6 @@ signalling of `/rtc/v1` and passes real WebRTC sound and pictures through a hidd
 
 - **For Pranesh:** `docs/design/README.md` still says that there are no switches yet and lists W11 as to be built. Not changed, because this branch may only
   change `apps/web` and this file.
+- If a call ends while somebody's connection is interrupted, their page says so only after about 45 seconds (measured with the fakes). LiveKit's library
+  keeps trying for that long.
 - Not tested: other browsers, a real phone, a screen reader, several networks, TURN, eight real cameras at once.
