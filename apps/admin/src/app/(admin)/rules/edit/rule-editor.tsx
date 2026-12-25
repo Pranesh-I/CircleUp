@@ -2,18 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ChangeList } from "@/components/change-list";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Switch } from "@/components/switch";
 import { Badge, ButtonLink, Card, Field, Notice } from "@/components/ui";
 import { ApiError } from "@/lib/api/errors";
-import { applyEdits, type Change, describeNumber, differences, type Edits, effectsOf, FEATURES, isOnHere, NUMBERS, numberText, PARTS, type RuleSet, rulesHref, type Scope, widerRules } from "@/lib/rules";
+import { applyEdits, describeNumber, differences, type Edits, effectsOf, FEATURES, HOW_TO_ENTER, isOnHere, NUMBERS, numberText, PARTS, type RuleSet, rulesHref, type Scope, widerRules } from "@/lib/rules";
 import { publish } from "../publish";
 
 interface Active { revision: string; rules: RuleSet; author: string; time: string; reason: string }
-
-function ChangeList({ changes }: { changes: readonly Change[] }) {
-  return <ul className="list-disc pl-5">{changes.map((c) => <li key={c.key}>{c.label}: from {c.before} to <strong className="font-medium">{c.after}</strong></li>)}</ul>;
-}
 
 const Changed = ({ before }: { before: string }) => <p><Badge>Changed</Badge> <span className="text-sm">Was: {before}</span></p>;
 
@@ -77,9 +74,9 @@ export function RuleEditor({ scope, name, active, inForce, wider }: { scope: Sco
               const limit = widerRules(rule.key, active.rules, inForce, wider);
               return (
                 <Field
-                  key={rule.key} name={rule.key} label={rule.label} inputMode="numeric" autoComplete="off" value={edits[rule.key] ?? numberText(active.rules, rule.key)}
+                  key={rule.key} name={rule.key} label={rule.label} inputMode={rule.unit === "MB" || rule.unit === "GB" ? "decimal" : rule.unit === "minutes" ? "text" : "numeric"} autoComplete="off" value={edits[rule.key] ?? numberText(active.rules, rule)}
                   onChange={(event) => edit({ [rule.key]: event.target.value })}
-                  hint={[rule.unit !== "members" && `In ${rule.unit}.`, rule.mayBeOpen && kind === "GLOBAL" && "Empty means no limit.", kind !== "GLOBAL" && limit && `Wider limit: ${describeNumber(rule, limit)}.`].filter(Boolean).join(" ") || undefined}
+                  hint={[HOW_TO_ENTER[rule.unit], rule.mayBeOpen && kind === "GLOBAL" && "Empty means no limit.", kind !== "GLOBAL" && limit && `Wider limit: ${describeNumber(rule, limit)}.`].filter(Boolean).join(" ") || undefined}
                   error={isChecked || edits[rule.key] !== undefined ? errors[rule.key] : undefined}
                   note={change && <Changed before={change.before} />}
                 />

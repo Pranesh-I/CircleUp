@@ -21,3 +21,17 @@ export async function loadNames(api: ApiClient, admin: Admin, accountIds: readon
   }));
   return (accountId) => names.get(accountId) ?? `Account ${accountId.slice(0, 8)}`;
 }
+
+/** Names of groups by ID, in the same way. */
+export async function loadGroupNames(api: ApiClient, groupIds: readonly string[]): Promise<(groupId: string) => string> {
+  const names = new Map<string, string>();
+  await Promise.all([...new Set(groupIds)].map(async (groupId) => {
+    try {
+      const { group } = await unwrap(api.GET("/v1/admin/groups/{groupId}", { params: { path: { groupId } } }));
+      if (group) names.set(groupId, group.name);
+    } catch {
+      // As above: a missing name is normal.
+    }
+  }));
+  return (groupId) => names.get(groupId) ?? `Group ${groupId.slice(0, 8)}`;
+}

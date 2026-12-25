@@ -55,6 +55,7 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
           />
         </Card>
       ))}
+      <ButtonLink href={rulesHref(scope, "/history")} variant="secondary">Earlier versions</ButtonLink>
     </>
   );
 }

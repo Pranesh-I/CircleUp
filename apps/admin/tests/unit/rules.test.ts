@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, describeError } from "@/lib/api/errors";
-import { applyEdits, differences, effectsOf, regionName, rulesHref, type RuleSet, widerRules } from "@/lib/rules";
+import { applyEdits, differences, effectsOf, NUMBERS, numberText, regionName, rulesHref, type RuleSet, widerRules } from "@/lib/rules";
 
 const GLOBAL: RuleSet = {
   registrationMinimumAge: 18, joinMinimumAge: 18, groupMinimumSize: 2, groupMaximumSize: 20, locationEnabled: true, imagesEnabled: true, expensesEnabled: true,
@@ -38,6 +38,30 @@ describe("the rules that are published", () => {
   });
 });
 
+describe("photo, storage and call limits", () => {
+  const after = (edits: Parameters<typeof applyEdits>[2], current = GLOBAL) => applyEdits("GLOBAL", current, edits);
+
+  it("are entered in MB, GB and minutes, and sent as bytes and seconds", () => {
+    const { rules, changes } = after({ maximumImageBytes: "2.5", groupStorageBytes: "0.000000001", maximumCallParticipants: "6", maximumCallDurationSeconds: "1:30" });
+    expect(rules).toEqual({ ...GLOBAL, maximumImageBytes: "2500000", groupStorageBytes: "1", maximumCallParticipants: 6, maximumCallDurationSeconds: 90 });
+    expect(changes.map((c) => `${c.before} > ${c.after}`)).toEqual(["10 MB > 2.5 MB", "1 GB > 0.000000001 GB", "8 people > 6 people", "60 minutes > 1:30 minutes"]);
+    expect(after({ maximumCallDurationSeconds: "1" }).changes[0]!.after).toBe("1 minute");
+  });
+
+  it("show every stored value exactly, so that entering the same text changes nothing", () => {
+    for (const [key, value] of [["maximumImageBytes", "1"], ["maximumImageBytes", "10485760"], ["groupStorageBytes", "1073741824"], ["groupStorageBytes", "250000000000"], ["maximumCallDurationSeconds", 1], ["maximumCallDurationSeconds", 5400], ["maximumCallDurationSeconds", 3601]] as const) {
+      const current = { ...GLOBAL, [key]: value };
+      const text = numberText(current, NUMBERS.find((rule) => rule.key === key)!);
+      expect(after({ [key]: text }, current), text).toEqual({ rules: current, changes: [], errors: {} });
+    }
+  });
+
+  it.each([["maximumImageBytes", "0", "more than 0"], ["maximumImageBytes", "1.1234567", "MB"], ["maximumImageBytes", "10,5", "MB"], ["groupStorageBytes", "1 GB", "GB"], ["maximumCallDurationSeconds", "0:00", "more than 0"],
+    ["maximumCallDurationSeconds", "1:75", "minutes"], ["maximumCallDurationSeconds", "1.5", "minutes"], ["maximumCallParticipants", "1", "2 or more"]] as const)("refuse %s of %j", (key, text, message) => {
+    expect(after({ [key]: text })).toMatchObject({ errors: { [key]: expect.stringContaining(message) }, changes: [] });
+  });
+});
+
 describe("entries that cannot be published", () => {
   it.each(["1.5", "-3", "ten", "2e1", "12345678"])("refuses %j", (text) => expect(applyEdits("GLOBAL", GLOBAL, { groupMaximumSize: text })).toMatchObject({ errors: { groupMaximumSize: expect.stringContaining("whole number") }, changes: [] }));
 
@@ -63,6 +87,10 @@ it("says what will happen, once for each kind of change and only when it gets st
   expect(effects({ ...GLOBAL, groupMaximumSize: 10 })).toEqual([expect.stringContaining("Nobody is removed")]);
   expect(effects({ ...GLOBAL, groupMaximumSize: 30 })).toEqual([]);
   expect(effects({ ...GLOBAL, joinMinimumAge: 21, joinMaximumAge: 60 })).toHaveLength(1);
+  expect(effects({ ...GLOBAL, maximumImageBytes: "9000000", groupStorageBytes: "900000000" })).toEqual([expect.stringContaining("already there stay"), expect.stringContaining("Nothing is deleted")]);
+  expect(effects({ ...GLOBAL, maximumImageBytes: "100000000" })).toEqual([]); // Compared as numbers, not as text.
+  expect(effects({ ...GLOBAL, maximumCallParticipants: 4, maximumCallDurationSeconds: 60 })).toEqual([expect.stringContaining("joined last have to leave"), expect.stringContaining("ends now")]);
+  expect(effects({ ...GLOBAL, maximumCallParticipants: 9 })).toEqual([expect.stringContaining("up to 8 people")]);
 });
 
 it("shows the wider limit only as far as it is known", () => {

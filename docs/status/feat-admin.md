@@ -9,7 +9,7 @@ Status values: OPEN, DONE.
 | --- | --- | --- |
 | CU-135 | DONE against fakes, OPEN with the real services | App, sign-in, protected pages, "you are no administrator", the frame with the menu (A1) |
 | CU-136 | DONE against fakes, OPEN with the real services | Rules in force and the rule editor: age, group size, features (A2, A3) |
-| CU-137 | OPEN | Photos, storage and calls in the editor, earlier versions, audit log (A4, A5, A6) |
+| CU-137 | DONE against fakes, OPEN with the real services | Photos, storage and calls in the editor, earlier versions, audit log (A4, A5, A6) |
 | CU-138 | OPEN | Accounts, groups and organizations (A7, A8, A9, A12, A13) |
 | CU-139 | OPEN | Reports (A10, A11) |
 | CU-140 | OPEN, not part of this work | Tested on 27 December against the real services |
@@ -32,6 +32,13 @@ was used here.
 - Regions and organizations can only be stricter. Their switch "on" therefore means: nothing is set here.
 - Administrators of an organization may not read the wider rules. They see the wider limit only where it follows from what is in force.
 - A region is offered as soon as an organization lies in it. Rules of a region without one would reach nobody.
+- Photo size and storage are entered in decimal MB and GB (1 MB is 1,000,000 bytes), the length of a call in minutes or as 1:30. Every stored
+  value is shown exactly, nothing is rounded.
+- Allowing more than 8 people in a call shows a warning, because CircleUp was approved for up to 8. It does not forbid it.
+- **The accepted photo types (JPEG, PNG, WebP) cannot be changed here.** The task names size, storage and calls. The app keeps the types as
+  they are when it publishes. A version that only changed them says "No value that this app shows".
+- Earlier versions can be read, not restored. To go back, enter the old values and publish them.
+- The audit log can be narrowed down to one organization or to one person, group or thing.
 - A start page says what the signed-in person administers. The design does not name it.
 
 ## Found in the services, not changed
@@ -46,6 +53,8 @@ was used here.
 - Block A1, 25 December 2026, macOS, Node 24: `npm run verify` in full passed. Contract, lint, build with type check, 122 unit tests and
   24 browser tests in Chromium.
 - The pages were looked at in light and dark at 1280 and 360 px: nothing too wide, no target under 44 px.
+- Block A2, 25 December 2026, same computer: `npm run verify` in full passed, with 134 unit tests and 30 browser tests. The new pages were
+  looked at at 1280 px in light and 360 px in dark.
 - The CI job `admin-verify` is on `chore/demo-ci-and-phone-gateway` (`428b178`). It runs `npm ci`, installs Chromium and runs
   `npm run verify` with Node 22.18.0. The scripts here fit it. It has not run yet, and Node 22.18 was not tested here.
 
