@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { accountOf, CallConnection, isLiveKit, refuseWebRequestsTo } from "@/lib/call-connection";
+import { TOKEN_START } from "../fakes/jwt.ts";
 
 const ORIGIN = "wss://livekit.example.com";
-const TOKEN = "eyJ.secret.token";
+const TOKEN = `${TOKEN_START}.secret.token`;
 
 it("accepts only the configured address", () => {
   expect([ORIGIN, `${ORIGIN}/`, `${ORIGIN}:443`].map((url) => isLiveKit(url, ORIGIN))).toEqual([true, true, true]);
@@ -23,7 +24,7 @@ it("never opens a connection to another server, and says nothing about the token
   const error: unknown = await connection.open("wss://evil.example.com", TOKEN).catch((reason: unknown) => reason);
   expect(error).toMatchObject({ reason: "CALL_SERVER_UNKNOWN" });
   expect(socket).not.toHaveBeenCalled();
-  expect(JSON.stringify([error, String(error), (error as Error).stack])).not.toContain("eyJ");
+  expect(JSON.stringify([error, String(error), (error as Error).stack])).not.toContain(TOKEN_START);
 });
 
 it("refuses web requests to LiveKit before the browser sees them, and no others", async () => {

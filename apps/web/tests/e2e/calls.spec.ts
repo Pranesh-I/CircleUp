@@ -1,4 +1,5 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { TOKEN_START } from "../fakes/jwt.ts";
 import { APP_WITHOUT_CALLS, expect, gateway, gatewayWithoutCalls, isReady, signIn, test } from "./fixtures";
 
 // Chromium's own invented microphone and camera.
@@ -45,7 +46,7 @@ const loudness = (page: Page) => page.locator("audio").evaluate(async (audio: HT
   return loudest;
 });
 
-/** Everything the page says to the outside, to look for a token in. A LiveKit token starts like every JWT. */
+/** Everything the page says to the outside, to look for a token in. */
 function listen(page: Page) {
   const seen: { console: string[]; addresses: string[]; sockets: string[]; bodies: string[] } = { console: [], addresses: [], sockets: [], bodies: [] };
   page.on("console", (message) => seen.console.push(message.text()));
@@ -101,9 +102,9 @@ test("two people start, join, see and hear each other, and leave; the token is o
   // The token: sent once, in the address of the socket, to the configured server. Nowhere else.
   const kept = await keptIn(page);
   expect(kept).toContain("Weekend hikers");
-  expect(kept).not.toContain("eyJ");
-  expect(seen.sockets.filter((url) => url.includes("eyJ")).map((url) => new URL(url).origin)).toEqual(["ws://127.0.0.1:4501"]);
-  for (const [where, texts] of Object.entries({ console: seen.console, addresses: seen.addresses, bodies: seen.bodies })) expect(texts.filter((text) => text.includes("eyJ")), where).toEqual([]);
+  expect(kept).not.toContain(TOKEN_START);
+  expect(seen.sockets.filter((url) => url.includes(TOKEN_START)).map((url) => new URL(url).origin)).toEqual(["ws://127.0.0.1:4501"]);
+  for (const [where, texts] of Object.entries({ console: seen.console, addresses: seen.addresses, bodies: seen.bodies })) expect(texts.filter((text) => text.includes(TOKEN_START)), where).toEqual([]);
 
   await leave(other.page).click();
   await expect(other.page).toHaveURL(path);
@@ -152,10 +153,10 @@ test("a failed connection is explained, and the token stays out of everything th
   await expect(camera(page)).toHaveCount(0); // An audio call.
   await join(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "could not connect you to the call" })).toBeVisible();
-  expect(await keptIn(page)).not.toContain("eyJ");
-  expect([...seen.addresses, ...seen.bodies].filter((text) => text.includes("eyJ"))).toEqual([]);
+  expect(await keptIn(page)).not.toContain(TOKEN_START);
+  expect([...seen.addresses, ...seen.bodies].filter((text) => text.includes(TOKEN_START))).toEqual([]);
   // Chromium itself, not the app, names the address of a socket that fails in the console of this person's own browser.
-  expect(seen.console.filter((text) => text.includes("eyJ") && !text.startsWith("WebSocket connection to 'ws://127.0.0.1:4501/rtc/v1?"))).toEqual([]);
+  expect(seen.console.filter((text) => text.includes(TOKEN_START) && !text.startsWith("WebSocket connection to 'ws://127.0.0.1:4501/rtc/v1?"))).toEqual([]);
 
   await gateway("refuseMedia", username, false);
   await join(page).click();
@@ -291,8 +292,8 @@ test("comes back by itself after an interruption, and offers to join again when 
   await expect(page.getByText("The connection is interrupted.")).toHaveCount(0);
   await expect(person(page, "Ravi")).toBeVisible();
   // The newer token of the reconnection too was only in the address of the socket.
-  expect(await keptIn(page)).not.toContain("eyJ");
-  expect([...seen.addresses, ...seen.bodies].filter((text) => text.includes("eyJ"))).toEqual([]);
+  expect(await keptIn(page)).not.toContain(TOKEN_START);
+  expect([...seen.addresses, ...seen.bodies].filter((text) => text.includes(TOKEN_START))).toEqual([]);
 
   await gateway("failMedia", username);
   await expect(page.getByRole("alert").filter({ hasText: "connection to the call was lost" })).toBeVisible();

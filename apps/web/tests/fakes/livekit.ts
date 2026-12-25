@@ -9,6 +9,7 @@ import {
 } from "@livekit/protocol";
 import { type Browser, chromium, type Page } from "@playwright/test";
 import { type WebSocket, WebSocketServer } from "ws";
+import { checkedToken, TOKEN_START } from "./jwt.ts";
 
 interface Pass { room: string; identity: string; hasVideo: boolean; expires: number }
 interface Guest { room: string; info: ParticipantInfo; socket?: WebSocket; peer?: string; work: Promise<unknown>; gone?: ReturnType<typeof setTimeout> }
@@ -65,9 +66,10 @@ export class FakeLiveKit {
     await (await this.#browser)?.close();
   }
 
-  /** A token for one seat. It starts like every JWT, so that tests can look for it. */
+  /** A token for one seat: the header of a real one, then invented content and signature. */
   admit(room: string, identity: string, hasVideo: boolean): { accessToken: string; expireTime: string } {
-    const accessToken = `eyJ${randomBytes(48).toString("base64url")}`;
+    const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+    const accessToken = checkedToken([header, randomBytes(48).toString("base64url"), randomBytes(32).toString("base64url")].join("."));
     const expires = Date.now() + 30_000;
     this.#passes.set(accessToken, { room, identity, hasVideo, expires });
     return { accessToken, expireTime: new Date(expires).toISOString() };
@@ -112,7 +114,7 @@ export class FakeLiveKit {
   #note(kind: "socket" | "web", request: http.IncomingMessage): URL {
     const url = new URL(request.url!, this.origin);
     const text = request.url! + JSON.stringify(request.headers);
-    this.requests.push({ kind, path: url.pathname, origin: request.headers.origin ?? "", hasToken: text.includes("eyJ") });
+    this.requests.push({ kind, path: url.pathname, origin: request.headers.origin ?? "", hasToken: text.includes(TOKEN_START) });
     return url;
   }
 

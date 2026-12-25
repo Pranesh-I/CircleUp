@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { LiveMessage } from "@/lib/live-feed";
 import { FakeGateway } from "../fakes/gateway.ts";
+import { TOKEN_START } from "../fakes/jwt.ts";
 import type { FakeOidc } from "../fakes/oidc.ts";
 import { Browser, signIn, startOidc } from "./helpers";
 
@@ -75,8 +76,8 @@ it("brings the current positions, then changes and ends, and no token", async ()
   await until(() => expect(stream.positions).toHaveLength(2));
   gateway.endSharing(groupId, `${username}-r`);
   await until(() => expect(stream.messages).toContainEqual({ ended: sessionId }));
-  expect(JSON.stringify(stream.messages)).not.toContain("eyJ");
-  expect(gateway.requests).toMatchObject([{ operation: "watchLiveLocations", authorization: expect.stringMatching(/^Bearer eyJ/) }]);
+  expect(JSON.stringify(stream.messages)).not.toContain(TOKEN_START);
+  expect(gateway.requests).toMatchObject([{ operation: "watchLiveLocations", authorization: expect.stringMatching(new RegExp(`^Bearer ${TOKEN_START}`)) }]);
 });
 
 it("is for signed-in people and our own pages only", async () => {
@@ -189,5 +190,5 @@ it("writes no position, group, person or token to the log", async () => {
   gateway.dropConnections(username);
   await until(() => expect(stream.done).toBe(true));
   const text = JSON.stringify(log.mock.calls);
-  for (const secret of ["12.345678", "77.654321", groupId, username, "eyJ"]) expect(text).not.toContain(secret);
+  for (const secret of ["12.345678", "77.654321", groupId, username, TOKEN_START]) expect(text).not.toContain(secret);
 });

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
+import { checkedToken } from "./jwt.ts";
 
 interface Grant { username: string; nonce: string; challenge: string; redirectUri: string }
 type TokenFailure = "invalid_grant" | "unavailable";
@@ -177,9 +178,9 @@ export class FakeOidc {
       ({ username, nonce } = grant);
     }
     const lifetime = this.tokenLifetime.get(username) ?? 3600;
-    const sign = async (claims: Record<string, unknown>, privateKey: CryptoKey) => new SignJWT({
+    const sign = async (claims: Record<string, unknown>, privateKey: CryptoKey) => checkedToken(await new SignJWT({
       iss: this.origin, sub: username, jti: randomUUID(), exp: Math.floor(Date.now() / 1000) + lifetime, ...claims,
-    }).setProtectedHeader({ alg: "RS256", kid: "test" }).setIssuedAt().sign(privateKey);
+    }).setProtectedHeader({ alg: "RS256", kid: "test" }).setIssuedAt().sign(privateKey));
     const { privateKey } = await this.#keys;
     const refreshToken = randomUUID();
     this.#refreshTokens.set(refreshToken, username);
