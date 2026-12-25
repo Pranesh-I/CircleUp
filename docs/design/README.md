@@ -135,21 +135,24 @@ screen readers, so the name is not read twice.
 - **Text size** in the face: 14, 16, 28 and 80 for the four sizes. In weight 700.
 - While a picture loads, and if it fails, the initials are shown.
 
-**On the map** the middle of the face is the place. Your own face says "You". A place is a square pin with an icon, so it does not look like a
+**On the map** the middle of the face is the place. Your own face has your name with "(you)". A place is a square pin with an icon, so it does not look like a
 person. When faces would cover each other, show one marker with the number of people, and open the list when it is pressed. The list below the map always
 has everybody, so nobody needs the map to find out who shares.
 
-**Pictures need a decision first.** The API has `avatarUrl`, but no way to upload a picture, and it accepts any https address. Loading it
-would show the address of every member's device to a site that another member chose. The web app blocks such pictures today, and
-that should stay. Until there is an answer, every face shows initials.
+**V1 shows initials only** (Pranesh, 25 December 2026). The API has `avatarUrl`, but no way to upload a picture, and it accepts any https
+address. Loading it would show the address of every member's device to a site that another member chose. No app may load it, and the web
+app keeps blocking such pictures.
 
 ## Navigation
 
 **Member web, from 1024 wide:** a sidebar, 248 wide. On top the open group with its pages: overview, Photos, Expenses, Events, Map, Calls. Then the
-other groups. At the bottom Notifications, Debts, Profile.
+other groups. At the bottom Groups, Debts, Profile and Sign out. Outside a group, these are at the top.
 
-**Member web below 1024, and mobile:** four tabs at the bottom: Groups, Notifications, Debts, Profile. A group opens as a list of its pages, and
-each page has Back in the top bar. The top bar has the title and at most one action.
+**Mobile:** four tabs at the bottom: Groups, Notifications, Debts, Profile. A group opens as a list of its pages, and each page has Back in
+the top bar. The top bar has the title and at most one action.
+
+**Member web below 1024:** the same tabs without Notifications, because the web has no such page yet. Back stands above the title, and the
+bar on top has the name CircleUp and Sign out.
 
 - A feature that the rules switch off is not in the menu. Its address says that it is switched off.
 - A page that is not built yet gets no menu item.
@@ -161,9 +164,9 @@ not mixed up. Made for a laptop. Below 1024 the menu goes behind a button, and t
 
 ## Screens
 
-> **Open:** the titles of CU-119 to CU-132 and CU-135 to CU-139 are only in the tracker, not in this repository. The lists below come from the
-> API (`gateway/openapi/openapi.v1.json`) and the [business rules](../requirements/business-rules-v1.md). They have their own
-> numbers. Pranesh needs to match them to the task IDs.
+The task IDs are those of the tracker, as sent by Pranesh on 25 December 2026. A screen can need several tasks. **No task** marks a screen or
+an action that the API offers and no tracker title names. The lists come from the API (`gateway/openapi/openapi.v1.json`) and the
+[business rules](../requirements/business-rules-v1.md).
 
 Every screen has the states loading, empty, error and "you may not do this". Mobile also has "no connection".
 
@@ -173,73 +176,79 @@ Every screen has the states loading, empty, error and "you may not do this". Mob
 | --- | --- | --- |
 | W1 | Start, sign in, registration, invitation from a link, account unavailable | Built |
 | W2 | Groups, new group | Built |
-| W3 | Group overview, members, leave | Built. Today a list of buttons and cards. "What is going on" is new |
+| W3 | Group overview, members, leave | Built. The part "What is going on" of the picture is not built: **no task** |
 | W4 | Invitations of a group | Built |
 | W5 | Photos, upload | Built |
 | W6 | Expenses: list, one expense, add, change, payments | Built |
 | W7 | Debts of all groups | Built |
-| W8 | Events: list, one event, plan, change | Built. "Change the end" of an event that has started comes when this design is applied |
+| W8 | Events: list, one event, plan, change | Built, with "change the end" of an event that has started |
 | W9 | Map, sharing, pins | Built |
 | W10 | Profile, contacts, organizations | Built |
 | W11 | Calls: start, join, in a call | CU-117 and CU-118. An incoming call that rings on every page is a later task |
-| W12 | Notifications, and what to be told about | API is there. No task known to me |
+| W12 | Notifications, and what to be told about | **No task.** Pranesh will propose one. Not in the menu until then |
+| W13 | Report a person, group, photo or event | **No task** |
+| W14 | Sign out everywhere, delete account | **No task** |
 
 ### Mobile (CU-119 to CU-132)
 
-| | Screen | What is special on a phone |
-| --- | --- | --- |
-| M1 | Sign in, registration | Opens the sign-in page of the system browser |
-| M2 | Invitation from a link | The link opens the app. Without a session: sign in first, then the invitation |
-| M3 | Account unavailable | Only sign out |
-| M4 | Groups, new group, your invitations | The first tab |
-| M5 | Group overview | A list of its pages with one line of news each |
-| M6 | Members, invite people, leave, hand over the group | A face for each member |
-| M7 | Photos, one photo, add photos | Camera or photo library. Progress for each file |
-| M8 | Expenses: list, one expense, add, change | Number keys for amounts |
-| M9 | Payments: propose, confirm, reject, cancel | |
-| M10 | Debts of all groups | A tab. Also works after leaving a group |
-| M11 | Events: list, one event, answer, plan, change | |
-| M12 | Map with large faces, pins | The list lies below the map |
-| M13 | Share location: 15 minutes, 1 hour, 4 hours | Says who sees it and until when, before the device asks for permission |
-| M14 | Incoming call | Large face. Microphone and camera as switches, Join, Decline |
-| M15 | In a call, start a call | Up to 8 people. Microphone, camera and Leave are at least 56 high |
-| M16 | Notifications | A tab. A notification opens its page |
-| M17 | What to be told about | Switches for push, email, SMS and each kind |
-| M18 | Profile, email and phone, organizations | A tab |
-| M19 | Sign out everywhere, delete account | Says what is deleted and what stays |
-| M20 | Report a person, group, photo or event | From the menu of the thing itself |
+CU-119 (development build, navigation, API client) builds the frame: the four tabs and the top bar.
+
+| | Screen | Task | What is special on a phone |
+| --- | --- | --- | --- |
+| M1 | Sign in | CU-121 | Opens the sign-in page of the system browser |
+| M2 | Registration (activate the profile) | CU-123 | |
+| M3 | Invitation from a link | CU-120, CU-122, CU-123 | The link opens the app. Without a session: sign in first, then the invitation |
+| M4 | Account unavailable, session ended, sign out | CU-122 | Signing out also stops sharing the location |
+| M5 | Groups, new group, your invitations | CU-123 | The first tab |
+| M6 | Group overview | CU-123 | A list of its pages with one line of news each |
+| M7 | Members, leave, remove, hand over the group | CU-124 | A face for each member |
+| M8 | Invite people | **No task** | CU-123 names accepting an invitation, not sending one |
+| M9 | Map with large faces, pins | CU-125 | The list lies below the map |
+| M10 | Share location: 15 minutes, 1 hour, 4 hours; stop | CU-126, CU-120 | Says who sees it and until when, before the device asks for permission |
+| M11 | Add photos | CU-127, CU-120 | Camera or photo library. Progress for each file |
+| M12 | Photos, one photo, download, no space left | CU-128 | |
+| M13 | Expenses: list, one expense, add, change | CU-129 | Number keys for amounts |
+| M14 | Payments: propose, confirm, reject, cancel | CU-129 | |
+| M15 | Debts of all groups | CU-129 | A tab. Also works after leaving a group |
+| M16 | Events: list, one event, answer, reminders | CU-130 | |
+| M17 | Events: plan, change, cancel | CU-130, to be confirmed | The title names events in general, but not planning |
+| M18 | Start a call, in a call | CU-131, CU-120 | Up to 8 people. Microphone, camera and Leave are at least 56 high |
+| M19 | Incoming call | CU-132 | Large face. Microphone and camera as switches, Join, Decline |
+| M20 | Notifications | **No task** | A tab. CU-132 covers push for calls, CU-130 the reminders. The tab stays out until the page exists |
+| M21 | What to be told about | **No task** | Switches for push, email, SMS and each kind |
+| M22 | Profile: name, email and phone, organizations | **No task** | A tab. CU-123 names only activating the profile |
+| M23 | Sign out everywhere, delete account | **No task** | Says what is deleted and what stays |
+| M24 | Report a person, group, photo or event | **No task** | From the menu of the thing itself. Without it, CU-139 only gets reports from elsewhere |
 
 Ask for a permission (location, camera, microphone, photos, notifications) only when it is needed, and first say why. If it is refused, the
-page still works and shows the way to the settings. Whether sharing goes on while the app is in the background is not decided in this document.
+page still works and shows the way to the settings. Sharing while the app is in the background, and the consent for it, belong to CU-126.
 
 ### Administration (CU-135 to CU-139)
 
-| | Screen | Who, and what matters |
-| --- | --- | --- |
-| A1 | Sign in, "you are no administrator" | |
-| A2 | Reports: list by status | Organization administrators: reports from groups of their organization. Platform administrators: all others |
-| A3 | One report: start the review, look at or delete the reported photo, resolve or dismiss | Looking at the photo is a button that says it is written to the audit log. A closed report cannot be opened again: say so before |
-| A4 | Accounts: list, search | Limited to what the administrator may see |
-| A5 | One account: suspend, reinstate | Platform administrators only. Needs a reason. Ends calls and sharing within 5 seconds |
-| A6 | Groups: list, search, one group, suspend, reinstate | |
-| A7 | Organizations: list, new, change | |
-| A8 | One organization: members, roles, invitations | The last administrator cannot leave or step down |
-| A9 | Rules in force, for everybody, a region or an organization | Shows the wider limit beside each value |
-| A10 | Rule editor | Changed values are marked and show the old one. Says what will happen, needs a reason. If somebody else published in between: show it, keep the entries |
-| A11 | Earlier versions of the rules | Who, when, why |
-| A12 | Audit log | Who, what, when, why. Read only |
+| | Screen | Task | Who, and what matters |
+| --- | --- | --- | --- |
+| A1 | Sign in, "you are no administrator", the frame with the menu | CU-135 | |
+| A2 | Rules in force, for everybody, a region or an organization | CU-136, CU-137 | Shows the wider limit beside each value |
+| A3 | Rule editor: age, group size, features | CU-136 | Changed values are marked and show the old one. Says what will happen, needs a reason. If somebody else published in between: show it, keep the entries |
+| A4 | Rule editor: photos, storage, calls | CU-137 | The same page as A3 |
+| A5 | Earlier versions of the rules | CU-137 | Who, when, why |
+| A6 | Audit log | CU-137 | Who, what, when, why. Read only |
+| A7 | Accounts: list, search | CU-138 | Limited to what the administrator may see |
+| A8 | One account: suspend, reinstate | CU-138 | Platform administrators only. Needs a reason. Ends calls and sharing within 5 seconds |
+| A9 | Groups: list, search, one group, suspend, reinstate | CU-138 | |
+| A10 | Reports: list by status | CU-139 | Organization administrators: reports from groups of their organization. Platform administrators: all others |
+| A11 | One report: start the review, look at or delete the reported photo, resolve or dismiss | CU-139 | Looking at the photo is a button that says it is written to the audit log. A closed report cannot be opened again: say so before |
+| A12 | Organizations: list, new, change | **No task** | |
+| A13 | One organization: members, roles, invitations | **No task** | Without invitations to an organization, nobody can register. The last administrator cannot leave or step down |
 
 An action that this administrator may not do is not shown. The server still decides.
 
-## Taking it over into the web app (step C)
+## In the web app (step C)
 
-In its own PR, through `globals.css` and the shared components.
+`apps/web/src/app/globals.css` has the colours of `tokens.css`; a unit test compares the two. `src/components` has the shared parts: `ui.tsx`,
+`face.tsx`, `icon.tsx` and `navigation.tsx`. The security policy allows no inline styles in production, so the colour of a face is a class.
 
-| Today in `globals.css` | New |
-| --- | --- |
-| `page`, `surface` | `page` for both, `side` for the sidebar |
-| `ink`, `muted`, `line`, `accent`, `on-accent`, `tint`, `danger`, `danger-tint` | Same name, new value |
-| | New: `side`, `field`, `warn`, `warn-tint`, `face-ink`, `face-1` to `face-8` |
+Not yet as described above:
 
-- Fields and ordinary buttons use `line` as border today. They change to `field`.
-- The security policy allows no inline styles in production. The colour of a face is therefore a class, not a `style`.
+- A feature that is switched off still has its menu item. The page says that it is switched off. Hiding it needs the rules on every page.
+- There are no switches yet. The call screens (CU-117) bring the first ones.

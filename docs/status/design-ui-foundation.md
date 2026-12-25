@@ -15,9 +15,8 @@ From `release/v1.0.0` at 607881d. Status values: OPEN, DONE.
   44 x 44. Nothing is cut off.
 - No app code changed, so `npm run verify` was not run. Not checked: a real phone, a screen reader, text at 200%.
 
-## Open points for Pranesh
+## Decided by Pranesh, 25 December 2026
 
-1. The titles of CU-119 to CU-132 and CU-135 to CU-139 are not in the repository. The screen lists come from the API and the business rules
-   and still have to be matched to the task IDs.
-2. Profile pictures: the API takes any https address and has no upload. Until this is decided, every face shows initials.
-3. Notifications have an API and a place in the menu, but no web task that I know of. The menu item stays out until the page exists.
+1. The task titles are known. `docs/design/README.md` has them since step C, and marks the screens that no task covers.
+2. Faces show initials only in V1. Pictures from `avatarUrl` stay blocked.
+3. A web notifications page has no task yet. It stays out of the menu.
