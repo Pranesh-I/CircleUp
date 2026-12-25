@@ -1,0 +1,19 @@
+/* The colours of CircleUp. README.md says what each one is for. A changed value must keep the contrast given there. */
+:root, .light {
+  color-scheme: light;
+  --page: #ffffff; --side: #eef5f4; --ink: #10262b; --muted: #48606a; --line: #cfdcdd; --field: #48606a;
+  --accent: #0a5a66; --on-accent: #ffffff; --tint: #d9ecec;
+  --warn: #8a4b00; --warn-tint: #fdeed3; --danger: #a8242f; --danger-tint: #fbe9ea;
+}
+.dark {
+  color-scheme: dark;
+  --page: #0f1b1f; --side: #15262b; --ink: #e6f0f1; --muted: #a5bbc0; --line: #2c4249; --field: #a5bbc0;
+  --accent: #83d0d6; --on-accent: #06282d; --tint: #1c3f46;
+  --warn: #ffcf87; --warn-tint: #3d2d10; --danger: #ff9ca2; --danger-tint: #3b1d22;
+}
+/* Faces without a picture: the same in light and dark. */
+:root {
+  --face-ink: #10262b;
+  --face-1: #f2c09f; --face-2: #f0d47c; --face-3: #c5dc9a; --face-4: #9fdcc4;
+  --face-5: #9fd3e8; --face-6: #b9c6f5; --face-7: #dcbcf0; --face-8: #f3b5c6;
+}
