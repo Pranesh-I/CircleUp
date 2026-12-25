@@ -53,7 +53,7 @@ with one method (`providers.py`). It also needs settings in Compose, which is a 
 - **Only push is on by default**, besides the list in the app. Email and SMS are off until the person switches them on. Invitations
   and verification codes always go to their address.
 
-## Choices to confirm
+## Choices, confirmed on 25 December 2026
 
 - A kind that the person has muted still appears in the app's list, but is not sent anywhere.
 - Incoming and ended calls are never sent by email or SMS.
