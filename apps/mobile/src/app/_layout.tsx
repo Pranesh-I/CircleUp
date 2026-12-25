@@ -24,6 +24,10 @@ export default function Layout() {
       <Stack screenOptions={{ headerTintColor: colours.accent, headerTitleStyle: { fontFamily: font, fontWeight: "700" }, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={isIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="register" options={{ title: "Set up your account" }} />
+          <Stack.Screen name="invite" options={{ title: "Invitation" }} />
+          <Stack.Screen name="groups/new" options={{ title: "New group" }} />
+          <Stack.Screen name="groups/[groupId]/members/index" options={{ title: "Members" }} />
           <Stack.Screen name="groups/[groupId]/index" options={{ title: "Group" }} />
           <Stack.Screen name="groups/[groupId]/calls/index" options={{ title: "Calls" }} />
           <Stack.Screen name="groups/[groupId]/calls/[callId]" options={{ title: "Call" }} />
