@@ -18,12 +18,13 @@ They stay OPEN until Pranesh has read them, and because much of what they descri
 1. ADR-016 (OPEN-21): is option C approved, to be built after the review?
 2. ADR-017 to ADR-024: confirm. ADR-022 needs the choice of OpenFreeMap, and ADR-024 has no recorded approver. ADR-025 is a proposal.
 3. Account deletion, a request limit at the gateway, renewal of certificates and HSTS have no task.
-4. `web-verify` failed on the release commit `b9066f5`. Somebody with access must read the log.
-5. CI does not check npm packages for known vulnerabilities. Changing that touches the shared workflow.
+4. CI does not check npm packages for known vulnerabilities. Changing that touches the shared workflow.
 
 ## Choices to know about
 
 - Only new files. The decision register, the README and the shared files are unchanged, so nothing links to these documents yet.
+- `web-verify` failed on `b9066f5` because of a [race in one test](../requirements/requirement-tests.md#the-failed-web-verify), not a fault of the app. The table keeps
+  FAIL for that commit. Laptop 1 repairs the test.
 - All decision records stay drafts until Pranesh confirms them.
 - The SBOM includes the admin portal. It adds no package that the member app does not have. After the merge of the mobile app run
   `node docs/sbom/generate.mjs` again.

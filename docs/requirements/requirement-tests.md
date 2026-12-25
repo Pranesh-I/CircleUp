@@ -6,8 +6,7 @@ Status: **DRAFT**, 25 December 2026, for release commit `b9066f5`. Which test sh
 
 - **All eleven acceptance tests, T-01 to T-11, are NOT RUN.** Parts of several were tried in other ways; none was run as described.
 - **The automated tests pass, with one exception.** On `b9066f5` the check of the member web app, `web-verify`, **FAILED**. It passed on `e862ea1`, and
-  `apps/web` is the same in both. It also failed once and then passed on pull request #37. The cause is not known: the log names the failing test, but cannot be read
-  without signing in to GitHub.
+  `apps/web` is the same in both. The cause is [a race in one test](#the-failed-web-verify), not a fault of the app.
 - The tests show that the parts follow their rules. They use fakes for what lies outside a part, so **they do not replace acceptance**.
 - **None of the performance targets has been measured** under the approved conditions.
 - **Nothing was tested on a phone, on AWS, or by somebody independent.**
@@ -102,7 +101,7 @@ runs most of the sharing ended. All services shared one process on a busy comput
 | 2 | `check (contracts)` | Generated files are current, no breaking change | PASS |
 | 3 | `check (secrets)`, `check (deps)` | No secret in the history; no known hole in Python packages, with one approved exception | PASS |
 | 4 | `unit-tests` on Python 3.12 and 3.13 | All tests of services, gateway and packages, except those that need Redis or storage | PASS |
-| 5 | `web-verify` | Contract, lint, unit tests, build, browser tests in Chromium, against fakes | **FAIL**. PASS on [`e862ea1`](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294345) with the same `apps/web` |
+| 5 | `web-verify` | Contract, lint, unit tests, build, browser tests in Chromium, against fakes | **FAIL**. PASS on [`e862ea1`](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294345) with the same `apps/web`. [Cause](#the-failed-web-verify) |
 | 6 | `compose-build-and-scan` | The whole stack builds and starts healthy; events survive a broker outage; images have no fixable HIGH or CRITICAL finding | PASS |
 | 7 | `database-provisioning` | One role per database, TLS, Redis rights, storage; the tests of Location and Media that need them | PASS |
 | 8 | `service-images-verify` | Not root, read-only, mTLS, clean stop | PASS |
@@ -111,6 +110,16 @@ runs most of the sharing ended. All services shared one process on a busy comput
 | 11 | `pr-checks` | All jobs of the first run succeeded | **FAIL**, because of check 5 |
 | 12 | `admin-verify` | The same as check 5, for the admin portal | PASS |
 | 13 | `mobile-verify` | **Nothing here:** the mobile app is missing on this commit, so the job skips its steps and turns green | NOT RUN |
+
+### The failed `web-verify`
+
+- **Test:** `apps/web/tests/e2e/calls.spec.ts:265`, "explains a full call and one that has ended in the meantime".
+- **Error:** `locator.click: Test timeout of 90000ms exceeded`, line 274, "Join call": "element was detached from the DOM, retrying".
+- **Cause:** a race in the test. After "This call is full" the page asks the server again. The test ends the call at that moment and then clicks "Join call". If the
+  page has already learned that the call is over, it has correctly removed the button, and the test waits for it until its time is up.
+- **Not a fault of the app.** The same test failed once on pull request #37 and passed when repeated.
+- **Evidence:** laptop 1 read the CI log. The cause fits the code of the test and the page (`call-room.tsx`). It was not reproduced here.
+- **Open:** laptop 1 repairs the test. The result for `b9066f5` stays FAIL.
 
 ## Tests that CI does not run
 
@@ -137,7 +146,7 @@ computer on 23 December and passed in CI. The status files name each one.
 
 ## Before the review on 28 December
 
-1. Read the log of the failed `web-verify` and repair the cause. A new run that passes does not explain it.
+1. Repair the test that failed in `web-verify` (laptop 1), and run the check on the final commit.
 2. Run CU-140 and the web app with the real services. This is the largest gap that needs no money and no provider.
 3. Repeat `tests/e2e/mvp`, `wave2` and `wave3` on the final commit.
 4. Try a call between two computers, then with a phone.
