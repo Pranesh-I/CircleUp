@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { GROUP_PAGES } from "@/lib/group-pages";
+import { groupPages } from "@/lib/group-pages";
 import { Icon, type IconName } from "./icon";
 import Link from "./link";
 
@@ -46,7 +46,7 @@ export function MainNavigation() {
  * The open group with its pages, and the other groups. Only on a wide screen: elsewhere the group's own page leads to them.
  * `groups` is undefined while they are loading or if they could not be loaded.
  */
-export function GroupNavigation({ groups, isComplete = false }: { groups?: MyGroup[]; isComplete?: boolean }) {
+export function GroupNavigation({ groups, isComplete = false, hasCalls }: { groups?: MyGroup[]; isComplete?: boolean; hasCalls: boolean }) {
   const path = usePathname();
   const groupId = openGroup(path);
   const group = groups?.find((one) => one.groupId === groupId);
@@ -66,7 +66,7 @@ export function GroupNavigation({ groups, isComplete = false }: { groups?: MyGro
     <div className="hidden min-h-0 overflow-y-auto lg:order-1 lg:block">
       <nav aria-label="This group">
         {item(base, group?.name ?? "This group", "people")}
-        {GROUP_PAGES.map(([page, label, icon]) => item(`${base}/${page}`, label, icon))}
+        {groupPages(hasCalls).map(([page, label, icon]) => item(`${base}/${page}`, label, icon))}
       </nav>
       {others.length > 0 && (
         <nav aria-label="Your other groups" className="mt-4">

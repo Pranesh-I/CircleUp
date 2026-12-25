@@ -9,6 +9,7 @@ import { GroupNavigation, MainNavigation } from "@/components/navigation";
 import { SessionProvider } from "@/components/session";
 import { SharingProvider } from "@/components/sharing";
 import { SignOutButton } from "@/components/sign-out-button";
+import { config } from "@/server/config";
 import { currentSession } from "@/server/session";
 import "./globals.css";
 
@@ -34,7 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <Link href="/" className="inline-flex min-h-11 items-center text-[1.375rem] font-extrabold text-accent lg:px-3">CircleUp</Link>
                 {session && (
                   <>
-                    <Suspense fallback={<GroupNavigation />}><MyGroups sessionId={session.id} /></Suspense>
+                    <Suspense fallback={<GroupNavigation hasCalls={!!config().livekitOrigin} />}><MyGroups sessionId={session.id} /></Suspense>
                     <MainNavigation />
                     <div className="lg:order-3 lg:mt-2 lg:px-3"><SignOutButton /></div>
                   </>

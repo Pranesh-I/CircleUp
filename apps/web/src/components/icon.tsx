@@ -8,6 +8,9 @@ export const ICONS = {
   flag: "M6 21V4h12l-3 4 3 4H6",
   back: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",
+  call: "M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2z",
+  video: "M3 7h12v10H3zM15 11l6-3v8l-6-3z",
+  mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   check: "M5 12l5 5 9-10",
 };
 export type IconName = keyof typeof ICONS;
