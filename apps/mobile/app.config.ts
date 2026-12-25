@@ -46,7 +46,7 @@ const config: ExpoConfig = {
       microphonePermission: "CircleUp uses the microphone in calls, when you turn it on.",
     }],
     "./plugins/with-long-paths.js",
-    ["./plugins/with-development-network", { authority: process.env.CIRCLEUP_DEV_CA }],
+    ["./plugins/with-development-network", { authority: process.env.CIRCLEUP_DEV_CA, isLocalRelease: process.env.CIRCLEUP_LOCAL_RELEASE === "1" }],
   ],
   extra: {
     apiUrl: env("CIRCLEUP_API_URL", "http://localhost:9490"),

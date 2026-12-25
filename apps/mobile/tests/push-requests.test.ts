@@ -3,6 +3,7 @@ import { createApiClient } from "@/lib/api/client";
 
 const sent: Request[] = [];
 vi.mock("expo-notifications", () => ({ setNotificationHandler: () => undefined }));
+vi.mock("@/calls/native", () => ({ nativeCalls: null }));
 vi.mock("@/auth", () => ({
   api: createApiClient({
     baseUrl: "http://gateway.test",

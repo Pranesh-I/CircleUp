@@ -17,12 +17,5 @@ export function findIncoming(notifications: readonly Notification[], shown: Read
   return undefined;
 }
 
-/** The call of a push message that the person tapped. */
-export const fromPush = (data: unknown): Incoming | undefined => {
-  const { kind, call_id, group_id } = (data ?? {}) as Record<string, unknown>;
-  return kind === "INCOMING_CALL"
-    ? findIncoming([{ kind: "NOTIFICATION_KIND_INCOMING_CALL", data: { call_id: String(call_id), group_id: String(group_id) } }], new Set()) : undefined;
-};
-
 /** Nothing rings over a call, or over a call that already rings. */
 export const mayRing = (pathname: string) => !/^\/(incoming\/|groups\/[^/]+\/calls\/[^/]+)/.test(pathname);
