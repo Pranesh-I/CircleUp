@@ -13,7 +13,7 @@ points stand between this state and a public launch:
 
 | # | Open point | Risk | Tracked as |
 | --- | --- | --- | --- |
-| 1 | A compromised service can still name any user in some internal calls ([TM-21](#between-services)) | High | OPEN-21, [ADR-016](../adr/drafts/ADR-016-verified-user-between-services.md) |
+| 1 | A compromised service can still name any user in some internal calls ([TM-21](#between-services)) | High | OPEN-21, [ADR-016](../adr/ADR-016-verified-user-between-services.md): approved, not built |
 | 2 | Deleting an account is not built, so personal data cannot be erased on request | High | No task |
 | 3 | No independent review and no penetration test | High | OPEN-14 |
 | 4 | No general limit on requests at the gateway | High for a public address | No task |
@@ -136,7 +136,7 @@ compromise less useful: gateway and location worker to `Authorize`; Notification
 `SendNotification`. The lists are in the frozen contracts, so this needs approval.
 
 Some internal calls run for nobody in particular, for example the lease check every second or a reminder at night. There is no proof of a user then.
-[ADR-016](../adr/drafts/ADR-016-verified-user-between-services.md) proposes what to do.
+[ADR-016](../adr/ADR-016-verified-user-between-services.md) says what to do: option C, approved on 25 December 2026, to be built after the review. **Until then this threat is open.**
 
 ### Operation and supply chain
 
