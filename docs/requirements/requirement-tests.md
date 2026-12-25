@@ -1,13 +1,14 @@
 # Requirements and their tests (CU-168)
 
-Status: **DRAFT**, 25 December 2026, for release commit `e862ea1`. Which test shows which [requirement](baseline-v2.md), and what has not been tested.
+Status: **DRAFT**, 25 December 2026, for release commit `b9066f5`. Which test shows which [requirement](baseline-v2.md), and what has not been tested.
 
 ## In short
 
 - **All eleven acceptance tests, T-01 to T-11, are NOT RUN.** Parts of several were tried in other ways; none was run as described.
-- **The automated tests pass** on the release commit. All 16 CI checks are green, but two of them, for the admin and the mobile app, check nothing there yet. The
-  tests show that the parts follow their rules. They use fakes for what lies
-  outside a part, so **they do not replace acceptance**.
+- **The automated tests pass, with one exception.** On `b9066f5` the check of the member web app, `web-verify`, **FAILED**. It passed on `e862ea1`, and
+  `apps/web` is the same in both. It also failed once and then passed on pull request #37. The cause is not known: the log names the failing test, but cannot be read
+  without signing in to GitHub.
+- The tests show that the parts follow their rules. They use fakes for what lies outside a part, so **they do not replace acceptance**.
 - **None of the performance targets has been measured** under the approved conditions.
 - **Nothing was tested on a phone, on AWS, or by somebody independent.**
 
@@ -27,15 +28,15 @@ The baseline names these tests and what they cover. Their full scenarios are on 
 | T-06 | Exact finances | **NOT RUN** | `services/expense-svc/tests`, also with random changes | The web app with the real Expense |
 | T-07 | Call of eight people, connected under 5 s | **NOT RUN** | Sound through a real LiveKit, 24 and 25 December (CU-100). Two people with sound and video in one browser | Eight people, two computers, a phone, TURN from outside, measurement |
 | T-08 | Events, answers, reminders, call or notify | **NOT RUN** | `tests/e2e/wave3`, 7 of 7, 25 December | Delivery by push: no provider. The web app with the real Event |
-| T-09 | Rule changes and administration | **NOT RUN** | Group's tests; the admin portal with fakes, on pull request #37 | The admin portal with real services (CU-140) |
+| T-09 | Rule changes and administration | **NOT RUN** | Group's tests; the admin portal with fakes | The admin portal with real services (CU-140) |
 | T-10 | Architecture: containers, ports, mTLS, CI | **NOT RUN** | CI checks 6 to 11 [below](#ci-on-the-release-commit) cover much of it | One run of the whole test with a record |
 | T-11 | 5,000 users, 500 calls, security, restore | **NOT RUN** | None | Load test (CU-162), penetration test, restore drill, dashboards. The load test may cost money and needs approval |
 
 ## Functional requirements
 
-"Automated" are tests in CI on `e862ea1`. The service tests use real PostgreSQL and mTLS, and mostly fakes of the neighbouring services. The web tests
+"Automated" are tests in CI on `b9066f5`. For the member web app they are those on `e862ea1`, see [above](#in-short). The service tests use real PostgreSQL and mTLS, and mostly fakes of the neighbouring services. The web tests
 use a real browser and a fake gateway that checks every message against the API contract. File names are in the `tests` folder of the
-service, or of `apps/web`.
+service, of `apps/web` or of `apps/admin`.
 
 | Requirement | Services: automated | Web app: automated | Acceptance |
 | --- | --- | --- | --- |
@@ -51,7 +52,7 @@ service, or of `apps/web`.
 | **FR-06** Audio and video calls, ringing, mute, eight people | PASS: Call `test_calls`, `test_ringing`, `test_lifecycle`, `test_races`, `test_revocation`, `test_webhooks`, all with a fake LiveKit | PASS: `calls`, with a fake LiveKit | T-07 NOT RUN |
 | **FR-07** Events, answers, reminders, call or notify | PASS: Event `test_events`, `test_rsvp`, `test_reminders`, `test_changes` | PASS: `events` | T-08 NOT RUN |
 | FR-07 Reminder reaches a phone | **NOT RUN**: no push provider (CU-094 blocked) | | T-08 NOT RUN |
-| **FR-08** Rules, users, groups, reports | PASS: Group `test_rule_publishing`, `test_rule_scopes`, `test_effective_rules`, `test_admin_rules`, `test_reports`, `test_moderation`; Identity `test_suspension` | Admin portal: see [its row](#outside-the-release-commit) | T-09 NOT RUN |
+| **FR-08** Rules, users, groups, reports | PASS: Group `test_rule_publishing`, `test_rule_scopes`, `test_effective_rules`, `test_admin_rules`, `test_reports`, `test_moderation`; Identity `test_suspension` | PASS, admin portal: `rules`, `history`, `accounts`, `organizations`, `reports` | T-09 NOT RUN |
 
 ## Non-functional requirements
 
@@ -88,12 +89,12 @@ runs most of the sharing ended. All services shared one process on a busy comput
 
 ## CI on the release commit
 
-`e862ea109abf58fce58e859104f8692d51487c32` on `release/v1.0.0`, 25 December 2026, 15:05 to 15:10 UTC. Runs:
-[pull request checks](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294345),
-[databases](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294342),
-[service images](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294477),
-[mTLS](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294400),
-[smoke](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294358).
+`b9066f59cf0fbc5bed26cae86271ba7976c374e4` on `release/v1.0.0`, 25 December 2026, 15:16 to 15:21 UTC, first attempt. Runs:
+[pull request checks](https://github.com/Pranesh-I/CircleUp/actions/runs/51805639930),
+[databases](https://github.com/Pranesh-I/CircleUp/actions/runs/51805640040),
+[service images](https://github.com/Pranesh-I/CircleUp/actions/runs/51805640073),
+[mTLS](https://github.com/Pranesh-I/CircleUp/actions/runs/51805639907),
+[smoke](https://github.com/Pranesh-I/CircleUp/actions/runs/51805639974).
 
 | # | Check | Shows | Result |
 | --- | --- | --- | --- |
@@ -101,18 +102,19 @@ runs most of the sharing ended. All services shared one process on a busy comput
 | 2 | `check (contracts)` | Generated files are current, no breaking change | PASS |
 | 3 | `check (secrets)`, `check (deps)` | No secret in the history; no known hole in Python packages, with one approved exception | PASS |
 | 4 | `unit-tests` on Python 3.12 and 3.13 | All tests of services, gateway and packages, except those that need Redis or storage | PASS |
-| 5 | `web-verify` | Contract, lint, unit tests, build, browser tests in Chromium, against fakes | PASS |
+| 5 | `web-verify` | Contract, lint, unit tests, build, browser tests in Chromium, against fakes | **FAIL**. PASS on [`e862ea1`](https://github.com/Pranesh-I/CircleUp/actions/runs/51804294345) with the same `apps/web` |
 | 6 | `compose-build-and-scan` | The whole stack builds and starts healthy; events survive a broker outage; images have no fixable HIGH or CRITICAL finding | PASS |
 | 7 | `database-provisioning` | One role per database, TLS, Redis rights, storage; the tests of Location and Media that need them | PASS |
 | 8 | `service-images-verify` | Not root, read-only, mTLS, clean stop | PASS |
 | 9 | `mtls-transport-checks` | Foreign, missing and wrong certificates are refused | PASS |
 | 10 | `repository-smoke-checks` | Repository layout | PASS |
-| 11 | `pr-checks` | All jobs of the first run succeeded | PASS |
-| 12 | `admin-verify`, `mobile-verify` | **Nothing here:** both apps are missing on this commit, so the jobs skip their steps and turn green | NOT RUN |
+| 11 | `pr-checks` | All jobs of the first run succeeded | **FAIL**, because of check 5 |
+| 12 | `admin-verify` | The same as check 5, for the admin portal | PASS |
+| 13 | `mobile-verify` | **Nothing here:** the mobile app is missing on this commit, so the job skips its steps and turns green | NOT RUN |
 
 ## Tests that CI does not run
 
-None of them was repeated on `e862ea1`, so for this commit they are **NOT RUN**. The results are from earlier builds, as recorded in the status files.
+None of them was repeated on `b9066f5`, so for this commit they are **NOT RUN**. The results are from earlier builds, as recorded in the status files.
 
 | Test | Shows | Last result |
 | --- | --- | --- |
@@ -126,17 +128,18 @@ None of them was repeated on `e862ea1`, so for this commit they are **NOT RUN**.
 **Failures that are not explained.** Timing tests of Identity, Group, Call and Media failed now and then on busy computers and passed when repeated. Browser tests failed on the Windows
 computer on 23 December and passed in CI. The status files name each one.
 
-## Outside the release commit
+## Apps without a test on the real services
 
 | Part | Result |
 | --- | --- |
-| Admin portal, pull request #37 | PASS against fakes: 159 unit and 45 browser tests, 25 December, macOS, on `8d4ee96`. With the real services: **NOT RUN** (CU-140) |
+| Admin portal | PASS against fakes, in CI. With the real services: **NOT RUN** (CU-140) |
 | Mobile app | **NOT RUN**: not in the repository's release |
 
 ## Before the review on 28 December
 
-1. Run CU-140 and the web app with the real services. This is the largest gap that needs no money and no provider.
-2. Repeat `tests/e2e/mvp`, `wave2` and `wave3` on the final commit.
-3. Try a call between two computers, then with a phone.
-4. For each T-test that is run, record what the [baseline](baseline-v2.md#acceptance-and-completion) asks for: commit, environment, input, expected and actual
+1. Read the log of the failed `web-verify` and repair the cause. A new run that passes does not explain it.
+2. Run CU-140 and the web app with the real services. This is the largest gap that needs no money and no provider.
+3. Repeat `tests/e2e/mvp`, `wave2` and `wave3` on the final commit.
+4. Try a call between two computers, then with a phone.
+5. For each T-test that is run, record what the [baseline](baseline-v2.md#acceptance-and-completion) asks for: commit, environment, input, expected and actual
    result, time and evidence. Change its row here only then.

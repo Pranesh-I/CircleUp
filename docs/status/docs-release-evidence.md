@@ -1,9 +1,9 @@
 # Status: docs/release-evidence
 
-Documents for the review on 28 December 2026, from `release/v1.0.0` at `e862ea1`. Status values: OPEN, DONE, BLOCKED.
+Documents for the review on 28 December 2026, from `release/v1.0.0` at `b9066f5`, with the admin portal (pull request #37). Status values: OPEN, DONE, BLOCKED.
 
-The task IDs were given without their names, which are only in the tracker. They were matched to the documents in the order they were
-asked for. **To confirm:** CU-148 is the SBOM, CU-164 the threat model, CU-168 the requirement-to-test table with the decision records.
+CU-148 is the SBOM, CU-164 the threat model, CU-168 the requirement-to-test table with the decision records. Pranesh confirmed on
+25 December 2026 that this matches the tracker.
 
 | Task | Status | What |
 | --- | --- | --- |
@@ -15,24 +15,27 @@ They stay OPEN until Pranesh has read them, and because much of what they descri
 
 ## For Pranesh
 
-1. Are the three task IDs matched correctly?
-2. ADR-016 (OPEN-21): is option C approved, to be built after the review?
-3. ADR-017 to ADR-024: confirm. ADR-022 needs the choice of OpenFreeMap, and ADR-024 has no recorded approver. ADR-025 is a proposal.
-4. Account deletion, a request limit at the gateway, renewal of certificates and HSTS have no task.
+1. ADR-016 (OPEN-21): is option C approved, to be built after the review?
+2. ADR-017 to ADR-024: confirm. ADR-022 needs the choice of OpenFreeMap, and ADR-024 has no recorded approver. ADR-025 is a proposal.
+3. Account deletion, a request limit at the gateway, renewal of certificates and HSTS have no task.
+4. `web-verify` failed on the release commit `b9066f5`. Somebody with access must read the log.
 5. CI does not check npm packages for known vulnerabilities. Changing that touches the shared workflow.
 
 ## Choices to know about
 
 - Only new files. The decision register, the README and the shared files are unchanged, so nothing links to these documents yet.
-- The admin portal is not in the release, so it is not in the SBOM. After merging pull request #37 run `node docs/sbom/generate.mjs` again.
-- PASS in the table means a CI result on `e862ea1`, or an earlier recorded run that is named as such. Nothing was taken over as passed for this commit without a CI run on it.
+- All decision records stay drafts until Pranesh confirms them.
+- The SBOM includes the admin portal. It adds no package that the member app does not have. After the merge of the mobile app run
+  `node docs/sbom/generate.mjs` again.
+- PASS in the table means a CI result on `b9066f5`, or an earlier run that is named as such. The results of the member web app are from `e862ea1`.
 - The threat model numbers its threats TM-01 onwards, so that they are not confused with the acceptance tests T-01 to T-11.
 
 ## Checks, 25 December 2026, macOS, Node 24
 
 - The SBOM is valid against the official CycloneDX 1.6 schema, and has no duplicate or dangling reference. `generate.mjs --check` passed.
 - `npm audit` of the web and the admin lock file: 0 vulnerabilities.
-- The CI results of `e862ea1` were read from GitHub: 16 of 16 green, two of them without content (admin, mobile).
+- The CI results were read from GitHub. `e862ea1`: all green. `b9066f5`: `web-verify` failed, and therefore `pr-checks`; the other 14 are green, one of them
+  without content (mobile).
 - Links, headings and test names in the new documents were checked by a script.
 - `gitleaks` 8.30.1, the version of CI, over the commits of this branch: no secret found.
 - NOT RUN here: the Python tests, lint and image scans, because this computer has no Docker. No application code changed; CI runs them on the pull request.
