@@ -268,8 +268,11 @@ test("explains a full call and one that has ended in the meantime", async ({ pag
   const callId = await gateway("callAs", groupId, ravi);
   await gateway("joinAs", groupId, callId, ravi);
   await signIn(page, meera, `${path}/${callId}`);
+  // After a refusal the page loads the call again. Were it to end before that, the button would be gone before the next press.
+  const reloaded = page.waitForResponse((response) => response.request().headers().rsc === "1" && new URL(response.url()).pathname === `${path}/${callId}`);
   await join(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "This call is full" })).toBeVisible();
+  await (await reloaded).finished();
   await gateway("endCallAs", groupId, callId, username);
   await join(page).click();
   await expect(page.getByText("The call has ended.")).toBeVisible();
