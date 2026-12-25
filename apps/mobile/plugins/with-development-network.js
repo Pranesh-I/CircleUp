@@ -1,5 +1,6 @@
 // Android's network rules. Release builds: TLS only, with the phone's own authorities. Debug builds may also use plain HTTP to
-// localhost, which is this computer over the USB cable, and trust CircleUp's local authority if one is given.
+// localhost, which is this computer over the USB cable, and trust CircleUp's local authority if one is given. So does a release build with
+// CIRCLEUP_LOCAL_RELEASE=1: it starts fast and needs no development server. It is for demonstrations only and must not be published.
 const fs = require("node:fs");
 const path = require("node:path");
 const { withAndroidManifest, withDangerousMod } = require("expo/config-plugins");
@@ -27,14 +28,14 @@ function write(file, content) {
   fs.writeFileSync(file, content);
 }
 
-module.exports = function withDevelopmentNetwork(config, { authority } = {}) {
+module.exports = function withDevelopmentNetwork(config, { authority, isLocalRelease = false } = {}) {
   config = withAndroidManifest(config, (mod) => {
     mod.modResults.manifest.application[0].$["android:networkSecurityConfig"] = "@xml/circleup_network";
     return mod;
   });
   return withDangerousMod(config, ["android", (mod) => {
     const sources = path.join(mod.modRequest.platformProjectRoot, "app/src");
-    write(path.join(sources, "main/res/xml/circleup_network.xml"), release);
+    write(path.join(sources, "main/res/xml/circleup_network.xml"), isLocalRelease ? debug(false) : release);
     write(path.join(sources, "debug/res/xml/circleup_network.xml"), debug(Boolean(authority)));
     const target = path.join(sources, "debug/res/raw/circleup_dev_ca.crt");
     fs.rmSync(target, { force: true });

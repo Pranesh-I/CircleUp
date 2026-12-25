@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+// Expo delivers its modules as built packages, inside their npm packages.
+def notifications = new File(['node', '--print', "require.resolve('expo-notifications/package.json')"].execute(null, projectDir).text.trim())
+repositories {
+  maven { url = new File(notifications.parentFile, 'local-maven-repo').toURI() }
+}
+
+group = 'app.circleup'
+version = '0.1.0'
+
+android {
+  namespace "app.circleup.incomingcall"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  implementation "host.exp.exponent:expo.modules.notifications:${new groovy.json.JsonSlurper().parse(notifications).version}"
+  // The same versions as expo-notifications.
+  implementation 'androidx.core:core:1.17.0'
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'com.facebook.react:react-android'
+}

@@ -43,3 +43,6 @@ yarn-error.*
 # Firebase. The app's own file belongs to one project; the server's key is secret.
 google-services.json
 *adminsdk*.json
+
+# Native code of our own
+modules/*/android/build/

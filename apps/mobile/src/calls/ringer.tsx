@@ -1,15 +1,14 @@
-import * as Notifications from "expo-notifications";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { AppState } from "react-native";
 import { api } from "@/auth";
 import { unwrap } from "@/lib/api/client";
-import { silence } from "@/push";
-import { findIncoming, fromPush, mayRing } from "./incoming";
+import { findIncoming, mayRing } from "./incoming";
+import { type Answer, nativeCalls } from "./native";
 
 const EVERY_MS = 2_500;
 
-/** Opens the ringing screen from wherever the person is, while the app is in front. When it is not, a push message rings, and a tap on it opens the same screen. */
+/** Opens the ringing screen from wherever the person is, while the app is in front. When it is not, modules/incoming-call rings, and hands over the call that the person answered. */
 export function Ringer() {
   const router = useRouter();
   const pathname = usePathname();
@@ -20,7 +19,7 @@ export function Ringer() {
   const open = useEffectEvent((call: ReturnType<typeof findIncoming>) => {
     if (!call || !mayRing(pathname)) return;
     shown.current.add(call.callId);
-    void silence(call.callId).catch(() => undefined);
+    nativeCalls?.stop(call.callId);
     router.push({ pathname: "/incoming/[groupId]/[callId]", params: { ...call } });
   });
   const look = useEffectEvent(async () => {
@@ -36,12 +35,18 @@ export function Ringer() {
     }
   });
 
-  const tapped = Notifications.useLastNotificationResponse();
+  const take = useEffectEvent((answer: Answer | null | undefined) => {
+    if (!answer) return;
+    const { action, groupId, callId } = answer;
+    if (action === "open") return open({ groupId, callId });
+    shown.current.add(callId);
+    if (!pathname.endsWith(`/calls/${callId}`)) router.push({ pathname: "/groups/[groupId]/calls/[callId]", params: { groupId, callId, join: "now", microphone: "on", camera: "off" } });
+  });
   useEffect(() => {
-    if (!tapped) return;
-    open(fromPush(tapped.notification.request.content.data));
-    Notifications.clearLastNotificationResponse(); // Otherwise the next start of the app would open it again.
-  }, [tapped]);
+    take(nativeCalls?.takeAnswer());
+    const later = nativeCalls?.addListener("onAnswer", (answer) => take(answer));
+    return () => later?.remove();
+  }, []);
 
   useEffect(() => {
     void look();

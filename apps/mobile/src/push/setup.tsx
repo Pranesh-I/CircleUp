@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, View } from "react-native";
+import { nativeCalls } from "@/calls/native";
 import { Button, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { prepareChannels, registration } from ".";
@@ -41,7 +42,17 @@ export function PushPrompt() {
     setPermission(answer);
     if (answer.granted) await registration.start();
   });
-  if (!permission || (permission.granted && !allow.error)) return null;
+  if (!permission) return null;
+  if (permission.granted && !allow.error) {
+    if (nativeCalls?.mayFillScreen() !== false) return null;
+    return (
+      <View style={{ gap: 12 }}>
+        <Text kind="heading">Show calls on the lock screen</Text>
+        <Text>Your phone needs one more permission to wake up for a call: full screen notifications.</Text>
+        <Button kind="ordinary" label="Open this setting" onPress={() => nativeCalls?.openScreenSettings()} />
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 12 }}>
       <Text kind="heading">Hear calls when CircleUp is closed</Text>

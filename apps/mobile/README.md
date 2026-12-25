@@ -24,6 +24,18 @@ npm start
 | 9480 | Photos |
 | 7442, 7881 | Calls: signalling and media over TCP |
 
+**A build that starts in a few seconds, without `npm start`,** for demonstrations with the cable. Never publish it: it allows plain HTTP to `localhost`.
+
+```sh
+CIRCLEUP_LOCAL_RELEASE=1 npx expo prebuild --platform android
+cd android && ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a && cd ..
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+**Push messages** need `google-services.json` of the Firebase project in this folder before `prebuild`. It is not committed. Without it everything else works.
+Calls ring through `modules/incoming-call`: at the top of the screen while the phone is used, over the whole screen while it is locked. Accepting on a locked
+phone asks to unlock it first.
+
 `android/` and `ios/` are generated and not committed. Change `app.config.ts` or `plugins/` instead, and run `prebuild` again.
 
 **Antivirus on Windows:** if it replaces TLS certificates, Gradle cannot download. Let Java use the certificates of Windows for this one command:
