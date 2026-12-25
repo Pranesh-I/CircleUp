@@ -58,6 +58,7 @@ const config: ExpoConfig = {
   extra: {
     apiUrl: env("CIRCLEUP_API_URL", "http://localhost:9490"),
     livekitOrigin: env("CIRCLEUP_LIVEKIT_ORIGIN", "ws://localhost:7442"),
+    storageOrigin: env("CIRCLEUP_STORAGE_ORIGIN", "http://localhost:9480"),
     // Who has the map tiles learns the address of the phone and which area it shows. ADR-022 wants them to come through our own server.
     mapOrigin: env("CIRCLEUP_MAP_ORIGIN", ""),
     oidcIssuer: env("CIRCLEUP_OIDC_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_vpSKW3G8p"),
