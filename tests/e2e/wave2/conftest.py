@@ -103,8 +103,17 @@ class People(identity_pb2_grpc.IdentityServiceServicer):
             self._answer(c.account_id) if c.account_id in self.accounts else i.CheckEligibilityResponse()
             for c in request.checks])
 
+    async def GetProfilesForService(self, request, context):
+        self._reachable()
+        return i.GetProfilesForServiceResponse(profiles=[
+            i.Profile(account_id=a, display_name=f"Name {a[:4]}") for a in request.account_ids if a in self.accounts])
+
 
 class Trip:
+    #: How other services reach these: a function that opens a channel, and the ports of Group and Identity.
+    connect = None
+    group_port = identity_port = 0
+
     def __init__(self, people, stub, sessions, location, media, pki) -> None:
         self.people, self._stub, self.group_sessions = people, stub, sessions
         self.location, self.media, self._pki = location, media, pki
@@ -221,12 +230,14 @@ async def trip(databases, pki, storage_env):
                         connect("location-svc", location_port, "api-gateway") as to_location,
                         connect("media-svc", media_port, "api-gateway") as to_media,
                         places.upkeep.running()):
-                yield Trip(
+                made = Trip(
                     people, group_pb2_grpc.GroupServiceStub(from_gateway), sessions["group_svc"],
                     location.World(places, None, worker, queue, location_port, connect,
                                    location_pb2_grpc.LocationServiceStub(to_location), pki),
                     media.World(sessions["media_svc"], None, photos, media_pb2_grpc.MediaServiceStub(to_media), pki,
                                 storage_env["CIRCLEUP_S3_CA_FILE"]), pki)
+                made.connect, made.group_port, made.identity_port = connect, port, identity
+                yield made
         await queue.delete(STREAM)
     for engine in engines.values():
         await engine.dispose()

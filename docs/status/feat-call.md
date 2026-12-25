@@ -5,7 +5,7 @@ tests ran and passed.
 
 | Task | Status | Evidence (in `services/call-svc/tests`) |
 | --- | --- | --- |
-| CU-100 | OPEN | The LiveKit check below passed, within the limits listed there. Approved on 25 December. Open until CI is green |
+| CU-100 | DONE | The LiveKit check below passed, within the limits listed there. Approved on 25 December 2026, CI green, merged with PR #29 |
 | CU-101 | DONE | `test_models.py` |
 | CU-102 | DONE | `test_calls.py`, `test_races.py`, `test_livekit_rooms.py` |
 | CU-103 | DONE | `test_ringing.py`; `test_with_notification.py` with the real Notification service |
@@ -75,8 +75,7 @@ Limits and notes of CU-100:
 - An app on this computer cannot use the relay on this computer's own loopback.
 - An existing stack needs `node scripts/infra/bootstrap-secrets.mjs` once before its next start, because
   `infra/pki/identities.json` gains `livekit`.
-- CI: the build took 7.5 minutes here. `compose-build-and-scan` took 3 minutes on the last pull request and may take 25, so
-  about 11 minutes are expected. There is no cache.
+- CI: `compose-build-and-scan` took 3 minutes 26 seconds on the pull request, 72 seconds of it for LiveKit. It may take 25 minutes.
 - Compose builds `circleup/livekit:dev` and never asks Docker Hub for it (`pull_policy`), tested with a small stand-in image.
 
 ## How it works
@@ -103,7 +102,7 @@ Limits and notes of CU-100:
 - Only the person who started a call and the group owner can end it for everybody. Without Group, only the first can.
 - When a group lowers its limit, the people who joined last leave. Of two who joined at the same moment, the higher account ID.
 
-## Choices to confirm
+## Choices, confirmed on 25 December 2026
 
 - **Ring time:** 45 seconds, from 10 to 120 with `CIRCLEUP_CALL_RING_SECONDS`.
 - **Unused seat:** free again after 35 seconds. **Lost connection:** the seat is kept for 10 seconds.
@@ -127,6 +126,5 @@ Limits and notes of CU-100:
 - **Load:** each second, one question to Group per call for its limits, and one to LiveKit per room. `AuthorizeSessions` could
   return the limits as well; that is a change to the protobufs. Measure with CU-162.
 - **Deleted accounts:** Call does not handle `account_deleted` yet. No tracker task covers it.
-- **Event** and Call have not run together either. `test_ringing.py` sends the request exactly as Event does, with its 3 seconds
-  per try. Group is asked again on every repeat: if an answer was lost and the person then loses the right to start calls, the
-  repeat is refused although the group was rung.
+- **Event** and Call run together in `tests/e2e/wave3`. Group is asked again on every repeat: if an answer was lost and the person
+  then loses the right to start calls, the repeat is refused although the group was rung.
