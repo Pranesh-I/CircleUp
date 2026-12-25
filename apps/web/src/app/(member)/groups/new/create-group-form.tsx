@@ -40,7 +40,7 @@ export function CreateGroupForm({ organizations }: { organizations: { organizati
         <div className="mb-4">
           <label htmlFor="organizationId" className="mb-1 block font-medium">Organization</label>
           <p id="organization-hint" className="mb-1 text-sm text-muted">Its rules apply to the group. This cannot be changed later.</p>
-          <select id="organizationId" name="organizationId" aria-describedby="organization-hint" className="min-h-11 w-full rounded-md border border-field bg-page px-3 py-2">
+          <select id="organizationId" name="organizationId" aria-describedby="organization-hint" className="min-h-11 w-full rounded-md border border-field bg-surface px-3 py-2">
             <option value="">No organization</option>
             {organizations.map((o) => <option key={o.organizationId} value={o.organizationId}>{o.name}</option>)}
           </select>

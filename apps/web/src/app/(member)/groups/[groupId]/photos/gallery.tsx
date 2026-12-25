@@ -88,7 +88,7 @@ function Viewer({ photo, onClose }: { photo: GalleryPhoto; onClose: () => void }
   return (
     <dialog
       ref={dialog} aria-labelledby="photo-title" onClose={onClose}
-      className="m-auto w-[min(56rem,calc(100%-1rem))] rounded-md border border-line bg-page p-4 text-ink backdrop:bg-black/70"
+      className="m-auto w-[min(56rem,calc(100%-1rem))] rounded-md border border-line bg-surface p-4 text-ink backdrop:bg-black/70"
     >
       <h2 id="photo-title" className="text-lg font-bold break-words">{describe(photo)}</h2>
       <p className="mb-3 text-sm break-words text-muted">

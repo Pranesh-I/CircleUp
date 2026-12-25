@@ -113,7 +113,7 @@ test("says that the next page is loading", async ({ page, username }) => {
   await expect(page.getByText("Loading…")).toBeHidden();
 });
 
-test("the sidebar leads to the pages of the group and to the other groups, and learns about new ones", async ({ page, username }) => {
+test("a group leads to its pages, and the sidebar to the other groups", async ({ page, username }) => {
   await gateway("register", username, "Asha");
   const other = await gateway("createGroup", "Book circle", [username]);
   await signIn(page, username, "/groups/new");
@@ -132,10 +132,9 @@ test("the sidebar leads to the pages of the group and to the other groups, and l
   await expect(here).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Your other groups" })).toHaveCount(0);
 
-  // On a phone, the tabs are at the bottom, and the group's page leads to the others.
+  // On a phone, the tabs are at the bottom.
   await page.setViewportSize({ width: 360, height: 740 });
-  await expect(here).toBeHidden();
-  await page.getByRole("navigation", { name: "In this group" }).getByRole("link", { name: "Map" }).click();
+  await here.getByRole("link", { name: "Map" }).click();
   await expect(page.getByRole("heading", { name: "Map" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Debts" })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

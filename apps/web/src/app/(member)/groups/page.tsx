@@ -3,6 +3,7 @@ import { Icon } from "@/components/icon";
 import Link from "@/components/link";
 import { Badge, ButtonLink, Card, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
+import { colourOf } from "@/lib/colours";
 import { countMembers, describeGroupStatus } from "@/lib/format";
 import { asMember } from "@/server/member";
 import { PendingInvitation } from "./pending-invitation";
@@ -30,9 +31,9 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
       {groups.length === 0 ? (
         <Card><p className="text-muted">You are not in a group yet. Create one, or open an invitation link that somebody sent you.</p></Card>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="grid gap-3">
           {groups.map((group) => (
-            <li key={group.groupId} className="relative py-4 pr-10 hover:bg-tint">
+            <li key={group.groupId} className={`relative rounded-lg border-2 border-(--deep) bg-surface py-4 pr-10 pl-4 hover:bg-(--page-tint) colour-${colourOf(group)}`}>
               <h2 className="text-lg font-bold break-words">
                 {/* The link covers the whole row. */}
                 <Link href={`/groups/${group.groupId}`} className="after:absolute after:inset-0">{group.name}</Link>

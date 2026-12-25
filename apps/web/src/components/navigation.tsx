@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { groupPages } from "@/lib/group-pages";
 import { Icon, type IconName } from "./icon";
 import Link from "./link";
 
@@ -15,7 +14,6 @@ function openGroup(path: string): string | undefined {
   return id && id !== "new" ? decodeURIComponent(id) : undefined;
 }
 const ITEM = "min-h-11 items-center gap-3 rounded-md px-3 hover:bg-tint";
-const CHOSEN = "bg-tint font-bold text-accent";
 
 /** Tabs at the bottom of a small screen, a part of the sidebar on a wide one. */
 export function MainNavigation() {
@@ -24,10 +22,10 @@ export function MainNavigation() {
   return (
     <nav
       aria-label="Main"
-      className={`fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-page px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:static lg:flex-col lg:border-0 lg:bg-transparent lg:p-0 ${isInGroup ? "lg:order-2 lg:mt-auto" : ""}`}
+      className={`fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-surface px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:static lg:flex-col lg:border-0 lg:bg-transparent lg:p-0 ${isInGroup ? "lg:order-2 lg:mt-auto" : ""}`}
     >
       {MAIN.map(([href, label, icon]) => {
-        // Inside a group, the sidebar marks the group's page instead.
+        // Inside a group, the half oval marks the page instead.
         const isChosen = path === href || path.startsWith(`${href}/`);
         return (
           <Link
@@ -42,38 +40,17 @@ export function MainNavigation() {
   );
 }
 
-/**
- * The open group with its pages, and the other groups. Only on a wide screen: elsewhere the group's own page leads to them.
- * `groups` is undefined while they are loading or if they could not be loaded.
- */
-export function GroupNavigation({ groups, isComplete = false, hasCalls }: { groups?: MyGroup[]; isComplete?: boolean; hasCalls: boolean }) {
-  const path = usePathname();
-  const groupId = openGroup(path);
-  const group = groups?.find((one) => one.groupId === groupId);
-  // Not one of this person's groups. The page says so.
-  if (!groupId || (isComplete && !group)) return null;
-  const base = `/groups/${encodeURIComponent(groupId)}`;
-  const item = (href: string, label: string, icon?: IconName) => {
-    const isChosen = href === base ? path === base || path.startsWith(`${base}/invitations`) : path.startsWith(href);
-    return (
-      <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className={`flex ${ITEM} ${isChosen ? CHOSEN : ""}`}>
-        {icon && <Icon name={icon} />}<span className="min-w-0 truncate">{label}</span>
-      </Link>
-    );
-  };
-  const others = groups?.filter((one) => one.groupId !== groupId) ?? [];
+/** The other groups, while one is open. Only on a wide screen. `groups` is undefined while they are loading or if they could not be loaded. */
+export function GroupNavigation({ groups }: { groups?: MyGroup[] }) {
+  const groupId = openGroup(usePathname());
+  const others = groupId ? groups?.filter((one) => one.groupId !== groupId) ?? [] : [];
+  if (others.length === 0) return null;
   return (
-    <div className="hidden min-h-0 overflow-y-auto lg:order-1 lg:block">
-      <nav aria-label="This group">
-        {item(base, group?.name ?? "This group", "people")}
-        {groupPages(hasCalls).map(([page, label, icon]) => item(`${base}/${page}`, label, icon))}
-      </nav>
-      {others.length > 0 && (
-        <nav aria-label="Your other groups" className="mt-4">
-          <p className="px-3 pb-1 text-sm text-muted">Your other groups</p>
-          {others.map((one) => item(`/groups/${encodeURIComponent(one.groupId)}`, one.name))}
-        </nav>
-      )}
-    </div>
+    <nav aria-label="Your other groups" className="hidden min-h-0 overflow-y-auto lg:order-1 lg:block">
+      <p className="px-3 pb-1 text-sm text-muted">Your other groups</p>
+      {others.map((one) => (
+        <Link key={one.groupId} href={`/groups/${encodeURIComponent(one.groupId)}`} className={`flex ${ITEM}`}><span className="min-w-0 truncate">{one.name}</span></Link>
+      ))}
+    </nav>
   );
 }

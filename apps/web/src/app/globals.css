@@ -1,53 +1,59 @@
 @import "tailwindcss";
 
-/* The design is described in docs/design/README.md. A unit test compares these colours with docs/design/tokens.css. */
+/* The design is described in docs/design/tokens-2.css. A unit test compares these colours with docs/design/tokens-2.css. */
 @theme inline {
   --color-page: var(--page);
-  --color-side: var(--side);
+  --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-field: var(--field);
   --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
+  --color-fill: var(--fill);
+  --color-on-fill: var(--on-fill);
   --color-tint: var(--tint);
   --color-warn: var(--warn);
   --color-warn-tint: var(--warn-tint);
   --color-danger: var(--danger);
   --color-danger-tint: var(--danger-tint);
 
-  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-baloo), system-ui, sans-serif;
   --font-weight-medium: 600;
-  --text-xs: 0.875rem;
-  --text-xs--line-height: 1.25rem;
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.4375rem;
-  --text-base: 1.0625rem;
-  --text-base--line-height: 1.5625rem;
-  --text-lg: 1.25rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1.1875rem;
   --text-lg--line-height: 1.625rem;
   --text-2xl: 2rem;
   --text-2xl--line-height: 2.3125rem;
-  --radius-sm: 6px;
-  --radius-md: 8px;
+  --radius-sm: 9px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 }
 
 :root {
-  color-scheme: light dark;
-  --page: #ffffff; --side: #eef5f4; --ink: #10262b; --muted: #48606a; --line: #cfdcdd; --field: #48606a;
-  --accent: #0a5a66; --on-accent: #ffffff; --tint: #d9ecec;
-  --warn: #8a4b00; --warn-tint: #fdeed3; --danger: #a8242f; --danger-tint: #fbe9ea;
-  --face-ink: #10262b;
-  --face-1: #f2c09f; --face-2: #f0d47c; --face-3: #c5dc9a; --face-4: #9fdcc4;
-  --face-5: #9fd3e8; --face-6: #b9c6f5; --face-7: #dcbcf0; --face-8: #f3b5c6;
+  color-scheme: light;
+  --page: #f4f3fb; --surface: #ffffff; --ink: #17161f; --muted: #56536a; --line: #cfccdf; --field: #77748a; --tint: #e3e1f0;
+  --accent: var(--ink); --fill: var(--ink); --on-fill: var(--surface);
+  --warn: #624400; --warn-tint: #ffecbd; --danger: #b3142c; --danger-tint: #fde0e4; --leave-call: #d3203a;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0f1b1f; --side: #15262b; --ink: #e6f0f1; --muted: #a5bbc0; --line: #2c4249; --field: #a5bbc0;
-    --accent: #83d0d6; --on-accent: #06282d; --tint: #1c3f46;
-    --warn: #ffcf87; --warn-tint: #3d2d10; --danger: #ff9ca2; --danger-tint: #3b1d22;
-  }
+/* The nine colours, for a group or a person. Everything on a page of a group takes the colour of the group. */
+body:has(.in-group.colour-blue), .colour-blue { --main: #2f4bff; --on-main: #ffffff; --deep: #203eff; --page-tint: #eaedff; --soft-tint: #c5cdff; --group-line: #acb7ff; }
+body:has(.in-group.colour-orange), .colour-orange { --main: #ff7a3d; --on-main: #17161f; --deep: #a83500; --page-tint: #fff2ec; --soft-tint: #ffdac9; --group-line: #ffcab1; }
+body:has(.in-group.colour-yellow), .colour-yellow { --main: #ffc72e; --on-main: #17161f; --deep: #755600; --page-tint: #fff9ea; --soft-tint: #ffefc4; --group-line: #ffe9ab; }
+body:has(.in-group.colour-green), .colour-green { --main: #1fb35c; --on-main: #17161f; --deep: #106b36; --page-tint: #e9f7ef; --soft-tint: #c0ead1; --group-line: #a5e1be; }
+body:has(.in-group.colour-teal), .colour-teal { --main: #12bfd0; --on-main: #17161f; --deep: #076770; --page-tint: #e7f9fa; --soft-tint: #bdedf2; --group-line: #a0e5ec; }
+body:has(.in-group.colour-pink), .colour-pink { --main: #ff6594; --on-main: #17161f; --deep: #bc0039; --page-tint: #fff0f4; --soft-tint: #ffd4e1; --group-line: #ffc1d4; }
+body:has(.in-group.colour-violet), .colour-violet { --main: #8245f5; --on-main: #ffffff; --deep: #6d23f9; --page-tint: #f2ecfe; --soft-tint: #dccbfc; --group-line: #cdb5fb; }
+body:has(.in-group.colour-red), .colour-red { --main: #d92d3a; --on-main: #ffffff; --deep: #b61d28; --page-tint: #fbeaeb; --soft-tint: #f4c4c8; --group-line: #f0abb0; }
+body:has(.in-group.colour-lime), .colour-lime { --main: #a3dc2f; --on-main: #17161f; --deep: #48640e; --page-tint: #f6fcea; --soft-tint: #e5f5c5; --group-line: #daf1ac; }
+body:has(.in-group) {
+  --page: var(--page-tint); --tint: var(--soft-tint); --line: var(--group-line); --accent: var(--deep); --fill: var(--main); --on-fill: var(--on-main);
 }
 
 html {
@@ -56,10 +62,15 @@ html {
 }
 
 body {
-  font-size: 1.0625rem;
-  line-height: 1.5625rem;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
   background: var(--page);
   color: var(--ink);
+}
+
+h1,
+h2 {
+  font-family: var(--font-baloo), system-ui, sans-serif;
 }
 
 :focus-visible {
@@ -75,7 +86,7 @@ body {
   from { visibility: hidden; }
 }
 
-/* A person without a picture: initials on one of eight colours, the same in light and dark. */
+/* A person without a picture: the initials. */
 .face {
   display: inline-grid;
   flex: none;
@@ -83,20 +94,119 @@ body {
   border-radius: 50%;
   width: 2.5rem;
   height: 2.5rem;
-  font-size: 1rem;
+  font-size: 0.875rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--face-ink);
+  color: var(--ink);
+  background: var(--tint);
 }
-.face-0 { color: var(--ink); background: var(--tint); }
-.face-1 { background: var(--face-1); }
-.face-2 { background: var(--face-2); }
-.face-3 { background: var(--face-3); }
-.face-4 { background: var(--face-4); }
-.face-5 { background: var(--face-5); }
-.face-6 { background: var(--face-6); }
-.face-7 { background: var(--face-7); }
-.face-8 { background: var(--face-8); }
+
+/* The half oval of a group. The places are those of docs/design/tokens-2.json, for a phone and from 40rem on. The labels hang below the buttons. */
+.oval-frame {
+  position: relative;
+  width: min(100%, 334px);
+  height: 206px;
+  margin: -1.5rem auto 5rem;
+}
+.oval {
+  height: 100%;
+  border: 4px solid var(--deep);
+  border-top: 0;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  padding-top: 26px;
+  text-align: center;
+  color: var(--on-main);
+  background: var(--main);
+}
+.oval-name {
+  overflow: hidden;
+  margin: 0 auto;
+  max-width: 64%;
+  font: 800 1.5625rem/1.9375rem var(--font-baloo), system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oval-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  border-radius: 22px;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+}
+.oval-item {
+  position: absolute;
+  width: 0;
+}
+.oval-item a {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  transform: translate(-50%, -25px);
+  border-radius: 12px;
+}
+.oval-button {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border: 3px solid var(--deep);
+  border-radius: 50%;
+  color: var(--deep);
+  background: var(--surface);
+}
+.oval-item a:hover .oval-button { background: var(--tint); }
+.oval-label {
+  border-radius: 9px;
+  padding: 1px 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+.is-chosen .oval-button,
+.is-chosen a:hover .oval-button { border-color: var(--ink); color: var(--surface); background: var(--ink); }
+.is-chosen .oval-label { color: var(--surface); background: var(--ink); }
+.oval-group {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 5px solid var(--surface);
+  border-radius: 50%;
+  font: 800 2rem/1 var(--font-baloo), system-ui, sans-serif;
+  color: var(--surface);
+  background: var(--deep);
+}
+.oval-4 a { transform: translate(-50%, -50%); border-radius: 50%; }
+.oval-1, .oval-2, .oval-3 { z-index: 1; }
+.oval-1 { left: 3.53%; top: 76.0px; }
+.oval-2 { left: 13.26%; top: 139.7px; }
+.oval-3 { left: 29.26%; top: 187.4px; }
+.oval-4 { left: 50.0%; top: 206.0px; }
+.oval-5 { left: 70.74%; top: 187.4px; }
+.oval-6 { left: 86.74%; top: 139.7px; }
+.oval-7 { left: 96.47%; top: 76.0px; }
+@media (min-width: 40rem) {
+  .oval-frame { width: min(100%, 980px); height: 180px; }
+  .oval { padding-top: 10px; }
+  .oval-1 { left: 1.01%; top: 36.0px; }
+  .oval-2 { left: 15.35%; top: 129.8px; }
+  .oval-3 { left: 32.47%; top: 168.6px; }
+  .oval-4 { left: 50.0%; top: 180.0px; }
+  .oval-5 { left: 67.53%; top: 168.6px; }
+  .oval-6 { left: 84.65%; top: 129.8px; }
+  .oval-7 { left: 98.99%; top: 36.0px; }
+}
+@media (min-width: 64rem) {
+  .oval-frame { margin-top: -2rem; }
+}
 
 /* On the map. The middle of the face, or of the pin, is the place. */
 .map-place {
@@ -112,7 +222,10 @@ body {
   box-sizing: border-box;
   width: 72px;
   height: 72px;
-  border: 5px solid var(--page);
+  border: 5px solid var(--surface);
+  color: var(--on-main);
+  background: var(--main);
+  font-family: var(--font-baloo), system-ui, sans-serif;
   box-shadow: 0 0 0 4px var(--accent);
   font-size: 1.75rem;
 }
@@ -124,7 +237,7 @@ body {
   border: 2px solid var(--accent);
   border-radius: 8px;
   color: var(--accent);
-  background: var(--page);
+  background: var(--surface);
 }
 .map-label {
   max-width: 10rem;
@@ -133,11 +246,11 @@ body {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 0 0.6rem;
-  font: 600 1rem/1.5rem var(--font-atkinson), system-ui, sans-serif;
+  font: 600 1rem/1.5rem var(--font-inter), system-ui, sans-serif;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink);
-  background: var(--page);
+  background: var(--surface);
 }
 /* MapLibre's own hint for scrolling. Its background lets too much of a light map through. */
 .maplibregl-map .maplibregl-cooperative-gesture-screen {
@@ -169,7 +282,7 @@ body {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--page);
+  background: var(--surface);
 }
 .switch:checked::before { background: var(--accent); }
 .switch:checked::after { left: 24px; }
@@ -185,8 +298,8 @@ body {
   place-items: center;
   overflow: hidden;
   aspect-ratio: 4 / 3;
-  border-radius: 8px;
-  background: var(--side);
+  border-radius: 14px;
+  background: var(--main);
 }
 .call-tile.is-speaking {
   outline: 4px solid var(--accent);
@@ -194,7 +307,8 @@ body {
 .call-tile .face {
   width: 72px;
   height: 72px;
-  font-size: 1.75rem;
+  font-size: 1.625rem;
+  background: var(--surface);
 }
 /* On a small screen always in view, over the tabs. */
 .call-controls {
@@ -203,7 +317,7 @@ body {
   z-index: 10;
   border-top: 1px solid var(--line);
   padding: 0 1.125rem max(0.75rem, env(safe-area-inset-bottom));
-  background: var(--page);
+  background: var(--surface);
 }
 html:has(.call-controls) {
   scroll-padding-bottom: 15rem;
@@ -214,6 +328,8 @@ html:has(.call-controls) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.75rem 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 0.75rem 1.25rem;
   }
 }

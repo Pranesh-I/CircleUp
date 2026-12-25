@@ -1,0 +1,20 @@
+# Status: `feat/redesign-web`
+
+The first part of the new design for the web app: the shared parts. The branch starts from `release/v1.0.0` with PR #48 and #49 in it.
+
+| Part | State |
+| --- | --- |
+| Colours, fonts (Baloo 2, Inter), buttons, fields, cards, badges, faces | OPEN, tests see below |
+| A group's pages in its colour, with the half oval instead of the list of pages | OPEN, tests see below |
+| Home with the oval and wallpaper, Settings, All groups, the narrow menu | OPEN, not started. **For the Mac** |
+| Call screen, photos, expenses, events and map in the layout of the design | OPEN, not started. They only have the new colours. **For the Mac** |
+
+## For whoever continues
+
+- `globals.css` has all colours. `body:has(.in-group.colour-blue)` gives a whole page the colour of the group, so `bg-fill`, `text-accent`, `bg-page`, `bg-surface`
+  and `border-line` are right in a group and outside. `.colour-blue` on one element gives `--main`, `--deep` and the others to that element only.
+- `lib/colours.ts` chooses the colour: what the server sends, or the one that belongs to the ID. The phone app has the same rule and the same test.
+- `components/group-oval.tsx` is the half oval, `groups/[groupId]/layout.tsx` loads its group. This is one more request for each full page load. On a call's
+  own page there is no oval. Members has the place of Chat, which is not built.
+- Changed browser test: the pages of a group are now in the oval on every screen size, so `groups.spec.ts` no longer expects them in the sidebar.
+- The dark design is gone: the new one is light only.

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Face } from "@/components/face";
+import { ownColour } from "@/lib/colours";
 import type { Person } from "@/lib/call-connection";
 
 type Media = NonNullable<Person["picture"]>;
@@ -30,8 +31,8 @@ export function PeopleInCall({ people, names }: { people: Person[]; names: Recor
         const name = names[one.accountId] || "Unknown member";
         return (
           <li key={one.accountId} className="min-w-0">
-            <div className={`call-tile ${one.isSpeaking ? "is-speaking" : ""}`}>
-              {one.picture ? <Picture track={one.picture} isMe={one.isMe} /> : <Face accountId={one.accountId} name={name} />}
+            <div className={`call-tile colour-${ownColour(one.accountId)} ${one.isSpeaking ? "is-speaking" : ""}`}>
+              {one.picture ? <Picture track={one.picture} isMe={one.isMe} /> : <Face name={name} />}
             </div>
             {one.sound && <Sound track={one.sound} />}
             <p className="mt-1.5 truncate font-medium">{name}</p>

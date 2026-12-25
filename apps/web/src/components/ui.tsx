@@ -24,7 +24,7 @@ export function PageHeader({ title, children, action }: { title: ReactNode; chil
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[1.75rem] leading-8 font-bold tracking-tight break-words lg:text-2xl">{title}</h1>
+        <h1 className="text-[1.75rem] leading-8 font-extrabold break-words lg:text-2xl">{title}</h1>
         {children && <div className="mt-1 max-w-prose break-words text-muted">{children}</div>}
       </div>
       {action}
@@ -32,10 +32,10 @@ export function PageHeader({ title, children, action }: { title: ReactNode; chil
   );
 }
 
-/** One part of a page: a line, not a box. */
+/** One part of a page. */
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mb-8 border-t border-line pt-5">
+    <section className="mb-6 rounded-lg border border-line bg-surface p-4 lg:p-5">
       {title && <h2 className="mb-3 text-lg font-bold">{title}</h2>}
       {children}
     </section>
@@ -55,7 +55,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; 
 export function ProgressBar(props: ComponentProps<"progress">) {
   return (
     <progress
-      className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-line [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-accent"
+      className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-tint [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-tint [&::-webkit-progress-value]:bg-accent"
       {...props}
     />
   );
@@ -78,7 +78,7 @@ export function Field({ label, hint, error, name, id = name, ...props }: FieldPr
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
-        className="min-h-11 w-full rounded-md border border-field bg-page px-3 py-2 aria-invalid:border-2 aria-invalid:border-danger"
+        className="min-h-11 w-full rounded-md border border-field bg-surface px-3 py-2 aria-invalid:border-2 aria-invalid:border-danger"
         {...props}
       />
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}
@@ -93,7 +93,7 @@ export function SelectField({ label, hint, name, id = name, ...props }: SelectPr
     <div className="mb-4">
       <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
       {hint && <p id={`${id}-hint`} className="mb-1 text-sm text-muted">{hint}</p>}
-      <select id={id} name={name} aria-describedby={hint && `${id}-hint`} className="min-h-11 w-full rounded-md border border-field bg-page px-3 py-2" {...props} />
+      <select id={id} name={name} aria-describedby={hint && `${id}-hint`} className="min-h-11 w-full rounded-md border border-field bg-surface px-3 py-2" {...props} />
     </div>
   );
 }
@@ -104,7 +104,7 @@ export function TextAreaField({ label, name, id = name, ...props }: TextAreaProp
   return (
     <div className="mb-4">
       <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
-      <textarea id={id} name={name} className="w-full rounded-md border border-field bg-page px-3 py-2" {...props} />
+      <textarea id={id} name={name} className="w-full rounded-md border border-field bg-surface px-3 py-2" {...props} />
     </div>
   );
 }

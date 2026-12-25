@@ -1,8 +1,8 @@
-import { faceNumber, initialsOf } from "@/lib/face";
+import { initialsOf } from "@/lib/face";
 import { Icon } from "./icon";
 
-/** Stands next to the person's name, always. So a screen reader need not read it, and its colour says nothing. */
-export function Face({ accountId, name }: { accountId: string; name: string }) {
+/** Stands next to the person's name, always. So a screen reader need not read it. */
+export function Face({ name }: { name: string }) {
   const initials = initialsOf(name);
-  return <span aria-hidden="true" className={`face face-${initials ? faceNumber(accountId) : 0}`}>{initials || <Icon name="person" />}</span>;
+  return <span aria-hidden="true" className="face">{initials || <Icon name="person" />}</span>;
 }

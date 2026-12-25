@@ -42,7 +42,7 @@ export function People({ live, nameOf, show }: {
       {live.people.map(({ sessionId, accountId, position, expireTime }) => (
         <li key={sessionId} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex min-w-0 items-center gap-3">
-          <Face accountId={accountId} name={nameOf(accountId)} />
+          <Face name={nameOf(accountId)} />
           <div className="min-w-0">
             <p className="font-medium break-words">{nameOf(accountId)}</p>
             <p className="text-sm text-muted">{now && `Updated ${ago(position?.captureTime, now)}. `}Shares until {formatTime(expireTime)}</p>

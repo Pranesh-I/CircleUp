@@ -1,5 +1,6 @@
 import { ICONS } from "@/components/icon";
-import { faceNumber, initialsOf } from "@/lib/face";
+import { ownColour } from "@/lib/colours";
+import { initialsOf } from "@/lib/face";
 import type { MapPlace } from "./map-view";
 
 /** What stands on the map. MapLibre moves the element itself, so React does not draw it. */
@@ -11,12 +12,12 @@ export function drawMarker(element: HTMLElement, members: MapPlace[]): void {
     symbol.className = "pin";
     symbol.append(drawIcon("flag"));
   } else if (members.length > 1) {
-    symbol.className = "face face-0";
+    symbol.className = "face";
     symbol.textContent = String(members.length);
     label = `${members.length} people`;
   } else {
     const initials = initialsOf(text);
-    symbol.className = `face face-${initials ? faceNumber(accountId) : 0}`;
+    symbol.className = `face colour-${ownColour(accountId)}`;
     symbol.append(initials || drawIcon("person"));
   }
   const name = document.createElement("span");

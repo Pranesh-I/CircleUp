@@ -90,7 +90,7 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
                   const [getsBack, owes] = accountId === me ? ["Get back", "Owe"] : ["Gets back", "Owes"];
                   return (
                     <li key={accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <span className="flex min-w-0 items-center gap-3"><Face accountId={accountId} name={accountId === me ? myName : nameOf(accountId)} /><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
+                      <span className="flex min-w-0 items-center gap-3"><Face name={accountId === me ? myName : nameOf(accountId)} /><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
                       <span>{net === 0n ? "Even" : `${net > 0n ? getsBack : owes} ${formatMoney(net > 0n ? net : -net, book.currencyCode)}`}</span>
                     </li>
                   );

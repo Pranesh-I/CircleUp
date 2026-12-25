@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { Icon } from "@/components/icon";
-import Link from "@/components/link";
 import { OpenCall } from "@/components/open-call";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
-import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Badge, Card, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { countMembers, describeGroupStatus, formatTime } from "@/lib/format";
 import { isOver } from "@/lib/calls";
-import { groupPages } from "@/lib/group-pages";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
@@ -41,25 +38,13 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   return (
     <>
       <BackLink href="/groups">All groups</BackLink>
-      <PageHeader title={group.name} action={canManage && <ButtonLink href={`${path}/invitations`}>Invite people</ButtonLink>}>
+      <PageHeader title={group.name}>
         {group.description}
       </PageHeader>
       <p className="mb-4 flex flex-wrap items-center gap-3 text-muted"><Badge>{label}</Badge>{countMembers(group.memberCount)}</p>
       {explanation && <Notice>{explanation}</Notice>}
       {hasCalls && <RefreshOnReturn />}
       {call && <OpenCall call={call} me={me.accountId} names={names} />}
-      {/* On a wide screen the sidebar leads there. */}
-      <nav aria-label="In this group" className="mb-6 lg:hidden">
-        <ul className="divide-y divide-line border-y border-line">
-          {groupPages(hasCalls).map(([page, label, icon]) => (
-            <li key={page}>
-              <Link href={`${path}/${page}`} className="flex min-h-13 items-center gap-4 font-medium hover:bg-tint">
-                <span className="text-accent"><Icon name={icon} /></span><span className="flex-1">{label}</span><span className="text-muted"><Icon name="next" /></span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
         <MemberList

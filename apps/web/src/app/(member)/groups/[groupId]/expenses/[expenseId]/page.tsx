@@ -29,7 +29,7 @@ export default async function ExpensePage({ params }: PageProps<"/groups/[groupI
         <ul className="divide-y divide-line">
           {expense.shares.map((share) => (
             <li key={share.accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <span className="flex min-w-0 items-center gap-3"><Face accountId={share.accountId!} name={nameOf(share.accountId!)} /><span className="min-w-0 break-words">{nameOf(share.accountId!)}</span></span>
+              <span className="flex min-w-0 items-center gap-3"><Face name={nameOf(share.accountId!)} /><span className="min-w-0 break-words">{nameOf(share.accountId!)}</span></span>
               <span>
                 {expense.splitMethod === "SPLIT_METHOD_PERCENTAGE" && <span className="mr-3 text-muted">{toDecimal(BigInt(share.basisPoints ?? 0), 2)}%</span>}
                 {formatMoney(share.amountMinor ?? "0", expense.currencyCode)}

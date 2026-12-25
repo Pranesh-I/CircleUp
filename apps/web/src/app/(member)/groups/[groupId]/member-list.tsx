@@ -32,7 +32,7 @@ export function MemberList({ groupId, groupName, members, canManage }: {
         {members.map(({ accountId, name, joined, isMe, isOwner }) => (
           <li key={accountId} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <Face accountId={accountId} name={name} />
+              <Face name={name} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{name}{isMe && " (you)"}</p>
                 <p className="text-sm text-muted">Joined {joined}</p>
