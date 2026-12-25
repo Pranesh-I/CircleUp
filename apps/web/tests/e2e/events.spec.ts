@@ -145,14 +145,14 @@ test("changes only what is different, and never removes the end", async ({ page,
   await page.getByLabel("Title").fill("Evening walk");
   const second = await page.context().newPage();
   await second.goto(`${path}/${id}/edit`);
-  await second.getByRole("radio", { name: "Start a video call" }).check();
+  await second.getByLabel("Place (optional)").fill("Lake");
   await second.getByRole("button", { name: "Save changes" }).click();
-  await expect(second.getByText("A video call starts")).toBeVisible();
+  await expect(second.getByRole("definition").filter({ hasText: "Lake" })).toBeVisible();
   await second.close();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "changed in the meantime" })).toBeVisible();
   await expect(page.getByLabel("Title")).toHaveValue("Evening walk");
-  expect(await stored(groupId, id)).toMatchObject({ title: "Sunset walk", callKind: "CALL_KIND_VIDEO" });
+  expect(await stored(groupId, id)).toMatchObject({ title: "Sunset walk", place: { name: "Lake" } });
 });
 
 test("after the start, only the title, place and description can change", async ({ page, username }) => {
@@ -184,14 +184,6 @@ test("the owner starts, and cancels, somebody else's event", async ({ page, user
   await expect(page.getByText("Started", { exact: true })).toBeVisible();
   expect(await gateway("triggeredIn", groupId)).toEqual(["NOTIFY"]); // Once, despite the repeats.
 
-  await gateway("failNext", username, "callOrNotify", { status: 422, reason: "FEATURE_DISABLED" });
-  await page.getByRole("button", { name: "Start a call now" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Start call" }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Calls are switched off");
-  await page.getByRole("dialog").getByRole("button", { name: "Start call" }).click();
-  await expect(page.getByText("The call was requested.")).toBeVisible();
-  expect(await gateway("triggeredIn", groupId)).toEqual(["NOTIFY", "AUDIO"]);
-
   await page.getByRole("button", { name: "Cancel event" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Keep event" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -200,6 +192,29 @@ test("the owner starts, and cancels, somebody else's event", async ({ page, user
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Your answer" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel event" })).toHaveCount(0);
+});
+
+// Until the screens for calls exist (CU-117).
+test("offers no calls, but keeps one that another app has planned", async ({ page, username }) => {
+  const { groupId, path } = await trio(username);
+  const id = await gateway("addEvent", groupId, username, "Video evening", DAY, { startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
+  await signIn(page, username, `${path}/new`);
+  await expect(page.getByText("Everybody in the group is notified at the start.")).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await page.goto(`${path}/${id}`);
+  await expect(page.getByRole("button", { name: "Notify everybody now" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /call/i })).toHaveCount(0);
+  await page.goto(`${path}/${id}/edit`);
+  await expect(page.getByRole("radio", { name: "Start a video call" })).toBeChecked();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await page.getByLabel("Title").fill("Film evening");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { name: "Film evening" })).toBeVisible();
+  expect(await stored(groupId, id)).toMatchObject({ startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO" });
+  await page.goto(`${path}/${id}/edit`);
+  await page.getByRole("radio", { name: "Notify everybody" }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Everybody is notified")).toBeVisible();
 });
 
 test("in a group with too few members an event can only be cancelled", async ({ page, username }) => {

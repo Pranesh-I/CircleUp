@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ButtonLink, Notice } from "@/components/ui";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
+import { HAS_CALLS } from "../status";
 
 /** For the person who planned the event and the group's owner. */
 export function EventControls({ groupId, event, canChange }: { groupId: string; event: Schemas["Event"]; canChange: boolean }) {
@@ -34,7 +35,7 @@ export function EventControls({ groupId, event, canChange }: { groupId: string; 
             >
               All members hear that the event has started.{isScheduled && " This replaces what was planned for the start, and no more reminders are sent."}
             </ConfirmAction>
-            <ConfirmAction
+            {HAS_CALLS && <ConfirmAction
               label="Start a call now" variant="secondary" title={`Start ${isVideo ? "a video" : "an audio"} call now?`} confirm="Start call" confirming="Starting…"
               perform={(api, key) => unwrap(api.POST("/v1/groups/{groupId}/events/{eventId}/call-or-notify", {
                 params: { path, header: withKey(key) }, body: { action: "START_ACTION_CALL", callKind: isVideo ? "CALL_KIND_VIDEO" : "CALL_KIND_AUDIO" },
@@ -43,7 +44,7 @@ export function EventControls({ groupId, event, canChange }: { groupId: string; 
               messages={{ FEATURE_DISABLED: "Calls are switched off for this group. You can notify everybody instead." }}
             >
               It rings for all members.{isScheduled && " This replaces what was planned for the start, and no more reminders are sent."}
-            </ConfirmAction>
+            </ConfirmAction>}
           </>
         )}
         <ConfirmAction
