@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicy } from "@/lib/security-headers";
+import { contentSecurityPolicy, SECURITY_HEADERS } from "@/lib/security-headers";
 import { readConfig } from "@/server/config";
 
 const env = {
@@ -30,6 +30,8 @@ describe("configuration", () => {
     [{ STORAGE_ORIGIN: "https://photos.example.com/bucket" }, "path"],
     [{ STORAGE_ORIGIN: "https://*.example.com" }, "exact host"],
     [{ STORAGE_ORIGIN: "https://photos.example.com;x" }, "exact host"],
+    [{ MAP_ORIGIN: "http://tiles.example.com" }, "https"],
+    [{ MAP_ORIGIN: "https://tiles.example.com/planet" }, "path"],
     [{ SESSION_IDLE_MINUTES: "0" }, "SESSION_IDLE_MINUTES"],
   ])("refuses %j", (change, message) => {
     expect(() => readConfig({ ...env, ...change })).toThrow(message);
@@ -55,4 +57,10 @@ it("the production policy allows no inline or evaluated code without the nonce",
   expect(policy).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
   expect(policy).toContain("frame-ancestors 'none'");
   expect(policy).not.toContain("unsafe");
+});
+
+it("the map needs a worker from this app and nothing else, and the location only our own pages may ask for", () => {
+  expect(contentSecurityPolicy("abc", false).split("; ").find((p) => p.startsWith("worker-src"))).toBe("worker-src 'self'");
+  expect(contentSecurityPolicy("abc", false)).not.toContain("blob:");
+  expect(SECURITY_HEADERS["Permissions-Policy"]).toBe("camera=(), microphone=(), geolocation=(self)");
 });

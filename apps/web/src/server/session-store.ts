@@ -23,6 +23,8 @@ export interface SessionStore {
   create(tokens: Tokens): Promise<Session>;
   /** Undefined when unknown, idle too long or past its maximum age. Counts as activity. */
   get(id: string): Promise<Session | undefined>;
+  /** Like get, but does not count as activity: for what a page does by itself. */
+  peek(id: string): Promise<Session | undefined>;
   /** False when the session ended meanwhile; it must not come back. */
   setTokens(id: string, tokens: Tokens): Promise<boolean>;
   delete(id: string): Promise<void>;
@@ -59,6 +61,10 @@ export class MemorySessionStore implements SessionStore {
     this.#entries.delete(id);
     this.#entries.set(id, entry);
     return entry.session;
+  }
+
+  async peek(id: string): Promise<Session | undefined> {
+    return this.#live(id)?.session;
   }
 
   async setTokens(id: string, tokens: Tokens): Promise<boolean> {

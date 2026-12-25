@@ -38,6 +38,12 @@ export async function requestSession(request: NextRequest): Promise<Session | un
   return id ? sessions().get(id) : undefined;
 }
 
+/** For requests that a page makes by itself. They must not keep a session alive that nobody uses. */
+export async function peekSession(request: NextRequest): Promise<Session | undefined> {
+  const id = request.cookies.get(cookieName("session"))?.value;
+  return id ? sessions().peek(id) : undefined;
+}
+
 export function setSessionCookie(response: NextResponse, session: Session): void {
   response.cookies.set(cookieName("session"), session.id, cookieOptions(config().sessionMaxMs / 1000));
 }

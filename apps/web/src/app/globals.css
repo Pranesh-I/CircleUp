@@ -59,3 +59,21 @@ body {
 @keyframes appear {
   from { visibility: hidden; }
 }
+
+/* Names on the map. Its own colours do not change in the dark. */
+.map-place {
+  max-width: 10rem;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  border-radius: 0.5rem;
+  padding: 0 0.4rem;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ffffff;
+  background: #0b5f79;
+  pointer-events: none;
+}
+.map-person {
+  background: #a62639;
+}

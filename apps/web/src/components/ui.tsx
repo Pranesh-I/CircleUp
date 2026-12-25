@@ -1,7 +1,7 @@
 import { Button, type Variant } from "./button";
 import Link from "./link";
 import { VARIANTS } from "./variants";
-import type { ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { ComponentProps, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 export { Button, type Variant };
 
@@ -58,7 +58,7 @@ export function Badge({ children }: { children: ReactNode }) {
   return <span className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-sm whitespace-nowrap text-ink">{children}</span>;
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { name: string; label: string; hint?: string; error?: string };
+type FieldProps = ComponentProps<"input"> & { name: string; label: string; hint?: string; error?: string };
 
 export function Field({ label, hint, error, name, id = name, ...props }: FieldProps) {
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;

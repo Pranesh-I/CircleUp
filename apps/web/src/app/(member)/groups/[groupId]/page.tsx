@@ -41,6 +41,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         <ButtonLink href={`${path}/photos`} variant="secondary">Photos</ButtonLink>
         <ButtonLink href={`${path}/expenses`} variant="secondary">Expenses</ButtonLink>
         <ButtonLink href={`${path}/events`} variant="secondary">Events</ButtonLink>
+        <ButtonLink href={`${path}/location`} variant="secondary">Map</ButtonLink>
       </nav>
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
