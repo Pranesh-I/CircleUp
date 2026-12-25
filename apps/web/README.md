@@ -42,6 +42,7 @@ After a contract change, run `npm run api:generate`.
 | Something that cannot be undone asks first | `src/components/confirm-action.tsx` |
 | Photos: the browser talks to storage directly, with links that it asks for right before use and never keeps | `src/lib/photo-upload.ts`, `src/components/use-signed-image.ts` |
 | Money is `bigint` in the currency's smallest unit, and a decimal string only on the screen. Never a floating-point number | `src/lib/money.ts` |
+| Buttons are disabled until the page's JavaScript runs. Use `Button`, not `<button>`: otherwise an early click loses the entry and puts it into the address | `src/components/button.tsx` |
 | Pages may reach `STORAGE_ORIGIN` besides this app, and nothing else | `src/lib/security-headers.ts` |
 | Links say when the next page is loading. There is no `loading.tsx`, see the reason in the file | `src/components/link.tsx` |
 | Invitation tokens travel in the link's fragment, never in a URL a server sees | `src/components/link-token.ts` |
