@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import datetime as dt
+import time
 import uuid
 
+import grpc
 import pytest
 from sqlalchemy import update
 
 from call_svc.models import jobs
 from circleup.call.v1 import call_pb2 as c
+from circleup_grpc.context import actor_var, idempotency_key_var
 
 PAST = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 
@@ -131,6 +134,26 @@ async def test_a_repeated_trigger_returns_its_call_even_after_the_end(world, cal
         again = await event_call(stub, group_id, ann, "e1")
         assert (again.call_id, again.status) == (call.call_id, c.CALL_STATUS_ENDED)
         assert (await event_call(stub, group_id, ann, "e1", "t2")).call_id != call.call_id
+
+
+async def test_the_request_as_event_sends_it_is_answered_in_time(world, caller):
+    """event_svc/outbound.py: no acting user, the trigger also as idempotency key, 3 seconds per try, repeated."""
+    group_id, [ann, *_] = world.group_of(8)
+    trigger = str(uuid.uuid4())
+    request = c.StartEventCallRequest(group_id=group_id, event_id=str(uuid.uuid4()), account_id=ann,
+                                      kind=c.CALL_KIND_VIDEO, trigger_id=trigger)
+    actor_var.set(None)
+    idempotency_key_var.set(trigger)
+    async with caller("event-svc") as stub:
+        world.group.delay = 10.0
+        with pytest.raises(grpc.aio.AioRpcError) as failed:  # Event repeats both
+            await stub.StartEventCall(request, timeout=3.0)
+        assert failed.value.code().name in ("DEADLINE_EXCEEDED", "UNAVAILABLE")
+        world.group.delay = 0.0
+        began = time.monotonic()
+        call_ids = {(await stub.StartEventCall(request, timeout=3.0)).call.call_id for _ in range(5)}
+        assert time.monotonic() - began < 3.0
+    assert len(call_ids) == 1 and "" not in call_ids
 
 
 async def test_an_event_during_a_call_rings_those_who_are_not_in_it(world, caller):
