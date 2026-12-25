@@ -19,7 +19,7 @@ export function StartCall({ groupId }: { groupId: string }) {
   ));
   return (
     <Card title="Talk to everybody">
-      <p className="mb-4 text-muted">It rings for all members at once. Up to 8 people can be in a call, for up to an hour.</p>
+      <p className="mb-4 text-muted">It rings for all members at once.</p>
       <ErrorNotice error={start.error} messages={CLOSED} />
       <div className="flex flex-wrap gap-3">
         {KINDS.map(([kind, label, icon]) => (
