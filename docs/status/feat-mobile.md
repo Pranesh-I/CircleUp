@@ -12,16 +12,17 @@ OPPO CPH2689 (Android 16) on a USB cable, against the real services on the lapto
 | CU-132 | OPEN | A closed app rings through Firebase: tried on the phone on 26 December, the phone was locked. Written, but not tried: waking the screen, Accept and Decline in the notification |
 | CU-122 | OPEN | Sign-out also stops push messages and location sharing. Not tried on the phone |
 | CU-123, CU-124 | OPEN | Register, create a group, answer invitations, members, leave, remove, hand over. Not tried on the phone |
-| CU-125 | OPEN | Map with large faces, people close together as one marker, pins, and the same as a list. Not tried. **Off until `CIRCLEUP_MAP_ORIGIN` is set**, see below |
+| CU-125 | OPEN | Map with large faces, people close together as one marker, pins, and the same as a list. Not tried. On only in builds with `CIRCLEUP_MAP_ORIGIN`, see below |
 | CU-126 | OPEN | Share for 15 minutes, 1 hour or 4 hours, also behind other apps, with a bar to stop on every page. Not tried on the phone |
 | CU-129, CU-130 | OPEN | See [feat-mobile-expenses-events.md](feat-mobile-expenses-events.md). The menus, the Debts tab and the protected routes are in this branch |
 | CU-127, CU-128, CU-133, CU-134 | OPEN | Not started |
 
 ## Map and location
 
-- **Needs a decision:** ADR-022 says that map tiles come through our own server. The phone reaches only the gateway, which has none, so it would ask
-  OpenFreeMap directly. That provider would learn the phone's address and which area it shows, but no names, groups or positions as such. Without
-  `CIRCLEUP_MAP_ORIGIN` at build time there is no map, and the list shows everything.
+- **The map loads directly from OpenFreeMap, for the demo only** (Pranesh, 26 December 2026). This is an exception to ADR-022, by which map tiles come
+  through our own server: the phone reaches only the gateway, which has none. OpenFreeMap learns the phone's address and which area it shows, but no names
+  or groups. **A route through our own server is needed before a public launch.** It is not built. The demo build sets
+  `CIRCLEUP_MAP_ORIGIN=https://tiles.openfreemap.org`. Without it there is no map, and the list shows everything.
 - **No permission for the location "all the time".** Sharing goes on behind a permanent notification, started while the app is open. Closing the app ends sending.
 - **Live positions are asked for every 1.5 seconds** while the map is in front, not streamed: the stream is silent while nobody moves, so a dead
   connection would look like permission. After 4 seconds without an answer the phone forgets all positions. This costs more requests than the stream.
