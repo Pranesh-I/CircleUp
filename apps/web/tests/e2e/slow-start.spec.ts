@@ -44,6 +44,25 @@ test("a photo that is chosen before the page is ready can be added", async ({ pa
   await expect(page).toHaveURL(path);
 });
 
+test("an expense can only be entered once the page is ready, so that what it shows is what is saved", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  await gateway("register", `${username}-other`, "Ravi");
+  const path = `/groups/${await gateway("createGroup", "Weekend hikers", [username, `${username}-other`])}/expenses/new`;
+  await signIn(page, username, path);
+  const arrive = await openWithoutScripts(page, path);
+  const fields = page.locator("main form").locator("input, select, button");
+  await expect(page.getByLabel("Currency")).toBeVisible();
+  expect(await fields.count()).toBeGreaterThan(8);
+  for (const field of await fields.all()) await expect(field).toBeDisabled();
+  arrive();
+  await page.getByLabel("Currency").selectOption("EUR"); // Waits until it can be used.
+  await page.getByLabel("What was it for?").fill("Lunch");
+  await page.getByLabel("Amount in EUR").fill("12.50");
+  await page.getByRole("button", { name: "Add expense" }).click();
+  await expect(page.getByRole("heading", { name: "Lunch" })).toBeVisible();
+  await expect(page.getByText("EUR 12.50, paid by Asha")).toBeVisible();
+});
+
 /** Pages with forms, so that a new button cannot bring the problem back. */
 test("no page offers a button before it works", async ({ page, username }) => {
   await gateway("register", username, "Asha");
@@ -51,7 +70,7 @@ test("no page offers a button before it works", async ({ page, username }) => {
   const groupId = await gateway("createGroup", "Weekend hikers", [username, `${username}-other`]);
   await gateway("addPhoto", groupId, username, "Lake view");
   await signIn(page, username, "/groups");
-  for (const path of ["/groups/new", "/profile", `/groups/${groupId}`, `/groups/${groupId}/invitations`, `/groups/${groupId}/photos`]) {
+  for (const path of ["/groups/new", "/profile", `/groups/${groupId}`, `/groups/${groupId}/invitations`, `/groups/${groupId}/photos`, `/groups/${groupId}/expenses/new`]) {
     const html = await (await page.request.get(path)).text();
     const buttons = html.match(/<button[^>]*>/g) ?? [];
     expect(buttons.length, path).toBeGreaterThan(0);

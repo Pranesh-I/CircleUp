@@ -1,6 +1,6 @@
 # Status: feat/web-expenses (Wave 4, Track D, PR 2)
 
-Task CU-115, based on `feat/web-features` at 6c94a99 (PR #25). Status values: OPEN, DONE, BLOCKED. DONE means every criterion below
+Task CU-115, with `release/v1.0.0` at 5b6dd2d (PR #25 and PR #27) merged in. Status values: OPEN, DONE, BLOCKED. DONE means every criterion below
 was met and its tests ran and passed **against the fakes**. The criteria were written for this track, because the repository defines
 none per task. They derive from the [business rules](../requirements/business-rules-v1.md), the [API contracts](../api-contracts.md),
 the [status file of Expense](feat-expense.md) and its code.
@@ -11,9 +11,9 @@ tests that later.
 
 | Task | Status | Evidence (in `apps/web/tests`) |
 | --- | --- | --- |
-| CU-115 | DONE | `e2e/expenses.spec.ts`, `unit/money.test.ts` |
+| CU-115 | DONE | `e2e/expenses.spec.ts`, `e2e/slow-start.spec.ts`, `unit/money.test.ts` |
 
-On 24 December 2026, on macOS with Node 24: `npm run verify` passed in full (contract, lint, unit, build with type check, browser
+On 25 December 2026, after that merge, on macOS with Node 24: `npm run verify` passed in full (contract, lint, unit, build with type check, browser
 tests in Chromium). Other browsers, screen readers and real phones were not tested.
 
 ## How it works
@@ -27,6 +27,8 @@ tests in Chromium). Other browsers, screen readers and real phones were not test
   the group's pages are closed to them. They then see "A group you are no longer in", not its name.
 - **A recorded payment changes no debt** until the other person confirms it. The amount offered leaves out what already waits for an answer.
 - **The list of open payments is read separately from the debts,** so a payment for a debt that has disappeared can still be rejected.
+- **The form is locked until the page's JavaScript runs.** Found after merging PR #27: a currency chosen before that was shown, but
+  the expense was saved in INR, which also fixed the group's currency. `slow-start.spec.ts` now covers this form.
 
 ## Known limits
 

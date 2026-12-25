@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { useIsReady } from "@/components/button";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, Field, SelectField } from "@/components/ui";
 import { useAction } from "@/components/use-action";
@@ -24,6 +25,7 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
   expense?: Schemas["Expense"];
 }) {
   const router = useRouter();
+  const isReady = useIsReady();
   const [chosenCurrency, setCurrency] = useState("INR");
   const currency = fixedCurrency ?? chosenCurrency;
   const digits = currencyDigits(currency);
@@ -100,7 +102,10 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-md">
+    // Nothing can be entered, or brought back by the browser, before this code runs. The page would show it, but another currency
+    // or split would be saved.
+    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-md">
+      <fieldset disabled={!isReady} className="contents">
       <ErrorNotice
         error={create.error ?? update.error}
         messages={{
@@ -167,6 +172,7 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
         {errors.shares && <p id="shares-error" role="alert" className="mt-1 text-sm text-danger">{errors.shares}</p>}
       </fieldset>
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : expense ? "Save changes" : "Add expense"}</Button>
+      </fieldset>
     </form>
   );
 }
