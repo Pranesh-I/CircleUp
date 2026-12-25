@@ -62,6 +62,27 @@ test("after a reload it says that sharing goes on, but sends only when asked", a
   await expect.poll(async () => (await gateway("sharedBy", groupId, username)).position?.latitude).toBe(14);
 });
 
+test("a device that lies still repeats its position until sharing is stopped", async ({ page, username }) => {
+  await open(page, username);
+  let positions = 0;
+  page.on("requestfinished", (request) => { if (request.url().endsWith("/positions")) positions += 1; });
+  await page.clock.install();
+  await page.reload();
+  await share(page);
+  await page.clock.runFor(10_000);
+  await expect.poll(() => positions).toBeGreaterThan(0);
+  const before = positions;
+  await page.clock.runFor(75_000);
+  await expect.poll(() => positions).toBeGreaterThan(before);
+  await page.getByRole("button", { name: "Stop sharing with Weekend hikers" }).click();
+  await expect(page.getByText("You share your location")).toHaveCount(0);
+  const after = positions;
+  await page.clock.runFor(180_000);
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page).toHaveURL("/profile");
+  expect(positions).toBe(after);
+});
+
 test("without permission of the browser nothing starts", async ({ page, username }) => {
   const groupId = await open(page, username, false);
   await page.getByLabel("Show my location to everybody in Weekend hikers").check();

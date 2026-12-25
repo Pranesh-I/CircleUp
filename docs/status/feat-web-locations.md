@@ -1,6 +1,6 @@
 # Status: feat/web-locations (Wave 4, Track D, PR 4)
 
-Tasks CU-111 and CU-112, based on `feat/web-events` (CU-116). Status values: OPEN, DONE, BLOCKED. DONE means every criterion below was
+Tasks CU-111 and CU-112, based on `feat/web-events` (CU-116) at 7576e5b. Status values: OPEN, DONE, BLOCKED. DONE means every criterion below was
 met and its tests ran and passed **against the fakes**. The criteria were written for this track, because the repository defines none per
 task. They derive from the [business rules](../requirements/business-rules-v1.md), the [API contracts](../api-contracts.md), the code of
 Location and the conditions with which Pranesh approved the design.
@@ -12,10 +12,11 @@ tests that later, above all the five seconds after a removal, of which Location 
 | Task | Status | Evidence (in `apps/web/tests`) |
 | --- | --- | --- |
 | CU-111 map and pins | DONE | `e2e/location.spec.ts`, `unit/map-source.test.ts` |
-| CU-112 live sharing | DONE | `e2e/live-location.spec.ts`, `unit/live-stream.test.ts`, `unit/live-feed.test.ts` |
+| CU-112 live sharing | DONE | `e2e/live-location.spec.ts`, `unit/live-stream.test.ts`, `unit/live-feed.test.ts`, `unit/sharing-session.test.ts` |
 
 On 25 December 2026, on macOS with Node 24: `npm run verify` passed in full (contract, lint, unit, build with type check, browser tests in
-Chromium). The map was also looked at once with the real provider. Other browsers, screen readers and real phones were not tested.
+Chromium). Afterwards `feat/web-events` was merged again and the repeat for still devices was added. Since then only the build, lint, the new unit
+test and the browser tests of live sharing ran, and passed. The full run follows before the PR. The map was also looked at once with the real provider. Other browsers, screen readers and real phones were not tested.
 
 ## The conditions, and where they are met
 
@@ -40,15 +41,26 @@ Chromium). The map was also looked at once with the real provider. Other browser
   OpenFreeMap is free, without a contract or a guarantee.
 - **The way to the gateway must allow WebSockets,** and whatever stands before the web app must not collect or delay `text/event-stream`.
 - **The limits count for one web server.** Sessions are in its memory too, so several servers need a shared store first.
-- **Sending positions counts as activity.** So a session does not end by idleness while somebody shares, at most until the maximum of 12 hours.
 - **A browser sends only while CircleUp is open,** and phones pause pages in the background. The form says so. The mobile app has to do better.
+
+## Why an inactive session stays open while sharing
+
+- **Why:** somebody who shares usually does not touch the page. If the session ended after 60 minutes without a click, the device would stop
+  sending, but the group would still see the last position, for up to four hours. The bar with "Stop sharing" would be gone until the next sign-in.
+- **How:** each position that this device sends counts as activity. A device that lies still repeats its last position once a minute, with the
+  time when it was measured. `SESSION_IDLE_MINUTES` must therefore be more than 2.
+- **When it ends:** when sharing is stopped, runs out or is ended by the server, the page sends nothing more. The session does not end at that
+  moment: the usual limit for inactivity counts again from the last position. The maximum of 12 hours always applies.
+- **What does not count:** watching the live map, and sharing that another device or an earlier page load started.
+- **Tests:** `unit/sharing-session.test.ts` ("sending positions keeps the session open; once sharing ends, the usual limit for inactivity counts
+  again") and `e2e/live-location.spec.ts` ("a device that lies still repeats its position until sharing is stopped").
 
 ## How it works
 
 - **Sharing** needs a tick for every session, then the browser's permission. A bar on top of every page shows it, with a button to stop.
 - **After a reload** the bar says that sharing goes on, but this page sends nothing until asked. The last position stays visible to the group.
 - **Signing out** stops sharing first. If that fails, it says so and offers to sign out anyway.
-- **A position** is sent at most every 5 seconds. Only the latest one is sent again after a failure.
+- **A position** is sent at most every 5 seconds, and once a minute if nothing changes. Only the latest one is sent again after a failure.
 - **Pins** can be set where the device is or in the middle of the map. The second needs no permission.
 
 ## Acceptance criteria

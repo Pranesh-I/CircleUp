@@ -12,6 +12,8 @@ import { useAction } from "./use-action";
 type Position = Schemas["Position"];
 export interface Sharing { sessionId: string; groupId: string; groupName: string; expireTime: string }
 const SEND_EVERY_MS = 5_000;
+/** A device that lies still reports nothing new. Its position is repeated, so that the session does not end by inactivity while sharing goes on. */
+const REPEAT_EVERY_MS = 60_000;
 
 interface SharingState {
   sharing: Sharing[];
@@ -150,6 +152,11 @@ function SharingBar({ sharing, isSending, position, deviceProblem, onSend, onEnd
     const timer = setTimeout(() => send(), Math.max(0, sent.current.at + SEND_EVERY_MS - Date.now()));
     return () => clearTimeout(timer);
   }, [isSending, position, round]);
+  useEffect(() => {
+    if (!isSending) return;
+    const timer = setInterval(() => { if (Date.now() - sent.current.at >= REPEAT_EVERY_MS) setRound((count) => count + 1); }, REPEAT_EVERY_MS / 4);
+    return () => clearInterval(timer);
+  }, [isSending]);
 
   const failure = publish.error instanceof ApiError && publish.error.reason === "STALE_SEQUENCE" ? undefined : publish.error;
   return (
