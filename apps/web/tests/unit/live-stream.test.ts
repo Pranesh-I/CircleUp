@@ -6,6 +6,9 @@ import { TOKEN_START } from "../fakes/jwt.ts";
 import type { FakeOidc } from "../fakes/oidc.ts";
 import { Browser, signIn, startOidc } from "./helpers";
 
+// Longer than several waits of `until` in a row.
+vi.setConfig({ testTimeout: 30_000 });
+
 let oidc: FakeOidc;
 let gateway: FakeGateway;
 let browser: Browser;
@@ -158,11 +161,14 @@ it("ends when the gateway falls silent or goes away, and leaves nothing open", a
   await until(() => expect(silent.closed).toBe("UNAVAILABLE"));
   expect(Date.now() - since).toBeLessThan(2600);
   gateway.silence(username, false);
+  // The gateway notices a closed connection a little later. Until then it would be taken for the next one.
+  await until(() => expect(gateway.watching(username)).toBe(0));
 
   const dropped = await open();
   await until(() => expect(gateway.watching(username)).toBe(1));
   gateway.dropConnections(username);
   await until(() => expect(dropped.closed).toBe("UNAVAILABLE"));
+  await until(() => expect(gateway.watching(username)).toBe(0));
 
   const left = await open();
   await until(() => expect(gateway.watching(username)).toBe(1));
@@ -184,7 +190,8 @@ it("writes no position, group, person or token to the log", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   gateway.shareAs(groupId, `${username}-r`, 12.345678, 77.654321);
   gateway.failNext(username, "watchLiveLocations", { status: 503, reason: "UNAVAILABLE" });
-  await open();
+  const refused = await open();
+  await until(() => expect(refused.done).toBe(true)); // Otherwise the next one may meet the failure instead.
   const stream = await open();
   await until(() => expect(stream.positions).toHaveLength(1));
   gateway.dropConnections(username);

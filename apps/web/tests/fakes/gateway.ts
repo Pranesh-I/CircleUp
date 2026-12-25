@@ -337,6 +337,7 @@ export class FakeGateway {
       );
     });
     this.#server.on("upgrade", (request, socket, head) => {
+      socket.on("error", () => {}); // Whoever is refused may hang up at once. Without this, that ends the whole test run.
       this.#watcher(request).then(
         ({ username, account, group }) => this.#sockets.handleUpgrade(request, socket, head, (opened) => this.#watch(opened, username, account, group)),
         (error: unknown) => {
