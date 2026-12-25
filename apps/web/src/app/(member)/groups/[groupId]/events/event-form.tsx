@@ -8,7 +8,7 @@ import { Button, Field, SelectField, TextAreaField } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { useTimeZone } from "@/components/use-time-zone";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
-import { currentName, describeReminder, knownZone, MAXIMUM_AHEAD, MAXIMUM_REMINDERS, toInstant, toWallTime } from "@/lib/event-time";
+import { currentName, describeReminder, formatEventTime, knownZone, MAXIMUM_AHEAD, MAXIMUM_REMINDERS, toInstant, toWallTime } from "@/lib/event-time";
 import { HAS_CALLS } from "./status";
 
 const REMINDERS = [10, 60, 1440, 10_080];
@@ -41,7 +41,7 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
   const [saved, setSaved] = useState(false);
   // A call that another app has planned stays, until somebody chooses differently.
   const starts = STARTS.filter(([value]) => HAS_CALLS || value === "NOTIFY" || value === startOf(event));
-  // Once it has started, its time, start action and reminders are fixed.
+  // Once it has started, its start, start action and reminders are fixed. The end and the time zone are not.
   const hasStarted = event?.status === "EVENT_STATUS_STARTED";
 
   const create = useAction((api, body: Schemas["CreateEventBody"], key) => unwrap(
@@ -63,24 +63,25 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
     const found: typeof errors = { title: title ? undefined : "Enter a title." };
     const times: Partial<Record<Times, string>> = {};
 
+    const isMoved = !event || zone !== currentName(event.timeZone);
+    if (hasStarted) times.start = event.startTime;
+    for (const name of hasStarted ? (["end"] as const) : (["start", "end"] as const)) {
+      const wall = control(name).value;
+      // An unchanged time keeps its exact moment.
+      const kept = !isMoved && wall === initial[name] ? (name === "start" ? event.startTime : event.endTime) : undefined;
+      times[name] = kept ?? toInstant(wall, zone);
+      if (wall && !times[name]) found[name] = "The clocks skip this time on that day. Choose another.";
+      else if (!wall && control(name).validity.badInput) found[name] = "Enter the date and the time.";
+    }
+    const start = Date.parse(times.start ?? "");
     if (!hasStarted) {
-      const isMoved = !event || zone !== currentName(event.timeZone);
-      for (const name of ["start", "end"] as const) {
-        const wall = control(name).value;
-        // An unchanged time keeps its exact moment.
-        const kept = !isMoved && wall === initial[name] ? (name === "start" ? event.startTime : event.endTime) : undefined;
-        times[name] = kept ?? toInstant(wall, zone);
-        if (wall && !times[name]) found[name] = "The clocks skip this time on that day. Choose another.";
-        else if (!wall && control(name).validity.badInput) found[name] = "Enter the date and the time.";
-      }
-      const start = Date.parse(times.start ?? "");
       if (!times.start) found.start ??= "Enter the date and the time.";
       else if (times.start !== event?.startTime && start <= Date.now()) found.start = "Choose a time in the future.";
       else if (start > Date.now() + MAXIMUM_AHEAD) found.start = "Choose a time in the next five years.";
-      if (!times.end && initial.end) found.end ??= "The end can be changed, but not removed.";
-      else if (times.start && times.end && Date.parse(times.end) <= start) found.end = "The end must be after the start.";
       if (reminders.size > MAXIMUM_REMINDERS) found.reminders = `Choose at most ${MAXIMUM_REMINDERS}.`;
     }
+    if (!times.end && initial.end) found.end ??= "The end can be changed, but not removed.";
+    else if (times.start && times.end && Date.parse(times.end) <= start) found.end = "The end must be after the start.";
     setErrors(found);
     const first = (["title", "start", "end"] as const).find((name) => found[name]);
     if (first) control(first).focus();
@@ -105,10 +106,10 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
       ...(description !== event.description.trim() && { description }),
       // A position set by another app belongs to the old place.
       ...((place.name !== (event.place?.name ?? "").trim() || place.address !== (event.place?.address ?? "").trim()) && { place }),
+      ...(times.end !== event.endTime && { endTime: times.end }),
+      ...(isMoved && { timeZone: zone }),
       ...(!hasStarted && {
         ...(times.start !== event.startTime && { startTime: times.start }),
-        ...(times.end !== event.endTime && { endTime: times.end }),
-        ...(zone !== currentName(event.timeZone) && { timeZone: zone }),
         ...(chosen !== startOf(event) && actionOf(chosen)),
         ...(minutes.join() !== [...event.reminderMinutesBefore].sort((a, b) => b - a).join() && { reminders: { minutesBefore: minutes } }),
       }),
@@ -120,26 +121,28 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
   return (
     // Nothing can be entered, or brought back by the browser, before this code runs. The page would show it, but another time zone
     // or other reminders would be saved.
-    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-md">
+    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-[35rem]">
       <fieldset disabled={!isReady} className="contents">
       <ErrorNotice error={create.error ?? update.error} />
       <Field name="title" label="Title" maxLength={200} autoComplete="off" defaultValue={event?.title} error={errors.title} />
-      {!hasStarted && (
-        <>
-          <Field name="start" type="datetime-local" label="Start" defaultValue={initial.start} error={errors.start} />
-          <Field name="end" type="datetime-local" label="End (optional)" hint="Once saved, the end can be changed, but not removed." defaultValue={initial.end} error={errors.end} />
-          <SelectField name="timeZone" label="Time zone" hint="Where the event takes place. The times above are in this zone." value={zone} onChange={(change) => setZone(change.target.value)}>
-            {(zones.includes(zone) ? zones : [zone, ...zones]).map((name) => <option key={name} value={name}>{name.replaceAll("_", " ")}</option>)}
-          </SelectField>
-        </>
-      )}
+      {hasStarted
+        ? <p className="mb-4">Started: {formatEventTime(event.startTime, undefined, zone)}</p>
+        : <Field name="start" type="datetime-local" label="Start" defaultValue={initial.start} error={errors.start} />}
+      <Field
+        name="end" type="datetime-local" label="End (optional)" defaultValue={initial.end} error={errors.end}
+        hint={hasStarted ? "Once saved, the end can be changed, but not removed. With an end in the past, the event is over and nothing can be changed any more."
+          : "Once saved, the end can be changed, but not removed."}
+      />
+      <SelectField name="timeZone" label="Time zone" hint="Where the event takes place. The times above are in this zone." value={zone} onChange={(change) => setZone(change.target.value)}>
+        {(zones.includes(zone) ? zones : [zone, ...zones]).map((name) => <option key={name} value={name}>{name.replaceAll("_", " ")}</option>)}
+      </SelectField>
       <Field
         name="placeName" label="Place (optional)" maxLength={200} autoComplete="off" defaultValue={event?.place?.name}
         hint={event?.place?.latitude === undefined ? undefined : "This place has a map position. Changing the place or its address removes it."}
       />
       <Field name="placeAddress" label="Address (optional)" maxLength={500} autoComplete="off" defaultValue={event?.place?.address} />
       <TextAreaField name="description" label="Description (optional)" maxLength={4000} rows={5} defaultValue={event?.description} />
-      {hasStarted ? <p className="mb-4 text-muted">The event has started. Its time, start action and reminders can no longer be changed.</p> : (
+      {hasStarted ? <p className="mb-4 text-muted">The event has started. Its start, start action and reminders can no longer be changed.</p> : (
         <>
           {starts.length > 1 ? (
             <fieldset className="mb-4">

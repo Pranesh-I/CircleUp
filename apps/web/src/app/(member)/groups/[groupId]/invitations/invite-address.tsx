@@ -38,7 +38,7 @@ export function InviteAddress({ groupId }: { groupId: string }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-md">
+    <form onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} messages={{ RESOURCE_EXHAUSTED: "Too many invitations were sent in the last 24 hours. Try again later, or create an invitation link instead." }} />
       {/* Whether the address belongs to an account is not known here, and must not be. */}
       {sentTo && <Notice>We are sending an invitation to <span className="break-all">{sentTo}</span>.</Notice>}

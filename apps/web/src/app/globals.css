@@ -1,48 +1,63 @@
 @import "tailwindcss";
 
+/* The design is described in docs/design/README.md. A unit test compares these colours with docs/design/tokens.css. */
 @theme inline {
   --color-page: var(--page);
-  --color-surface: var(--surface);
-  --color-line: var(--line);
+  --color-side: var(--side);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-tint: var(--tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
   --color-danger: var(--danger);
   --color-danger-tint: var(--danger-tint);
+
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-weight-medium: 600;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.4375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5625rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.625rem;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 2.3125rem;
+  --radius-sm: 6px;
+  --radius-md: 8px;
 }
 
 :root {
   color-scheme: light dark;
-  --page: #f3f6f8;
-  --surface: #ffffff;
-  --line: #ccd6dd;
-  --ink: #12222e;
-  --muted: #4c606e;
-  --accent: #0b5f79;
-  --on-accent: #ffffff;
-  --tint: #ddeef3;
-  --danger: #a62639;
-  --danger-tint: #fbe9ec;
+  --page: #ffffff; --side: #eef5f4; --ink: #10262b; --muted: #48606a; --line: #cfdcdd; --field: #48606a;
+  --accent: #0a5a66; --on-accent: #ffffff; --tint: #d9ecec;
+  --warn: #8a4b00; --warn-tint: #fdeed3; --danger: #a8242f; --danger-tint: #fbe9ea;
+  --face-ink: #10262b;
+  --face-1: #f2c09f; --face-2: #f0d47c; --face-3: #c5dc9a; --face-4: #9fdcc4;
+  --face-5: #9fd3e8; --face-6: #b9c6f5; --face-7: #dcbcf0; --face-8: #f3b5c6;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0d171e;
-    --surface: #15232c;
-    --line: #33475a;
-    --ink: #e8f0f4;
-    --muted: #a3b6c2;
-    --accent: #7cc8de;
-    --on-accent: #0a2530;
-    --tint: #1c3a46;
-    --danger: #ff9dab;
-    --danger-tint: #3d1d25;
+    --page: #0f1b1f; --side: #15262b; --ink: #e6f0f1; --muted: #a5bbc0; --line: #2c4249; --field: #a5bbc0;
+    --accent: #83d0d6; --on-accent: #06282d; --tint: #1c3f46;
+    --warn: #ffcf87; --warn-tint: #3d2d10; --danger: #ff9ca2; --danger-tint: #3b1d22;
   }
 }
 
+html {
+  /* What gets the focus must not end up behind the tabs at the bottom. */
+  scroll-padding-bottom: 6rem;
+}
+
 body {
+  font-size: 1.0625rem;
+  line-height: 1.5625rem;
   background: var(--page);
   color: var(--ink);
 }
@@ -60,20 +75,71 @@ body {
   from { visibility: hidden; }
 }
 
-/* Names on the map. Its own colours do not change in the dark. */
+/* A person without a picture: initials on one of eight colours, the same in light and dark. */
+.face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--face-ink);
+}
+.face-0 { color: var(--ink); background: var(--tint); }
+.face-1 { background: var(--face-1); }
+.face-2 { background: var(--face-2); }
+.face-3 { background: var(--face-3); }
+.face-4 { background: var(--face-4); }
+.face-5 { background: var(--face-5); }
+.face-6 { background: var(--face-6); }
+.face-7 { background: var(--face-7); }
+.face-8 { background: var(--face-8); }
+
+/* On the map. The middle of the face, or of the pin, is the place. */
 .map-place {
-  max-width: 10rem;
-  overflow: hidden;
-  border: 2px solid #ffffff;
-  border-radius: 0.5rem;
-  padding: 0 0.4rem;
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #ffffff;
-  background: #0b5f79;
+  display: grid;
+  justify-items: center;
   pointer-events: none;
 }
-.map-person {
-  background: #a62639;
+.map-crowd {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.map-place .face {
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  border: 5px solid var(--page);
+  box-shadow: 0 0 0 4px var(--accent);
+  font-size: 1.75rem;
+}
+.map-place .pin {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--page);
+}
+.map-label {
+  max-width: 10rem;
+  overflow: hidden;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 0.6rem;
+  font: 600 1rem/1.5rem var(--font-atkinson), system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--page);
+}
+/* MapLibre's own hint for scrolling. Its background lets too much of a light map through. */
+.maplibregl-map .maplibregl-cooperative-gesture-screen {
+  background: rgb(0 0 0 / 75%);
 }

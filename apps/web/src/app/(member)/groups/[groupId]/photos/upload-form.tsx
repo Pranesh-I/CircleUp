@@ -121,7 +121,7 @@ export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; 
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate className="max-w-md">
+    <form ref={form} onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} messages={MESSAGES} />
       {result && <Notice>{result === "added" ? "Your photo was added." : "The upload was cancelled."}</Notice>}
       <fieldset disabled={Boolean(stage)}>

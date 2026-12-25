@@ -41,6 +41,7 @@ export function AnswerInvitation({ credential, groupName, onAnswered }: {
               setJoining(true);
               onAnswered?.("accepted");
               router.push(group ? `/groups/${group.groupId}` : "/groups");
+              router.refresh(); // The sidebar lists the groups.
             });
           }}
         >

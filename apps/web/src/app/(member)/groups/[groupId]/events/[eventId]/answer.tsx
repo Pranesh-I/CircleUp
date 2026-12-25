@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ErrorNotice } from "@/components/error-notice";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
@@ -19,7 +20,7 @@ export function Answer({ groupId, eventId, current }: { groupId: string; eventId
       <div className="flex flex-wrap gap-3">
         {ANSWERS.map(([value, label]) => (
           <Button key={value} variant={value === current ? "primary" : "secondary"} aria-pressed={value === current} disabled={pending} onClick={() => { if (value !== current) void run(value, () => router.refresh()); }}>
-            {label}
+            {value === current && <Icon name="check" />}{label}
           </Button>
         ))}
       </div>

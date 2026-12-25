@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { Card, PageHeader } from "@/components/ui";
+import { BackLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { CURRENCIES } from "@/lib/money";
 import { openOr } from "@/server/closed";
@@ -24,7 +23,7 @@ export default async function NewExpensePage({ params }: PageProps<"/groups/[gro
   const nameOf = new Intl.DisplayNames("en", { type: "currency" });
   return (
     <>
-      <p className="mb-3"><Link href={back} className="text-accent underline">Back to expenses</Link></p>
+      <BackLink href={back}>Back to expenses</BackLink>
       <PageHeader title="Add an expense" />
       <Card>
         {isActive ? <ExpenseForm groupId={groupId} me={me} people={people} currency={currency || undefined} currencies={CURRENCIES.map((code) => ({ code, name: nameOf.of(code) ?? code }))} />

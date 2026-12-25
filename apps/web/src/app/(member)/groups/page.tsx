@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Icon } from "@/components/icon";
 import Link from "@/components/link";
 import { Badge, ButtonLink, Card, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
@@ -29,11 +30,11 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
       {groups.length === 0 ? (
         <Card><p className="text-muted">You are not in a group yet. Create one, or open an invitation link that somebody sent you.</p></Card>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="divide-y divide-line border-y border-line">
           {groups.map((group) => (
-            <li key={group.groupId} className="relative rounded-lg border border-line bg-surface p-5 hover:bg-tint">
-              <h2 className="text-lg font-semibold break-words">
-                {/* The link covers the whole card. */}
+            <li key={group.groupId} className="relative py-4 pr-10 hover:bg-tint">
+              <h2 className="text-lg font-bold break-words">
+                {/* The link covers the whole row. */}
                 <Link href={`/groups/${group.groupId}`} className="after:absolute after:inset-0">{group.name}</Link>
               </h2>
               {group.description && <p className="mt-1 line-clamp-2 break-words text-muted">{group.description}</p>}
@@ -41,6 +42,7 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
                 <Badge>{describeGroupStatus(group.status).label}</Badge>
                 {countMembers(group.memberCount)}
               </p>
+              <span className="absolute top-1/2 right-2 -translate-y-1/2 text-muted"><Icon name="next" /></span>
             </li>
           ))}
         </ul>

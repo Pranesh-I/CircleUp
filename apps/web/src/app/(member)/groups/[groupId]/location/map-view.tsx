@@ -6,15 +6,22 @@ import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "reac
 import { Button, Notice } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { mapStyle } from "@/lib/map-style";
+import { drawMarker, gather } from "./marker";
 
 type Position = Schemas["Position"];
-export interface MapPlace { id: string; kind: "pin" | "person"; text: string; position: Position }
+export interface MapPlace { id: string; accountId: string; kind: "pin" | "person"; text: string; position: Position }
 export interface MapHandle { show: (position: Position) => void; middle: () => Position | undefined }
 
+/** Faces closer than this cover each other. */
+const FACE = 80;
 const at = ({ latitude = 0, longitude = 0 }: Position): [number, number] => [longitude, latitude];
 
 /** The parts of the map come through our own server, so the provider does not learn who looks at it. */
-export function MapView({ ref, places, onShown }: { ref: Ref<MapHandle>; places: MapPlace[]; onShown: (isShown: boolean) => void }) {
+export function MapView({ ref, places, onShown, onCrowd }: {
+  ref: Ref<MapHandle>; places: MapPlace[]; onShown: (isShown: boolean) => void;
+  /** Pressed: the marker for several people. The list names them. */
+  onCrowd: () => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const library = useRef<typeof import("maplibre-gl")>(undefined);
@@ -22,6 +29,7 @@ export function MapView({ ref, places, onShown }: { ref: Ref<MapHandle>; places:
   const hasView = useRef(false);
   const [map, setMap] = useState<LibreMap>();
   const [problem, setProblem] = useState<"none" | "parts" | "all">("none");
+  const [zoom, setZoom] = useState(0);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -41,6 +49,7 @@ export function MapView({ ref, places, onShown }: { ref: Ref<MapHandle>; places:
       });
       created.touchZoomRotate.disableRotation();
       created.on("error", () => { if (!isGone) setProblem("parts"); });
+      created.on("zoomend", () => { if (!isGone) setZoom(created!.getZoom()); });
       setMap(created);
       onShown(true);
     }).catch(fail); // For example without WebGL.
@@ -56,31 +65,39 @@ export function MapView({ ref, places, onShown }: { ref: Ref<MapHandle>; places:
   useEffect(() => {
     if (!map || !library.current) return;
     const { LngLatBounds, Marker } = library.current;
-    const old = new Set(markers.current.keys());
-    for (const { id, kind, text, position } of places) {
-      let marker = markers.current.get(id);
-      if (!marker) {
-        const element = document.createElement("div");
-        element.className = `map-place map-${kind}`;
-        element.setAttribute("aria-hidden", "true"); // The list says the same.
-        marker = new Marker({ element, anchor: "bottom" }).setLngLat(at(position)).addTo(map);
-        markers.current.set(id, marker);
-      }
-      marker.getElement().textContent = text;
-      marker.setLngLat(at(position));
-      old.delete(id);
-    }
-    for (const id of old) {
-      markers.current.get(id)!.remove();
-      markers.current.delete(id);
-    }
     if (!hasView.current && places.length) {
       hasView.current = true;
       const bounds = new LngLatBounds();
       for (const { position } of places) bounds.extend(at(position));
-      map.fitBounds(bounds, { padding: 60, maxZoom: 15, animate: false });
+      map.fitBounds(bounds, { padding: 80, maxZoom: 15, animate: false });
     }
-  }, [map, places]);
+    const old = new Set(markers.current.keys());
+    const people = places.filter((place) => place.kind === "person").map((place) => ({ place, ...map.project(at(place.position)) }));
+    const groups = [...places.filter((place) => place.kind === "pin").map((place) => [place]), ...gather(people, FACE).map((near) => near.map(({ place }) => place))];
+    for (const group of groups) {
+      const [{ id, kind, position }] = group as [MapPlace];
+      const key = `${id} ${group.length > 1}`;
+      let marker = markers.current.get(key);
+      if (!marker) {
+        const element = document.createElement("div");
+        element.className = `map-place map-${kind}`;
+        element.setAttribute("aria-hidden", "true"); // The list says the same.
+        if (group.length > 1) {
+          element.classList.add("map-crowd");
+          element.addEventListener("click", onCrowd);
+        }
+        marker = new Marker({ element, anchor: "top", offset: [0, kind === "pin" ? -22 : -36] }).setLngLat(at(position)).addTo(map);
+        markers.current.set(key, marker);
+      }
+      drawMarker(marker.getElement(), group);
+      marker.setLngLat(at(position));
+      old.delete(key);
+    }
+    for (const key of old) {
+      markers.current.get(key)!.remove();
+      markers.current.delete(key);
+    }
+  }, [map, places, zoom, onCrowd]);
 
   useImperativeHandle(ref, () => ({
     show(position) {
@@ -108,12 +125,12 @@ export function MapView({ ref, places, onShown }: { ref: Ref<MapHandle>; places:
         </Notice>
       )}
       <div hidden={problem === "all"}>
-        <div ref={container} className="h-80 rounded-lg border border-line bg-tint sm:h-112" />
+        <div ref={container} className="h-80 rounded-md border border-line bg-tint sm:h-112" />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted">
-            <a href="https://openfreemap.org" className="underline">OpenFreeMap</a>{" "}
-            <a href="https://www.openmaptiles.org/" className="underline">© OpenMapTiles</a>{" "}
-            Data from <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a>
+            <a href="https://openfreemap.org" className="inline-flex min-h-11 items-center underline">OpenFreeMap</a>{" "}
+            <a href="https://www.openmaptiles.org/" className="inline-flex min-h-11 items-center underline">© OpenMapTiles</a>{" "}
+            Data from <a href="https://www.openstreetmap.org/copyright" className="inline-flex min-h-11 items-center underline">OpenStreetMap</a>
           </p>
           <div className="flex gap-2">
             <Button variant="secondary" aria-label="Zoom in" disabled={!map} onClick={() => map?.zoomIn()}>+</Button>

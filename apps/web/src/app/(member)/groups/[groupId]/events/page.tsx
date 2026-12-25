@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { comingUp, currentName, formatEventTime, monthOf } from "@/lib/event-time";
 import { closedReason } from "@/server/closed";
@@ -36,7 +36,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/g
 
   return (
     <>
-      <p className="mb-3"><Link href={`/groups/${group.groupId}`} className="text-accent underline">Back to {group.name}</Link></p>
+      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title="Events" action={isShown && isActive && <ButtonLink href={`${path}/new`}>Plan an event</ButtonLink>} />
       {!isShown ? <Notice>{list === "FEATURE_DISABLED" ? "Events are switched off for this group." : "The events of this group cannot be opened in its current state."}</Notice> : (
         <>
@@ -48,9 +48,9 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/g
                   const label = eventLabel(event.status);
                   const answer = ANSWERS.find(([value]) => value === event.myRsvp)?.[1];
                   return (
-                    <li key={event.eventId} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <li key={event.eventId} className="relative flex hover:bg-tint flex-wrap items-center justify-between gap-2 py-3">
                       <div className="min-w-0">
-                        <Link href={`${path}/${event.eventId}`} className="break-words text-accent underline">{event.title}</Link>
+                        <Link href={`${path}/${event.eventId}`} className="font-medium break-words text-accent after:absolute after:inset-0">{event.title}</Link>
                         <p className="text-sm break-words text-muted">{formatEventTime(event.startTime, event.endTime, event.timeZone)} ({currentName(event.timeZone)})</p>
                         <YourTime start={event.startTime} end={event.endTime} zone={event.timeZone} />
                         {event.place?.name && <p className="text-sm break-words text-muted">{event.place.name}</p>}

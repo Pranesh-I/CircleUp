@@ -1,4 +1,5 @@
 import { Button, type Variant } from "./button";
+import { Icon } from "./icon";
 import Link from "./link";
 import { VARIANTS } from "./variants";
 import type { ComponentProps, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
@@ -14,11 +15,16 @@ export function HardLink({ variant = "primary", ...props }: ComponentProps<"a"> 
   return <a className={VARIANTS[variant]} {...props} />;
 }
 
+/** Above the heading: the way to the page that this one belongs to. */
+export function BackLink({ children, ...props }: ComponentProps<typeof Link>) {
+  return <p className="-mt-2 mb-2"><Link className="inline-flex min-h-11 items-center gap-1 text-accent hover:underline" {...props}><Icon name="back" /><span className="min-w-0 break-words">{children}</span></Link></p>;
+}
+
 export function PageHeader({ title, children, action }: { title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold break-words">{title}</h1>
+        <h1 className="text-[1.75rem] leading-8 font-bold tracking-tight break-words lg:text-2xl">{title}</h1>
         {children && <div className="mt-1 max-w-prose break-words text-muted">{children}</div>}
       </div>
       {action}
@@ -26,10 +32,11 @@ export function PageHeader({ title, children, action }: { title: ReactNode; chil
   );
 }
 
+/** One part of a page: a line, not a box. */
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mb-6 rounded-lg border border-line bg-surface p-5">
-      {title && <h2 className="mb-3 text-lg font-semibold">{title}</h2>}
+    <section className="mb-8 border-t border-line pt-5">
+      {title && <h2 className="mb-3 text-lg font-bold">{title}</h2>}
       {children}
     </section>
   );
@@ -55,7 +62,7 @@ export function ProgressBar(props: ComponentProps<"progress">) {
 }
 
 export function Badge({ children }: { children: ReactNode }) {
-  return <span className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-sm whitespace-nowrap text-ink">{children}</span>;
+  return <span className="inline-block rounded-sm bg-tint px-2.5 py-0.5 text-[0.9375rem] leading-5.5 font-medium whitespace-nowrap text-ink">{children}</span>;
 }
 
 type FieldProps = ComponentProps<"input"> & { name: string; label: string; hint?: string; error?: string };
@@ -71,7 +78,7 @@ export function Field({ label, hint, error, name, id = name, ...props }: FieldPr
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
-        className="min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 aria-invalid:border-danger"
+        className="min-h-11 w-full rounded-md border border-field bg-page px-3 py-2 aria-invalid:border-2 aria-invalid:border-danger"
         {...props}
       />
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}
@@ -86,7 +93,7 @@ export function SelectField({ label, hint, name, id = name, ...props }: SelectPr
     <div className="mb-4">
       <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
       {hint && <p id={`${id}-hint`} className="mb-1 text-sm text-muted">{hint}</p>}
-      <select id={id} name={name} aria-describedby={hint && `${id}-hint`} className="min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2" {...props} />
+      <select id={id} name={name} aria-describedby={hint && `${id}-hint`} className="min-h-11 w-full rounded-md border border-field bg-page px-3 py-2" {...props} />
     </div>
   );
 }
@@ -97,7 +104,7 @@ export function TextAreaField({ label, name, id = name, ...props }: TextAreaProp
   return (
     <div className="mb-4">
       <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
-      <textarea id={id} name={name} className="w-full rounded-md border border-line bg-surface px-3 py-2" {...props} />
+      <textarea id={id} name={name} className="w-full rounded-md border border-field bg-page px-3 py-2" {...props} />
     </div>
   );
 }

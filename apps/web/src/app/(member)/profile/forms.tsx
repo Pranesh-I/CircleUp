@@ -27,7 +27,7 @@ export function NameForm({ displayName }: { displayName: string }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-md">
+    <form onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} />
       {saved && <Notice>Your name was saved.</Notice>}
       <Field name="displayName" label="Display name" hint="Members of your groups see this." defaultValue={displayName} autoComplete="name" maxLength={100} error={invalid} />
@@ -52,7 +52,7 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-md">
+    <form onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} />
       <Field name="address" label="Add an email address or phone number" hint="We send a code to it." autoComplete="off" error={invalid} />
       <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Sending…" : "Send code"}</Button>
@@ -75,7 +75,7 @@ export function VerifyContact({ contactId, address }: { contactId: string; addre
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-3 max-w-md">
+    <form onSubmit={submit} noValidate className="mt-3 max-w-[35rem]">
       <ErrorNotice error={error} />
       <Field id={`code-${contactId}`} name="code" label={`Code sent to ${address}`} inputMode="numeric" autoComplete="one-time-code" error={invalid} />
       <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Checking…" : "Verify"}</Button>

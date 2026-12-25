@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { Card, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Card, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatTime } from "@/lib/format";
@@ -36,7 +35,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
 
   return (
     <>
-      <p className="mb-3"><Link href={`/groups/${group.groupId}`} className="text-accent underline">Back to {group.name}</Link></p>
+      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title={`Invite people to ${group.name}`} />
       {!isOwner ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
         <>

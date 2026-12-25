@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { Badge, Card, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Badge, Card, PageHeader, Pagination } from "@/components/ui";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
@@ -34,7 +33,7 @@ export default async function PaymentsPage({ params, searchParams }: PageProps<"
   };
   return (
     <>
-      <p className="mb-3"><Link href={back} className="text-accent underline">Back to expenses</Link></p>
+      <BackLink href={back}>Back to expenses</BackLink>
       <PageHeader title="Payments">Payments that people recorded. They were made outside CircleUp.</PageHeader>
       <Card>
         {settlements.length === 0 ? <p className="text-muted">There are no payments {pageToken ? "on this page" : "yet"}.</p> : (

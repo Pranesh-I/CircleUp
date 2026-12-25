@@ -208,3 +208,14 @@ test("sharing fits a phone, and pages work when Location does not answer", async
   await isReady(page);
   await expect(page.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
 });
+
+test("faces that would cover each other become one marker, which leads to the list", async ({ page, username }) => {
+  const groupId = await open(page, username);
+  await gateway("shareAs", groupId, `${username}-r`, 12.9716, 77.5946);
+  await gateway("shareAs", groupId, `${username}-m`, 12.9717, 77.5947);
+  const crowd = page.locator(".map-crowd");
+  await expect(crowd).toHaveText("22 people"); // The number in the circle, and the label.
+  await expect(page.locator(".map-person")).toHaveCount(1);
+  await crowd.click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Meera" })).toBeInViewport();
+});

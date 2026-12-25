@@ -112,3 +112,31 @@ test("says that the next page is loading", async ({ page, username }) => {
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await expect(page.getByText("Loading…")).toBeHidden();
 });
+
+test("the sidebar leads to the pages of the group and to the other groups, and learns about new ones", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  const other = await gateway("createGroup", "Book circle", [username]);
+  await signIn(page, username, "/groups/new");
+  await page.getByLabel("Name", { exact: true }).fill("Weekend hikers");
+  await page.getByRole("button", { name: "Create group" }).click();
+  const here = page.getByRole("navigation", { name: "This group", exact: true });
+  await expect(here.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
+  await here.getByRole("link", { name: "Expenses" }).click();
+  await expect(here.getByRole("link", { name: "Expenses" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("navigation", { name: "Your other groups" }).getByRole("link", { name: "Book circle" }).click();
+  await expect(page).toHaveURL(new RegExp(`/groups/${other}$`));
+  await page.getByRole("button", { name: "Leave and close group" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Leave and close" }).click();
+  await expect(page).toHaveURL(/\/groups$/);
+  await page.getByRole("link", { name: "Weekend hikers" }).click();
+  await expect(here).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Your other groups" })).toHaveCount(0);
+
+  // On a phone, the tabs are at the bottom, and the group's page leads to the others.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(here).toBeHidden();
+  await page.getByRole("navigation", { name: "In this group" }).getByRole("link", { name: "Map" }).click();
+  await expect(page.getByRole("heading", { name: "Map" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Debts" })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

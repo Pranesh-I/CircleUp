@@ -104,7 +104,7 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
   return (
     // Nothing can be entered, or brought back by the browser, before this code runs. The page would show it, but another currency
     // or split would be saved.
-    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-md">
+    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-[35rem]">
       <fieldset disabled={!isReady} className="contents">
       <ErrorNotice
         error={create.error ?? update.error}
@@ -160,7 +160,7 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
               <input
                 id={`share-${accountId}`} inputMode="decimal" autoComplete="off" value={texts[accountId] ?? ""}
                 onChange={(event) => (isExact ? setAmounts : setPercentages)({ ...texts, [accountId]: event.target.value })}
-                className="min-h-11 w-32 rounded-md border border-line bg-surface px-3 py-2 text-right"
+                className="min-h-11 w-32 rounded-md border border-field bg-page px-3 py-2 text-right"
               />
               <span className="w-10 text-muted">{isExact ? currency : "%"}</span>
             </span>
