@@ -2,10 +2,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@/auth";
-import { type Schemas, unwrap, withKey } from "@/lib/api/client";
+import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
-import { loadNames, UNKNOWN } from "@/lib/people";
+import { allMembers, loadNames, UNKNOWN } from "@/lib/people";
 import { ConfirmButton } from "@/ui/forms";
 import { ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
 import { useData } from "@/ui/use-data";
@@ -18,7 +18,7 @@ export default function Members() {
   const [message, setMessage] = useState<string>();
   const { data, error, reload } = useData(groupId, async () => {
     const [{ group }, { account }, members] = await Promise.all([
-      unwrap(api.GET("/v1/groups/{groupId}", { params: { path } })), unwrap(api.GET("/v1/me")), loadMembers(groupId),
+      unwrap(api.GET("/v1/groups/{groupId}", { params: { path } })), unwrap(api.GET("/v1/me")), allMembers(api, groupId),
     ]);
     return group && { group, me: account?.accountId, members, names: await loadNames(api, members.map((one) => one.accountId)) };
   });
@@ -82,15 +82,4 @@ export default function Members() {
       )}
     </Page>
   );
-}
-
-async function loadMembers(groupId: string) {
-  const all: Schemas["Member"][] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await unwrap(api.GET("/v1/groups/{groupId}/members", { params: { path: { groupId }, query: { pageSize: 100, pageToken } } }));
-    all.push(...page.members);
-    pageToken = page.nextPageToken || undefined;
-  } while (pageToken);
-  return all;
 }
