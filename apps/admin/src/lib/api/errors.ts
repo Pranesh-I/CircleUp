@@ -42,6 +42,8 @@ const MESSAGES: Record<string, string> = {
   RESOURCE_EXHAUSTED: "Too many attempts. Wait a moment and try again.",
   ACCOUNT_NOT_REGISTERED: "This sign-in has no CircleUp account.",
   ACCOUNT_NOT_ACTIVE: "This account is not active.",
+  LAST_ORGANIZATION_ADMIN: "This is the last administrator with an active account. Make somebody else an administrator first.",
+  GROUP_NOT_ACTIVE: "The current status of this group does not allow this.",
   STALE_VERSION: "This was changed in the meantime. Check the current version and try again.",
   IDEMPOTENCY_KEY_REUSED: "This was already submitted with different details. Reload the page and check before trying again.",
 };

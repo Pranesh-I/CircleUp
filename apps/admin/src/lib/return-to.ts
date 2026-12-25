@@ -20,6 +20,12 @@ export function withQuery(path: string, query: Record<string, string | string[] 
   return text ? `${path}?${text}` : path;
 }
 
+/** One value of the address of a page. "" if it is missing or there twice. */
+export function textIn(query: Record<string, string | string[] | undefined>, name: string): string {
+  const value = query[name];
+  return typeof value === "string" ? value : "";
+}
+
 export function signInPath(returnTo: string, reason?: string): string {
   const query = new URLSearchParams({ ...(reason && { reason }), returnTo: safeReturnTo(returnTo) });
   return `/signin?${query}`;

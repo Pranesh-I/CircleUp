@@ -5,11 +5,14 @@ import type { Admin } from "./admin";
 /** For the actions that nobody took: the first rules came with the installation. */
 const NOBODY = "CircleUp itself";
 
+/** `knows`: whether this administrator got the name, so may open the account. */
+export type Names = ((accountId: string) => string) & { knows: (accountId: string) => boolean };
+
 /**
  * Names by account ID, as far as this administrator may see them. The API has no list of names for administrators, so each is
  * asked for on its own. Without a name, a part of the ID tells people apart.
  */
-export async function loadNames(api: ApiClient, admin: Admin, accountIds: readonly string[]): Promise<(accountId: string) => string> {
+export async function loadNames(api: ApiClient, admin: Admin, accountIds: readonly string[]): Promise<Names> {
   const names = new Map([[admin.accountId, `${admin.name} (you)`], ["", NOBODY]]);
   await Promise.all([...new Set(accountIds)].filter((id) => !names.has(id)).map(async (accountId) => {
     try {
@@ -19,7 +22,7 @@ export async function loadNames(api: ApiClient, admin: Admin, accountIds: readon
       // Outside this administrator's scope, deleted, or no answer. The rest of the page is still worth showing.
     }
   }));
-  return (accountId) => names.get(accountId) ?? `Account ${accountId.slice(0, 8)}`;
+  return Object.assign((accountId: string) => names.get(accountId) ?? `Account ${accountId.slice(0, 8)}`, { knows: (accountId: string) => names.has(accountId) });
 }
 
 /** Names of groups by ID, in the same way. */

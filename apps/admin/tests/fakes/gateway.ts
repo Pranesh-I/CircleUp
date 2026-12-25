@@ -127,6 +127,9 @@ export class FakeGateway {
     const wrong = requestProblems(operation, url.searchParams, body);
     if (wrong) throw invalid(wrong);
 
+    // The real gateway takes a write without a key. This app must always send one, or a repeat could act twice.
+    if (request.method !== "GET" && !key) throw invalid("The app sent no Idempotency-Key");
+
     const failure = this.#failures.get(`${username} ${operation}`)?.shift();
     if (failure && !failure.afterCommit) throw new Refusal(failure.status, failure.reason, failure.message);
     const result = this.#once(!NOT_REPEATABLE.has(operation) && key && `${username} ${operation} ${key}`, `${url.pathname} ${text}`, () => {

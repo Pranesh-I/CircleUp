@@ -11,6 +11,16 @@ type Operation = { [P in keyof paths]: { [M in Writable]: paths[P][M] extends { 
  */
 const ALLOWED: readonly Operation[] = [
   "POST /v1/admin/rules",
+  "POST /v1/admin/accounts/{accountId}/suspend",
+  "POST /v1/admin/accounts/{accountId}/reinstate",
+  "POST /v1/admin/groups/{groupId}/suspend",
+  "POST /v1/admin/groups/{groupId}/reinstate",
+  "POST /v1/organizations",
+  "PATCH /v1/organizations/{organizationId}",
+  "PUT /v1/organizations/{organizationId}/members/{accountId}",
+  "DELETE /v1/organizations/{organizationId}/members/{accountId}",
+  "POST /v1/organizations/{organizationId}/invitations",
+  "DELETE /v1/organizations/{organizationId}/invitations/{invitationId}",
 ];
 
 const PATTERNS = ALLOWED.map((operation) => {

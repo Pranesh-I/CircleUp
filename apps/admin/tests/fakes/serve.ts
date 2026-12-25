@@ -21,6 +21,8 @@ if (mode === "dev") {
   world.setRole(world.addOrganization("Riverside Club"), "demo.omar", "ADMIN");
   world.addOrganization("Hill School", "DE");
   world.register("demo.ravi", "Ravi Kumar");
+  world.setRole(world.addOrganization("Lake Rowers"), "demo.ravi", "MEMBER");
+  world.addGroup("Weekend Hikers", ["demo.ravi", "demo.omar"]);
   console.log(`Sign in as "demo.priya" (platform administrator), "demo.omar" (administrator of Riverside Club) or "demo.ravi" (no administrator).`);
 }
 

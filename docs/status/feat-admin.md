@@ -10,7 +10,7 @@ Status values: OPEN, DONE.
 | CU-135 | DONE against fakes, OPEN with the real services | App, sign-in, protected pages, "you are no administrator", the frame with the menu (A1) |
 | CU-136 | DONE against fakes, OPEN with the real services | Rules in force and the rule editor: age, group size, features (A2, A3) |
 | CU-137 | DONE against fakes, OPEN with the real services | Photos, storage and calls in the editor, earlier versions, audit log (A4, A5, A6) |
-| CU-138 | OPEN | Accounts, groups and organizations (A7, A8, A9, A12, A13) |
+| CU-138 | DONE against fakes, OPEN with the real services | Accounts and groups with search, suspend and reinstate; organizations with members, roles and invitations (A7, A8, A9, A12, A13) |
 | CU-139 | OPEN | Reports (A10, A11) |
 | CU-140 | OPEN, not part of this work | Tested on 27 December against the real services |
 
@@ -39,6 +39,12 @@ was used here.
   they are when it publishes. A version that only changed them says "No value that this app shows".
 - Earlier versions can be read, not restored. To go back, enter the old values and publish them.
 - The audit log can be narrowed down to one organization or to one person, group or thing.
+- An organization's administrator sees the members of the organization, without contacts, and cannot suspend an account. The page says so.
+  A group can have members from outside the organization. They appear as "Account 1a2b3c4d", because Identity does not name them.
+- A platform administrator who does not administer an organization can invite people to it, rename it and make a member its administrator, with a
+  reason. Identity leaves the rest to the organization's own administrators, so the app does not offer it.
+- Changing a role or removing a member asks first, but has no reason: the API has no field for one there.
+- The list of invitations opens with those that wait for an answer, because Identity returns the oldest first.
 - A start page says what the signed-in person administers. The design does not name it.
 
 ## Found in the services, not changed
@@ -48,6 +54,10 @@ was used here.
 - `GetActiveRules` leaves out the region's rules when a platform administrator asks for an organization that has no rules of its own,
   because Group does not know its region then. The app shows the rules of the region instead.
 
+- **Inviting people to an organization needs the Notification service.** Until it runs, Identity refuses with 503 and stores no invitation. The
+  page says that nothing was sent.
+- Accounts come oldest first and cannot be sorted: the API has no order to choose. The search finds a part of the name, or a whole address.
+
 ## Checks
 
 - Block A1, 25 December 2026, macOS, Node 24: `npm run verify` in full passed. Contract, lint, build with type check, 122 unit tests and
@@ -55,6 +65,8 @@ was used here.
 - The pages were looked at in light and dark at 1280 and 360 px: nothing too wide, no target under 44 px.
 - Block A2, 25 December 2026, same computer: `npm run verify` in full passed, with 134 unit tests and 30 browser tests. The new pages were
   looked at at 1280 px in light and 360 px in dark.
+- Block A3, 25 December 2026, same computer: `npm run verify` in full passed, with 154 unit tests and 41 browser tests. The new pages were
+  measured at 1280 px in light and 360 px in dark: nothing too wide, no target under 44 px.
 - The CI job `admin-verify` is on `chore/demo-ci-and-phone-gateway` (`428b178`). It runs `npm ci`, installs Chromium and runs
   `npm run verify` with Node 22.18.0. The scripts here fit it. It has not run yet, and Node 22.18 was not tested here.
 

@@ -7,7 +7,7 @@ import { Notice, PageHeader, Pagination } from "@/components/ui";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { accountsIn, describeOperation, groupIn, targetOf } from "@/lib/audit";
 import { formatTime } from "@/lib/format";
-import { withQuery } from "@/lib/return-to";
+import { textIn, withQuery } from "@/lib/return-to";
 import { asAdmin, unlessRefused } from "@/server/admin";
 import { loadGroupNames, loadNames } from "@/server/names";
 import { administeredOrganizations } from "@/server/organizations";
@@ -18,8 +18,7 @@ const PAGE_SIZE = 25;
 
 export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
   const query = await searchParams;
-  const text = (name: string) => (typeof query[name] === "string" ? query[name] : "");
-  const [organizationId, targetId, pageToken] = [text("organization"), text("about"), text("page")];
+  const [organizationId, targetId, pageToken] = [textIn(query, "organization"), textIn(query, "about"), textIn(query, "page")];
   const found = await asAdmin(withQuery("/audit", query), async (api, admin) => {
     const loaded = await unlessRefused(Promise.all([
       unwrap(api.GET("/v1/admin/audit", { params: { query: { pageSize: PAGE_SIZE, ...(organizationId && { organizationId }), ...(targetId && { targetId }), ...(pageToken && { pageToken }) } } })),
