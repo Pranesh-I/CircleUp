@@ -1,7 +1,7 @@
 import { Button, type Variant } from "./button";
 import Link from "./link";
 import { VARIANTS } from "./variants";
-import type { ComponentProps, InputHTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 export { Button, type Variant };
 
@@ -75,6 +75,18 @@ export function Field({ label, hint, error, name, id = name, ...props }: FieldPr
         {...props}
       />
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
+
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { name: string; label: string; hint?: string };
+
+export function SelectField({ label, hint, name, id = name, ...props }: SelectProps) {
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
+      {hint && <p id={`${id}-hint`} className="mb-1 text-sm text-muted">{hint}</p>}
+      <select id={id} name={name} aria-describedby={hint && `${id}-hint`} className="min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2" {...props} />
     </div>
   );
 }

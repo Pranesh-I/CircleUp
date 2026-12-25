@@ -27,7 +27,7 @@ export function LeaveGroup({ groupId, groupName, isOwner, isAlone, canTransfer }
         perform={(api, key) => unwrap(api.POST("/v1/groups/{groupId}/leave", { params: { path: { groupId }, header: withKey(key) } }))}
         onDone={() => router.push("/groups")}
       >
-        You lose access to the group&apos;s photos, calls, events and locations at once. You can still settle your own debts.
+        You lose access to the group&apos;s photos, calls, events and locations at once. Your own debts stay under “Debts” at the top, where you can still settle them.
         {isOwner && " A closed group cannot be opened again."}
       </ConfirmAction>
     </>

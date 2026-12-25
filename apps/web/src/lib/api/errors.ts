@@ -52,6 +52,11 @@ const MESSAGES: Record<string, string> = {
   OWNER_MUST_TRANSFER: "You own this group and it has other members. Make another member the owner first.",
   FEATURE_DISABLED: "This feature is switched off for this group.",
   STORAGE_QUOTA_EXCEEDED: "The photo storage of this group is full.",
+  STALE_VERSION: "This was changed in the meantime. Reload the page to see the current version.",
+  CURRENCY_MISMATCH: "This group keeps its expenses in another currency.",
+  SPLIT_MISMATCH: "The shares do not add up to the whole amount.",
+  SETTLEMENT_NOT_PENDING: "This payment was already confirmed, rejected or cancelled.",
+  SELF_CONFIRMATION: "The other person has to answer this.",
   REGION_UNKNOWN: "We could not determine the region for this action. Contact support.",
   IDEMPOTENCY_KEY_REUSED: "This was already submitted with different details. Reload the page and check before trying again.",
 };

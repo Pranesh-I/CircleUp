@@ -27,6 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               {session && (
                 <nav aria-label="Main" className="flex flex-wrap items-center gap-5">
                   <Link href="/groups" className="hover:underline">Groups</Link>
+                  <Link href="/debts" className="hover:underline">Debts</Link>
                   <Link href="/profile" className="hover:underline">Profile</Link>
                   <SignOutButton />
                 </nav>
