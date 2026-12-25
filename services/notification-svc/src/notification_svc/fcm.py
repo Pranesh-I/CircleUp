@@ -30,8 +30,8 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - an address
 SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 #: Asking for access and sending both fit into the 8 seconds that an attempt has.
 HTTP_TIMEOUT = 3.5
-#: The app creates these two notification channels. Only the first one rings.
-CALLS, GENERAL = "calls", "general"
+#: The app creates this notification channel.
+CHANNEL = "general"
 _MAX_REPLY = 64 * 1024
 
 #: Sends a POST and returns the status and the JSON object of the reply. Raises OSError if there is no reply.
@@ -134,24 +134,17 @@ class Fcm:
 
 
 def _message(message: Outgoing) -> dict[str, Any]:
-    kind = message.data.get("kind", "")
-    live = kind in texts.LIVE_KINDS
-    android: dict[str, Any] = {
-        # HIGH wakes a sleeping phone.
-        "priority": "HIGH" if live else "NORMAL",
-        "notification": {
-            "channel_id": CALLS if kind == "INCOMING_CALL" else GENERAL,
-            # A notification replaces the one with the same tag: a repeated one, and "Incoming call" when the call ended.
-            "tag": message.data.get("call_id", message.delivery_id) if live else message.delivery_id,
-            # The person decides on the phone what the lock screen shows; the texts name no group and no person.
-            "visibility": "PUBLIC" if live else "PRIVATE",
-            **({"notification_priority": "PRIORITY_MAX"} if kind == "INCOMING_CALL" else {}),
-        },
-    }
+    """A call goes as data only: the app itself then rings, wakes the screen and shows Accept and Decline, or stops that."""
+    live = message.data.get("kind") in texts.LIVE_KINDS
+    android: dict[str, Any] = {"priority": "HIGH" if live else "NORMAL"}  # HIGH wakes a sleeping phone
     if message.expire_time is not None:
         android["ttl"] = f"{max(0, int((message.expire_time - now()).total_seconds()))}s"
-    return {"token": message.address, "notification": {"title": message.title, "body": message.body},
-            "data": dict(message.data), "android": android}
+    result = {"token": message.address, "data": dict(message.data), "android": android}
+    if not live:
+        result["notification"] = {"title": message.title, "body": message.body}
+        # A repeated notification replaces the first one, because it has the same tag.
+        android["notification"] = {"channel_id": CHANNEL, "tag": message.delivery_id, "visibility": "PRIVATE"}
+    return result
 
 
 def _error_code(reply: Mapping[str, Any]) -> str:

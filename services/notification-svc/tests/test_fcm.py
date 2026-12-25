@@ -71,26 +71,24 @@ async def test_a_call_wakes_the_phone_and_rings_only_while_it_is_going_on(google
     assert headers["Authorization"] == "Bearer access-1"
     message, android = google.message, google.message["android"]
     assert message["token"] == PUSH_TOKEN
-    assert message["notification"] == {"title": "Incoming call", "body": "A group is calling you."}
+    assert "notification" not in message and "notification" not in android, "it would show without Accept"
     assert message["data"] == {"kind": "INCOMING_CALL", "call_id": "c1", "group_id": "g1", "call_kind": "VIDEO"}
-    assert android["priority"] == "HIGH" and android["notification"]["channel_id"] == "calls"
+    assert android["priority"] == "HIGH"
     assert 35 <= int(android["ttl"].removesuffix("s")) <= 40
 
 
-async def test_the_end_of_a_call_replaces_its_ringing_and_does_not_ring(google):
-    provider = fcm.Fcm(KEY, post=google.post)
-    await provider.send(outgoing(call_id="c1"))
-    ringing = google.message["android"]["notification"]
-    await provider.send(outgoing("CALL_ENDED", call_id="c1"))
-    ended = google.message["android"]["notification"]
-    assert ringing["tag"] == ended["tag"] == "c1"
-    assert (ringing["channel_id"], ended["channel_id"]) == ("calls", "general")
+async def test_the_end_of_a_call_also_wakes_the_phone_to_stop_the_ringing(google):
+    await fcm.Fcm(KEY, post=google.post).send(outgoing("CALL_ENDED", call_id="c1"))
+    assert google.message["android"]["priority"] == "HIGH" and "notification" not in google.message
+    assert google.message["data"] == {"kind": "CALL_ENDED", "call_id": "c1"}
 
 
 async def test_other_messages_are_quiet_and_a_repeated_one_replaces_itself(google):
     await fcm.Fcm(KEY, post=google.post).send(outgoing("EXPENSE_CHANGED", seconds=None))
     android = google.message["android"]
     assert android["priority"] == "NORMAL" and "ttl" not in android
+    title, body = texts.NOTICES["EXPENSE_CHANGED"]
+    assert google.message["notification"] == {"title": title, "body": body}
     assert android["notification"]["tag"] == "delivery-1" and android["notification"]["channel_id"] == "general"
 
 
