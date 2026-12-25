@@ -17,6 +17,14 @@ x-redis-env: &redis-env
   CIRCLEUP_REDIS_PASSWORD_FILE: /run/secrets/redis_password
   CIRCLEUP_REDIS_CA_FILE: /run/secrets/ca.crt
 
+# How often the services are checked. Each check starts Python, which takes a second of CPU time or more, and all services
+# start together. Every 10 seconds that slowed down permission checks so much that people fell out of calls.
+# While a service starts it is still checked every 10 seconds, so waiting for "healthy" does not take longer.
+x-calm-healthcheck: &calm-healthcheck
+  interval: 60s
+  start_interval: 10s
+  start_period: 30s
+
 # CU-013 domain services. Opt-in: `docker compose --profile services up -d --build`.
 # Default `up` and the CU-008 verifiers are unaffected. Each container mounts
 # only its own CU-011 key/certificate and the public CA, read-only.
@@ -44,6 +52,7 @@ x-domain-service: &domain-service
   networks:
     - svc_net
     - data_net
+  healthcheck: *calm-healthcheck
   restart: unless-stopped
 
 # CU-015 one-shot migration jobs: `docker compose --profile migrate up`. Each uses
@@ -167,7 +176,7 @@ services:
       # Wait for the broker's own cookie: this check runs as root, and a cookie it
       # created first would stop the broker from starting.
       test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
-      interval: 15s
+      <<: *calm-healthcheck
       # Starts two CLI tools, which alone can take 10 seconds on a busy machine.
       timeout: 30s
       retries: 5
@@ -349,11 +358,10 @@ services:
       CIRCLEUP_DB_SCHEMA: location_svc
     # The image's own check asks a gRPC server, which the worker does not have.
     healthcheck:
+      <<: *calm-healthcheck
       test: ["CMD", "python", "-m", "location_svc.redis_client"]
-      interval: 30s
       timeout: 15s
       retries: 3
-      start_period: 30s
 
   media-svc:
     <<: *domain-service
@@ -495,6 +503,7 @@ services:
     networks:
       - edge_net
       - svc_net
+    healthcheck: *calm-healthcheck
     restart: unless-stopped
 
   identity-svc-migrate:
