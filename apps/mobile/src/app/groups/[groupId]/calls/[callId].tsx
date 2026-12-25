@@ -130,15 +130,15 @@ export default function CallScreen() {
       <View style={{ flex: 1, backgroundColor: deep, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <StatusBar style="light" />
         <ScrollView contentContainerStyle={{ padding: EDGE, gap: 14 }}>
-          <View>
+          <View style={{ alignItems: "center" }}>
             <Text kind="heading" style={{ color: neutral.surface }}>{group?.name ?? kindOf(call)}</Text>
-            <Text style={{ color: neutral.surface }}>{missing.length > 0 ? `It rings for ${listNames(missing.map(nameOf))}.` : "You are in the call"}</Text>
+            <Text style={{ color: neutral.surface, textAlign: "center" }}>{missing.length > 0 ? `It rings for ${listNames(missing.map(nameOf))}.` : "You are in the call"}</Text>
           </View>
           {view.isReconnecting && <Note tone="warn">The connection is interrupted. We are trying to bring you back.</Note>}
           {(["microphone", "camera"] as const).map((device) => problems[device] && <Note key={device} tone="danger">{PROBLEMS[device]}</Note>)}
           <Tiles people={view.people} nameOf={nameOf} />
         </ScrollView>
-        <View style={{ flexDirection: "row", justifyContent: "center", gap: 14, padding: EDGE }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, padding: EDGE }}>
           <DeviceButton icon="microphone" label="Microphone" isOn={turning.microphone ?? view.microphone} onChange={(isOn) => void turn("microphone", isOn)} />
           {hasCamera && <DeviceButton icon="camera" label="Camera" isOn={turning.camera ?? view.camera} onChange={(isOn) => void turn("camera", isOn)} />}
           <LeaveButton onPress={goAway} />

@@ -63,15 +63,16 @@ export function Halves({ options, current, onChoose }: { options: readonly [stri
   );
 }
 
-export function Button({ label, busyLabel, kind = "main", icon, isBusy = false, isDisabled = false, onPress }: {
-  label: string; busyLabel?: string; kind?: "main" | "ordinary" | "danger"; icon?: IconName; isBusy?: boolean; isDisabled?: boolean; onPress: () => void;
+/** `spoken` says more than a short label, for a screen reader. */
+export function Button({ label, spoken, busyLabel, kind = "main", icon, isBusy = false, isDisabled = false, onPress }: {
+  label: string; spoken?: string; busyLabel?: string; kind?: "main" | "ordinary" | "danger"; icon?: IconName; isBusy?: boolean; isDisabled?: boolean; onPress: () => void;
 }) {
   const colours = useColours();
   const isMain = kind === "main" && !isBusy;
   const text = isMain ? colours.onFill : kind === "danger" ? colours.danger : colours.ink;
   return (
     <Pressable
-      accessibilityRole="button" accessibilityState={{ busy: isBusy, disabled: isBusy || isDisabled }} disabled={isBusy || isDisabled} onPress={onPress}
+      accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ busy: isBusy, disabled: isBusy || isDisabled }} disabled={isBusy || isDisabled} onPress={onPress}
       style={({ pressed }) => [styles.button, {
         backgroundColor: isMain ? colours.fill : isBusy || pressed ? colours.side : colours.surface, opacity: isMain && pressed ? 0.85 : 1,
         borderColor: kind === "danger" ? colours.danger : colours.field, borderStyle: isBusy || isDisabled ? "dashed" : "solid",

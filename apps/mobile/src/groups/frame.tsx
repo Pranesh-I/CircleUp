@@ -73,7 +73,7 @@ export function GroupHeader({ current }: { current: Section }) {
         {SECTIONS.map(({ name, label, icon, ...rest }, i) => {
           const isCurrent = name === current;
           return (
-            <View key={name} style={at(points[i < middle ? i : i + 1]!, 50)}>
+            <View key={name} style={[at(points[i < middle ? i : i + 1]!, 50), { zIndex: i < middle ? SECTIONS.length - i : i }]}>
               <RoundButton
                 label={isCurrent ? `${label}, open now` : label} size={50} onPress={() => go(name)}
                 style={{ borderWidth: 3, borderColor: isCurrent ? neutral.ink : colour.deep, backgroundColor: isCurrent ? neutral.ink : neutral.surface }}

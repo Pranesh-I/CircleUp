@@ -45,15 +45,15 @@ export function Dialog({ title, isOpen, isBusy = false, onClose, children }: { t
 }
 
 /** Asks before something that ends or removes, and says what will happen. */
-export function ConfirmButton<T>({ label, title, explanation, confirm, confirming, kind = "danger", messages, perform, onDone }: {
-  label: string; title: string; explanation: string; confirm: string; confirming: string; kind?: "danger" | "ordinary"; messages?: Record<string, string>;
+export function ConfirmButton<T>({ label, spoken, title, explanation, confirm, confirming, kind = "danger", messages, perform, onDone }: {
+  label: string; spoken?: string; title: string; explanation: string; confirm: string; confirming: string; kind?: "danger" | "ordinary"; messages?: Record<string, string>;
   perform: (key: string) => Promise<T>; onDone: () => void;
 }) {
   const [isOpen, setOpen] = useState(false);
   const action = useAction((_: null, key) => perform(key));
   return (
     <>
-      <Button kind={kind} label={label} onPress={() => setOpen(true)} />
+      <Button kind={kind} label={label} spoken={spoken} onPress={() => setOpen(true)} />
       <Dialog title={title} isOpen={isOpen} isBusy={action.isPending} onClose={() => setOpen(false)}>
         <Text>{explanation}</Text>
         {isOpen && <ErrorNote error={action.error} messages={messages} />}

@@ -110,9 +110,10 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
         const { main, onMain } = groupColours[colourOf(group)];
         const isHeld = group === held;
         const side = Math.sign(Math.round(points[i]!.x - oval.width / 2));
-        const isLow = points[i]!.y - oval.above > 280;
+        const depth = points[i]!.y - oval.above;
+        const shift = depth > 280 ? 8 : depth > 200 ? 14 : 0; // Away from the neighbour below.
         return (
-          <View key={group.groupId} style={[at(points[i]!, 62), isHeld && { zIndex: 5 }]}>
+          <View key={group.groupId} style={[at(points[i]!, 62), { zIndex: isHeld ? ON_OVAL + 1 : side < 0 ? ON_OVAL - i : i }]}>
             <Pressable
               accessibilityRole="button" accessibilityLabel={`Open ${group.name}`} delayLongPress={250} onLongPress={() => setHeldId(group.groupId)} onPressOut={() => setHeldId(undefined)}
               onPress={() => router.push({ pathname: "/groups/[groupId]", params: { groupId: group.groupId } })}
@@ -120,7 +121,7 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
             >
               <NativeText allowFontScaling={false} style={[styles.initials, { color: onMain }]}>{initialsOf(group.name)}</NativeText>
             </Pressable>
-            {!isHeld && <OvalLabel lines={2} width={78} shift={isLow ? side * 8 : 0}>{group.name}</OvalLabel>}
+            {!isHeld && <OvalLabel lines={2} width={78} shift={side * shift}>{group.name}</OvalLabel>}
           </View>
         );
       })}

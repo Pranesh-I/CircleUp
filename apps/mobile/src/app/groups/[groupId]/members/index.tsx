@@ -43,16 +43,16 @@ export default function Members() {
               end={accountId === group.ownerAccountId && <Text kind="extra">Owner</Text>}
             />
             {canManage && accountId !== me && (
-              <>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
                 <ConfirmButton
-                  kind="ordinary" label={`Make ${name} the owner`} title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing"
+                  kind="ordinary" label="Make owner" spoken={`Make ${name} the owner`} title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing"
                   explanation={`${name} will decide who can join ${group.name} and who has to leave. You stay in the group as a member. Only ${name} can give it back to you.`}
                   messages={{ NOT_A_MEMBER: "This person is no longer in the group.", FAILED_PRECONDITION: "This person cannot own the group at the moment. Choose somebody else." }}
                   perform={(key) => unwrap(api.POST("/v1/groups/{groupId}/transfer-ownership", { params: { path, header: withKey(key) }, body: { newOwnerAccountId: accountId } }))}
                   onDone={() => finish(`${name} is now the owner of this group.`)}
                 />
                 <ConfirmButton
-                  label={`Remove ${name}`} title={`Remove ${name} from ${group.name}?`} confirm="Remove" confirming="Removing"
+                  label="Remove" spoken={`Remove ${name}`} title={`Remove ${name} from ${group.name}?`} confirm="Remove" confirming="Removing"
                   explanation="They lose access to the group's photos, calls, events and locations at once. Debts between them and other members stay, and can still be settled."
                   perform={(key) => unwrap(api.DELETE("/v1/groups/{groupId}/members/{accountId}", { params: { path: { groupId, accountId }, header: withKey(key) } })).catch((failure: unknown) => {
                     // Already gone, for example after a lost answer. 403 would mean that the owner is.
@@ -61,7 +61,7 @@ export default function Members() {
                   })}
                   onDone={() => finish(`${name} is no longer in this group.`)}
                 />
-              </>
+              </View>
             )}
           </View>
         );

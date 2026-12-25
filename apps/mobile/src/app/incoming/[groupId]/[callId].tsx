@@ -45,7 +45,7 @@ export default function IncomingCall() {
   return (
     <RingingCard
       title={data?.group?.name ?? "Incoming call"} colour={colourOf(data?.group ?? { groupId: path.groupId })} position={callPosition} isBusy={decline.isPending}
-      text={call ? `${data.names[call.initiatorAccountId] ?? UNKNOWN} is calling. ${kindOf(call)}` : "Loading"}
+      text={call ? `${data.names[call.initiatorAccountId] ?? UNKNOWN} is calling\n${kindOf(call)}` : "Loading"}
       onDecline={() => void decline.run(null, close)} onAccept={call && accept}
     >
       {problem !== undefined && <ErrorNote error={problem} messages={CLOSED} />}
