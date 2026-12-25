@@ -1,0 +1,15 @@
+# Opt-in, on top of compose.yaml: push messages to Android phones through Firebase (CU-094).
+# Put the key of the Firebase service account at infra/compose/secrets/fcm-service-account.json first. It is a secret and
+# Git ignores that folder. Without this file, or with it left out, the service runs and sends no push.
+#   docker compose --env-file .env -f infra/compose/compose.yaml -f infra/compose/push.yaml --profile services up -d --no-deps notification-svc
+services:
+  notification-svc:
+    secrets:
+      - source: fcm_service_account
+        target: fcm_key.json
+    environment:
+      CIRCLEUP_FCM_KEY_FILE: /run/secrets/fcm_key.json
+
+secrets:
+  fcm_service_account:
+    file: ./secrets/fcm-service-account.json
