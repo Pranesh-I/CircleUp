@@ -10,7 +10,7 @@ OPPO CPH2689 (Android 16) on a USB cable, against the real services on the lapto
 | CU-121 | DONE | Sign-in with PKCE in the system browser. Tokens in the phone's protected storage. Tried on the phone |
 | CU-131 | OPEN | Start, join, mute, leave. A call between the phone and the web was tried and worked for 17 seconds, until it was left. OPEN until one of at least 3 minutes was measured |
 | CU-132 | OPEN | A closed app rings through Firebase: tried on the phone on 26 December, the phone was locked. Written, but not tried: waking the screen, Accept and Decline in the notification |
-| CU-122 | OPEN | Sign-out also stops push messages and location sharing. Not tried on the phone |
+| CU-122 | OPEN | Sign-out also stops push messages and location sharing. A page says when the account is suspended or deleted. Not tried on the phone |
 | CU-123, CU-124 | OPEN | Register, create a group, answer invitations, members, leave, remove, hand over. Not tried on the phone |
 | CU-125 | OPEN | Map with large faces, people close together as one marker, pins, and the same as a list. Not tried. On only in builds with `CIRCLEUP_MAP_ORIGIN`, see below |
 | CU-126 | OPEN | Share for 15 minutes, 1 hour or 4 hours, also behind other apps, with a bar to stop on every page. Not tried on the phone |

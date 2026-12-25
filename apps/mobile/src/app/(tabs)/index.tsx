@@ -42,6 +42,16 @@ export default function Groups() {
       </Page>
     );
   }
+  // Also after it worked a moment ago: nothing from before may stay on the screen.
+  if (error instanceof ApiError && error.reason === "ACCOUNT_NOT_ACTIVE") {
+    return (
+      <Page>
+        <Text kind="title">This account is not active</Text>
+        <Text>It was suspended or deleted, so you cannot use CircleUp with it. If you think this is a mistake, contact the organization that invited you.</Text>
+        <Button kind="ordinary" label="Go to sign out" onPress={() => router.navigate("/profile")} />
+      </Page>
+    );
+  }
   const groups = [...(data?.groups ?? []), ...(later?.groups ?? [])];
   return (
     <Page>
