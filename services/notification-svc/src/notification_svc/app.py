@@ -14,7 +14,6 @@ from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
-from . import fcm
 from .live import LiveFeed
 from .models import jobs, messaging
 from .peers import GroupClient, IdentityClient
@@ -45,6 +44,8 @@ class Application:
     @asynccontextmanager
     async def lifespan(self) -> AsyncIterator[None]:
         """Connections are opened on first use, so the service starts while its neighbours are down."""
+        from . import fcm  # it needs a package that only this service's image has
+
         broker = BrokerSettings.from_env()
         providers = self._providers or Providers(push=fcm.from_env())
         log.info("push is %s", "on" if providers.push else "off: there is no provider")
