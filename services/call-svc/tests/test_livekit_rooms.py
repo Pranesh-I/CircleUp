@@ -116,11 +116,18 @@ def test_settings_are_complete_or_absent(environment):
 
 
 @pytest.mark.parametrize(("name", "value"), [
-    ("CIRCLEUP_LIVEKIT_URL", "http://livekit:7880"), ("CIRCLEUP_LIVEKIT_PUBLIC_URL", "ws://localhost:7880"),
+    ("CIRCLEUP_LIVEKIT_URL", "http://livekit:7880"), ("CIRCLEUP_LIVEKIT_PUBLIC_URL", "ws://livekit:7880"),
+    ("CIRCLEUP_LIVEKIT_PUBLIC_URL", "ws://localhost.example.com"),
+    ("CIRCLEUP_LIVEKIT_PUBLIC_URL", "ws://key@localhost:7442"), ("CIRCLEUP_LIVEKIT_URL", "ws://localhost:7442"),
     ("CIRCLEUP_LIVEKIT_URL", "https://user:x@livekit"), ("CIRCLEUP_LIVEKIT_API_SECRET_FILE", "/nowhere")])
 def test_unencrypted_addresses_and_unreadable_files_are_refused(environment, name, value):
     with pytest.raises(ConfigurationError):
         LiveKitSettings.from_env(environment | {name: value})
+
+
+@pytest.mark.parametrize("address", ["ws://localhost:7442", "ws://127.0.0.1:7442", "ws://[::1]:7442", "wss://livekit.example.com"])
+def test_apps_may_connect_without_tls_on_their_own_computer_only(environment, address):
+    assert LiveKitSettings.from_env(environment | {"CIRCLEUP_LIVEKIT_PUBLIC_URL": address}).public_url == address
 
 
 def test_the_ring_time_has_limits():

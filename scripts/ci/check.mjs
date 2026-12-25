@@ -27,7 +27,7 @@ const locks = ['packages/circleup-grpc', 'packages/circleup-db', 'packages/circl
   .map(d => `${d}/requirements.lock.txt`).concat('requirements-dev.lock.txt', 'scripts/infra/object-storage/requirements.lock.txt')
   .filter(f => /^[a-z].*==/im.test(fs.readFileSync(path.join(root, f), 'utf8')));
 const images = [...services, 'api-gateway', 'livekit'].map(s => `circleup/${s}:dev`)
-  .concat([...new Set(['compose.yaml', 'storage-browser.yaml', 'livekit.yaml']
+  .concat([...new Set(['compose.yaml', 'storage-browser.yaml', 'phone-gateway.yaml', 'livekit.yaml']
     .flatMap(f => fs.readFileSync(path.join(root, 'infra/compose', f), 'utf8').match(/cgr\.dev\/chainguard\/\S+/g)))]);
 // Fail on fixable HIGH and CRITICAL findings; others have no action to take yet.
 const trivy = 'trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-version-check --skip-db-update';
