@@ -179,7 +179,7 @@ Every screen has the states loading, empty, error and "you may not do this". Mob
 | W6 | Expenses: list, one expense, add, change, payments | Built |
 | W7 | Debts of all groups | Built |
 | W8 | Events: list, one event, plan, change | Built. "Change the end" of an event that has started comes when this design is applied |
-| W9 | Map, sharing, pins | In review, PR #32 |
+| W9 | Map, sharing, pins | Built |
 | W10 | Profile, contacts, organizations | Built |
 | W11 | Calls: start, join, in a call | CU-117 and CU-118. An incoming call that rings on every page is a later task |
 | W12 | Notifications, and what to be told about | API is there. No task known to me |

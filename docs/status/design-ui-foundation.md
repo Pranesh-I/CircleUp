@@ -6,7 +6,7 @@ From `release/v1.0.0` at 607881d. Status values: OPEN, DONE.
 | --- | --- |
 | A: three directions | DONE. Pranesh chose A, with the large faces of B on the map and the incoming call. The three directions are not in this branch |
 | B: design document | DONE, waits for review. `docs/design/README.md`, `tokens.css`, `reference.html` and one font with its licence |
-| C: apply it to the web screens | OPEN. After PR #32 and this PR, in its own PR |
+| C: apply it to the web screens | OPEN. PR #32 is merged. Starts after this PR is merged, in its own PR |
 
 ## Checked
 
