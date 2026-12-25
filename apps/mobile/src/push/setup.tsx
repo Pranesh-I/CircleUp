@@ -1,0 +1,53 @@
+import * as Notifications from "expo-notifications";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Linking, View } from "react-native";
+import { Button, Note, Text } from "@/ui/parts";
+import { useAction } from "@/ui/use-action";
+import { prepareChannels, registration } from ".";
+
+/** Keeps this phone registered while somebody is signed in and allows notifications. */
+export function PushRegistration() {
+  useEffect(() => {
+    // Without a network it is tried again when the app comes back to the front.
+    const register = async () => {
+      await prepareChannels();
+      if ((await Notifications.getPermissionsAsync()).granted) await registration.start();
+    };
+    const attempt = () => void register().catch(() => undefined);
+    attempt();
+    const back = AppState.addEventListener("change", (state) => { if (state === "active") attempt(); });
+    const renewed = Notifications.addPushTokenListener(attempt);
+    return () => {
+      back.remove();
+      renewed.remove();
+    };
+  }, []);
+  return null;
+}
+
+/** Says why before the phone asks. Hidden once it is allowed. */
+export function PushPrompt() {
+  const [permission, setPermission] = useState<{ granted: boolean; canAskAgain: boolean }>();
+  const look = useCallback(() => void Notifications.getPermissionsAsync().then(setPermission, () => undefined), []);
+  useEffect(() => {
+    look();
+    const back = AppState.addEventListener("change", look);
+    return () => back.remove();
+  }, [look]);
+  const allow = useAction(async () => {
+    await prepareChannels();
+    if (permission?.canAskAgain === false) return Linking.openSettings();
+    const answer = await Notifications.requestPermissionsAsync();
+    setPermission(answer);
+    if (answer.granted) await registration.start();
+  });
+  if (!permission || (permission.granted && !allow.error)) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <Text kind="heading">Hear calls when CircleUp is closed</Text>
+      <Text>Your phone then rings for calls and shows news from your groups. The messages name no group and no person.</Text>
+      {!!allow.error && <Note tone="danger">This phone could not be set up for notifications. Try again.</Note>}
+      <Button kind="ordinary" label={permission.canAskAgain ? "Turn on notifications" : "Open phone settings"} busyLabel="Turning on" isBusy={allow.isPending} onPress={() => void allow.run(undefined)} />
+    </View>
+  );
+}

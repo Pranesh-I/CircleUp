@@ -1,13 +1,15 @@
+import * as Notifications from "expo-notifications";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { AppState } from "react-native";
 import { api } from "@/auth";
 import { unwrap } from "@/lib/api/client";
-import { findIncoming, mayRing } from "./incoming";
+import { silence } from "@/push";
+import { findIncoming, fromPush, mayRing } from "./incoming";
 
 const EVERY_MS = 2_500;
 
-/** Opens the ringing screen from wherever the person is, while the app is in front. When it is not, only a push message could: CU-094. */
+/** Opens the ringing screen from wherever the person is, while the app is in front. When it is not, a push message rings, and a tap on it opens the same screen. */
 export function Ringer() {
   const router = useRouter();
   const pathname = usePathname();
@@ -18,6 +20,7 @@ export function Ringer() {
   const open = useEffectEvent((call: ReturnType<typeof findIncoming>) => {
     if (!call || !mayRing(pathname)) return;
     shown.current.add(call.callId);
+    void silence(call.callId).catch(() => undefined);
     router.push({ pathname: "/incoming/[groupId]/[callId]", params: { ...call } });
   });
   const look = useEffectEvent(async () => {
@@ -32,6 +35,13 @@ export function Ringer() {
       isLooking.current = false;
     }
   });
+
+  const tapped = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!tapped) return;
+    open(fromPush(tapped.notification.request.content.data));
+    Notifications.clearLastNotificationResponse(); // Otherwise the next start of the app would open it again.
+  }, [tapped]);
 
   useEffect(() => {
     void look();

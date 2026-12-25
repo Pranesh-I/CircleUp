@@ -3,6 +3,7 @@ import { api } from "@/auth";
 import { unwrap } from "@/lib/api/client";
 import { countMembers, describeGroupStatus } from "@/lib/format";
 import { ErrorNote, Loading, Page, Row, Text } from "@/ui/parts";
+import { PushPrompt } from "@/push/setup";
 import { useData } from "@/ui/use-data";
 
 export default function Groups() {
@@ -11,6 +12,7 @@ export default function Groups() {
   return (
     <Page>
       <ErrorNote error={error} messages={{ ACCOUNT_NOT_REGISTERED: "Finish setting up your account on the web first." }} />
+      {data && <PushPrompt />}
       {!data && !error && <Loading />}
       {data?.groups.length === 0 && <Text>You are not in a group yet.</Text>}
       {data?.groups.map((group) => (

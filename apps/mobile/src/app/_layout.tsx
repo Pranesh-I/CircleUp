@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useColorScheme } from "react-native";
 import { session, useSessionState } from "@/auth";
 import { Ringer } from "@/calls/ringer";
+import { registration } from "@/push";
+import { PushRegistration } from "@/push/setup";
 import { Loading, Page } from "@/ui/parts";
 import { font, useColours } from "@/ui/theme";
 
@@ -12,6 +14,8 @@ export default function Layout() {
   const colours = useColours();
   const base = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
   useEffect(() => { void session.restore(); }, []);
+  // Also when the session ended by itself: the next person must not get the messages of the last one.
+  useEffect(() => { if (state === "signed-out") void registration.stop(); }, [state]);
   if (state === "loading") return <Page><Loading /></Page>;
   const isIn = state === "signed-in";
   return (
@@ -30,7 +34,7 @@ export default function Layout() {
         </Stack.Protected>
         <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
       </Stack>
-      {isIn && <Ringer />}
+      {isIn && <><Ringer /><PushRegistration /></>}
     </ThemeProvider>
   );
 }

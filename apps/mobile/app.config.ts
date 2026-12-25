@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { ExpoConfig } from "expo/config";
 
 /**
@@ -5,6 +6,9 @@ import type { ExpoConfig } from "expo/config";
  * (README.md). CIRCLEUP_DEV_CA names the certificate of the local authority on this computer; it is read at build time and never committed.
  */
 const env = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
+
+/** Firebase's description of this app, not committed. Without it the app builds and works, but cannot receive push messages. */
+const FIREBASE = "./google-services.json";
 
 const config: ExpoConfig = {
   name: "CircleUp",
@@ -17,6 +21,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: "app.circleup.mobile", supportsTablet: false },
   android: {
     package: "app.circleup.mobile",
+    ...(existsSync(FIREBASE) && { googleServicesFile: FIREBASE }),
     allowBackup: false, // Tokens and photos must not travel to a backup.
     // Libraries ask for these. Photos come from the system's own picker, which needs no permission.
     blockedPermissions: [
@@ -28,6 +33,7 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-secure-store",
     "expo-web-browser",
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#0a5a66", defaultChannel: "general", sounds: ["./assets/sounds/ring.wav"] }],
     ["expo-font", {
       android: { fonts: [{ fontFamily: "Atkinson", fontDefinitions: [["Regular", 400], ["SemiBold", 600], ["Bold", 700]].map(([name, weight]) => ({
         path: `./assets/fonts/AtkinsonHyperlegibleNext-${name}.ttf`, weight: weight as number,
