@@ -18,6 +18,7 @@ export default function Group() {
       {data && <Text kind="extra">{countMembers(data.memberCount)}</Text>}
       {data?.description ? <Text>{data.description}</Text> : null}
       {status?.explanation && <Note>{status.explanation}</Note>}
+      {data && <Row title="Members" extra="Who is here, leave, hand over" onPress={() => router.push({ pathname: "/groups/[groupId]/members", params: { groupId } })} />}
       {data && <Row title="Calls" extra="Talk to everybody" onPress={() => router.push({ pathname: "/groups/[groupId]/calls", params: { groupId } })} />}
     </Page>
   );
