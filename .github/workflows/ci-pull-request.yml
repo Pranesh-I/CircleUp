@@ -96,6 +96,8 @@ jobs:
           chmod 0644 infra/compose/secrets/postgres_password.txt
       - name: Build, migrate and run the whole stack
         run: node scripts/platform/verify-stack.mjs
+      - name: Build the LiveKit image (CU-100)
+        run: docker build --quiet -t circleup/livekit:dev infra/livekit
       - name: Scan the built images
         run: node scripts/ci/check.mjs images
 

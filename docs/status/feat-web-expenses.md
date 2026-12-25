@@ -35,6 +35,11 @@ tests in Chromium). Other browsers, screen readers and real phones were not test
 - A date without a time is sent as 12:00 UTC, and days are shown in UTC.
 - Two people with the same display name in one group look the same in the form. An identifier is shown only for a missing name.
 - "Debts" makes two requests for each group with a debt.
+- **A former member may miss a payment that waits for an answer.** "Debts" finds groups through open debts only. If the expense behind a
+  debt is voided after the payment was recorded, the debt is gone, and with it the group. The web app cannot find it: `GET /v1/me/obligations`
+  leaves it out, `GET /v1/groups` has only current groups, the list of payments needs the group's ID, and Expense sends no notifications.
+  Current members see the payment on the group's expenses page. A solution needs the API, for example the caller's open payments in all
+  groups, or obligations that include them.
 - There is no search, no export and no receipt photo: no task asks for them.
 
 ## Acceptance criteria

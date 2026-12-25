@@ -1,5 +1,8 @@
 import type { Schemas } from "@/lib/api/client";
 
+/** Whether the web app has the screens to join a call (CU-117). Until then it offers no way to start one. */
+export const HAS_CALLS: boolean = false;
+
 /** Undefined for the ordinary case. Clients must tolerate values added to the contract later. */
 export function eventLabel(status: Schemas["EventStatus"]): string | undefined {
   if (status === "EVENT_STATUS_SCHEDULED") return undefined;

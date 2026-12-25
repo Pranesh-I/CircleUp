@@ -9,6 +9,7 @@ import { useAction } from "@/components/use-action";
 import { useTimeZone } from "@/components/use-time-zone";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { currentName, describeReminder, knownZone, MAXIMUM_AHEAD, MAXIMUM_REMINDERS, toInstant, toWallTime } from "@/lib/event-time";
+import { HAS_CALLS } from "./status";
 
 const REMINDERS = [10, 60, 1440, 10_080];
 const STARTS = [["NOTIFY", "Notify everybody"], ["AUDIO", "Start an audio call"], ["VIDEO", "Start a video call"]] as const;
@@ -38,6 +39,8 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
   const [reminders, setReminders] = useState(() => new Set(event ? event.reminderMinutesBefore : [60]));
   const [errors, setErrors] = useState<Partial<Record<"title" | Times | "reminders", string>>>({});
   const [saved, setSaved] = useState(false);
+  // A call that another app has planned stays, until somebody chooses differently.
+  const starts = STARTS.filter(([value]) => HAS_CALLS || value === "NOTIFY" || value === startOf(event));
   // Once it has started, its time, start action and reminders are fixed.
   const hasStarted = event?.status === "EVENT_STATUS_STARTED";
 
@@ -84,7 +87,7 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
     else if (found.reminders) document.getElementById("reminders")?.focus();
     if (first || found.reminders) return;
 
-    const chosen = (hasStarted ? startOf(event) : new FormData(form).get("action")) as Start;
+    const chosen = (new FormData(form).get("action") ?? startOf(event)) as Start;
     const minutes = [...reminders].sort((a, b) => b - a);
     const done = (eventId: string | undefined) => {
       setSaved(true); // Stays disabled while the next page loads.
@@ -138,14 +141,16 @@ export function EventForm({ groupId, zones, event }: { groupId: string; zones: s
       <TextAreaField name="description" label="Description (optional)" maxLength={4000} rows={5} defaultValue={event?.description} />
       {hasStarted ? <p className="mb-4 text-muted">The event has started. Its time, start action and reminders can no longer be changed.</p> : (
         <>
-          <fieldset className="mb-4">
-            <legend className="mb-1 font-medium">What happens at the start?</legend>
-            {STARTS.map(([value, label]) => (
-              <label key={value} className="flex min-h-11 items-center gap-3">
-                <input type="radio" name="action" value={value} defaultChecked={value === startOf(event)} className="size-5 shrink-0 accent-accent" />{label}
-              </label>
-            ))}
-          </fieldset>
+          {starts.length > 1 ? (
+            <fieldset className="mb-4">
+              <legend className="mb-1 font-medium">What happens at the start?</legend>
+              {starts.map(([value, label]) => (
+                <label key={value} className="flex min-h-11 items-center gap-3">
+                  <input type="radio" name="action" value={value} defaultChecked={value === startOf(event)} className="size-5 shrink-0 accent-accent" />{label}
+                </label>
+              ))}
+            </fieldset>
+          ) : <p className="mb-4 text-muted">Everybody in the group is notified at the start.</p>}
           <fieldset id="reminders" tabIndex={-1} className="mb-4" aria-describedby={errors.reminders ? "reminders-hint reminders-error" : "reminders-hint"}>
             <legend className="mb-1 font-medium">Reminders</legend>
             <p id="reminders-hint" className="mb-1 text-sm text-muted">For everybody who answers yes or maybe, and for the person who planned it unless they answer no.</p>
