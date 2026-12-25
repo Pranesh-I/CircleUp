@@ -25,7 +25,7 @@ export function useAction<Input, Output>(perform: (api: ApiClient, input: Input,
   const running = useRef(false);
   const [state, setState] = useState<{ pending: boolean; error?: unknown }>({ pending: false });
 
-  async function run(input: Input, onSuccess?: (output: Output) => void): Promise<void> {
+  async function run(input: Input, onSuccess?: (output: Output) => void, onFailure?: (error: unknown) => void): Promise<void> {
     if (running.current) return;
     running.current = true;
     setState({ pending: true });
@@ -37,6 +37,7 @@ export function useAction<Input, Output>(perform: (api: ApiClient, input: Input,
     } catch (error) {
       key.settle(error);
       setState({ pending: false, error });
+      onFailure?.(error);
     } finally {
       running.current = false;
     }

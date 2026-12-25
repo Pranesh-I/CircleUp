@@ -2,7 +2,8 @@
 
 Next.js app for members. It is also their backend for the browser (BFF): it signs people in,
 keeps their tokens on the server and calls the [API gateway](../../docs/gateway.md) for them.
-Task status and open points are in [docs/status/feat-web.md](../../docs/status/feat-web.md).
+Task status and open points are in [docs/status/feat-web.md](../../docs/status/feat-web.md) (sign-in, groups and invitations) and
+[docs/status/feat-web-features.md](../../docs/status/feat-web-features.md) (members and photos).
 
 ## Run it
 
@@ -15,7 +16,7 @@ npm run dev:fake     # http://localhost:3000 with a fake identity provider and g
 
 It prints who can sign in and a registration link. To use real services, copy
 [.env.example](.env.example) to `.env.local`, set the ID of the Cognito client
-`circleup-dev-web`, and run `npm run dev`.
+`circleup-dev-web`, and run `npm run dev`. Photos also need `STORAGE_ORIGIN`, the address that signed links lead to.
 
 ## Check it
 
@@ -37,6 +38,10 @@ After a contract change, run `npm run api:generate`.
 | Access tokens, refresh and one repeat after a 401 | `src/server/gateway.ts` |
 | Sessions, behind an interface | `src/server/session-store.ts` |
 | Client components write with `useAction`, which owns the idempotency key | `src/components/use-action.ts` |
+| Something that cannot be undone asks first | `src/components/confirm-action.tsx` |
+| Photos: the browser talks to storage directly, with links that it asks for right before use and never keeps | `src/lib/photo-upload.ts`, `src/components/use-signed-image.ts` |
+| Pages may reach `STORAGE_ORIGIN` besides this app, and nothing else | `src/lib/security-headers.ts` |
+| Links say when the next page is loading. There is no `loading.tsx`, see the reason in the file | `src/components/link.tsx` |
 | Invitation tokens travel in the link's fragment, never in a URL a server sees | `src/components/link-token.ts` |
 
 ## Sign-out and Cognito
