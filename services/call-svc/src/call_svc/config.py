@@ -12,6 +12,8 @@ from circleup_grpc import ConfigurationError
 
 #: Not decided by the business rules (docs/contract-coverage.md, "Values to set before their wave").
 DEFAULT_RING_SECONDS = 45
+#: The member's own computer. Only there may an app connect without TLS, as the web app allows too.
+LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 @dataclass(frozen=True)
@@ -39,7 +41,8 @@ class LiveKitSettings:
         url, public_url, key, file = values
         for name, value, scheme in ((names[0], url, "https"), (names[1], public_url, "wss")):
             parts = urlsplit(value)
-            if parts.scheme != scheme or not parts.hostname or parts.username or parts.query:
+            is_local = name == names[1] and parts.scheme == "ws" and parts.hostname in LOOPBACK
+            if not (parts.scheme == scheme or is_local) or not parts.hostname or parts.username or parts.query:
                 raise ConfigurationError(f"{name} must be a {scheme}:// address")
         try:
             secret = Path(file).read_text(encoding="ascii").strip()

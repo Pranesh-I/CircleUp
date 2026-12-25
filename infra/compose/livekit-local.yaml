@@ -1,0 +1,15 @@
+# Opt-in, on top of compose.yaml and livekit.yaml: calls on this computer without TLS for signalling. DEVELOPMENT ONLY.
+# For computers whose antivirus replaces LiveKit's certificate. See infra/livekit/README.md.
+services:
+  livekit-net:
+    ports:
+      - "127.0.0.1:7442:7442/tcp"
+
+  livekit-edge:
+    command: ["-W", "-db", "-f", "/etc/livekit/edge.cfg", "-f", "/etc/livekit/edge-local.cfg"]
+    volumes:
+      - ../livekit/edge-local.cfg:/etc/livekit/edge-local.cfg:ro
+
+  call-svc:
+    environment:
+      CIRCLEUP_LIVEKIT_PUBLIC_URL: ws://localhost:7442

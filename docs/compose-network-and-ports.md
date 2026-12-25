@@ -168,8 +168,10 @@ Cloud connectivity follows the provider's endpoints and firewall requirements.
 | `rabbitmq` | 15672/TCP | None | Optional management UI, disabled or private |
 | `object-storage` | 9000/TCP | None | Private S3-compatible storage over TLS, local and CI only |
 | `object-storage-edge` | 8080/TCP | `127.0.0.1:9480:8080`, port from `CIRCLEUP_STORAGE_PORT` | Signed object requests from a browser on this computer. Opt-in, in `storage-browser.yaml` |
+| `phone-gateway-edge` | 8080/TCP | `127.0.0.1:9490:8080`, port from `CIRCLEUP_PHONE_GATEWAY_PORT` | The public API for a phone on a USB cable, development only. Plain HTTP on this computer and the cable, verified TLS to the gateway. Opt-in, in `phone-gateway.yaml` |
 | `livekit` | 7880/TCP | None | Signalling, on loopback of the shared network only |
 | `livekit-edge` | 7443/TCP | `127.0.0.1:7443:7443/tcp` | HTTPS/WSS signalling for apps |
+| `livekit-edge` | 7442/TCP | `127.0.0.1:7442:7442/tcp` | The same signalling without TLS, for development only. Opt-in, in `livekit-local.yaml` |
 | `livekit-edge` | 7444/TCP | None | LiveKit's room API over TLS, for Call |
 | `livekit-edge` | 7890/TCP, 7891/TCP | None | Webhooks to the gateway and the health check, on loopback of the shared network only |
 | `livekit` | 7881/TCP | `127.0.0.1:7881:7881/tcp` | Direct RTC TCP fallback |
