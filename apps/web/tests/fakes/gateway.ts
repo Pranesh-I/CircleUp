@@ -4,11 +4,15 @@ import type { AddressInfo } from "node:net";
 import type { components } from "../../src/lib/api/schema.ts";
 import { checkResponse, match, requestProblems } from "./contract.ts";
 import type { FakeOidc } from "./oidc.ts";
+import { landscape } from "./png.ts";
+import type { FakeStorage } from "./storage.ts";
 
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; invitations: Invitation[] }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album }
+interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
+interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
 interface Call { account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
 
@@ -27,7 +31,7 @@ class Refusal extends Error {
 const invalid = (message: string) => new Refusal(400, "INVALID_ARGUMENT", message);
 
 /**
- * The gateway, Identity and Group as far as the member web app uses them. Requests and
+ * The gateway, Identity, Group and Media as far as the member web app uses them. Requests and
  * responses are checked against gateway/openapi/openapi.v1.json. Rules follow
  * docs/requirements/business-rules-v1.md, for as much as a client can observe.
  */
@@ -36,6 +40,9 @@ export class FakeGateway {
   readonly requests: { username: string; operation: string; key?: string; authorization: string }[] = [];
 
   readonly #oidc: FakeOidc;
+  readonly #storage?: FakeStorage;
+  /** Seconds that signed links of this person work. */
+  readonly #linkSeconds = new Map<string, number>();
   readonly #accounts = new Map<string, Schemas["Account"]>();
   readonly #organizationInvitations = new Map<string, "valid" | "expired">();
   readonly #groups = new Map<string, Group>();
@@ -47,8 +54,9 @@ export class FakeGateway {
   readonly #organization: Schemas["Organization"] = { organizationId: "org-riverside", name: "Riverside Club", region: "IN", memberCount: 12, createTime: later(-HOUR) };
   #server?: http.Server;
 
-  constructor(oidc: FakeOidc) {
+  constructor(oidc: FakeOidc, storage?: FakeStorage) {
     this.#oidc = oidc;
+    this.#storage = storage;
   }
 
   // Controls for tests. Over HTTP: POST /__test/<name> with a JSON array of arguments.
@@ -84,12 +92,59 @@ export class FakeGateway {
     return group.value.groupId;
   }
 
+  setGroupStatus(groupId: string, status: Schemas["GroupStatus"]): void {
+    this.#groups.get(groupId)!.value.status = status;
+  }
+
+  /** Remove somebody, as if the owner had done it elsewhere. */
+  removeFromGroup(groupId: string, username: string): void {
+    this.#endMembership(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId);
+  }
+
   inviteToGroup(groupId: string, options: { address?: string; expired?: boolean } = {}): string {
     const group = this.#groups.get(groupId)!;
     const owner = [...this.#accounts.values()].find((a) => a.accountId === group.value.ownerAccountId)!;
     const invitation = this.#newInvitation(group, owner, options.address);
     if (options.expired) invitation.value.expireTime = later(-HOUR);
     return invitation.token;
+  }
+
+  /** Add an invented picture to the album, as if this member had uploaded it. */
+  addPhoto(groupId: string, username: string, caption = "", seed = 0): string {
+    const group = this.#groups.get(groupId)!;
+    const bytes = landscape(seed);
+    const photo: Schemas["Photo"] = {
+      photoId: randomUUID(), groupId, uploaderAccountId: this.#accounts.get(username)!.accountId, status: "PHOTO_STATUS_READY", contentType: "image/png",
+      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime: later(0),
+    };
+    this.#storage!.objects.set(`photos/${photo.photoId}`, { bytes, type: "image/png" });
+    group.album.photos.unshift(photo);
+    return photo.photoId;
+  }
+
+  deletePhoto(groupId: string, photoId: string): void {
+    const { album } = this.#groups.get(groupId)!;
+    album.photos = album.photos.filter((p) => p.photoId !== photoId);
+  }
+
+  /** While held, photos have no preview yet. */
+  holdThumbnails(groupId: string, held: boolean): void {
+    this.#groups.get(groupId)!.album.thumbnailsHeld = held;
+  }
+
+  /** What uploads that have not ended still hold. */
+  reservedIn(groupId: string): number {
+    return reservedBytes(this.#groups.get(groupId)!.album);
+  }
+
+  setStorageLimit(groupId: string, bytes: number): void {
+    this.#groups.get(groupId)!.album.limit = bytes;
+  }
+
+  /** Links this person gets from now on work this long. 0: they have already expired. Null: as usual. */
+  setLinkLifetime(username: string, seconds: number | null): void {
+    if (seconds === null) this.#linkSeconds.delete(username);
+    else this.#linkSeconds.set(username, seconds);
   }
 
   /** Leave this person out of /v1/profiles, as for a deleted account. */
@@ -259,9 +314,42 @@ export class FakeGateway {
       return { members: items, nextPageToken };
     },
     createInvitation: (call) => {
+      const { channel, address } = call.body;
+      const isLink = channel === "INVITATION_CHANNEL_LINK";
+      if (!channel || channel === "INVITATION_CHANNEL_UNSPECIFIED") throw invalid("channel is required");
+      if (isLink === Boolean(address)) throw invalid(isLink ? "A link invitation has no address" : "An address is required");
       const group = this.#ownedGroup(call);
-      const { value, token } = this.#newInvitation(group, call.account!, call.body.address);
+      // An invitation to an address replaces the open one to the same address.
+      for (const i of group.invitations) if (address && i.address === address && i.value.status === "INVITATION_STATUS_PENDING") i.value.status = "INVITATION_STATUS_REVOKED";
+      const { value, token } = this.#newInvitation(group, call.account!, address);
       return { invitation: value, token: value.channel === "INVITATION_CHANNEL_LINK" ? token : "" };
+    },
+    removeMember: (call) => {
+      const group = this.#ownedGroup(call);
+      if (call.path.accountId === call.account!.accountId) throw new Refusal(422, "OWNER_MUST_TRANSFER");
+      this.#endMembership(group, call.path.accountId!);
+      return {};
+    },
+    leaveGroup: ({ account, path }) => {
+      const group = this.#groups.get(path.groupId!);
+      const isMember = group?.members.some((m) => m.accountId === account!.accountId);
+      if (!group || (!isMember && !group.former.has(account!.accountId))) throw new Refusal(403, "NOT_A_MEMBER");
+      if (!isMember) return {}; // A repeated request.
+      if (group.value.ownerAccountId === account!.accountId && group.members.length > 1) throw new Refusal(422, "OWNER_MUST_TRANSFER");
+      const closes = group.members.length === 1;
+      this.#endMembership(group, account!.accountId);
+      if (closes) group.value.status = "GROUP_STATUS_CLOSED";
+      return {};
+    },
+    transferOwnership: (call) => {
+      const group = this.#ownedGroup(call);
+      const target = call.body.newOwnerAccountId;
+      if (target === call.account!.accountId) throw invalid("You already own this group");
+      if (!group.members.some((m) => m.accountId === target)) throw new Refusal(404, "NOT_A_MEMBER");
+      if ([...this.#accounts.values()].find((a) => a.accountId === target)?.status !== "ACCOUNT_STATUS_ACTIVE") throw new Refusal(422, "FAILED_PRECONDITION");
+      group.value.ownerAccountId = target!;
+      for (const m of group.members) m.role = m.accountId === target ? "MEMBER_ROLE_OWNER" : "MEMBER_ROLE_MEMBER";
+      return { group: group.value };
     },
     listGroupInvitations: (call) => {
       const status = call.query.get("status");
@@ -273,6 +361,70 @@ export class FakeGateway {
       if (!invitation) throw new Refusal(404, "NOT_FOUND");
       invitation.value.status = "INVITATION_STATUS_REVOKED";
       return {};
+    },
+    listPhotos: (call) => {
+      const { album } = this.#albumOf(call);
+      const { items, nextPageToken } = page(album.photos, call.query);
+      return { photos: items.map((p) => ({ ...p, thumbnailReady: !album.thumbnailsHeld })), nextPageToken };
+    },
+    getStorageUsage: (call) => {
+      const { album } = this.#albumOf(call);
+      return { usedBytes: String(usedBytes(album)), reservedBytes: String(reservedBytes(album)), limitBytes: String(album.limit) };
+    },
+    getEffectiveRules: (call) => {
+      this.#groupOf(call);
+      return { rules: { imagesEnabled: true, acceptedImageTypes: ["IMAGE_TYPE_JPEG", "IMAGE_TYPE_PNG", "IMAGE_TYPE_WEBP"], maximumImageBytes: "10000000", groupStorageBytes: "1000000000" }, rulesRevision: "1" };
+    },
+    createUpload: (call) => {
+      const { album } = this.#activeAlbumOf(call);
+      const { contentType = "", sha256 = "", caption = "" } = call.body;
+      const byteSize = Number(call.body.byteSize);
+      if (!(byteSize > 0)) throw invalid("byte_size must be positive");
+      if (!/^[0-9a-f]{64}$/.test(sha256)) throw invalid("sha256 must be 64 lowercase hexadecimal digits");
+      if (caption.length > 500) throw invalid("caption must have at most 500 characters");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) throw new Refusal(400, "UNSUPPORTED_IMAGE_TYPE");
+      if (byteSize > 10_000_000) throw new Refusal(400, "FILE_TOO_LARGE");
+      if (usedBytes(album) + reservedBytes(album) + byteSize > album.limit) throw new Refusal(429, "STORAGE_QUOTA_EXCEEDED", "The group's photo storage is full");
+      const uploadId = randomUUID();
+      album.uploads.set(uploadId, { accountId: call.account!.accountId, contentType, byteSize, caption, state: "pending" });
+      const headers = { "content-type": contentType, "x-amz-checksum-sha256": Buffer.from(sha256, "hex").toString("base64"), "if-none-match": "*" };
+      return { uploadId, upload: this.#storage!.sign("PUT", `incoming/${uploadId}`, this.#linkSeconds.get(call.username) ?? 900, headers, byteSize) };
+    },
+    completeUpload: (call) => {
+      const { album, upload } = this.#uploadOf(call, this.#activeAlbumOf(call));
+      const photoId = call.path.uploadId!;
+      const published = album.photos.find((p) => p.photoId === photoId);
+      if (upload.state === "completed" && published) return { photo: published };
+      if (upload.state !== "pending") throw new Refusal(422, "FAILED_PRECONDITION", "The upload has ended; start a new one");
+      const object = this.#storage!.objects.get(`incoming/${photoId}`);
+      if (!object) throw new Refusal(422, "UPLOAD_MISMATCH", "The file has not been uploaded yet");
+      const isPng = object.bytes.subarray(1, 4).toString() === "PNG";
+      if (!isPng) {
+        upload.state = "rejected";
+        throw new Refusal(422, "UNSUPPORTED_IMAGE_TYPE");
+      }
+      upload.state = "completed";
+      this.#storage!.objects.set(`photos/${photoId}`, object);
+      const photo: Schemas["Photo"] = {
+        photoId, groupId: call.path.groupId!, uploaderAccountId: upload.accountId, status: "PHOTO_STATUS_READY", contentType: upload.contentType, byteSize: String(upload.byteSize),
+        width: object.bytes.readUInt32BE(16), height: object.bytes.readUInt32BE(20), thumbnailReady: true, caption: upload.caption, createTime: later(0),
+      };
+      album.photos.unshift(photo);
+      return { photo };
+    },
+    abortUpload: (call) => {
+      const { upload } = this.#uploadOf(call, this.#albumOf(call));
+      if (upload.state === "completed") throw new Refusal(422, "FAILED_PRECONDITION", "The upload is already complete; delete the photo instead");
+      if (upload.state === "pending") upload.state = "aborted";
+      return {};
+    },
+    createDownloadUrl: (call) => {
+      const { album } = this.#albumOf(call);
+      const photo = album.photos.find((p) => p.photoId === call.path.photoId);
+      if (!photo) throw new Refusal(404, "NOT_FOUND", "No such photo");
+      if (!["PHOTO_VARIANT_ORIGINAL", "PHOTO_VARIANT_THUMBNAIL"].includes(call.body.variant ?? "")) throw invalid("variant is required");
+      if (call.body.variant === "PHOTO_VARIANT_THUMBNAIL" && album.thumbnailsHeld) throw new Refusal(422, "FAILED_PRECONDITION", "The thumbnail is not ready yet");
+      return { download: this.#storage!.sign("GET", `photos/${photo.photoId}`, this.#linkSeconds.get(call.username) ?? 60) };
     },
     listMyInvitations: ({ account }) => ({
       invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
@@ -306,7 +458,9 @@ export class FakeGateway {
         organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1",
       },
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
+      former: new Set(),
       invitations: [],
+      album: { photos: [], uploads: new Map(), limit: 1_000_000_000, thumbnailsHeld: false },
     };
     this.#groups.set(group.value.groupId, group);
     return group;
@@ -318,14 +472,23 @@ export class FakeGateway {
     group.value.status = "GROUP_STATUS_ACTIVE";
   }
 
+  /** The person becomes a former member. A group with too few members is restricted. */
+  #endMembership(group: Group, accountId: string): void {
+    if (!group.members.some((m) => m.accountId === accountId)) throw new Refusal(404, "NOT_A_MEMBER");
+    group.members = group.members.filter((m) => m.accountId !== accountId);
+    group.former.add(accountId);
+    group.value.memberCount = group.members.length;
+    if (group.members.length < 2 && group.value.status === "GROUP_STATUS_ACTIVE") group.value.status = "GROUP_STATUS_RESTRICTED";
+  }
+
   #newInvitation(group: Group, inviter: Schemas["Account"], address?: string): Invitation {
     const invitation: Invitation = {
       token: randomUUID(),
       address,
       value: {
         invitationId: randomUUID(), groupId: group.value.groupId, groupName: group.value.name, inviterAccountId: inviter.accountId,
-        channel: address ? "INVITATION_CHANNEL_EMAIL" : "INVITATION_CHANNEL_LINK", status: "INVITATION_STATUS_PENDING", expireTime: later(72 * HOUR),
-        addressHint: address ? `${address[0]}***@${address.split("@")[1]}` : "", inviterDisplayName: inviter.displayName,
+        channel: !address ? "INVITATION_CHANNEL_LINK" : address.includes("@") ? "INVITATION_CHANNEL_EMAIL" : "INVITATION_CHANNEL_PHONE", status: "INVITATION_STATUS_PENDING", expireTime: later(72 * HOUR),
+        addressHint: !address ? "" : address.includes("@") ? `${address[0]}***@${address.split("@")[1]}` : `${address.slice(0, 3)}***${address.slice(-2)}`, inviterDisplayName: inviter.displayName,
       },
     };
     group.invitations.push(invitation);
@@ -342,8 +505,28 @@ export class FakeGateway {
     return group;
   }
 
+  /** The album, for as long as the group and its rules allow looking at it. */
+  #albumOf(call: Call): Group {
+    const group = this.#groupOf(call);
+    if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+    return group;
+  }
+
+  #activeAlbumOf(call: Call): Group {
+    const group = this.#albumOf(call);
+    if (group.value.status !== "GROUP_STATUS_ACTIVE") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+    return group;
+  }
+
+  #uploadOf({ account, path }: Call, { album }: Group): { album: Album; upload: Upload } {
+    const upload = album.uploads.get(path.uploadId!);
+    if (upload?.accountId !== account!.accountId) throw new Refusal(404, "NOT_FOUND", "No such upload");
+    return { album, upload };
+  }
+
   #ownedGroup(call: Call): Group {
     const group = this.#groupOf(call);
+    if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     if (group.value.ownerAccountId !== call.account!.accountId) throw new Refusal(403, "PERMISSION_DENIED");
     return group;
   }
@@ -359,6 +542,9 @@ export class FakeGateway {
     throw new Refusal(422, "INVITATION_INVALID");
   }
 }
+
+const reservedBytes = (album: Album) => [...album.uploads.values()].reduce((sum, u) => sum + (u.state === "pending" ? u.byteSize : 0), 0);
+const usedBytes = (album: Album) => album.photos.reduce((sum, photo) => sum + Number(photo.byteSize), 0);
 
 function page<T>(items: T[], query: URLSearchParams): { items: T[]; nextPageToken: string } {
   const start = Number(query.get("pageToken") || 0);

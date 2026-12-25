@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from "react";
 
 const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 font-medium disabled:opacity-60";
@@ -49,6 +49,16 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; 
     <div role={danger ? "alert" : "status"} className={`mb-4 rounded-md px-4 py-3 ${danger ? "bg-danger-tint text-danger" : "bg-tint text-ink"}`}>
       {children}
     </div>
+  );
+}
+
+/** Without a value: something is going on, for an unknown time. Needs a label. */
+export function ProgressBar(props: ComponentProps<"progress">) {
+  return (
+    <progress
+      className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-line [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-accent"
+      {...props}
+    />
   );
 }
 
