@@ -94,7 +94,8 @@ async def test_contract_is_served_and_unbuilt_methods_are_unimplemented(service,
         f"{name.capitalize()}Service"]
     handler = getattr(importlib.import_module(f"{package(service)}.service"), descriptor.name)
     # The test calls as the gateway, so it can only reach methods that accept the gateway.
-    unbuilt = [m for m in descriptor.methods if m.name not in vars(handler)
+    built = {name for part in handler.__mro__ if part.__module__.startswith(package(service)) for name in vars(part)}
+    unbuilt = [m for m in descriptor.methods if m.name not in built
                and "api-gateway" in (method_callers(f"/{descriptor.full_name}/{m.name}") or ())]
     settings = ServiceSettings(service_name=service, port=0, bind_host="127.0.0.1", tls_dir=pki["group-svc"])
     server = GrpcService(settings, main.REGISTRARS, service_names=main.SERVICE_NAMES)
