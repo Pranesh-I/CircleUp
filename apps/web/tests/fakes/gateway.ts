@@ -17,7 +17,7 @@ import type { FakeStorage } from "./storage.ts";
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces; calls: FakeCalls }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces; calls: FakeCalls; chat: Schemas["ChatMessage"][] }
 interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
 interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
@@ -60,6 +60,8 @@ export class FakeGateway {
     this.#storage = storage;
     this.#livekit = livekit;
   }
+
+  readonly #seen = new Map<string, number>();
 
   // Controls for tests. Over HTTP: POST /__test/<name> with a JSON array of arguments.
 
@@ -262,6 +264,20 @@ export class FakeGateway {
     const invitation = this.#newInvitation(group, owner, options.address);
     if (options.expired) invitation.value.expireTime = later(-HOUR);
     return invitation.token;
+  }
+
+  /** Write in the chat as this person, from another device. */
+  sayAs(groupId: string, username: string, text: string): string {
+    return this.#say(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId, text).messageId;
+  }
+
+  chatIn(groupId: string): Schemas["ChatMessage"][] {
+    return this.#groups.get(groupId)!.chat;
+  }
+
+  /** The person's app was last open this many minutes ago. */
+  seeAs(username: string, minutesAgo: number): void {
+    this.#seen.set(this.#accounts.get(username)!.accountId, Date.now() - minutesAgo * 60_000);
   }
 
   /** Add an invented picture to the album, as if this member had uploaded it. */
@@ -536,7 +552,39 @@ export class FakeGateway {
     },
     listMembers: (call) => {
       const { items, nextPageToken } = page(this.#groupOf(call).members, call.query);
-      return { members: items, nextPageToken };
+      const members = items.map((member) => {
+        const seen = this.#seen.get(member.accountId);
+        return seen ? { ...member, online: seen > Date.now() - 130_000, lastSeenTime: new Date(seen).toISOString() } : member;
+      });
+      return { members, nextPageToken };
+    },
+    reportPresence: ({ account }) => {
+      this.#seen.set(account!.accountId, Date.now());
+      return {};
+    },
+    sendChatMessage: (call) => {
+      const text = call.body.text?.trim() ?? "";
+      if (!text || text.length > 2000) throw invalid("text must be 1 to 2000 characters");
+      if (!call.key) throw new Refusal(400, "IDEMPOTENCY_KEY_REQUIRED");
+      return { message: this.#say(this.#active(call), call.account!.accountId, text) };
+    },
+    listChatMessages: (call) => {
+      const { chat } = this.#viewed(call);
+      const [size, after, before] = [Number(call.query.get("pageSize") ?? 50), call.query.get("afterChange"), call.query.get("beforeSequence")];
+      const latestChange = String(Math.max(0, ...chat.map((m) => Number(m.change))));
+      if (after !== null) {
+        const found = chat.filter((m) => Number(m.change) > Number(after)).sort((a, b) => Number(a.change) - Number(b.change));
+        return { messages: found.slice(0, size), latestChange: found.slice(0, size).at(-1)?.change ?? latestChange, more: found.length > size };
+      }
+      const found = chat.filter((m) => before === null || Number(m.sequence) < Number(before));
+      return { messages: found.slice(-size), latestChange, more: found.length > size };
+    },
+    deleteChatMessage: (call) => {
+      const { chat } = this.#viewed(call);
+      const message = chat.find((m) => m.messageId === call.path.messageId && m.accountId === call.account!.accountId);
+      if (!message) throw new Refusal(404, "NOT_FOUND", "This message was not found");
+      if (!message.deleted) Object.assign(message, { text: "", deleted: true, change: this.#nextChange(chat) });
+      return {};
     },
     createInvitation: (call) => {
       const { channel, address } = call.body;
@@ -831,7 +879,7 @@ export class FakeGateway {
       ledger: new FakeLedger(""),
       calendar: new FakeCalendar(""),
       places: new FakePlaces(""),
-      calls: new FakeCalls(""),
+      calls: new FakeCalls(""), chat: [],
     };
     group.ledger = new FakeLedger(group.value.groupId);
     group.calendar = new FakeCalendar(group.value.groupId);
@@ -871,6 +919,17 @@ export class FakeGateway {
     };
     group.invitations.push(invitation);
     return invitation;
+  }
+
+  #nextChange(chat: Schemas["ChatMessage"][]): string {
+    return String(Math.max(0, ...chat.map((m) => Number(m.change))) + 1);
+  }
+
+  #say({ chat }: Group, accountId: string, text: string): Schemas["ChatMessage"] {
+    const number = this.#nextChange(chat);
+    const message = { messageId: randomUUID(), sequence: number, change: number, accountId, text, createTime: later(0), deleted: false };
+    chat.push(message);
+    return message;
   }
 
   #groupsOf(account: Schemas["Account"]): Group[] {

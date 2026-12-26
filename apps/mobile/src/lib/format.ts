@@ -34,6 +34,21 @@ export function formatDate(timestamp: string | undefined): string {
   return Number.isNaN(date.getTime()) ? "an unknown date" : new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
+/** The day on this phone's clock. */
+export function localDay(timestamp: string | undefined): string {
+  const date = new Date(timestamp ?? "");
+  return Number.isNaN(date.getTime()) ? "an unknown date" : formatDate(new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString());
+}
+
+/** When somebody was here the last time. Nothing if that is not known. */
+export function describeLastSeen(timestamp: string | undefined, now: number): string | undefined {
+  const minutes = Math.floor((now - Date.parse(timestamp ?? "")) / 60_000);
+  if (Number.isNaN(minutes)) return undefined;
+  if (minutes < 1) return "Last seen less than a minute ago";
+  if (minutes < 60) return `Last seen ${minutes} min ago`;
+  return minutes < 24 * 60 ? `Last seen ${Math.floor(minutes / 60)} h ago` : `Last seen ${localDay(timestamp)}`;
+}
+
 /** In UTC, so that the server and the browser render the same text. */
 export function formatTime(timestamp: string | undefined): string {
   const date = new Date(timestamp ?? "");
