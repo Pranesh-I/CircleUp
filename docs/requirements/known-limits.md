@@ -40,4 +40,5 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 
 | Date | Step | Result | Reason |
 | --- | --- | --- | --- |
-| | | | |
+| 26 December | Phone answers a call, on mobile data only | FAIL, 2 of 2 | No connection for sound and picture. In the first attempt port 7881 was also closed. The likely cause of the second is that the mobile network gives the phone no usable IPv4 address; not proven |
+| 26 December | Phone answers a call, Wi-Fi on | Connected, 1 of 1 | About 10 seconds long. The call of 3 minutes is still open |

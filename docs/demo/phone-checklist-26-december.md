@@ -5,7 +5,7 @@ For Pranesh. About 30 minutes. Write **PASS**, **FAIL** or **NOT RUN** in the la
 ## Before you start (5 minutes)
 
 1. Unlock the phone, plug in the **USB cable**, and allow USB debugging if it asks.
-2. Turn on **Wi-Fi or mobile data**. The phone needs the internet for sign-in, the map and ringing.
+2. Turn on **Wi-Fi** and connect it. With mobile data only, calls do not connect. The phone needs the internet for sign-in, the map and ringing.
 3. Volume up, "Do not disturb" off, battery above 50%.
 4. Tell Claude "phone is ready". Claude checks the cable's connections and that the app is the right version.
 5. Two accounts exist already: **the admin account is for the laptop, the other one is for the phone.** You need both passwords.

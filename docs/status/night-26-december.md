@@ -63,7 +63,8 @@ Checksums (SHA-256): demo app `0217a28c77ce315ead2ae3dff3709d020ba9ffcc568b4924d
 - The phone reaches the laptop **through the USB cable**. The addresses in the app are `localhost`, so the laptop's IP address and the room's Wi-Fi do not matter for
   sign-in, calls, photos or location. After every reconnection of the cable the ports must be set again.
 - **Both need the internet** for sign-in. The phone also needs it for the map and for ringing while it is locked.
-- **Safest for the review:** the phone uses mobile data and gives the laptop a hotspot, with the cable plugged in. To be tested before 28 December.
+- **Corrected in the morning:** calls failed twice with mobile data only and connected with Wi-Fi. So for the review the phone needs a Wi-Fi, or the hotspot of a **second**
+  phone that the laptop joins too. To be tested before 28 December.
 
 ## My questions
 

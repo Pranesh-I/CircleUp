@@ -2,11 +2,12 @@
 
 For Pranesh and Claude. **Not tested yet from a full restart** (26 December). Do it once before 28 December and write the date and the result here.
 
-Everything runs on the laptop. The phone reaches it through the **USB cable**, so the address of the laptop and the Wi-Fi of the room do not matter.
+Everything runs on the laptop. The phone reaches it through the **USB cable**, so the address of the laptop does not matter.
+**The phone's Wi-Fi must be on and connected**, or calls fail (seen on 26 December). It need not be the laptop's Wi-Fi.
 
 ## 1. Start (about 5 minutes)
 
-1. Connect the laptop to the internet. If the room's Wi-Fi is uncertain, use a phone's hotspot.
+1. Connect the laptop to the internet, and the phone to a Wi-Fi. If the room's Wi-Fi is uncertain, see section 4.
 2. Start **Docker Desktop** and wait until it says that it is running. All services and databases start by themselves.
 3. Start the two web servers. They do not start by themselves. In PowerShell:
 
@@ -49,7 +50,21 @@ foreach ($url in "http://localhost:3000/", "http://localhost:3200/", "http://loc
 | `localhost:9480` | Photo storage | 403 |
 | `localhost:7442` | Calls | 404 |
 
-`000` means that nothing answers there. Then try it for real: sign in on both, open a group, one short call.
+`000` means that nothing answers there.
+
+The sound and picture of the phone need port 7881. All services can be healthy while Docker has not opened it, as on 26 December:
+
+```powershell
+docker port circleup-livekit-net-1 7881/tcp
+```
+
+Right answer: `127.0.0.1:7881`. If it says "no public port", restart the call server. This ends calls that are running:
+
+```powershell
+docker restart circleup-livekit-net-1; docker restart circleup-livekit-1 circleup-livekit-edge-1
+```
+
+ Then try it for real: sign in on both, open a group, one short call.
 
 ## 3. If something is wrong
 
@@ -57,6 +72,7 @@ foreach ($url in "http://localhost:3000/", "http://localhost:3200/", "http://loc
 | --- | --- |
 | One service is `unhealthy` for more than 10 minutes | `docker restart <name>` |
 | The phone loads nothing | The cable. Step 4 again |
+| The phone joins a call, then says "We could not connect you to the call" | Turn on the phone's **Wi-Fi**. Then check port 7881, section 2 |
 | The phone's map stays empty | The phone has no internet. Everything else goes on working |
 | A locked phone does not ring | The laptop or the phone has no internet |
 | Sign-in fails everywhere | The laptop has no internet. The services ask Cognito for its keys |
@@ -74,7 +90,8 @@ nobody can sign in ([details](../runbooks/mvp-local.md)).
 
 Everything else stays between laptop and phone: groups, photos, expenses, events, location, and sound and picture of calls.
 
-**Without the Wi-Fi of the room:** the phone uses its mobile data and shares it as a hotspot, and the laptop joins that hotspot. The cable stays plugged in.
+**Without the Wi-Fi of the room:** a **second phone** shares its mobile data as a hotspot. The laptop and the demo phone both join it. The cable stays plugged in.
+The demo phone with only its own mobile data failed in both calls of 26 December, and with Wi-Fi the call connected. Whether it works while it is the hotspot itself is not known.
 **To be tested with the installed release build before 28 December**, with a call of 3 minutes and another Wi-Fi than at home.
 
 ## 5. The fallback
