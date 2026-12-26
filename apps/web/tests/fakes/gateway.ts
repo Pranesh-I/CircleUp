@@ -257,12 +257,12 @@ export class FakeGateway {
   }
 
   /** Add an invented picture to the album, as if this member had uploaded it. */
-  addPhoto(groupId: string, username: string, caption = "", seed = 0): string {
+  addPhoto(groupId: string, username: string, caption = "", seed = 0, createTime = later(0)): string {
     const group = this.#groups.get(groupId)!;
     const bytes = landscape(seed);
     const photo: Schemas["Photo"] = {
       photoId: randomUUID(), groupId, uploaderAccountId: this.#accounts.get(username)!.accountId, status: "PHOTO_STATUS_READY", contentType: "image/png",
-      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime: later(0),
+      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime,
     };
     this.#storage!.objects.set(`photos/${photo.photoId}`, { bytes, type: "image/png" });
     group.album.photos.unshift(photo);

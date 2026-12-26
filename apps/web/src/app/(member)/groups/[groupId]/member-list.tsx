@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Face } from "@/components/face";
 import { ReportButton } from "@/components/report-button";
+import { Time } from "@/components/time";
 import { Badge, Notice } from "@/components/ui";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
-export interface MemberRow { accountId: string; name: string; joined: string; isMe: boolean; isOwner: boolean }
+export interface MemberRow { accountId: string; name: string; joined?: string; isMe: boolean; isOwner: boolean }
 
 /** Only the owner may remove members or hand the group over. Group checks that again. */
 export function MemberList({ groupId, groupName, members, canManage }: {
@@ -36,7 +37,7 @@ export function MemberList({ groupId, groupName, members, canManage }: {
               <Face name={name} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{name}{isMe && " (you)"}</p>
-                <p className="text-sm text-muted">Joined {joined}</p>
+                <p className="text-sm text-muted">Joined <Time at={joined} /></p>
               </div>
             </div>
             {isOwner && <Badge>Owner</Badge>}

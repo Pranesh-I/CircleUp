@@ -5,7 +5,7 @@ import { ReportButton } from "@/components/report-button";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { Badge, ButtonLink, Card, Columns, Notice, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
-import { describeGroupStatus, formatTime } from "@/lib/format";
+import { describeGroupStatus } from "@/lib/format";
 import { isOver } from "@/lib/calls";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
@@ -69,7 +69,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           members={members.map((member) => ({
             accountId: member.accountId,
             name: member.accountId === me.accountId ? me.displayName : names?.get(member.accountId) || "Unknown member",
-            joined: formatTime(member.joinTime),
+            joined: member.joinTime,
             isMe: member.accountId === me.accountId,
             isOwner: member.role === "MEMBER_ROLE_OWNER",
           }))}

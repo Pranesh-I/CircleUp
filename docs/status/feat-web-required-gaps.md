@@ -7,6 +7,7 @@ passed **against the fakes**. Nothing here was run with the real services.
 | --- | --- | --- | --- |
 | ADM-15 | DONE against the fakes | Report a member, a photo, an event or the group | `e2e/reports.spec.ts` |
 | CAL-4 | DONE against the fakes | An incoming call rings on every page, with Accept and Decline | `e2e/incoming-call.spec.ts`, `unit/incoming-call.test.ts` |
+| MAP-8 | DONE against the fakes | Times in the viewer's own time zone | `e2e/time-zone.spec.ts`, `unit/format.test.ts` |
 
 ## How it works
 
@@ -33,3 +34,26 @@ Known limits:
 - **Browsers allow sound only after one click or key on the page.** Until then the call rings silently.
 - It rings only while CircleUp is open in the browser, and in every open tab at once.
 - Each open tab sends one request every 2.5 seconds.
+
+### Times (MAP-8)
+
+- **`<Time at={...} />`** shows a moment on the viewer's own clock, everywhere. It takes the zone from `components/use-time-zone.ts`. The server cannot know the zone, so
+  its page has UTC, and says so, until the browser takes over.
+- **Photos** are put under the day of the viewer's zone.
+- **Events** already showed the time of the place and, if it differs, "Your time". That did not change.
+
+Known limits:
+
+- **The date of an expense stays as it was entered.** It is a day and not a moment, kept as noon in UTC. Without a date, "today" is still the day in UTC.
+- "Browse by month" of the events still counts months in UTC.
+
+## With `feat/web-photo-delete`
+
+Both branches change the open photo in `photos/gallery.tsx`, so expect a small conflict there. Keep both buttons, and one of the two identical `onClose` lines.
+
+## Checks, 26 December 2026
+
+- `npm run verify` on the laptop with all three features: contract, lint, unit and build passed, and 137 of 138 browser tests. The other one found that somebody who had
+  not registered yet got refused requests. After the fix lint, unit and build passed again, with the 27 browser tests of invitations, sign-up, sessions and
+  incoming calls. The full set was not repeated after that.
+- **NOT RUN:** with the real services, in another browser than Chromium, with a screen reader, with a real microphone.

@@ -4,8 +4,8 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useE
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { deviceError, toPosition } from "@/lib/device-position";
-import { formatTime } from "@/lib/format";
 import { ErrorNotice } from "./error-notice";
+import { Time } from "./time";
 import { Button } from "./ui";
 import { useAction } from "./use-action";
 
@@ -165,7 +165,7 @@ function SharingBar({ sharing, isSending, position, deviceProblem, onSend, onEnd
         <div className="min-w-0">
           <p className="font-medium break-words">You share your location with {groupName}</p>
           <p className="text-sm text-muted">
-            Until {formatTime(expireTime)}. {isSending ? "This device sends it while CircleUp is open." : "This page does not send it. The last position stays visible to the group."}
+            Until <Time at={expireTime} />. {isSending ? "This device sends it while CircleUp is open." : "This page does not send it. The last position stays visible to the group."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

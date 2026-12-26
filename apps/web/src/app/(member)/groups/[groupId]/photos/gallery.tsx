@@ -5,14 +5,16 @@ import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
 import { ReportButton } from "@/components/report-button";
+import { Time } from "@/components/time";
 import { Button, Notice } from "@/components/ui";
 import { useIsReady } from "@/components/button";
+import { useTimeZone } from "@/components/use-time-zone";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatClock, formatDate } from "@/lib/format";
 
 export interface GalleryPhoto {
-  groupId: string; photoId: string; caption: string; uploader: string; added: string;
-  day: string; isMine: boolean;
+  groupId: string; photoId: string; caption: string; uploader: string; added?: string;
+  isMine: boolean;
   contentType: string; byteSize: number; width: number; height: number; thumbnailReady: boolean;
 }
 
@@ -23,11 +25,11 @@ const REFRESH_MS = 2_000;
 const REFRESHES = 15;
 
 /** Photos of one person on one day that follow each other, like one message in a chat. */
-function runsOf(photos: GalleryPhoto[]): GalleryPhoto[][] {
+function runsOf(photos: GalleryPhoto[], dayOf: (photo: GalleryPhoto) => string): GalleryPhoto[][] {
   const runs: GalleryPhoto[][] = [];
   for (const photo of photos) {
     const last = runs.at(-1);
-    if (last && last[0]!.day === photo.day && last[0]!.uploader === photo.uploader && last[0]!.isMine === photo.isMine) last.push(photo);
+    if (last && dayOf(last[0]!) === dayOf(photo) && last[0]!.uploader === photo.uploader && last[0]!.isMine === photo.isMine) last.push(photo);
     else runs.push([photo]);
   }
   return runs;
@@ -35,6 +37,8 @@ function runsOf(photos: GalleryPhoto[]): GalleryPhoto[][] {
 
 export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
   const router = useRouter();
+  const zone = useTimeZone();
+  const dayOf = (photo: GalleryPhoto) => formatDate(photo.added, zone);
   const [open, setOpen] = useState<GalleryPhoto>();
   const [refreshes, setRefreshes] = useState(0);
   const waiting = photos.some((photo) => !photo.thumbnailReady);
@@ -50,11 +54,14 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
 
   return (
     <>
-      {runsOf(photos).map((run, i, runs) => {
-        const [{ day, uploader, isMine, photoId }] = run as [GalleryPhoto];
+      {runsOf(photos, dayOf).map((run, i, runs) => {
+        const [first] = run as [GalleryPhoto];
+        const { uploader, isMine, photoId } = first;
+        const day = dayOf(first);
+        const before = runs[i - 1]?.[0];
         return (
           <div key={photoId}>
-            {runs[i - 1]?.[0]!.day !== day && <p className="photo-day">{day}</p>}
+            {(!before || dayOf(before) !== day) && <p className="photo-day">{day}</p>}
             <div className={`photo-run ${isMine ? "is-mine" : ""}`}>
               {!isMine && <Face name={uploader} />}
               <div className="min-w-0">
@@ -66,7 +73,7 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
                         ? <Thumbnail photo={photo} onOpen={() => setOpen(photo)} />
                         : <OpenButton photo={photo} onOpen={() => setOpen(photo)}>Preview is being prepared</OpenButton>}
                       <p className="mt-1 truncate text-sm">{photo.caption}</p>
-                      <p className="text-sm text-muted">{photo.added.split(", ").at(-1)}</p>
+                      <p className="text-sm text-muted"><time dateTime={photo.added}>{formatClock(photo.added, zone)}</time></p>
                     </li>
                   ))}
                 </ul>
@@ -122,7 +129,7 @@ function Viewer({ photo, onClose }: { photo: GalleryPhoto; onClose: () => void }
     >
       <h2 id="photo-title" className="text-lg font-bold break-words">{describe(photo)}</h2>
       <p className="mb-3 text-sm break-words text-muted">
-        {photo.uploader}, {photo.added}. {photo.width} × {photo.height} pixels, {formatBytes(photo.byteSize)}
+        {photo.uploader}, <Time at={photo.added} />. {photo.width} × {photo.height} pixels, {formatBytes(photo.byteSize)}
       </p>
       {failed ? (
         <>

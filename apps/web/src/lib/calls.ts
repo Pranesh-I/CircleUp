@@ -1,5 +1,4 @@
 import type { Schemas } from "./api/client";
-import { formatTime } from "./format";
 
 type Call = Schemas["Call"];
 
@@ -34,9 +33,8 @@ export function listNames(names: string[]): string {
   return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 }
 
-/** "25 Dec 2026, 10:15 UTC, 12 minutes" */
+/** ", 12 minutes". Empty if it is not known. */
 export function describeLength(call: Call): string {
   const minutes = Math.round((Date.parse(call.endTime ?? "") - Date.parse(call.startTime ?? "")) / 60_000);
-  const length = Number.isNaN(minutes) ? "" : minutes < 1 ? ", less than a minute" : `, ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  return formatTime(call.startTime) + length;
+  return Number.isNaN(minutes) ? "" : minutes < 1 ? ", less than a minute" : `, ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }

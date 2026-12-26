@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
 import { Button } from "@/components/ui";
+import { Time } from "@/components/time";
 import type { Schemas } from "@/lib/api/client";
 import { formatPlace } from "@/lib/device-position";
-import { formatTime } from "@/lib/format";
 import type { LiveState } from "@/lib/live-feed";
 
 function ago(captured: string | undefined, now: number): string {
@@ -45,7 +45,7 @@ export function People({ live, nameOf, show }: {
           <Face name={nameOf(accountId)} />
           <div className="min-w-0">
             <p className="font-medium break-words">{nameOf(accountId)}</p>
-            <p className="text-sm text-muted">{now && `Updated ${ago(position?.captureTime, now)}. `}Shares until {formatTime(expireTime)}</p>
+            <p className="text-sm text-muted">{now && `Updated ${ago(position?.captureTime, now)}. `}Shares until <Time at={expireTime} /></p>
             {position && <p className="text-sm text-muted">{formatPlace(position)}{position.accuracyMeters ? `, within ${Math.ceil(position.accuracyMeters)} m` : ""}</p>}
           </div>
           </div>
