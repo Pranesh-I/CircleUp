@@ -16,6 +16,20 @@ enum GroupStatus {
   GROUP_STATUS_CLOSED = 5;
 }
 
+// The colour of a group's pages. The values are in docs/design/tokens-2.css.
+enum GroupColour {
+  GROUP_COLOUR_UNSPECIFIED = 0;
+  GROUP_COLOUR_BLUE = 1;
+  GROUP_COLOUR_ORANGE = 2;
+  GROUP_COLOUR_YELLOW = 3;
+  GROUP_COLOUR_GREEN = 4;
+  GROUP_COLOUR_TEAL = 5;
+  GROUP_COLOUR_PINK = 6;
+  GROUP_COLOUR_VIOLET = 7;
+  GROUP_COLOUR_RED = 8;
+  GROUP_COLOUR_LIME = 9;
+}
+
 enum MemberRole {
   MEMBER_ROLE_UNSPECIFIED = 0;
   MEMBER_ROLE_MEMBER = 1;
@@ -377,6 +391,9 @@ message Group {
   int32 member_count = 8;
   google.protobuf.Timestamp create_time = 9;
   int64 version = 10;
+  // Until the owner chooses one: number FNV-1a (32 bits, of the lower-case text of group_id) modulo 9, plus 1. An app
+  // that gets UNSPECIFIED from an older server calculates the same.
+  GroupColour colour = 11;
 }
 
 message Member {
@@ -534,6 +551,8 @@ message UpdateGroupRequest {
   optional string name = 2;
   optional string description = 3;
   int64 expected_version = 4;
+  // Absent changes nothing. UNSPECIFIED is refused.
+  optional GroupColour colour = 5;
 }
 
 message UpdateGroupResponse {
