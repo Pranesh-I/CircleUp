@@ -35,12 +35,12 @@ export default function Profile() {
               {account.contacts.map((one) => <Row key={one.contactId} title={one.address} end={<Badge>{one.verified ? "Verified" : "Not verified"}</Badge>} />)}
               <Button kind="ordinary" label="Add or verify an address" onPress={() => router.push("/account/contacts")} />
             </Card>
-            {account.organizations.length > 0 && (
-              <Card>
-                <Text kind="heading">Organizations</Text>
-                {account.organizations.map((one) => <Row key={one.organizationId} title={names[one.organizationId] ?? "Organization"} extra={one.role === "ORGANIZATION_ROLE_ADMIN" ? "Administrator" : "Member"} />)}
-              </Card>
-            )}
+            <Card>
+              <Text kind="heading">Organizations</Text>
+              {account.organizations.length === 0 && <Text>You do not belong to an organization.</Text>}
+              {account.organizations.map((one) => <Row key={one.organizationId} title={names[one.organizationId] ?? "Organization"} extra={one.role === "ORGANIZATION_ROLE_ADMIN" ? "Administrator" : "Member"} />)}
+              <Button kind="ordinary" label="Invitations, or leave" onPress={() => router.push("/account/organizations")} />
+            </Card>
           </>
         )}
         <Card>
