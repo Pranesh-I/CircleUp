@@ -619,6 +619,14 @@ export class FakeGateway {
       if (upload.state === "pending") upload.state = "aborted";
       return {};
     },
+    deletePhoto: (call) => {
+      const { album, value } = this.#groupOf(call); // In every state of the group, also with photos switched off.
+      const photo = album.photos.find((p) => p.photoId === call.path.photoId);
+      if (!photo) throw new Refusal(404, "NOT_FOUND", "No such photo");
+      if (![photo.uploaderAccountId, value.ownerAccountId].includes(call.account!.accountId)) throw new Refusal(403, "PERMISSION_DENIED");
+      album.photos = album.photos.filter((p) => p !== photo);
+      return {};
+    },
     createDownloadUrl: (call) => {
       const { album } = this.#viewed(call);
       const photo = album.photos.find((p) => p.photoId === call.path.photoId);

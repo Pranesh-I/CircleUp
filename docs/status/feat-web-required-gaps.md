@@ -47,13 +47,10 @@ Known limits:
 - **The date of an expense stays as it was entered.** It is a day and not a moment, kept as noon in UTC. Without a date, "today" is still the day in UTC.
 - "Browse by month" of the events still counts months in UTC.
 
-## With `feat/web-photo-delete`
-
-Both branches change the open photo in `photos/gallery.tsx`, so expect a small conflict there. Keep both buttons, and one of the two identical `onClose` lines.
-
 ## Checks, 26 December 2026
 
 - `npm run verify` on the laptop with all three features: contract, lint, unit and build passed, and 137 of 138 browser tests. The other one found that somebody who had
   not registered yet got refused requests. After the fix lint, unit and build passed again, with the 27 browser tests of invitations, sign-up, sessions and
-  incoming calls. The full set was not repeated after that.
+  incoming calls.
+- Then `feat/redesign-web` at be54163, with photo deletion, was merged into this branch. `npm run verify` passed in full on the merged code.
 - **NOT RUN:** with the real services, in another browser than Chromium, with a screen reader, with a real microphone.

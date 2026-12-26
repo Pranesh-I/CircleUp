@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
 import { ReportButton } from "@/components/report-button";
@@ -10,12 +11,16 @@ import { Button, Notice } from "@/components/ui";
 import { useIsReady } from "@/components/button";
 import { useTimeZone } from "@/components/use-time-zone";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
+import { unwrap, withKey } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 import { formatBytes, formatClock, formatDate } from "@/lib/format";
 
 export interface GalleryPhoto {
   groupId: string; photoId: string; caption: string; uploader: string; added?: string;
   isMine: boolean;
   contentType: string; byteSize: number; width: number; height: number; thumbnailReady: boolean;
+  /** Who added it, and the owner of the group. Media checks that again. */
+  canDelete: boolean;
 }
 
 const EXTENSIONS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -40,6 +45,10 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
   const zone = useTimeZone();
   const dayOf = (photo: GalleryPhoto) => formatDate(photo.added, zone);
   const [open, setOpen] = useState<GalleryPhoto>();
+  const [deleted, setDeleted] = useState(0);
+  const notice = useRef<HTMLDivElement>(null);
+  // The photo that was open is gone, so keyboard and screen reader continue at the result.
+  useEffect(() => { if (deleted) notice.current?.focus(); }, [deleted]);
   const [refreshes, setRefreshes] = useState(0);
   const waiting = photos.some((photo) => !photo.thumbnailReady);
   // Previews are made after the upload. Look a few times, then stop.
@@ -54,6 +63,7 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
 
   return (
     <>
+      <div ref={notice} tabIndex={-1}>{deleted > 0 && <Notice>The photo was deleted.</Notice>}</div>
       {runsOf(photos, dayOf).map((run, i, runs) => {
         const [first] = run as [GalleryPhoto];
         const { uploader, isMine, photoId } = first;
@@ -82,7 +92,16 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
           </div>
         );
       })}
-      {open && <Viewer key={open.photoId} photo={open} onClose={() => setOpen(undefined)} />}
+      {open && (
+        <Viewer
+          key={open.photoId} photo={open} onClose={() => setOpen(undefined)}
+          onDeleted={() => {
+            setOpen(undefined);
+            setDeleted(deleted + 1);
+            router.refresh();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -115,7 +134,7 @@ function Thumbnail({ photo, onOpen }: { photo: GalleryPhoto; onOpen: () => void 
   );
 }
 
-function Viewer({ photo, onClose }: { photo: GalleryPhoto; onClose: () => void }) {
+function Viewer({ photo, onClose, onDeleted }: { photo: GalleryPhoto; onClose: () => void; onDeleted: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const ref = { groupId: photo.groupId, photoId: photo.photoId, variant: "PHOTO_VARIANT_ORIGINAL" } as const;
   const { url, failed, error, onError, retry } = useSignedImage(ref);
@@ -141,8 +160,26 @@ function Viewer({ photo, onClose }: { photo: GalleryPhoto; onClose: () => void }
         <img src={url} alt={describe(photo)} width={photo.width} height={photo.height} referrerPolicy="no-referrer" onError={onError} className="mx-auto mb-3 h-auto max-h-[65dvh] w-auto max-w-full" />
       )}
       <Download photo={photo} onClose={() => dialog.current?.close()} />
+      {photo.canDelete && <div className="mt-3"><DeletePhoto photo={photo} onDeleted={onDeleted} /></div>}
       {!photo.isMine && <div className="mt-3"><ReportButton title="Report this photo" subject="PHOTO" subjectId={photo.photoId} groupId={photo.groupId} /></div>}
     </dialog>
+  );
+}
+
+function DeletePhoto({ photo: { groupId, photoId }, onDeleted }: { photo: GalleryPhoto; onDeleted: () => void }) {
+  return (
+    <ConfirmAction
+      label="Delete photo" title="Delete this photo?" confirm="Delete" confirming="Deleting…"
+      perform={(api, key) => unwrap(api.DELETE("/v1/groups/{groupId}/photos/{photoId}", { params: { path: { groupId, photoId }, header: withKey(key) } })).catch((error: unknown) => {
+        // Already gone, for example after a lost answer.
+        if (error instanceof ApiError && error.status === 404 && error.reason === "NOT_FOUND") return;
+        throw error;
+      })}
+      onDone={onDeleted}
+      messages={{ PERMISSION_DENIED: "Only the person who added this photo or the group’s owner can delete it." }}
+    >
+      It disappears for everybody in the group, and its space becomes free. Copies that somebody has downloaded stay. This cannot be undone.
+    </ConfirmAction>
   );
 }
 
