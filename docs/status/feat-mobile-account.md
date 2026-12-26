@@ -7,3 +7,4 @@ What the phone app still lacked for one's own account, from `release/v1.0.0` at 
 | CU-200 | End a call for everybody, for who started it and the group's owner. Asks first | OPEN: built, tests pass |
 | CU-201 | Report a member, the group, a photo or an event, with the choices and words of the web app | OPEN: built, tests pass |
 | CU-202 | Change one's name | OPEN: built, tests pass |
+| CU-203 | Add an email address or phone number, verify it with a code, ask for a new code | OPEN: built, tests pass. No code is delivered until a mail account is set up, and the page says so |

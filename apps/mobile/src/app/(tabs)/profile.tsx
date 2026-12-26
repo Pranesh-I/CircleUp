@@ -32,7 +32,7 @@ export default function Profile() {
             <Card>
               <Text kind="heading">Email and phone</Text>
               {account.contacts.map((one) => <Row key={one.contactId} title={one.address} end={<Badge>{one.verified ? "Verified" : "Not verified"}</Badge>} />)}
-              <Text kind="extra">You can change your addresses in the web app.</Text>
+              <Button kind="ordinary" label="Add or verify an address" onPress={() => router.push("/account/contacts")} />
             </Card>
             {account.organizations.length > 0 && (
               <Card>
