@@ -6993,6 +6993,14 @@
           "version": {
             "type": "string",
             "format": "int64"
+          },
+          "colour": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupColour"
+              }
+            ],
+            "description": "Until the owner chooses one: number FNV-1a (32 bits, of the lower-case text of group_id) modulo 9, plus 1. An app that gets UNSPECIFIED from an older server calculates the same."
           }
         },
         "required": [
@@ -7004,7 +7012,23 @@
           "organizationId",
           "ownerAccountId",
           "memberCount",
-          "version"
+          "version",
+          "colour"
+        ]
+      },
+      "GroupColour": {
+        "type": "string",
+        "enum": [
+          "GROUP_COLOUR_UNSPECIFIED",
+          "GROUP_COLOUR_BLUE",
+          "GROUP_COLOUR_ORANGE",
+          "GROUP_COLOUR_YELLOW",
+          "GROUP_COLOUR_GREEN",
+          "GROUP_COLOUR_TEAL",
+          "GROUP_COLOUR_PINK",
+          "GROUP_COLOUR_VIOLET",
+          "GROUP_COLOUR_RED",
+          "GROUP_COLOUR_LIME"
         ]
       },
       "GroupStatus": {
@@ -8904,6 +8928,14 @@
           "expectedVersion": {
             "type": "string",
             "format": "int64"
+          },
+          "colour": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupColour"
+              }
+            ],
+            "description": "Absent changes nothing. UNSPECIFIED is refused."
           }
         }
       },
