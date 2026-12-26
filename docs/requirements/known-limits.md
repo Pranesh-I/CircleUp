@@ -6,13 +6,15 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 
 | Limit | Why |
 | --- | --- |
-| Invitations by email and SMS are not delivered | There is no provider for them. The person sees the invitation in CircleUp, or gets a link |
+| Invitations by email and SMS are not delivered | Email can be sent since 26 December, but no mail account is set up. SMS providers cost money. The person sees the invitation in CircleUp, or gets a link |
 | An invitation link leads to the web app on this laptop | CircleUp runs only here. On the phone, copy the link and use "Open an invitation link" |
 | The minimum age is 18. An administrator cannot set it lower | An approved rule |
 | Signing up needs the invitation of an organization | An approved rule |
 | "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
-| No text chat | It is excluded in the requirements, and planned after the review |
-| No picture or banner for a group, no list of who is online | Not built |
+| Chat has text only: no unread count, no notification for a message, no editing, no reporting of a single message | Not built |
+| An open chat asks the server every 2 seconds | Simple and reliable for a demo. It was not tested with many people |
+| The photo and banner of a group must be in its Photos first | They are photos of the album |
+| "Online now" can stay for about two minutes after somebody has left | The apps report once a minute |
 
 ## Where it runs
 
