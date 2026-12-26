@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { Time } from "@/components/time";
 import { BackLink, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -39,7 +40,7 @@ export default async function CallPage({ params }: PageProps<"/groups/[groupId]/
       <BackLink href={back}>Back to calls</BackLink>
       <PageHeader title={kindOf(call)}>
         <p>{group.name}</p>
-        {isOver(call) && <p>{describeLength(call)}</p>}
+        {isOver(call) && <p><Time at={call.startTime} />{describeLength(call)}</p>}
       </PageHeader>
       <CallRoom call={call} me={me.accountId} canEnd={call.initiatorAccountId === me.accountId || group.ownerAccountId === me.accountId} names={names} livekitOrigin={livekitOrigin} />
     </>

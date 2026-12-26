@@ -11,11 +11,13 @@ import { useAction } from "./use-action";
 const LONGEST_REASON = 500;
 
 /** A button for something that has consequences. It asks first, in a dialog that says what will happen, and for a reason where the API needs one. */
-export function ConfirmAction({ label, accessibleLabel, variant = "danger", title, children, confirm, confirming, dismiss = "Cancel", reason: reasonLabel, reasonHint, version = "", canOpen, perform, onDone, onFailure, messages }: {
+export function ConfirmAction({ label, accessibleLabel, variant = "danger", confirmVariant = variant === "danger" ? "danger" : "primary", title, children, confirm, confirming, dismiss = "Cancel", reason: reasonLabel, reasonHint, version = "", canOpen, perform, onDone, onFailure, messages }: {
   label: string;
   /** When the same label appears more than once on the page. */
   accessibleLabel?: string;
   variant?: Variant;
+  /** Of the button in the dialog. */
+  confirmVariant?: Variant;
   title: string;
   /** The consequences. */
   children: ReactNode;
@@ -77,7 +79,7 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", titl
       <Button variant={variant} aria-label={accessibleLabel} aria-haspopup="dialog" disabled={done} onClick={open}>{label}</Button>
       <dialog
         ref={dialog} aria-labelledby={`${id}-title`} onCancel={(event) => { if (pending) event.preventDefault(); }}
-        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-md border border-line bg-page p-5 text-ink backdrop:bg-black/50"
+        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-md border border-line bg-surface p-5 text-ink backdrop:bg-black/50"
       >
         <form onSubmit={submit} noValidate>
           <h2 id={`${id}-title`} className="mb-3 text-lg font-bold break-words">{title}</h2>
@@ -90,7 +92,7 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", titl
           )}
           <ErrorNotice error={error} messages={messages} />
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant={variant === "danger" ? "danger" : "primary"} disabled={pending || done}>{pending ? confirming : confirm}</Button>
+            <Button type="submit" variant={confirmVariant} disabled={pending || done}>{pending ? confirming : confirm}</Button>
             <Button variant="secondary" disabled={pending} onClick={() => dialog.current?.close()}>{dismiss}</Button>
           </div>
         </form>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { asMember } from "@/server/member";
 import { ContactForm, NameForm, VerifyContact } from "./forms";
@@ -55,6 +55,11 @@ export default async function ProfilePage() {
             ))}
           </ul>
         )}
+      </Card>
+
+      <Card title="Debts">
+        <p className="mb-3 text-muted">What you and others owe each other, in all groups together.</p>
+        <ButtonLink href="/debts" variant="secondary">See your debts</ButtonLink>
       </Card>
 
       <Card title="Age">

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, gateway, organizationAdmin, platformAdmin, signIn, test } from "./fixtures";
 
-const row = (page: Page, name: string | RegExp) => page.getByRole("row").filter({ hasText: name });
+const row = (page: Page, name: string | RegExp) => page.getByRole("list", { name: "Reports" }).getByRole("listitem").filter({ hasText: name });
 const dialog = (page: Page) => page.getByRole("dialog");
 const operations = async (world: (name: "auditLog") => Promise<{ operation: string }[]>) => (await world("auditLog")).map((e) => e.operation.replace("AUDIT_OPERATION_", ""));
 

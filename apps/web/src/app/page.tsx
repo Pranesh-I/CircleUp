@@ -1,15 +1,39 @@
+import { HomeOval } from "@/components/home-oval";
 import { ButtonLink, HardLink, PageHeader } from "@/components/ui";
+import { Welcome } from "@/components/welcome";
+import { unwrap } from "@/lib/api/client";
+import { colourOf } from "@/lib/colours";
 import { loginHref } from "@/lib/return-to";
+import { currentLook } from "@/server/look";
+import { asMember } from "@/server/member";
 import { currentSession } from "@/server/session";
 
 export default async function HomePage() {
-  const session = await currentSession();
+  if (!await currentSession()) {
+    return (
+      <Welcome>
+        <PageHeader title="Keep your circle in one place">
+          Plan, share and settle up with a small private group. CircleUp is open by invitation to people aged 18 and over.
+        </PageHeader>
+        <HardLink href={loginHref("/")}>Sign in</HardLink>
+      </Welcome>
+    );
+  }
+  const [{ groups }, waiting] = await asMember("/", (api) => Promise.all([
+    unwrap(api.GET("/v1/groups", { params: { query: { pageSize: 50 } } })),
+    // Home is worth showing without them.
+    unwrap(api.GET("/v1/invitations", { params: { query: { pageSize: 20 } } })).then(({ invitations }) => invitations.length, () => 0),
+  ]));
+  const { wallpaper } = await currentLook();
   return (
-    <>
-      <PageHeader title="Keep your circle in one place">
-        Plan, share and settle up with a small private group. CircleUp is open by invitation to people aged 18 and over.
-      </PageHeader>
-      {session ? <ButtonLink href="/groups">Go to your groups</ButtonLink> : <HardLink href={loginHref("/groups")}>Sign in</HardLink>}
-    </>
+    <div className={`home wallpaper-${wallpaper}`}>
+      <HomeOval groups={groups.map((group) => ({ groupId: group.groupId, name: group.name, colour: colourOf(group) }))} />
+      {waiting > 0 && (
+        <div className="home-invitations">
+          <p className="font-medium">{waiting === 1 ? "Somebody invited you to a group." : "You have several invitations to groups."}</p>
+          <ButtonLink href="/groups">See invitations</ButtonLink>
+        </div>
+      )}
+    </div>
   );
 }

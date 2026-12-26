@@ -8,7 +8,7 @@ import { Button } from "./ui";
 import { useAction } from "./use-action";
 
 /** For somebody whom the call rings. It acts at once: they can still join later. */
-export function DeclineCall({ call, onDone }: { call: Schemas["Call"]; onDone?: () => void }) {
+export function DeclineCall({ call, onDone }: { call: Pick<Schemas["Call"], "groupId" | "callId">; onDone?: () => void }) {
   const router = useRouter();
   const [done, setDone] = useState(false);
   const { groupId, callId } = call;

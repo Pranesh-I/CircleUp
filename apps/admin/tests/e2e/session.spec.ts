@@ -1,6 +1,6 @@
 import { expect, gateway, isReady, platformAdmin, signIn, test } from "./fixtures";
 
-const start = "Hello, Priya Shah";
+const start = "Overview";
 
 test("signs out here and at the provider", async ({ page, username, context, world }) => {
   await platformAdmin(world, username);

@@ -43,6 +43,7 @@ export class FakeGateway {
   readonly #accounts = new Map<string, Schemas["Account"]>();
   readonly #organizationInvitations = new Map<string, "valid" | "expired">();
   readonly #groups = new Map<string, Group>();
+  readonly #reports: Schemas["Report"][] = [];
   readonly #hiddenProfiles = new Set<string>();
   readonly #failures = new Map<string, Failure[]>();
   readonly #unbuilt = new Set<string>();
@@ -83,6 +84,10 @@ export class FakeGateway {
 
   setAccountStatus(username: string, status: Schemas["AccountStatus"]): void {
     this.#accounts.get(username)!.status = status;
+  }
+
+  reportsIn(groupId: string): Schemas["Report"][] {
+    return this.#reports.filter((r) => r.groupId === groupId);
   }
 
   /** Create a group of these registered people. The first is the owner. */
@@ -252,12 +257,12 @@ export class FakeGateway {
   }
 
   /** Add an invented picture to the album, as if this member had uploaded it. */
-  addPhoto(groupId: string, username: string, caption = "", seed = 0): string {
+  addPhoto(groupId: string, username: string, caption = "", seed = 0, createTime = later(0)): string {
     const group = this.#groups.get(groupId)!;
     const bytes = landscape(seed);
     const photo: Schemas["Photo"] = {
       photoId: randomUUID(), groupId, uploaderAccountId: this.#accounts.get(username)!.accountId, status: "PHOTO_STATUS_READY", contentType: "image/png",
-      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime: later(0),
+      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime,
     };
     this.#storage!.objects.set(`photos/${photo.photoId}`, { bytes, type: "image/png" });
     group.album.photos.unshift(photo);
@@ -703,6 +708,29 @@ export class FakeGateway {
       const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
       return { rsvps: items, nextPageToken };
     },
+    createReport: ({ account, body }) => {
+      const { subject, subjectId = "", groupId = "", category, details = "" } = body as Schemas["CreateReportBody"];
+      const group = this.#groupOf({ account, path: { groupId } } as unknown as Call); // In every state of the group.
+      if (!subject || !category || details.length > 2000 || (subject === "REPORT_SUBJECT_GROUP" && subjectId !== groupId)) throw invalid("The report is not valid");
+      if (subject === "REPORT_SUBJECT_ACCOUNT" && subjectId === account!.accountId) throw invalid("You cannot report yourself");
+      if (subject === "REPORT_SUBJECT_ACCOUNT" && !memberIds(group).has(subjectId) && !group.former.has(subjectId)) throw new Refusal(404, "NOT_A_MEMBER");
+      const report: Schemas["Report"] = {
+        reportId: randomUUID(), subject, subjectId, groupId, category, details, reporterAccountId: account!.accountId, status: "REPORT_STATUS_OPEN", resolution: "", createTime: later(0),
+      };
+      this.#reports.push(report);
+      return { report };
+    },
+    // Notification keeps the message only while the call rings for this person.
+    listNotifications: ({ account, query }) => {
+      const ringing = [...this.#groups.values()].flatMap(({ value, calls }) => calls.calls
+        .filter((c) => c.status !== "CALL_STATUS_ENDED" && c.participants.some((p) => p.accountId === account!.accountId && p.status === "PARTICIPANT_STATUS_RINGING"))
+        .map((c): Schemas["Notification"] => ({
+          notificationId: c.callId, kind: "NOTIFICATION_KIND_INCOMING_CALL", title: "Incoming call", body: "A group is calling you.",
+          data: { group_id: value.groupId, call_id: c.callId }, read: false, createTime: c.startTime,
+        })));
+      const { items, nextPageToken } = page(ringing, query);
+      return { notifications: items, unreadCount: ringing.length, nextPageToken };
+    },
     startCall: (call) => {
       const group = this.#active(call);
       return { call: group.calls.start(call.account!.accountId, call.body.kind, memberIds(group)) };
@@ -770,7 +798,7 @@ export class FakeGateway {
     const group: Group = {
       value: {
         groupId: randomUUID(), name: body.name!.trim(), description: body.description ?? "", status: "GROUP_STATUS_PENDING", region: "",
-        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_BLUE",
+        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED",
       },
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
       former: new Set(),
