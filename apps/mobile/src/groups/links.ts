@@ -17,6 +17,9 @@ export function readLink(text: string): { kind: LinkKind; token: string } | unde
   return token.length <= MAX ? { kind: found[1] as LinkKind, token } : undefined;
 }
 
+/** As the web app makes it. */
+export const linkFor = (origin: string, kind: LinkKind, token: string) => `${origin}/${kind}#${encodeURIComponent(token)}`;
+
 export function keepLink(text: string): LinkKind | undefined {
   const link = readLink(text);
   if (link) waiting[link.kind] = link.token;

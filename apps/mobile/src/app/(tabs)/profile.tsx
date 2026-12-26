@@ -1,33 +1,50 @@
-import { api, signOut } from "@/auth";
+import { useRouter } from "expo-router";
+import { View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { api } from "@/auth";
 import { unwrap } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
-import { sharing } from "@/location";
-import { Button, ErrorNote, Face, Loading, Page, Row } from "@/ui/parts";
-import { registration } from "@/push";
-import { useAction } from "@/ui/use-action";
+import { Badge } from "@/expenses/parts";
+import { Card, ErrorNote, Face, Loading, Page, Row, Text } from "@/ui/parts";
 import { useData } from "@/ui/use-data";
 
-/** Removing this phone needs the session, but a slow network must not hold up signing out. */
-const signOutHere = async (isSure: boolean) => {
-  // Otherwise the last position would stay visible until its time is up.
-  if (!isSure && !(await sharing.stopAll())) throw new ApiError(400, "STILL_SHARING", "We could not stop sharing your location, so others may still see your last position until the time is up. Try again, or sign out anyway.");
-  await Promise.race([registration.stop(), new Promise((resolve) => setTimeout(resolve, 3_000))]);
-  await signOut();
-};
-
 export default function Profile() {
-  const { data, error } = useData("me", () => unwrap(api.GET("/v1/me")));
-  const leave = useAction(signOutHere);
-  const account = data?.account;
-  const isStillSharing = (leave.error as ApiError | undefined)?.reason === "STILL_SHARING";
+  const router = useRouter();
+  const { data, error } = useData("me", async () => {
+    const [{ account }, list] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/organizations")).catch(() => undefined)]);
+    return { account, names: Object.fromEntries((list?.organizations ?? []).map((one) => [one.organizationId, one.name])) as Record<string, string> };
+  });
+  const { account, names = {} } = data ?? {};
   return (
-    <Page>
-      <ErrorNote error={error} />
-      {!data && !error && <Loading />}
-      {account && <Row title={account.displayName} extra={account.contacts.map((one) => one.address).join("\n")} face={<Face accountId={account.accountId} name={account.displayName} />} />}
-      <ErrorNote error={leave.error} />
-      <Button kind="ordinary" label="Sign out" busyLabel="Signing out" isBusy={leave.isPending} onPress={() => void leave.run(false)} />
-      {isStillSharing && <Button kind="danger" label="Sign out anyway" isDisabled={leave.isPending} onPress={() => void leave.run(true)} />}
-    </Page>
+    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+      <Page>
+        <Text kind="title">Profile</Text>
+        <ErrorNote error={error} />
+        {!data && !error && <Loading />}
+        {account && (
+          <>
+            <Card>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                <Face accountId={account.accountId} name={account.displayName} size={72} />
+                <Text kind="title" style={{ flex: 1, fontSize: 24, lineHeight: 30 }}>{account.displayName}</Text>
+              </View>
+            </Card>
+            <Card>
+              <Text kind="heading">Email and phone</Text>
+              {account.contacts.map((one) => <Row key={one.address} title={one.address} end={one.verified && <Badge>Verified</Badge>} />)}
+              <Text kind="extra">You can change your name and your addresses in the web app.</Text>
+            </Card>
+            {account.organizations.length > 0 && (
+              <Card>
+                <Text kind="heading">Organizations</Text>
+                {account.organizations.map((one) => <Row key={one.organizationId} title={names[one.organizationId] ?? "Organization"} extra={one.role === "ORGANIZATION_ROLE_ADMIN" ? "Administrator" : "Member"} />)}
+              </Card>
+            )}
+          </>
+        )}
+        <Card>
+          <Row title="All your debts" extra="In every group, also in those that you have left" onPress={() => router.push("/debts")} />
+        </Card>
+      </Page>
+    </SafeAreaView>
   );
 }
