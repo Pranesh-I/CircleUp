@@ -7,6 +7,8 @@ because an event may be cancelled there; Event must refuse any other change unle
 """
 from __future__ import annotations
 
+import uuid
+
 import enum
 
 from circleup.common.v1 import actions_pb2 as a
@@ -107,3 +109,11 @@ def account_denial(action: int, *, active: bool, age_eligible: bool) -> str:
     if not active:
         return "ACCOUNT_NOT_ACTIVE"
     return "AGE_NOT_ELIGIBLE" if action in AGE_LIMITED and not age_eligible else ""
+
+
+def own_colour(group_id: uuid.UUID) -> int:
+    """The colour of a group whose owner never chose one: FNV-1a, 32 bits, as in the web and phone apps."""
+    value = 0x811C9DC5
+    for byte in str(group_id).encode():
+        value = (value ^ byte) * 0x01000193 & 0xFFFFFFFF
+    return value % 9 + 1
