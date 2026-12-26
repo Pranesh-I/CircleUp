@@ -5,7 +5,8 @@ import type { CallPosition } from "@/settings";
 import { groupColours, neutral, status } from "@/ui/colours";
 import { Icon } from "@/ui/icons";
 import { Text } from "@/ui/parts";
-import { display } from "@/ui/theme";
+import { Pop, Pulse } from "@/ui/motion";
+import { display, usePlainColours } from "@/ui/theme";
 import type { ColourName } from "@/ui/colours";
 
 /** Somebody calls: over the page, where the person wants it. The page behind it is darker, and cannot be pressed by mistake. */
@@ -13,14 +14,19 @@ export function RingingCard({ title, text, colour = "blue", position, isBusy = f
   title: string; text: string; colour?: ColourName; position: CallPosition; isBusy?: boolean; onDecline: () => void; onAccept?: () => void; children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const colours = usePlainColours();
   const { main, onMain } = groupColours[colour];
   const isHuge = position === "huge";
   const size = isHuge ? 120 : 62;
   return (
     <View style={[styles.shade, { paddingTop: insets.top + 14 }, isHuge && { justifyContent: "center", paddingTop: 14 }, position === "left" && { alignItems: "flex-start" }, position === "right" && { alignItems: "flex-end" }]}>
-      <View accessibilityViewIsModal accessibilityLiveRegion="assertive" style={[styles.card, { borderColor: main, width: isHuge ? "94%" : 232, paddingVertical: isHuge ? 36 : 16, gap: isHuge ? 14 : 6 }]}>
+      <Pop style={{ width: isHuge ? "94%" : 232 }}>
+      <View accessibilityViewIsModal accessibilityLiveRegion="assertive" style={[styles.card, { borderColor: main, backgroundColor: colours.surface, paddingVertical: isHuge ? 36 : 16, gap: isHuge ? 14 : 6 }]}>
+        <View style={styles.photo}>
+        <Pulse size={size} color={main} />
         <View style={[styles.photo, { width: size, height: size, borderRadius: size / 2, backgroundColor: main }]}>
           <NativeText allowFontScaling={false} style={{ fontFamily: display, fontWeight: "800", fontSize: size * 0.38, lineHeight: size * 0.5, color: onMain }}>{initialsOf(title) || "?"}</NativeText>
+        </View>
         </View>
         <Text kind="heading" numberOfLines={2} style={[{ textAlign: "center" }, isHuge && { fontSize: 32, lineHeight: 39 }]}>{title}</Text>
         <Text style={[{ textAlign: "center" }, isHuge && { fontSize: 18, lineHeight: 26 }]}>{text}</Text>
@@ -30,6 +36,7 @@ export function RingingCard({ title, text, colour = "blue", position, isBusy = f
           <Round label="Accept" colour={status.answer} isDisabled={isBusy || !onAccept} onPress={() => onAccept?.()} />
         </View>
       </View>
+      </Pop>
     </View>
   );
 }
@@ -45,7 +52,7 @@ function Round({ label, colour, isDisabled, isDecline = false, onPress }: { labe
 
 const styles = StyleSheet.create({
   shade: { flex: 1, alignItems: "center", padding: 14, backgroundColor: "#17161f66" },
-  card: { borderWidth: 4, borderRadius: 22, paddingHorizontal: 14, alignItems: "center", backgroundColor: neutral.surface },
+  card: { borderWidth: 4, borderRadius: 22, paddingHorizontal: 14, alignItems: "center" },
   photo: { alignItems: "center", justifyContent: "center" },
   buttons: { flexDirection: "row", gap: 40, marginTop: 8 },
   round: { width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" },

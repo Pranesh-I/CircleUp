@@ -7,7 +7,7 @@ import { Badge, Problem, Screen } from "@/expenses/parts";
 import { formatDate } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { UNKNOWN } from "@/lib/people";
-import { Button, Card, Face, Halves, Loading, Note, Row, Text } from "@/ui/parts";
+import { Button, Card, Empty, Face, Halves, Loading, Note, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -39,7 +39,7 @@ export default function Expenses() {
       {book && (
         <Card>
           <Text kind="heading">Expenses</Text>
-          {book.expenses.length === 0 && <Text>There are no expenses yet.</Text>}
+          {book.expenses.length === 0 && <Empty icon="expenses">There are no expenses yet.</Empty>}
           {book.expenses.map((expense) => (
             <Row
               key={expense.expenseId} title={expense.description}
@@ -57,7 +57,7 @@ export default function Expenses() {
           {book.balances.map((balance) => (
             <Row
               key={balance.accountId} title={nameOf(balance.accountId)} extra={describeBalance(balance, me!, book.currencyCode)}
-              face={<Face accountId={balance.accountId} name={balance.accountId === me ? data!.me.displayName : nameOf(balance.accountId)} />}
+              face={<Face isColoured accountId={balance.accountId} name={balance.accountId === me ? data!.me.displayName : nameOf(balance.accountId)} />}
             />
           ))}
         </Card>

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { neutral } from "./colours";
+import { usePressed } from "./motion";
 import { GROUP, HOME, type Point, pointsOnOval } from "./oval-points";
-import { font } from "./theme";
+import { font, usePlainColours } from "./theme";
 
 const LINE = 4;
 const drawings = { home: HOME, group: GROUP };
@@ -34,30 +34,34 @@ export function Oval({ width, height, above, fill, line, children }: { width: nu
 /** Puts something with its middle on a point. */
 export const at = ({ x, y }: Point, size: number) => ({ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size }) as const;
 
-/** The name below a round button, in a white pill, so that it can be read on any wallpaper. `shift` moves it away from its neighbour. */
+/** The name below a round button, in a pill, so that it can be read on any wallpaper. `shift` moves it away from its neighbour. */
 export function OvalLabel({ children, isCurrent = false, lines = 1, shift = 0, width = 84 }: { children: string; isCurrent?: boolean; lines?: number; shift?: number; width?: number }) {
+  const colours = usePlainColours();
   return (
     <View pointerEvents="none" style={{ position: "absolute", top: "100%", left: "50%", width, marginLeft: -width / 2 + shift, marginTop: 3, alignItems: "center" }}>
-      <View style={[styles.pill, isCurrent && { backgroundColor: neutral.ink }]}>
-        <NativeText numberOfLines={lines} maxFontSizeMultiplier={1.3} style={[styles.label, isCurrent && { color: neutral.surface }]}>{children}</NativeText>
+      <View style={[styles.pill, { backgroundColor: isCurrent ? colours.ink : colours.surface }]}>
+        <NativeText numberOfLines={lines} maxFontSizeMultiplier={1.3} style={[styles.label, { color: isCurrent ? colours.surface : colours.ink }]}>{children}</NativeText>
       </View>
     </View>
   );
 }
 
 export function RoundButton({ label, size, style, isDisabled, onPress, children }: { label: string; size: number; style: object; isDisabled?: boolean; onPress: () => void; children: ReactNode }) {
+  const pressed = usePressed(0.88);
   return (
-    <Pressable
-      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: isDisabled }} disabled={isDisabled} onPress={onPress} hitSlop={4}
-      style={({ pressed }) => [styles.round, { width: size, height: size, borderRadius: size / 2 }, style, pressed && { opacity: 0.8 }]}
-    >
-      {children}
-    </Pressable>
+    <Animated.View style={pressed.style}>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: isDisabled }} disabled={isDisabled} onPress={onPress} hitSlop={4} {...pressed.handlers}
+        style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, style]}
+      >
+        {children}
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: { maxWidth: "100%", borderRadius: 9, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: neutral.surface },
-  label: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "600", textAlign: "center", color: neutral.ink },
+  pill: { maxWidth: "100%", borderRadius: 9, paddingHorizontal: 7, paddingVertical: 1 },
+  label: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "600", textAlign: "center" },
   round: { alignItems: "center", justifyContent: "center" },
 });

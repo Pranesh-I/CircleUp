@@ -1,14 +1,20 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/auth";
 import { ReportButton } from "@/groups/report-button";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { describeLastSeen, formatDate } from "@/lib/format";
+import { describeLastSeen, localDay } from "@/lib/format";
 import { allMembers, loadNames, UNKNOWN } from "@/lib/people";
-import { ConfirmButton } from "@/ui/forms";
-import { Button, Card, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
+import { ConfirmButton, ConfirmDialog } from "@/ui/forms";
+import { Icon } from "@/ui/icons";
+import { glide } from "@/ui/motion";
+import { Button, Card, ErrorNote, Face, Loading, Page, Row, Text } from "@/ui/parts";
+import { PopMenu } from "@/ui/pop-menu";
+import { SwipeRow } from "@/ui/swipe-row";
+import { useColours } from "@/ui/theme";
+import { toast } from "@/ui/toasts";
 import { useData } from "@/ui/use-data";
 
 /** Members, leave, remove, hand over the group (M7). Group checks again who may do what. */
@@ -16,7 +22,6 @@ export default function Members() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const path = { groupId };
   const router = useRouter();
-  const [message, setMessage] = useState<string>();
   const { data, error, reload } = useData(groupId, async () => {
     const [{ group }, { account }, members] = await Promise.all([
       unwrap(api.GET("/v1/groups/{groupId}", { params: { path } })), unwrap(api.GET("/v1/me")), allMembers(api, groupId),
@@ -28,49 +33,20 @@ export default function Members() {
   const isOwner = group.ownerAccountId === me;
   const isAlone = members.length <= 1;
   const canManage = isOwner && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
-  const finish = (text: string) => { setMessage(text); void reload(); };
+  const finish = (text: string) => { toast(text); void reload().finally(glide); };
   return (
     <Page section="members">
       <ErrorNote error={error} />
-      {message && <Note>{message}</Note>}
       {canManage && <Button label="Invite people" icon="add" onPress={() => router.push({ pathname: "/groups/[groupId]/invite", params: { groupId } })} />}
       <Card>
-      <Text kind="heading">Members</Text>
-      {members.map(({ accountId, joinTime, online, lastSeenTime }) => {
-        const name = names[accountId] ?? UNKNOWN;
-        return (
-          <View key={accountId} style={{ gap: 12 }}>
-            <Row
-              title={accountId === me ? `${name} (you)` : name} extra={[online || accountId === me ? "Online now" : describeLastSeen(lastSeenTime, now), `Joined ${formatDate(joinTime)}`].filter(Boolean).join("\n")} face={<Face accountId={accountId} name={names[accountId] ?? ""} />}
-              end={accountId === group.ownerAccountId && <Text kind="extra">Owner</Text>}
-            />
-            {me && accountId !== me && (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-                {canManage && <>
-                <ConfirmButton
-                  kind="ordinary" label="Make owner" spoken={`Make ${name} the owner`} title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing"
-                  explanation={`${name} will decide who can join ${group.name} and who has to leave. You stay in the group as a member. Only ${name} can give it back to you.`}
-                  messages={{ NOT_A_MEMBER: "This person is no longer in the group.", FAILED_PRECONDITION: "This person cannot own the group at the moment. Choose somebody else." }}
-                  perform={(key) => unwrap(api.POST("/v1/groups/{groupId}/transfer-ownership", { params: { path, header: withKey(key) }, body: { newOwnerAccountId: accountId } }))}
-                  onDone={() => finish(`${name} is now the owner of this group.`)}
-                />
-                <ConfirmButton
-                  label="Remove" spoken={`Remove ${name}`} title={`Remove ${name} from ${group.name}?`} confirm="Remove" confirming="Removing"
-                  explanation="They lose access to the group's photos, calls, events and locations at once. Debts between them and other members stay, and can still be settled."
-                  perform={(key) => unwrap(api.DELETE("/v1/groups/{groupId}/members/{accountId}", { params: { path: { groupId, accountId }, header: withKey(key) } })).catch((failure: unknown) => {
-                    // Already gone, for example after a lost answer. 403 would mean that the owner is.
-                    if (failure instanceof ApiError && failure.status === 404 && failure.reason === "NOT_A_MEMBER") return;
-                    throw failure;
-                  })}
-                  onDone={() => finish(`${name} is no longer in this group.`)}
-                />
-                </>}
-                <ReportButton title={`Report ${name}`} spoken={`Report ${name}`} subject="ACCOUNT" subjectId={accountId} groupId={groupId} />
-              </View>
-            )}
-          </View>
-        );
-      })}
+        <Text kind="heading">Members</Text>
+        {members.map(({ accountId, joinTime, online, lastSeenTime }) => (
+          <Member
+            key={accountId} accountId={accountId} name={names[accountId] ?? UNKNOWN} isMe={accountId === me} isOwner={accountId === group.ownerAccountId} isOnline={online || accountId === me}
+            extra={[online || accountId === me ? "Online now" : describeLastSeen(lastSeenTime, now), `Joined ${localDay(joinTime)}`].filter(Boolean).join("\n")}
+            groupId={groupId} groupName={group.name} canManage={canManage} canReport={me !== undefined} onDone={finish}
+          />
+        ))}
       </Card>
       <Card>
       <Text kind="heading">Leave this group</Text>
@@ -82,7 +58,7 @@ export default function Members() {
           <Text>{isOwner ? "You are the only member, so leaving also closes the group." : "You can come back only with a new invitation."}</Text>
           <ConfirmButton
             label={isOwner ? "Leave and close group" : "Leave group"} title={isOwner ? `Leave and close ${group.name}?` : `Leave ${group.name}?`}
-            confirm={isOwner ? "Leave and close" : "Leave"} confirming="Leaving"
+            confirm={isOwner ? "Leave and close" : "Leave"} confirming="Leaving" isHeld
             explanation={`You lose access to the group's photos, calls, events and locations at once. Your own debts stay, and you can still settle them.${isOwner ? " A closed group cannot be opened again." : ""}`}
             perform={(key) => unwrap(api.POST("/v1/groups/{groupId}/leave", { params: { path, header: withKey(key) } }))}
             onDone={() => router.dismissTo("/")}
@@ -100,3 +76,65 @@ export default function Members() {
     </Page>
   );
 }
+
+/** What can be done with somebody is in the menu. Pulling the row to the left asks about removing them, too. */
+function Member({ accountId, name, extra, isMe, isOwner, isOnline, groupId, groupName, canManage, canReport, onDone }: {
+  accountId: string; name: string; extra: string; isMe: boolean; isOwner: boolean; isOnline: boolean; groupId: string; groupName: string; canManage: boolean; canReport: boolean; onDone: (text: string) => void;
+}) {
+  const colours = useColours();
+  const router = useRouter();
+  const [asked, setAsked] = useState<"owner" | "remove">();
+  const close = () => setAsked(undefined);
+  const hasMenu = canReport && !isMe;
+  const row = (
+    <Row
+      title={isMe ? `${name} (you)` : name} extra={extra}
+      face={<View><Face accountId={accountId} name={name === UNKNOWN ? "" : name} isColoured />{isOnline && <View style={[styles.dot, { borderColor: colours.surface }]} />}</View>}
+      end={(isOwner || hasMenu) && (
+        <View style={styles.end}>
+          {isOwner && <Text kind="extra">Owner</Text>}
+          {hasMenu && (
+            <PopMenu
+              label={`Options for ${name}`} style={styles.more}
+              items={[
+                ...(canManage ? [{ label: "Make owner", icon: "check" as const, onSelect: () => setAsked("owner") }] : []),
+                { label: "Report", icon: "flag", onSelect: () => router.push({ pathname: "/groups/[groupId]/report", params: { subject: "ACCOUNT", subjectId: accountId, groupId, title: `Report ${name}` } }) },
+                ...(canManage ? [{ label: "Remove", icon: "trash" as const, isDanger: true, onSelect: () => setAsked("remove") }] : []),
+              ]}
+            >
+              <Icon name="more" color={colours.ink} />
+            </PopMenu>
+          )}
+        </View>
+      )}
+    />
+  );
+  return (
+    <>
+      {canManage && !isMe ? <SwipeRow icon="trash" onSwipe={() => setAsked("remove")}>{row}</SwipeRow> : row}
+      <ConfirmDialog
+        isOpen={asked === "owner"} onClose={close} kind="ordinary" title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing"
+        explanation={`${name} will decide who can join ${groupName} and who has to leave. You stay in the group as a member. Only ${name} can give it back to you.`}
+        messages={{ NOT_A_MEMBER: "This person is no longer in the group.", FAILED_PRECONDITION: "This person cannot own the group at the moment. Choose somebody else." }}
+        perform={(key) => unwrap(api.POST("/v1/groups/{groupId}/transfer-ownership", { params: { path: { groupId }, header: withKey(key) }, body: { newOwnerAccountId: accountId } }))}
+        onDone={() => onDone(`${name} is now the owner of this group.`)}
+      />
+      <ConfirmDialog
+        isOpen={asked === "remove"} onClose={close} isHeld title={`Remove ${name} from ${groupName}?`} confirm="Remove" confirming="Removing"
+        explanation="They lose access to the group's photos, calls, events and locations at once. Debts between them and other members stay, and can still be settled."
+        perform={(key) => unwrap(api.DELETE("/v1/groups/{groupId}/members/{accountId}", { params: { path: { groupId, accountId }, header: withKey(key) } })).catch((failure: unknown) => {
+          // Already gone, for example after a lost answer. 403 would mean that the owner is.
+          if (failure instanceof ApiError && failure.status === 404 && failure.reason === "NOT_A_MEMBER") return;
+          throw failure;
+        })}
+        onDone={() => onDone(`${name} is no longer in this group.`)}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  end: { flexDirection: "row", alignItems: "center", gap: 4 },
+  more: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", right: -2, bottom: -2, width: 14, height: 14, borderRadius: 7, borderWidth: 2, backgroundColor: "#1fb35c" },
+});

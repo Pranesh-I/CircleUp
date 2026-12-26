@@ -2,7 +2,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { api } from "@/auth";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { CLOSED, describeLength, isOver, kindOf, withStatus } from "@/lib/calls";
-import { Button, Card, ErrorNote, Loading, Page, Row, Text } from "@/ui/parts";
+import { loadNames } from "@/lib/people";
+import { FanOut } from "@/ui/motion";
+import { Button, Card, Face, ErrorNote, Loading, Page, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -20,7 +22,7 @@ export default function Calls() {
     <Page section="calls">
       <ErrorNote error={start.error ?? error} messages={CLOSED} />
       {!data && !error && <Loading />}
-      {current && <Card><Row title={`${kindOf(current)} going on`} extra={`${withStatus(current, "JOINED").length} in the call`} onPress={() => open(current.callId)} /></Card>}
+      {current && <Card><Row title={`${kindOf(current)} going on`} extra={`${withStatus(current, "JOINED").length} in the call`} face={<Inside accountIds={withStatus(current, "JOINED")} />} onPress={() => open(current.callId)} /></Card>}
       {data && !current && (
         <Card>
           <Text kind="heading">Start a call</Text>
@@ -37,4 +39,11 @@ export default function Calls() {
       )}
     </Page>
   );
+}
+
+/** The first ones who are in the call, spread out like cards. */
+function Inside({ accountIds }: { accountIds: string[] }) {
+  const shown = accountIds.slice(0, 3);
+  const { data: names = {} } = useData(shown.join(" "), () => loadNames(api, shown));
+  return shown.length ? <FanOut size={40}>{shown.map((id) => <Face key={id} accountId={id} name={names[id] ?? ""} isColoured />)}</FanOut> : null;
 }

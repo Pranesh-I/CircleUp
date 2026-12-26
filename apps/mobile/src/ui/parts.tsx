@@ -1,10 +1,11 @@
-import type { ReactNode, Ref } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch as NativeSwitch, Text as NativeText, type TextProps, View } from "react-native";
+import { type ReactNode, type Ref, useState } from "react";
+import { ActivityIndicator, Animated, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text as NativeText, type TextProps, View } from "react-native";
 import { GroupHeader, GroupStatus, type Section } from "@/groups/frame";
 import { describeError } from "@/lib/api/errors";
 import { initialsOf } from "@/lib/face";
 import { groupColours, ownColour } from "./colours";
 import { Icon, type IconName } from "./icons";
+import { Bone, Pop, Rise, useArrival, useFollow, usePressed, WorkingBar } from "./motion";
 import { display, EDGE, font, radius, useColours } from "./theme";
 
 const TEXT = {
@@ -40,21 +41,39 @@ export function Page({ children, footer, refreshControl, section, ref }: {
   );
 }
 
-/** White, with a thin line in the colour of the page. */
-export function Card({ children }: { children: ReactNode }) {
+/** White, with a thin line in the colour of the page. It rises to its place. */
+export function Card({ children, delay }: { children: ReactNode; delay?: number }) {
   const colours = useColours();
-  return <View style={[styles.card, { backgroundColor: colours.surface, borderColor: colours.line }]}>{children}</View>;
+  return <Rise delay={delay} style={[styles.card, { backgroundColor: colours.surface, borderColor: colours.line }]}>{children}</Rise>;
 }
+
+/** In place of a list with nothing in it. */
+export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
+  const colours = useColours();
+  return (
+    <View style={styles.empty}>
+      <Pop style={[styles.emptyIcon, { backgroundColor: colours.tint }]}><Icon name={icon} size={24} color={colours.accent} /></Pop>
+      <Text style={{ flex: 1, color: colours.muted }}>{children}</Text>
+    </View>
+  );
+}
+
+/** The two halves are two pages. The mark slides over from the one that was pressed on. */
+let cameFrom: 0 | 1 | undefined;
 
 /** Two halves of one section, like "Who owes" and "Add expense". */
 export function Halves({ options, current, onChoose }: { options: readonly [string, string]; current: 0 | 1; onChoose: (index: 0 | 1) => void }) {
   const colours = useColours();
+  const [width, setWidth] = useState(0);
+  const [start] = useState(() => { const from = cameFrom ?? current; cameFrom = undefined; return from; });
+  const arrival = useArrival(320);
   return (
-    <View accessibilityRole="tablist" style={[styles.halves, { backgroundColor: colours.surface, borderColor: colours.line }]}>
+    <View accessibilityRole="tablist" onLayout={(event) => setWidth((event.nativeEvent.layout.width - 10) / 2)} style={[styles.halves, { backgroundColor: colours.surface, borderColor: colours.line }]}>
+      {width > 0 && <Animated.View style={[styles.chosen, { width, backgroundColor: colours.ink, transform: [{ translateX: arrival.interpolate({ inputRange: [0, 1], outputRange: [start * width, current * width] }) }] }]} />}
       {options.map((label, i) => {
         const isCurrent = i === current;
         return (
-          <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: isCurrent }} onPress={() => { if (!isCurrent) onChoose(i as 0 | 1); }} style={[styles.half, isCurrent && { backgroundColor: colours.ink }]}>
+          <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: isCurrent }} onPress={() => { if (!isCurrent) { cameFrom = current; onChoose(i as 0 | 1); } }} style={styles.half}>
             <Text kind="label" numberOfLines={1} style={isCurrent && { color: colours.surface }}>{label}</Text>
           </Pressable>
         );
@@ -68,19 +87,23 @@ export function Button({ label, spoken, busyLabel, kind = "main", icon, isBusy =
   label: string; spoken?: string; busyLabel?: string; kind?: "main" | "ordinary" | "danger"; icon?: IconName; isBusy?: boolean; isDisabled?: boolean; onPress: () => void;
 }) {
   const colours = useColours();
-  const isMain = kind === "main" && !isBusy;
+  const pressed = usePressed();
+  const isMain = kind === "main";
   const text = isMain ? colours.onFill : kind === "danger" ? colours.danger : colours.ink;
   return (
-    <Pressable
-      accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ busy: isBusy, disabled: isBusy || isDisabled }} disabled={isBusy || isDisabled} onPress={onPress}
-      style={({ pressed }) => [styles.button, {
-        backgroundColor: isMain ? colours.fill : isBusy || pressed ? colours.side : colours.surface, opacity: isMain && pressed ? 0.85 : 1,
-        borderColor: kind === "danger" ? colours.danger : colours.field, borderStyle: isBusy || isDisabled ? "dashed" : "solid",
-      }]}
-    >
-      {icon && !isBusy && <Icon name={icon} size={18} color={text} />}
-      <Text kind="label" style={{ color: text, textAlign: "center", flexShrink: 1 }}>{isBusy ? busyLabel ?? label : label}</Text>
-    </Pressable>
+    <Animated.View style={pressed.style}>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ busy: isBusy, disabled: isBusy || isDisabled }} disabled={isBusy || isDisabled} onPress={onPress} {...pressed.handlers}
+        style={({ pressed: isPressed }) => [styles.button, {
+          backgroundColor: isMain ? colours.fill : isPressed ? colours.side : colours.surface, opacity: isDisabled && !isBusy ? 0.5 : 1,
+          borderColor: isMain ? colours.fill : kind === "danger" ? colours.danger : colours.field,
+        }]}
+      >
+        {icon && !isBusy && <Icon name={icon} size={18} color={text} />}
+        <Text kind="label" style={{ color: text, textAlign: "center", flexShrink: 1 }}>{isBusy ? busyLabel ?? label : label}</Text>
+        {isBusy && <WorkingBar color={text} />}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -101,8 +124,8 @@ export function Row({ title, extra, face, end, onPress }: { title: string; extra
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [style, pressed && { backgroundColor: colours.side }]}>{content}</Pressable> : <View style={style}>{content}</View>;
 }
 
-/** The person's name must stand next to it. The large ones have a colour of their own, the same everywhere. */
-export function Face({ accountId, name, size = 40 }: { accountId: string; name: string; size?: 32 | 40 | 72 | 120 }) {
+/** The person's name must stand next to it. `isColoured` gives it the person's own colour, the same everywhere. */
+export function Face({ accountId, name, size = 40, isColoured = size > 40 }: { accountId: string; name: string; size?: 32 | 40 | 72 | 120; isColoured?: boolean }) {
   const colours = useColours();
   const initials = initialsOf(name);
   const own = groupColours[ownColour(accountId)];
@@ -110,9 +133,9 @@ export function Face({ accountId, name, size = 40 }: { accountId: string; name: 
   return (
     <View
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: isLarge ? own.main : colours.tint, borderWidth: isLarge ? 0 : 1, borderColor: colours.line }]}
+      style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: isColoured ? own.main : colours.tint, borderWidth: isColoured ? 0 : 1, borderColor: colours.line }]}
     >
-      <NativeText allowFontScaling={false} style={{ fontFamily: isLarge ? display : font, fontWeight: isLarge ? "800" : "700", fontSize: { 32: 12, 40: 14, 72: 27, 120: 46 }[size], color: isLarge ? own.onMain : colours.ink }}>{initials || "?"}</NativeText>
+      <NativeText allowFontScaling={false} style={{ fontFamily: isLarge ? display : font, fontWeight: isLarge ? "800" : "700", fontSize: { 32: 12, 40: 14, 72: 27, 120: 46 }[size], color: isColoured ? own.onMain : colours.ink }}>{initials || "?"}</NativeText>
     </View>
   );
 }
@@ -133,31 +156,52 @@ export function ErrorNote({ error, messages }: { error: unknown; messages?: Reco
 }
 
 /** The whole row can be pressed. */
-export function Switch({ label, isOn, isDisabled, onChange }: { label: string; isOn: boolean; isDisabled?: boolean; onChange: (isOn: boolean) => void }) {
+export function Switch({ label, isOn, isDisabled, onChange }: { label: string; isOn: boolean; isDisabled?: boolean; onChange: (isOn: boolean, event: GestureResponderEvent) => void }) {
   const colours = useColours();
+  const value = useFollow(isOn, 220);
   return (
     <Pressable
-      accessible accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: isOn, disabled: isDisabled }} disabled={isDisabled} onPress={() => onChange(!isOn)}
-      style={[styles.row, { minHeight: 56, borderColor: colours.line }]}
+      accessible accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: isOn, disabled: isDisabled }} disabled={isDisabled} onPress={(event) => onChange(!isOn, event)}
+      style={[styles.row, { minHeight: 56, borderColor: colours.line, opacity: isDisabled ? 0.5 : 1 }]}
     >
       <Text kind="label" style={{ flex: 1 }}>{label}</Text>
       <Text kind="extra">{isOn ? "On" : "Off"}</Text>
-      <View pointerEvents="none"><NativeSwitch value={isOn} disabled={isDisabled} trackColor={{ true: colours.accent, false: colours.muted }} thumbColor={colours.surface} /></View>
+      <View style={[styles.track, { backgroundColor: colours.field }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colours.accent, opacity: value }]} />
+        <Animated.View style={[styles.knob, { backgroundColor: colours.surface, transform: [{ translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
+      </View>
     </Pressable>
   );
 }
 
-export function Loading({ label = "Loading" }: { label?: string }) {
+/** The shape of a list that is on its way, or a few words where only a little is missing. */
+export function Loading({ label }: { label?: string }) {
   const colours = useColours();
+  if (!label) {
+    return (
+      <View accessible accessibilityLabel="Loading" accessibilityLiveRegion="polite" style={{ gap: 18, paddingVertical: 8 }}>
+        {[0.62, 0.48, 0.7].map((width) => (
+          <View key={width} style={styles.shape}><Bone style={styles.shapeFace} /><View style={{ flex: 1, gap: 9 }}><Bone style={{ width: `${width * 100}%` }} /><Bone style={{ width: `${width * 60}%`, height: 11 }} /></View></View>
+        ))}
+      </View>
+    );
+  }
   return <View accessibilityLiveRegion="polite" style={styles.loading}><ActivityIndicator color={colours.accent} /><Text kind="extra">{label}</Text></View>;
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  button: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 14 },
   halves: { flexDirection: "row", borderWidth: 1, borderRadius: 26, padding: 4 },
   half: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1 },
+  chosen: { position: "absolute", left: 4, top: 4, bottom: 4, borderRadius: 22 },
+  track: { width: 50, height: 30, borderRadius: 15, padding: 4, overflow: "hidden" },
+  knob: { width: 22, height: 22, borderRadius: 11 },
+  empty: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 4 },
+  emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  shape: { flexDirection: "row", alignItems: "center", gap: 12 },
+  shapeFace: { width: 40, height: 40, borderRadius: 20 },
   face: { alignItems: "center", justifyContent: "center" },
   loading: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16 },
 });

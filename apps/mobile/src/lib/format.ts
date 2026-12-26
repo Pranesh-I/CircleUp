@@ -49,9 +49,10 @@ export function describeLastSeen(timestamp: string | undefined, now: number): st
   return minutes < 24 * 60 ? `Last seen ${Math.floor(minutes / 60)} h ago` : `Last seen ${localDay(timestamp)}`;
 }
 
-/** In UTC, so that the server and the browser render the same text. */
+/** The day and the time on this phone's clock. */
 export function formatTime(timestamp: string | undefined): string {
   const date = new Date(timestamp ?? "");
   if (Number.isNaN(date.getTime())) return "an unknown time";
-  return `${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date)} UTC`;
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(local);
 }

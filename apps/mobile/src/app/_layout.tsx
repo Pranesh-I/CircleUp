@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { session, useSessionState } from "@/auth";
 import { Ringer } from "@/calls/ringer";
 import { forgetGroups } from "@/groups/known";
@@ -12,12 +12,14 @@ import { PushRegistration } from "@/push/setup";
 import { loadSettings } from "@/settings";
 import { BottomBar } from "@/ui/bottom-bar";
 import { Loading, Page } from "@/ui/parts";
-import { display, light } from "@/ui/theme";
-
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: light.accent, background: light.page, card: light.page, text: light.ink, border: light.line } };
+import { display, useIsDark, usePlainColours } from "@/ui/theme";
+import { WipeCover } from "@/ui/wipe";
 
 export default function Layout() {
   const state = useSessionState();
+  const isDark = useIsDark();
+  const { accent, page, ink, line } = usePlainColours();
+  const theme = useMemo(() => ({ ...DefaultTheme, dark: isDark, colors: { ...DefaultTheme.colors, primary: accent, background: page, card: page, text: ink, border: line } }), [isDark, accent, page, ink, line]);
   useEffect(() => { void session.restore(); void loadSettings(); }, []);
   // Also when the session ended by itself: the next person must not get the messages of the last one.
   useEffect(() => { if (state !== "signed-out") return; void registration.stop(); forgetGroups(); void Image.clearMemoryCache(); }, [state]);
@@ -25,10 +27,10 @@ export default function Layout() {
   const isIn = state === "signed-in";
   return (
     <ThemeProvider value={theme}>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? "light" : "dark"} />
       <BottomBar isShown={isIn}>
       <SharingFrame isIn={isIn}>
-      <Stack screenOptions={{ headerTintColor: light.accent, headerTitleStyle: { fontFamily: display, fontWeight: "700" }, headerShadowVisible: false, headerBackButtonDisplayMode: "minimal" }}>
+      <Stack screenOptions={{ headerTintColor: accent, headerTitleStyle: { fontFamily: display, fontWeight: "700" }, headerShadowVisible: false, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={isIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="register" options={{ title: "Set up your account" }} />
@@ -51,6 +53,7 @@ export default function Layout() {
       </SharingFrame>
       </BottomBar>
       {isIn && <><Ringer /><PushRegistration /><Presence /></>}
+      <WipeCover />
     </ThemeProvider>
   );
 }
