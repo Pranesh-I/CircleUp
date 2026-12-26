@@ -15,15 +15,19 @@ What the web app still lacked for one's own account, from `release/v1.0.0` at `5
 - Saving the notifications sends everything as this page knows it. If two devices change them at the same moment, the last one counts.
 - Three older tests now look for the button "Sign out" by its exact name, because the profile has a second one.
 
-## Found, and not changed
+## Found, and changed afterwards on the other laptop
 
-Both are in the form for addresses on the profile (`apps/web/src/app/(member)/profile/forms.tsx`), which was not part of these tasks:
+- **CU-203, the form for addresses:** it promised that a code was sent, but none is delivered until a mail account is set up. It now says what the phone says. A wrong code is now explained as wrong or expired, and the stand-in answers like Identity does.
+- **CU-205:** if the answer to "Sign out everywhere" got lost, the next attempt finishes instead of showing an error.
+- **CU-206:** the page reads the choices again when somebody comes back to it, so it does not undo what a phone changed meanwhile.
 
-- It says "We send a code to it" and "Code sent to ...", but no code is delivered until a mail account is set up. The phone app says it more carefully.
-- After a wrong code Identity answers `CONTACT_NOT_VERIFIED`, and the page then shows "Verify your email or phone number first." It should say that the code is wrong or has expired. The stand-in
-  answers `INVALID_ARGUMENT` instead, so no test noticed.
+## Not known yet
+
+After "Sign out on all devices", Identity asks for a newer sign-in. In **another** browser, Cognito may still remember the person and give out a sign-in with the old time. If so, that browser keeps saying "Your session ended" until Cognito forgets. To try with a new test account and two browsers.
 
 ## Checks, 26 December 2026, macOS
 
 `npm run verify` passed on the finished branch: contract, unit tests, build, lint and all browser tests. The three new parts were looked at in Chromium, the settings also at 390 pixels.
 **NOT RUN:** with real services, with a screen reader.
+
+After the changes above, on Windows: types, lint and build passed. Browser tests of the pages concerned: 24 passed, 2 failed while the page's scripts or an answer did not arrive for 25 seconds. That laptop stops all local traffic at times. The notification tests, which had failed, then passed three times in a row (15 of 15). CI runs everything.
