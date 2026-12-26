@@ -89,7 +89,7 @@ function FieldButton({ label, hint, error, value, onPress }: { label: string; hi
 }
 
 /** One of several, or on and off. The whole row can be pressed. */
-export function Choice({ label, isChosen, isOne = false, onPress }: { label: string; isChosen: boolean; isOne?: boolean; onPress: () => void }) {
+export function Choice({ label, end, isChosen, isOne = false, onPress }: { label: string; end?: string; isChosen: boolean; isOne?: boolean; onPress: () => void }) {
   const colours = useColours();
   return (
     <Pressable accessibilityRole={isOne ? "radio" : "checkbox"} accessibilityState={{ checked: isChosen }} onPress={onPress} style={({ pressed }) => [styles.choice, pressed && { backgroundColor: colours.side }]}>
@@ -97,6 +97,7 @@ export function Choice({ label, isChosen, isOne = false, onPress }: { label: str
         {isChosen && (isOne ? <View style={[styles.dot, { backgroundColor: colours.accent }]} /> : <View style={[styles.tick, { borderColor: colours.surface }]} />)}
       </View>
       <Text kind={isChosen ? "label" : "body"} style={styles.grow}>{label}</Text>
+      {end ? <Text kind="label">{end}</Text> : null}
     </Pressable>
   );
 }

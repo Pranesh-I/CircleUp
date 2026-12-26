@@ -5,8 +5,10 @@ import { ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/auth";
 import { CallConnection, type CallView, type Device, type Ending } from "@/calls/connection";
+import { canEnd, endCall } from "@/calls/end";
 import { DeviceButton, LeaveButton, Tiles } from "@/calls/tiles";
 import { config } from "@/config";
+import { ConfirmAction } from "@/expenses/parts";
 import { useGroupFrame } from "@/groups/frame";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { CLOSED, isOver, isVideo, kindOf, listNames, withStatus } from "@/lib/calls";
@@ -34,7 +36,7 @@ export default function CallScreen() {
   const path = { groupId, callId };
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const group = useGroupFrame()?.group;
+  const { group, me } = useGroupFrame() ?? {};
   const { deep } = groupColours[colourOf(group ?? { groupId })];
   const { data, error, reload } = useData(path.callId, async () => {
     const { call } = await unwrap(api.GET("/v1/groups/{groupId}/calls/{callId}", { params: { path } }));
@@ -124,6 +126,21 @@ export default function CallScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/groups/[groupId]/calls", params: { groupId } }));
   if (!call) return <Before onBack={back}><ErrorNote error={error} messages={CLOSED} />{!error && <Loading />}</Before>;
 
+  const endForAll = canEnd(call, me, group?.ownerAccountId) && (
+    <ConfirmAction
+      label="End call for everybody" title="End the call for everybody?" confirm="End call" confirming="Ending" dismiss="Keep call"
+      messages={{ ...CLOSED, PERMISSION_DENIED: "Only the person who started this call or the group’s owner can end it." }}
+      perform={(key) => endCall(api, path, key)} onRefused={() => void reload()}
+      onDone={() => {
+        connection.current?.close();
+        setView(undefined);
+        back();
+      }}
+    >
+      Everybody who is in it leaves at once, and it stops ringing. To go on without you, choose “Leave call” instead.
+    </ConfirmAction>
+  );
+
   if (view) {
     const missing = withStatus(call, "RINGING").filter((id) => !view.people.some((one) => one.accountId === id));
     return (
@@ -142,6 +159,7 @@ export default function CallScreen() {
           <DeviceButton icon="microphone" label="Microphone" isOn={turning.microphone ?? view.microphone} onChange={(isOn) => void turn("microphone", isOn)} />
           {hasCamera && <DeviceButton icon="camera" label="Camera" isOn={turning.camera ?? view.camera} onChange={(isOn) => void turn("camera", isOn)} />}
           <LeaveButton onPress={goAway} />
+          {endForAll && <View style={{ flexBasis: "100%" }}>{endForAll}</View>}
         </View>
       </View>
     );
@@ -164,6 +182,7 @@ export default function CallScreen() {
       )}
       <Button label={ending ? "Join again" : "Join call"} busyLabel="Connecting" isBusy={join.isPending} onPress={enter} />
       <Button kind="danger" label="Decline" busyLabel="Declining" isBusy={decline.isPending} isDisabled={join.isPending} onPress={() => void decline.run(null, back)} />
+      {endForAll}
       </Card>
     </Before>
   );
