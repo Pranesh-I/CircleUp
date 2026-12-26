@@ -45,7 +45,7 @@ export default function Photos() {
   useEffect(() => () => { void Image.clearMemoryCache(); }, []);
 
   return (
-    <Screen title="Photos" reload={reload}>
+    <Screen section="photos" reload={reload}>
       <Problem error={error} messages={VIEWING} onRetry={reload} />
       {!data && !error && <Loading />}
       {typeof data?.album === "string" && <Note>{VIEWING[data.album]}</Note>}
@@ -54,7 +54,7 @@ export default function Photos() {
         <>
           {!data?.isActive ? <Note>Photos can be added while the group is active. The ones that are here stay visible.</Note>
           : album.used >= album.limit ? <Note tone="warn">There is no space left in this group, so no photo can be added.</Note>
-          : <Button label="Add photos" onPress={() => router.push({ pathname: "/groups/[groupId]/photos/add", params: { groupId } })} />}
+          : <Button label="Add photos" icon="add" onPress={() => router.push({ pathname: "/groups/[groupId]/photos/add", params: { groupId } })} />}
           <View style={{ gap: 4 }}>
             <Text kind="extra">{`${formatBytes(album.used)} of ${formatBytes(album.limit)} used`}</Text>
             <ProgressBar label="Space used" value={album.limit ? album.used / album.limit : 1} />

@@ -87,7 +87,7 @@ function ProposalItem({ debt, proposal, onDone, onRefused }: { debt: Debt; propo
   const what = describeProposal(debt, proposal);
   const params = (key: string) => ({ params: { path: { groupId: debt.groupId, settlementId: proposal.settlementId }, header: withKey(key) } });
   return (
-    <View style={{ gap: 12, padding: 16, borderRadius: 8, backgroundColor: colours.tint }}>
+    <View style={{ gap: 12, padding: 16, borderRadius: 10, backgroundColor: colours.tint }}>
       <Text>{`${what}. ${proposal.iProposed ? `Waiting for ${debt.name} to confirm.` : "Is that right?"}`}</Text>
       {proposal.iProposed ? (
         <ConfirmAction
