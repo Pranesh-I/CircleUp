@@ -2,27 +2,26 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@/auth";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
-import { currencyDigits, formatMoney, toDecimal } from "@/lib/money";
-import { Button, ErrorNote, Face, Note, Row, Text } from "@/ui/parts";
+import { absolute, currencyDigits, formatMoney, toDecimal } from "@/lib/money";
+import { glide, Odometer } from "@/ui/motion";
+import { Button, Empty, ErrorNote, Face, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
-import { useColours } from "@/ui/theme";
+import { display, useColours } from "@/ui/theme";
+import { toast } from "@/ui/toasts";
 import { type Debt, describeDebt, describeProposal, type GroupDebts, type Proposal, readPayment } from "./debts";
 import { isRefusal } from "./pages";
 import { ConfirmAction, Field } from "./parts";
 
 /** One's own direct debts, by group. Only these can be settled, and only by the two people concerned. */
 export function DebtList({ groups, empty, reload }: { groups: GroupDebts[]; empty: string; reload: () => Promise<void> }) {
-  // Kept here: a settled debt disappears, and what was done must still be said.
-  const [message, setMessage] = useState("");
   const finish = (text: string) => {
-    setMessage(text);
-    void reload();
+    toast(text); // A settled debt disappears, and what was done must still be said.
+    void reload().finally(glide);
   };
   const shown = groups.filter((group) => group.debts.length);
   return (
     <>
-      {message ? <Note>{message}</Note> : null}
-      {shown.length === 0 && <Text>{empty}</Text>}
+      {shown.length === 0 && <Empty icon="check">{empty}</Empty>}
       {shown.map(({ groupId, title, debts }) => (
         <View key={groupId} style={{ gap: 16 }}>
           {title ? <Text kind="heading">{title}</Text> : null}
@@ -38,9 +37,13 @@ interface Handlers { onDone: (message: string) => void; onRefused: () => void }
 function DebtItem({ debt, onDone, onRefused }: { debt: Debt } & Handlers) {
   const [isRecording, setRecording] = useState(false);
   const canRecord = debt.availableMinor > 0n;
+  const colours = useColours();
   return (
     <View style={{ gap: 12 }}>
-      <Row title={debt.name} extra={describeDebt(debt)} face={<Face accountId={debt.accountId} name={debt.name} />} />
+      <Row
+        title={debt.name} extra={debt.netMinor === 0n ? describeDebt(debt) : debt.netMinor < 0n ? "You owe" : "Owes you"} face={<Face accountId={debt.accountId} name={debt.name} isColoured />}
+        end={debt.netMinor !== 0n && <Odometer style={{ fontFamily: display, fontSize: 22, lineHeight: 30, fontWeight: "800", color: debt.netMinor < 0n ? colours.danger : colours.ink }}>{formatMoney(absolute(debt.netMinor), debt.currency)}</Odometer>}
+      />
       {debt.proposals.map((proposal) => <ProposalItem key={proposal.settlementId} debt={debt} proposal={proposal} onDone={onDone} onRefused={onRefused} />)}
       {canRecord && !isRecording && <Button kind="ordinary" label={`Record a payment with ${debt.name}`} onPress={() => setRecording(true)} />}
       {/* If the debt turns round in the meantime, the form begins again: it would record the opposite of what was typed. */}

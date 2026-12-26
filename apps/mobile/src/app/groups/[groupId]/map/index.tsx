@@ -13,7 +13,7 @@ import { type MapHandle, MapView } from "@/location/map-view";
 import { ago, formatClock, formatPlace, type Place, type Position } from "@/location/places";
 import { useLive } from "@/location/use-live";
 import { ConfirmButton } from "@/ui/forms";
-import { Button, Card, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
+import { Button, Card, Empty, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
 import { radius, useColours } from "@/ui/theme";
 import { useData } from "@/ui/use-data";
 
@@ -86,7 +86,7 @@ export default function GroupMap() {
       </View>
       <Card>
         <Text kind="heading">Pins</Text>
-        {pins.data.length === 0 && <Text kind="extra">There are no pins.</Text>}
+        {pins.data.length === 0 && <Empty icon="map">There are no pins.</Empty>}
         {pins.data.map((pin) => <PinRow key={pin.pinId} pin={pin} name={nameOf(pin.accountId)} isMine={pin.accountId === me} show={show} onGone={() => void pins.reload()} />)}
         {isActive && <Button kind="ordinary" label="Add a pin" icon="add" onPress={() => void addPin()} />}
       </Card>

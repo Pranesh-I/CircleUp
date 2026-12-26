@@ -15,6 +15,12 @@ const DRAWN = {
   calls: <Path d="M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z" />,
   camera: <><Rect x="2" y="6" width="13" height="12" rx="2" /><Path d="M15 11l7-4v10l-7-4z" /></>,
   microphone: <><Rect x="9" y="3" width="6" height="11" rx="3" /><Path d="M5 11c0 4 3 7 7 7s7-3 7-7M12 18v3" /></>,
+  close: <Path d="M6 6l12 12M18 6L6 18" />, check: <Path d="M5 12l5 5 9-10" />, down: <Path d="M5 9l7 7 7-7" />, up: <Path d="M5 15l7-7 7 7" />,
+  search: <><Circle cx="11" cy="11" r="7" /><Path d="M16 16l5 5" /></>, share: <Path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8" />,
+  trash: <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />, flag: <Path d="M6 21V4h12l-3 4 3 4H6" />,
+  sun: <><Circle cx="12" cy="12" r="4" /><Path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5" /></>,
+  moon: <Path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" />,
+  more: <Path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth={3.2} />, grip: <Path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />,
 };
 export type IconName = keyof typeof DRAWN;
 

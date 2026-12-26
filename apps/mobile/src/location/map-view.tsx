@@ -60,7 +60,7 @@ export function MapView({ ref, places, height, onCrowd }: { ref: Ref<MapHandle>;
               <Marker key={`${first.id} ${isCrowd}`} id={`${first.id} ${isCrowd}`} lngLat={at(first.position)}>
                 <Spot label={isCrowd ? `${people.length} people` : first.text} onPress={isCrowd ? onCrowd : undefined}>
                   <View style={[styles.ring, { borderColor: colours.accent }]}>
-                    {isCrowd ? <View style={[styles.crowd, { backgroundColor: colours.tint }]}><Text kind="title" style={{ color: light.ink }}>{people.length}</Text></View> : <Face accountId={first.accountId} name={first.text} size={72} />}
+                    {isCrowd ? <View style={[styles.crowd, { backgroundColor: colours.tint }]}><Text kind="title">{people.length}</Text></View> : <Face accountId={first.accountId} name={first.text} size={72} />}
                   </View>
                 </Spot>
               </Marker>

@@ -2,10 +2,11 @@ import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/d
 import { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { type ComponentProps, type ReactNode, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Section } from "@/groups/frame";
 import { formatDate } from "@/lib/format";
+import { Dialog, HoldButton } from "@/ui/forms";
 import { Button, ErrorNote, Page, Text } from "@/ui/parts";
 import { EDGE, font, radius, useColours } from "@/ui/theme";
 import { useAction } from "@/ui/use-action";
@@ -169,18 +170,19 @@ export function WallField({ mode, label, hint, error, value, empty, initial, onC
 }
 
 /** A button for something that cannot simply be undone. It asks first and says what will happen. */
-export function ConfirmAction({ label, kind = "danger", title, children, confirm, confirming, dismiss = "Cancel", messages, perform, onDone, onRefused }: {
+export function ConfirmAction({ label, kind = "danger", title, children, confirm, confirming, dismiss, isHeld = false, messages, perform, onDone, onRefused }: {
   label: string; kind?: "main" | "ordinary" | "danger"; title: string;
   /** The consequences. */
   children: string;
   confirm: string; confirming: string;
   /** The way out, where "Cancel" could be misunderstood. */
   dismiss?: string;
+  /** Has to be held. */
+  isHeld?: boolean;
   messages?: Record<string, string>; perform: (key: string) => Promise<unknown>; onDone: () => void;
   /** After the API said no and the person has read why: this page is probably out of date. */
   onRefused: () => void;
 }) {
-  const colours = useColours();
   const [isOpen, setOpen] = useState(false);
   const [isDone, setDone] = useState(false);
   const [wasRefused, setRefused] = useState(false);
@@ -201,19 +203,12 @@ export function ConfirmAction({ label, kind = "danger", title, children, confirm
   return (
     <>
       <Button kind={kind} label={label} isDisabled={isDone} onPress={() => setOpen(true)} />
-      <Modal visible={isOpen} transparent animationType="none" onRequestClose={close}>
-        <View style={styles.shade}>
-          <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colours.surface }]}>
-            <ScrollView contentContainerStyle={styles.dialogContent}>
-              <Text kind="heading">{title}</Text>
-              <Text>{children}</Text>
-              <ErrorNote error={act.error} messages={messages} />
-              <Button kind={kind === "danger" ? "danger" : "main"} label={confirm} busyLabel={confirming} isBusy={act.isPending} onPress={start} />
-              <Button kind="ordinary" label={dismiss} isDisabled={act.isPending} onPress={close} />
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <Dialog title={title} isOpen={isOpen} isBusy={act.isPending} dismiss={dismiss} onClose={close}>
+        <Text>{children}</Text>
+        <ErrorNote error={act.error} messages={messages} />
+        {isHeld ? <HoldButton label={confirm} busyLabel={confirming} isBusy={act.isPending} onHold={start} />
+          : <Button kind={kind === "danger" ? "danger" : "main"} label={confirm} busyLabel={confirming} isBusy={act.isPending} onPress={start} />}
+      </Dialog>
     </>
   );
 }
@@ -231,7 +226,4 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   tick: { width: 7, height: 12, borderRightWidth: 2, borderBottomWidth: 2, transform: [{ rotate: "45deg" }], marginTop: -3 },
   top: { padding: EDGE, gap: 12 },
-  shade: { flex: 1, justifyContent: "center", padding: EDGE, backgroundColor: "rgba(0, 0, 0, 0.5)" },
-  dialog: { borderRadius: radius.groupRow, maxHeight: "90%" },
-  dialogContent: { padding: 20, gap: 16 },
 });

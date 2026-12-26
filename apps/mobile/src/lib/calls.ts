@@ -20,7 +20,7 @@ export function listNames(names: string[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** "25 Dec 2026, 10:15 UTC, 12 minutes" */
+/** "25 Dec 2026, 10:15, 12 minutes" */
 export function describeLength(call: Call): string {
   const minutes = Math.round((Date.parse(call.endTime ?? "") - Date.parse(call.startTime ?? "")) / 60_000);
   const length = Number.isNaN(minutes) ? "" : minutes < 1 ? ", less than a minute" : `, ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;

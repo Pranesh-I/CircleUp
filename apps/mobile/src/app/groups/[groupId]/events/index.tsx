@@ -6,7 +6,7 @@ import { answerLabel, CLOSED, eventLabel } from "@/events/status";
 import { describeTimes } from "@/events/time";
 import { Badge, Problem, Screen } from "@/expenses/parts";
 import { monthOf } from "@/lib/event-time";
-import { Button, Card, Halves, Loading, Note, Row, Text } from "@/ui/parts";
+import { Button, Card, Empty, Halves, Loading, Note, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -33,9 +33,9 @@ export default function Events() {
       {typeof data?.list === "string" && <Note>{CLOSED[data.list]}</Note>}
       {list && !data?.isActive && <Note>Events can be planned and answered while the group is active.</Note>}
       <Card>
-      <Text kind="heading">{month ? month.name : "Coming up"}</Text>
+      {month && <Text kind="heading">{month.name}</Text>}
       {!data && !error && <Loading />}
-      {list?.items.length === 0 && <Text>{month ? "There are no events in this month." : "Nothing is planned yet."}</Text>}
+      {list?.items.length === 0 && <Empty icon="events">{month ? "There are no events in this month." : "Nothing is planned yet."}</Empty>}
       {list?.items.map((event) => {
         const label = eventLabel(event.status);
         const answer = answerLabel(event.myRsvp);

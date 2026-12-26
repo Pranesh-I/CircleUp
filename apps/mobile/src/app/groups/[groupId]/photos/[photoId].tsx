@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 import { api } from "@/auth";
 import { ConfirmAction, Problem, Screen } from "@/expenses/parts";
 import { ReportButton } from "@/groups/report-button";
@@ -8,9 +7,12 @@ import type { Schemas } from "@/lib/api/client";
 import { formatBytes, formatTime } from "@/lib/format";
 import { storageOrigin } from "@/photos/config";
 import { savePhoto } from "@/photos/files";
-import { deletePhoto, describePhoto, fileName, loadPhoto, photoLink, VIEWING } from "@/photos/load";
+import { FilmStrip } from "@/photos/film-strip";
+import { deletePhoto, describePhoto, fileName, loadAlbum, loadPhoto, photoLink, VIEWING } from "@/photos/load";
 import { useSignedImage } from "@/photos/use-signed-image";
+import { Bone } from "@/ui/motion";
 import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
+import { toast } from "@/ui/toasts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -25,6 +27,8 @@ export default function Photo() {
   const { groupId, photoId } = useLocalSearchParams<{ groupId: string; photoId: string }>();
   const router = useRouter();
   const { data, error, reload } = useData(`${groupId} ${photoId}`, () => loadPhoto(api, groupId, photoId));
+  const others = useData(`${groupId} album`, () => loadAlbum(api, groupId, 1)).data;
+  const album = typeof others?.album === "object" ? others.album : undefined;
   // Other failures keep what is already shown.
   const isGone = ["NOT_A_MEMBER", "NOT_FOUND"].includes((error as { reason?: string } | undefined)?.reason ?? "");
   return (
@@ -35,10 +39,12 @@ export default function Photo() {
         <>
           <Text kind="heading">{describePhoto(data.photo, data.uploader)}</Text>
           <Text kind="extra">{`${data.uploader}, ${formatTime(data.photo.createTime)}. ${data.photo.width} × ${data.photo.height} pixels, ${formatBytes(Number(data.photo.byteSize))}`}</Text>
-          {storageOrigin ? <><Large photo={data.photo} label={describePhoto(data.photo, data.uploader)} /><Download photo={data.photo} /></> : <Note>Photos are not set up in this app.</Note>}
+          {storageOrigin ? <><Large key={photoId} photo={data.photo} label={describePhoto(data.photo, data.uploader)} />
+            {album && album.photos.length > 1 && <FilmStrip photos={album.photos} names={album.names} current={photoId} onChoose={(next) => router.setParams({ photoId: next })} />}
+            <Download photo={data.photo} /></> : <Note>Photos are not set up in this app.</Note>}
           {data.canDelete && (
             <ConfirmAction
-              label="Delete photo" title="Delete this photo?" confirm="Delete" confirming="Deleting"
+              isHeld label="Delete photo" title="Delete this photo?" confirm="Delete" confirming="Deleting"
               messages={{ ...MESSAGES, PERMISSION_DENIED: "Only the person who added this photo or the group’s owner can delete it." }}
               perform={(key) => deletePhoto(api, groupId, photoId, key)} onRefused={() => void reload()}
               onDone={() => (router.canGoBack() ? router.back() : router.replace({ pathname: "/groups/[groupId]/photos", params: { groupId } }))}
@@ -63,17 +69,16 @@ function Large({ photo, label }: { photo: Schemas["Photo"]; label: string }) {
       </>
     );
   }
-  if (!source) return <Loading label="Loading the photo" />;
+  if (!source) return <Bone style={{ width: "100%", height: undefined, aspectRatio: photo.width && photo.height ? photo.width / photo.height : 1, borderRadius: 14 }} />;
   return (
     <Image
       source={source} cachePolicy="none" contentFit="contain" accessible accessibilityRole="image" accessibilityLabel={label} onLoad={onLoad} onError={onError}
-      style={{ width: "100%", aspectRatio: photo.width && photo.height ? photo.width / photo.height : 1, borderRadius: 6 }}
+      style={{ width: "100%", aspectRatio: photo.width && photo.height ? photo.width / photo.height : 1, borderRadius: 14 }}
     />
   );
 }
 
 function Download({ photo }: { photo: Schemas["Photo"] }) {
-  const [isSaved, setSaved] = useState(false);
   const name = fileName(photo);
   const link = useAction((_: null, key) => photoLink(api, storageOrigin, { groupId: photo.groupId, photoId: photo.photoId, variant: "PHOTO_VARIANT_ORIGINAL" }, key));
   const save = useAction((url: string) => savePhoto(url, name!, photo.contentType, Number(photo.byteSize)));
@@ -82,12 +87,10 @@ function Download({ photo }: { photo: Schemas["Photo"] }) {
   return (
     <>
       {!isBusy && <ErrorNote error={link.error ?? save.error} messages={MESSAGES} />}
-      {isSaved && !isBusy && <Note>The photo was saved on this phone.</Note>}
       <Button
         label="Download" busyLabel="Downloading" isBusy={isBusy}
         onPress={() => {
-          setSaved(false);
-          void link.run(null, (url) => void save.run(url, setSaved));
+          void link.run(null, (url) => void save.run(url, (isSaved) => { if (isSaved) toast("The photo was saved on this phone."); }));
         }}
       />
     </>
