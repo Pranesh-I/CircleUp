@@ -60,3 +60,14 @@ test("offers to sign out here again when only that failed", async ({ page, usern
   await page.getByRole("button", { name: "Sign out here" }).click();
   await expect(page).toHaveURL("/");
 });
+
+test("an answer that got lost does no harm", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  await gateway("failNext", username, "revokeMySessions", { status: 503, reason: "UNAVAILABLE", afterCommit: true });
+  await signIn(page, username, "/profile");
+  await open(page);
+  await confirm(page).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("temporarily unavailable");
+  await confirm(page).click();
+  await expect(page).toHaveURL("/");
+});

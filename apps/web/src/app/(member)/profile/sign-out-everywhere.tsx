@@ -45,7 +45,10 @@ export function SignOutEverywhere() {
           isSure.current = true;
           throw new ApiError(400, STILL_SHARING, "Still sharing");
         }
-        await unwrap(api.POST("/v1/me/sessions/revoke", { params: { header: withKey(key) } }));
+        await unwrap(api.POST("/v1/me/sessions/revoke", { params: { header: withKey(key) } })).catch((error: unknown) => {
+          // An earlier attempt whose answer got lost has worked: this session is refused as well.
+          if (!(error instanceof ApiError && error.status === 401)) throw error;
+        });
       }}
       onDone={() => void leave()}
     >
