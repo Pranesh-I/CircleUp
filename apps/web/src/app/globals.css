@@ -927,7 +927,9 @@ body:has(.call-controls) .toasts { bottom: 11rem; }
 
 /* Pulled to the left on a touch screen. */
 .swipe-row { position: relative; max-width: 100%; touch-action: pan-y; }
-.swipe-action { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; opacity: 0; color: var(--danger); background: var(--danger-tint); transform: translateY(-50%) scale(0.6); transition: opacity 0.15s, transform 0.2s var(--ease); }
+/* Below the row, and never in the way of its buttons. */
+.swipe-content { position: relative; }
+.swipe-action { pointer-events: none; position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; opacity: 0; color: var(--danger); background: var(--danger-tint); transform: translateY(-50%) scale(0.6); transition: opacity 0.15s, transform 0.2s var(--ease); }
 .is-pulled > .swipe-action { opacity: 1; transform: translateY(-50%) scale(0.85); }
 .is-far > .swipe-action { color: var(--surface); background: var(--danger); transform: translateY(-50%) scale(1.1); }
 .is-collapsing { overflow: hidden; pointer-events: none; }
