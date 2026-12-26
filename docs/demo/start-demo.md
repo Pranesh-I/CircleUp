@@ -139,4 +139,18 @@ this says nothing about the time for a large database.
    docker tag circleup/group-svc:demo-fallback circleup/group-svc:dev
    ```
 
+   **Since 26 December, about 15:10, the running stack has the Group service and gateway with group settings, and database version `0010`.** To go back to the ones before, in
+   Git Bash in `C:\circleup1`. The database stays as it is, because the old service works with it:
+
+   ```sh
+   for s in group-svc api-gateway; do docker tag circleup/$s:demo-fallback circleup/$s:dev; done
+   docker compose --env-file .env -p circleup -f infra/compose/compose.yaml -f infra/compose/storage-browser.yaml -f infra/compose/livekit.yaml \
+     -f infra/compose/livekit-local.yaml -f infra/compose/phone-gateway.yaml -f infra/compose/push.yaml --profile services \
+     up -d --no-build --no-deps --wait group-svc api-gateway
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-settings
+   docker rename circleup-web-calls-redesign circleup-web-calls && docker start circleup-web-calls   # the new design without group settings
+   ```
+
+   The backup from just before that update is in `C:\CircleUp-demo-files\before-settings-26-dec`. It was restored into a separate server, and every table had the same number of rows.
+
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
