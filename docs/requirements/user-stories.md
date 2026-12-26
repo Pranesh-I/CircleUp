@@ -444,11 +444,37 @@ As a person who already has an account, I want to join or leave a further organi
 - The rules of that organization apply.
 
 **Not built.** Available on: no client. The service has the operations; no app offers them.
+
+### US-39
+
+As a member, I want to write to my group, so that we can plan without another app.
+
+- Messages appear for the others within a few seconds, without loading the page again.
+- A message that could not be sent stays, and sending it again does not make a second one.
+- I can delete my own messages. Whoever left the group can no longer read them.
+
+Tests: Group `test_chat.py`; web `chat.spec.ts`, `chat.test.ts`; mobile `chat.test.ts`. **Not tried with the real services yet.**
+
+### US-40
+
+As the owner, I want to give the group a photo and a banner, so that everybody recognizes it.
+
+- Both are photos of the group's album. If the photo is deleted, the initials stand there again.
+
+Tests: Group `test_chat.py`; web `chat.spec.ts`. **Not tried with the real services yet.**
+
+### US-41
+
+As a member, I want to see who is online, so that I know when a call makes sense.
+
+- The list of members says "Online now", or when somebody was seen last.
+
+Tests: Group `test_chat.py`; web `chat.spec.ts`; mobile `chat.test.ts`. **Not tried with the real services yet.**
+
 ## Not in this version
 
-- **Text chat.** It is excluded in the requirements.
 - **An iPhone app**, and an app in a store.
-- **Who is online**, and own pictures for groups.
+- **In the chat:** unread counts, notifications, editing, and cards for photos, expenses, events and pins.
 
 ## Tried by a person
 

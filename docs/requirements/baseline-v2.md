@@ -47,7 +47,7 @@ The source does not define a smaller MVP. Pranesh approved the full first-releas
 
 T-10 additionally proves the architecture gates: eight domain containers, private ports, gateway, gRPC/mTLS, Redis-to-SQL location pipeline, protected review workflow and CI. It supplements the functional tests.
 
-Explicit exclusions (p. 3): text chat, actual money movement, call recording, screen sharing, AI/ML and unrestricted location history. Settlement tracking records accounting outcomes; it does not process payments. Expense v1 uses one currency per group ledger (p. 24).
+Explicit exclusions (p. 3): text chat, actual money movement, call recording, screen sharing, AI/ML and unrestricted location history. "Unless the BA adds a requirement": Pranesh added text chat on 26 December 2026 (CU-195). Settlement tracking records accounting outcomes; it does not process payments. Expense v1 uses one currency per group ledger (p. 24).
 
 Local Docker Compose development comes first. Secured remote staging and production ECS/managed infrastructure require explicit paid-resource approval and capacity/cost evidence. Budget is not finalized. This distinction does not waive NFR-04. An APK or Expo development build does not prove iOS release/store approval; report actual device coverage.
 

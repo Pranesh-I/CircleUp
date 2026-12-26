@@ -33,7 +33,7 @@ class Dependencies:
 
 class Application:
     def __init__(self, providers: Providers | None = None) -> None:
-        #: None: push if there is a key for it, and no email or SMS until there are accounts for them (CU-093).
+        #: None: push and email if they are set up, and no SMS until there is an account for it (CU-093).
         self._providers = providers
         self._dependencies: Dependencies | None = None
 
@@ -45,11 +45,12 @@ class Application:
     @asynccontextmanager
     async def lifespan(self) -> AsyncIterator[None]:
         """Connections are opened on first use, so the service starts while its neighbours are down."""
-        from . import fcm  # it needs a package that only this service's image has
+        from . import fcm, smtp  # fcm needs a package that only this service's image has
 
         broker = BrokerSettings.from_env()
-        providers = self._providers or Providers(push=fcm.from_env())
+        providers = self._providers or Providers(push=fcm.from_env(), email=smtp.from_env())
         log.info("push is %s", "on" if providers.push else "off: there is no provider")
+        log.info("email is %s", "on" if providers.email else "off: there is no provider")
         engine = create_engine(DatabaseSettings.from_env())
         # An unexpected database error is logged. Its parameters can be an address, a token or a code.
         engine.sync_engine.hide_parameters = True
