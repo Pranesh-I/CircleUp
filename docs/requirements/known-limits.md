@@ -1,0 +1,44 @@
+# Known limits of the review version
+
+One list for the review of 28 December 2026. Every demo adds what failed or did not run. State: 26 December, before the first full demo.
+
+## What people notice
+
+| Limit | Why |
+| --- | --- |
+| Invitations by email and SMS are not delivered | There is no provider for them. The person sees the invitation in CircleUp, or gets a link |
+| An invitation link leads to the web app on this laptop | CircleUp runs only here. On the phone, copy the link and use "Open an invitation link" |
+| The minimum age is 18. An administrator cannot set it lower | An approved rule |
+| Signing up needs the invitation of an organization | An approved rule |
+| "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
+| No text chat | It is excluded in the requirements, and planned after the review |
+| No picture or banner for a group, no list of who is online | Not built |
+
+## Where it runs
+
+- **It runs locally on one laptop and is not deployed.** There is no address on the internet, so there was no test over 4G.
+- The phone app is a file for installing. It is in no app store. There is no iPhone version.
+- The phone reaches the laptop through a USB cable.
+- For the demo the map comes directly from OpenFreeMap. So that provider sees the phone's address and the area it shows. The approved design wants it to come through our own server.
+
+## Size and speed
+
+| Limit | Evidence |
+| --- | --- |
+| **5,000 users and 500 calls at the same time were not reached and not tested** | [Requirements and their tests](requirement-tests.md), NFR-04 |
+| One process of the gateway serves 192 live streams | [Status of Location](../status/feat-location.md) |
+| With 1,000 people sharing their location, the check took 0.85 to 1.39 seconds, with a limit of 1 second. **In one of three runs it ended most of the sharing** | [Requirements and their tests](requirement-tests.md), "Known limit" |
+| The times for joining, location, connecting a call and a 10 MB photo were not measured | To be measured in the demos of 26 and 27 December |
+
+## Operation
+
+- No dashboards and no alerts.
+- No independent penetration test.
+- A backup was restored once. That was not timed, and photos were not part of it.
+
+## From the demos
+
+| Date | Step | Result | Reason |
+| --- | --- | --- | --- |
+| 26 December | Phone answers a call, on mobile data only | FAIL, 2 of 2 | No connection for sound and picture. In the first attempt port 7881 was also closed. The likely cause of the second is that the mobile network gives the phone no usable IPv4 address; not proven |
+| 26 December | Phone answers a call, Wi-Fi on | Connected, 1 of 1 | About 10 seconds long. The call of 3 minutes is still open |
