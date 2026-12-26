@@ -2,9 +2,11 @@
 
 A group goes to the longest-standing eligible member. Who is eligible only Identity knows, so each owned group is a
 stored job: while Identity cannot answer, the group keeps its owner and the decision waits. It is never guessed.
+Group reports the account as erased once it is a member nowhere. Old memberships, reports and audit entries keep its ID.
 """
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Mapping
 from itertools import batched
@@ -21,7 +23,7 @@ from circleup_grpc import Conflict
 from . import lifecycle
 from .identity import Check, IdentityClient, is_active
 from .invitations import WITHDRAWN
-from .models import Invitation, InvitationAttempt, Membership, jobs
+from .models import Invitation, InvitationAttempt, Membership, jobs, messaging
 from .store import CURRENT, State, Store
 
 SUCCESSION_JOB = "pass_on_group"
@@ -35,13 +37,13 @@ class Succession:
         self._store, self._identity = store, identity
 
     def event_handlers(self) -> Mapping[str, Handler]:
-        return {"account_deleted": Handler(apply=self.account_deleted)}
+        return {"account_deleted": Handler(apply=self.account_deleted, repeat=self.account_deleted)}
 
     def job_handlers(self) -> Mapping[str, JobHandler]:
         return {SUCCESSION_JOB: self.pass_on}
 
     async def account_deleted(self, session: AsyncSession, event: events_pb2.DomainEvent) -> None:
-        """Ends every membership that is not an ownership. ``AccountDataErased`` is not reported yet."""
+        """Ends every membership that is not an ownership, and has the owned groups passed on. Repeating it is safe."""
         account_id = event.account_deleted.account_id
         await session.execute(update(Invitation).where(
             Invitation.inviter_account_id == account_id, Invitation.status == "PENDING").values(**WITHDRAWN))
@@ -59,9 +61,14 @@ class Succession:
                 continue
             now = (await session.execute(select(func.now()))).scalar_one()
             await jobs.schedule(session, SUCCESSION_JOB, str(member.membership_id), now,
-                                {"group_id": str(group_id), "account_id": account_id})
+                                {"group_id": str(group_id), "account_id": account_id, "event_id": event.event_id})
+        await _report(session, account_id, event.event_id)
 
     async def pass_on(self, session: AsyncSession, job: Job) -> None:
+        await self._pass_on(session, job)
+        await _report(session, job.payload["account_id"], job.payload["event_id"])
+
+    async def _pass_on(self, session: AsyncSession, job: Job) -> None:
         group_id, account_id = uuid.UUID(job.payload["group_id"]), job.payload["account_id"]
         before = await self._store.state(session, group_id)
         if before is None or not _owned(before, account_id):
@@ -98,6 +105,19 @@ class Succession:
     async def _member(self, session: AsyncSession, group_id: uuid.UUID, account_id: str) -> Membership | None:
         return (await session.scalars(select(Membership).where(
             Membership.group_id == group_id, Membership.account_id == account_id, CURRENT))).one_or_none()
+
+
+async def _report(session: AsyncSession, account_id: str, event_id: str) -> None:
+    """Tell Identity that this service is done, unless the account is still a member somewhere."""
+    await session.flush()
+    # Two owned groups can be passed on at the same moment. The second one waits here and then sees the first one's result.
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"erased:{account_id}", 0))))
+    if await session.scalar(select(func.count()).select_from(Membership).where(Membership.account_id == account_id, CURRENT)):
+        return
+    report = events_pb2.AccountDataErased(account_id=account_id, deletion_event_id=event_id,
+                                          outcome=events_pb2.ERASURE_OUTCOME_ERASED)
+    report.erase_time.FromDatetime(dt.datetime.now(dt.timezone.utc))
+    await messaging.publish(session, report)
 
 
 def _owned(state: State, account_id: str) -> bool:

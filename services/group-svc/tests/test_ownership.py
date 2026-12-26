@@ -48,6 +48,16 @@ async def delete_account(world, account_id, event_id=None) -> str:
     return event_id
 
 
+async def reports(world, account_id) -> list[str]:
+    """The deletions of which Identity is told that this service is done."""
+    async with world.sessions() as session:
+        bodies = await session.scalars(select(messaging.outbox.c.body).where(
+            messaging.outbox.c.routing_key == EVENT_TYPES["account_data_erased"].routing_key))
+        found = [events_pb2.DomainEvent.FromString(body).account_data_erased for body in bodies]
+    assert all(r.outcome == events_pb2.ERASURE_OUTCOME_ERASED and r.HasField("erase_time") for r in found)
+    return [r.deletion_event_id for r in found if r.account_id == account_id]
+
+
 async def joined_at(world, group_id, times: dict[str, int]):
     """Set join times, in minutes from a fixed moment."""
     async with world.sessions.begin() as session:
@@ -236,3 +246,39 @@ async def test_a_deleted_member_leaves_and_their_invitations_end(world):
             InvitationAttempt.account_id == ann))
     assert statuses == ["REVOKED"] * 2 and attempts == 0
     assert {j.payload["reason"] for j in await requests(world, group_id)} == {"ACCOUNT_DELETED"}
+
+
+async def test_the_report_waits_until_every_owned_group_has_another_owner(world):
+    first, (olga, ann) = await world.group_of(2)
+    second, (ben, _) = await world.group_of(2)
+    await world.accept(olga, await world.invite(ben, second))
+    await transfer(world, ben, second, olga)
+    world.identity.down = True
+    event_id = await delete_account(world, olga)
+    await world.work()
+    assert await reports(world, olga) == []
+    await delete_account(world, olga, event_id)  # sent again, while the groups still wait
+    assert await reports(world, olga) == []
+    world.identity.down = False
+    await world.work()
+    assert (await owner_of(world, first))[0] == ann and (await owner_of(world, second))[0] != olga
+    assert await reports(world, olga) == [event_id], "once, after the last group"
+    await delete_account(world, olga, event_id)
+    assert await reports(world, olga) == [event_id] * 2, "the same report again"
+
+
+async def test_two_groups_that_are_passed_on_at_the_same_moment_give_a_report(world):
+    for _ in range(4):
+        first, (olga, _) = await world.group_of(2)
+        second, (ben, _) = await world.group_of(2)
+        await world.accept(olga, await world.invite(ben, second))
+        await transfer(world, ben, second, olga)
+        event_id = await delete_account(world, olga)
+        await asyncio.gather(world.work(), world.work())
+        assert await reports(world, olga) == [event_id]
+
+
+async def test_an_account_without_groups_is_reported_at_once(world):
+    person = world.person()
+    event_id = await delete_account(world, person)
+    assert await reports(world, person) == [event_id]
