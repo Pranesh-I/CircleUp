@@ -13,6 +13,6 @@
 - A message that failed stays and can be sent again with the same key, so it appears once.
 - A photo has to be in the album first. When it is deleted, the initials stand there again.
 
-**Tests:** types, lint and build passed. Unit tests: 285 of 286 in the full run. `map-source.test.ts` ran into its time limit, and passed when it ran alone. Browser tests for chat, group settings, groups and members: 27 passed. The rest runs in CI.
+**Tests:** types, lint and build passed. Unit tests: 285 of 286 in the full run. In `map-source.test.ts`, "stops somebody who copies the map" (610 requests) ran into its limit of 5 seconds. Alone, that file first failed with 2 of 23 tests, then passed with 23 of 23. So it is not reliable on this laptop. This branch does not change the map; CI decides. Browser tests for chat, group settings, groups and members: 27 passed. The rest runs in CI.
 
 **Not built:** the plus button and the cards for photos, expenses, events and pins in the chat, unread counts, notifications for messages.
