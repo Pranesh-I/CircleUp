@@ -108,6 +108,6 @@ test("a suspended person gets an explanation and can sign out", async ({ page, u
   await signIn(page, username, "/groups");
   await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "This account is not active" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });

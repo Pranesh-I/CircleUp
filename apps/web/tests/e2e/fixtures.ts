@@ -48,5 +48,5 @@ export async function signIn(page: Page, username: string, path = "/groups"): Pr
 
 /** Wait until the page of a signed-in person reacts to clicks. Before that, a link is an ordinary one that loads a whole page. */
 export async function isReady(page: Page): Promise<void> {
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeEnabled();
 }

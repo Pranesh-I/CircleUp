@@ -3,6 +3,7 @@ import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { asMember } from "@/server/member";
 import { ContactForm, NameForm, VerifyContact } from "./forms";
+import { SignOutEverywhere } from "./sign-out-everywhere";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -64,6 +65,11 @@ export default async function ProfilePage() {
 
       <Card title="Age">
         <p className="text-muted">You declared your own date of birth when you registered. CircleUp has not verified it.</p>
+      </Card>
+
+      <Card title="Devices">
+        <p className="mb-3 text-muted">Did you lose a phone, or forget to sign out somewhere? End every session at once.</p>
+        <SignOutEverywhere />
       </Card>
 
       <Card title="Delete account">

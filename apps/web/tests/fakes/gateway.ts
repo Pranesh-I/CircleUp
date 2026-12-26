@@ -84,6 +84,11 @@ export class FakeGateway {
     return token;
   }
 
+  /** How often this person's client has called an operation. */
+  sent(username: string, operation: string): number {
+    return this.requests.filter((one) => one.username === username && one.operation === operation).length;
+  }
+
   setAccountStatus(username: string, status: Schemas["AccountStatus"]): void {
     this.#accounts.get(username)!.status = status;
   }
@@ -509,6 +514,12 @@ export class FakeGateway {
       account!.status = "ACCOUNT_STATUS_DELETED";
       this.#hiddenProfiles.add(account!.accountId);
       return { deletionDueTime: later(30 * 24 * HOUR) };
+    },
+    // Every token from before is refused, also after a refresh.
+    revokeMySessions: ({ username }) => {
+      for (const request of this.requests) if (request.username === username) this.#oidc.blockAccessToken(request.authorization.replace(/^Bearer /, ""));
+      this.#oidc.refreshFailure.set(username, "invalid_grant");
+      return {};
     },
     startContactVerification: ({ account, body }) => {
       const contact: Schemas["Contact"] = { contactId: randomUUID(), kind: body.kind as Schemas["ContactKind"], address: body.address!, verified: false };
