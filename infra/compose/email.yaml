@@ -1,0 +1,21 @@
+# Opt-in, on top of compose.yaml: emails for invitations and codes, through the mail server of any provider (CU-091).
+# 1. Put the password at infra/compose/secrets/smtp_password.txt. It is a secret and Git ignores that folder. Gmail needs an "app password".
+# 2. In .env: CIRCLEUP_SMTP_HOST (smtp.gmail.com), CIRCLEUP_SMTP_USERNAME (the address), and if needed CIRCLEUP_SMTP_PORT (465 or 587) and CIRCLEUP_SMTP_FROM.
+# 3. An antivirus that opens encrypted mail connections must leave this server out. Otherwise nothing is sent (CERTIFICATE_NOT_TRUSTED).
+# Without this file the service runs and sends no email. Add push.yaml as well where push is on:
+#   docker compose --env-file .env -f infra/compose/compose.yaml -f infra/compose/push.yaml -f infra/compose/email.yaml --profile services up -d --no-deps notification-svc
+services:
+  notification-svc:
+    secrets:
+      - source: smtp_password
+        target: smtp_password
+    environment:
+      CIRCLEUP_SMTP_HOST: ${CIRCLEUP_SMTP_HOST:?the mail server}
+      CIRCLEUP_SMTP_PORT: ${CIRCLEUP_SMTP_PORT:-465}
+      CIRCLEUP_SMTP_USERNAME: ${CIRCLEUP_SMTP_USERNAME:?the account that sends}
+      CIRCLEUP_SMTP_FROM: ${CIRCLEUP_SMTP_FROM:-}
+      CIRCLEUP_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+
+secrets:
+  smtp_password:
+    file: ./secrets/smtp_password.txt
