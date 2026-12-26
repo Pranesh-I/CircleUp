@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { Table } from "@/components/table";
-import { ButtonLink, PageHeader } from "@/components/ui";
+import { ButtonLink, Empty, PageHeader } from "@/components/ui";
 import { formatTime } from "@/lib/format";
 import { regionName } from "@/lib/rules";
 import { asAdmin } from "@/server/admin";
@@ -16,7 +16,7 @@ export default async function OrganizationsPage() {
       <PageHeader title="Organizations" action={isPlatform && <ButtonLink href="/organizations/new">New organization</ButtonLink>}>
         Nobody can register without an invitation from an organization.
       </PageHeader>
-      {organizations.length === 0 && <p>There is no organization yet.</p>}
+      {organizations.length === 0 && <Empty icon="building">There is no organization yet.</Empty>}
       {organizations.length > 0 && (
         <Table
           label="Organizations" columns={["Name", "Region", "Members", "Created"]}

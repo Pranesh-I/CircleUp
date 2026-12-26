@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Face } from "@/components/face";
 import { Facts } from "@/components/facts";
 import Link from "@/components/link";
+import { Decode } from "@/components/moving-text";
 import { NotAllowed } from "@/components/not-allowed";
 import { Outcome } from "@/components/outcome";
 import { Status } from "@/components/status";
@@ -30,7 +31,7 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[acco
   return (
     <Outcome key={accountId}>
       <BackLink href="/accounts">Users</BackLink>
-      <PageHeader title={<span className="flex items-center gap-3"><Face name={name} /><span className="min-w-0 break-words">{isMe ? `${name} (you)` : name}</span></span>} />
+      <PageHeader title={<span className="flex items-center gap-3"><Face name={name} /><span className="min-w-0 break-words"><Decode>{isMe ? `${name} (you)` : name}</Decode></span></span>} />
       <Card title="Details">
         <Facts facts={[
           ["Status", <Status key="status" {...labelOf(ACCOUNT_STATUS, account.status)} />],

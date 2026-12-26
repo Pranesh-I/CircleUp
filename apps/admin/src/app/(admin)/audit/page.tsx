@@ -3,7 +3,7 @@ import { Filter } from "@/components/filter";
 import Link from "@/components/link";
 import { NotAllowed } from "@/components/not-allowed";
 import { Table } from "@/components/table";
-import { Notice, PageHeader, Pagination } from "@/components/ui";
+import { Empty, Notice, PageHeader, Pagination } from "@/components/ui";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { accountsIn, describeOperation, groupIn, targetOf } from "@/lib/audit";
 import { formatTime } from "@/lib/format";
@@ -56,7 +56,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
         <Filter key={organizationId} path="/audit" keep={targetId ? { about: targetId } : {}} fields={[{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }]} />
       )}
       {targetId && <Notice>Only entries about one person, group or thing. <Link href={withQuery("/audit", organizationId ? { organization: organizationId } : {})} className="font-medium underline">Show all entries</Link></Notice>}
-      {entries.length === 0 && <p>{targetId || organizationId || pageToken ? "There is no entry for this choice." : "Nothing has been written to the audit log yet."}</p>}
+      {entries.length === 0 && <Empty icon="log">{targetId || organizationId || pageToken ? "There is no entry for this choice." : "Nothing has been written to the audit log yet."}</Empty>}
       {entries.length > 0 && (
         <Table
           label="Audit log" columns={["What", "About", "Who", "When", "Why"]}

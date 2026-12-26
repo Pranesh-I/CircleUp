@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gateway, organizationAdmin, platformAdmin, signIn, test } from "./fixtures";
+import { expect, gateway, hold, organizationAdmin, platformAdmin, signIn, test } from "./fixtures";
 
 const row = (page: Page, name: string | RegExp) => page.getByRole("list", { name: "Reports" }).getByRole("listitem").filter({ hasText: name });
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -37,11 +37,11 @@ test("reviews a reported photo, deletes it and resolves the report", async ({ pa
 
   await page.getByRole("button", { name: "Delete the photo" }).click();
   await expect(dialog(page)).toContainText("cannot be brought back. The report stays open.");
-  await page.getByRole("button", { name: "Delete now" }).click();
+  await hold(page.getByRole("button", { name: "Delete now" }));
   await expect(page.getByText("Say why, in a few words.")).toBeVisible();
   expect(await world("photoExists", reportId)).toBe(true);
   await page.getByRole("textbox", { name: "Reason" }).fill("Breaks the rules");
-  await page.getByRole("button", { name: "Delete now" }).click();
+  await hold(page.getByRole("button", { name: "Delete now" }));
   await expect(page.getByText("The photo was deleted. The report is still open")).toBeFocused();
   expect(await world("photoExists", reportId)).toBe(false);
   expect((await world("reportOf", reportId)).status).toBe("REPORT_STATUS_REVIEWING");

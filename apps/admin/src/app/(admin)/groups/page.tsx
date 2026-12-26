@@ -6,7 +6,7 @@ import { Outcome } from "@/components/outcome";
 import { Status } from "@/components/status";
 import { Suspension } from "@/components/suspension";
 import { Table } from "@/components/table";
-import { PageHeader, Pagination } from "@/components/ui";
+import { Empty, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { colourOf } from "@/lib/colours";
 import { formatTime } from "@/lib/format";
@@ -45,7 +45,7 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
         ]}
       />
       {/* Group looks through a limited number of groups at a time, so a page can be empty although there are more. */}
-      {groups.length === 0 && <p>{nextPageToken ? "No group on this page fits. There is more to search: go to the next page." : isFiltered || pageToken ? "No group fits this search." : "There is no group yet."}</p>}
+      {groups.length === 0 && <Empty icon="people">{nextPageToken ? "No group on this page fits. There is more to search: go to the next page." : isFiltered || pageToken ? "No group fits this search." : "There is no group yet."}</Empty>}
       {groups.length > 0 && (
         <Table
           label="Groups" columns={["Group", "Status", "Organization", "Members", "Created", "Action"]}

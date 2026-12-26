@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
+import { Odometer } from "@/components/moving-text";
 import { NotAllowed } from "@/components/not-allowed";
-import { ButtonLink, Card, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, Empty, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { labelOf, REPORT_CATEGORY } from "@/lib/labels";
@@ -50,12 +51,12 @@ export default async function StartPage() {
     <>
       <PageHeader title="Overview">Hello, {admin.name}. {admin.isPlatform ? "You are a platform administrator." : "You are an administrator of an organization."}</PageHeader>
       <ul className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        {numbers.map(({ href, value, text, look }) => <li key={href}><Link href={href} className={`number ${look}`}><b>{value}</b> {text}</Link></li>)}
+        {numbers.map(({ href, value, text, look }) => <li key={href}><Link href={href} className={`number ${look}`}><b><Odometer>{value}</Odometer></b> {text}</Link></li>)}
       </ul>
       <div className="grid items-start gap-x-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="min-w-0">
           <Card title="Needs you">
-            {first.length === 0 && <p>Nothing is waiting. New reports appear here.</p>}
+            {first.length === 0 && <Empty icon="flag">Nothing is waiting. New reports appear here.</Empty>}
             <ul>
               {first.map((report) => (
                 <li key={report.reportId} className="flex items-center gap-4 border-t border-line py-2 first:border-0">

@@ -4,7 +4,7 @@ import { NotAllowed } from "@/components/not-allowed";
 import { Outcome } from "@/components/outcome";
 import { Status } from "@/components/status";
 import { Table } from "@/components/table";
-import { BackLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Card, Empty, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { INVITATION_STATUS, labelOf, optionsOf, valueIn } from "@/lib/labels";
@@ -48,7 +48,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
         {list && (
           <>
             <Filter key={status} path={path} fields={[{ name: "status", label: "Status", value: status, options: optionsOf(INVITATION_STATUS) }]} />
-            {list.invitations.length === 0 && <p>There is no invitation with this status.</p>}
+            {list.invitations.length === 0 && <Empty icon="person">There is no invitation with this status.</Empty>}
             {list.invitations.length > 0 && (
               <Table
                 label="Invitations" columns={["To", "Status", "Valid until", ...(status === PENDING ? ["Actions"] : [])]}

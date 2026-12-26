@@ -24,7 +24,7 @@ export function Decision({ reportId, status, isPhoto }: { reportId: string; stat
       <div className="flex flex-wrap gap-3">
         {status === "REPORT_STATUS_OPEN" && (
           <Button
-            disabled={pending}
+            disabled={pending} isWorking={pending}
             onClick={() => void run(reportId, () => say("The report is now in review."), (failure) => { if (failure instanceof ApiError && !failure.isAmbiguous && failure.status !== 401) router.refresh(); })}
           >{pending ? "Starting" : "Start the review"}</Button>
         )}
