@@ -48,7 +48,7 @@ def test_role_table_covers_every_action():
         "SETTLEMENT_PROPOSE": "Propose a settlement", "SETTLEMENT_DECIDE": "Confirm or reject",
         "CALL_START": "Start, join", "CALL_JOIN": "Start, join", "CALL_VIEW": "View the group", "CALL_END": "End a call",
         "EVENT_CREATE": "Create an event", "EVENT_VIEW": "View and answer", "EVENT_UPDATE": "Change, cancel or trigger",
-        "EVENT_RSVP": "View and answer"}
+        "EVENT_RSVP": "View and answer", "MESSAGE_SEND": "Write a message"}
     assert set(rows) == actions
     report = (REPO / "docs/contract-coverage.md").read_text("utf-8")
     table = report.split("### While the group is active", 1)[1].split("### ", 1)[0]

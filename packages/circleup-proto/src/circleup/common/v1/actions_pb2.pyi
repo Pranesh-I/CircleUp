@@ -32,6 +32,7 @@ class Action(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ACTION_EVENT_VIEW: _ClassVar[Action]
     ACTION_EVENT_UPDATE: _ClassVar[Action]
     ACTION_EVENT_RSVP: _ClassVar[Action]
+    ACTION_MESSAGE_SEND: _ClassVar[Action]
 ACTION_UNSPECIFIED: Action
 ACTION_GROUP_VIEW: Action
 ACTION_GROUP_UPDATE: Action
@@ -58,3 +59,4 @@ ACTION_EVENT_CREATE: Action
 ACTION_EVENT_VIEW: Action
 ACTION_EVENT_UPDATE: Action
 ACTION_EVENT_RSVP: Action
+ACTION_MESSAGE_SEND: Action

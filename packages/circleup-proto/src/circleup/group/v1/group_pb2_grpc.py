@@ -105,6 +105,26 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.TransferOwnershipRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.TransferOwnershipResponse.FromString,
                 _registered_method=True)
+        self.SendChatMessage = channel.unary_unary(
+                '/circleup.group.v1.GroupService/SendChatMessage',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.SendChatMessageRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.SendChatMessageResponse.FromString,
+                _registered_method=True)
+        self.ListChatMessages = channel.unary_unary(
+                '/circleup.group.v1.GroupService/ListChatMessages',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ListChatMessagesRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ListChatMessagesResponse.FromString,
+                _registered_method=True)
+        self.DeleteChatMessage = channel.unary_unary(
+                '/circleup.group.v1.GroupService/DeleteChatMessage',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.FromString,
+                _registered_method=True)
+        self.ReportPresence = channel.unary_unary(
+                '/circleup.group.v1.GroupService/ReportPresence',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceResponse.FromString,
+                _registered_method=True)
         self.GetEffectiveRules = channel.unary_unary(
                 '/circleup.group.v1.GroupService/GetEffectiveRules',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetEffectiveRulesRequest.SerializeToString,
@@ -310,6 +330,34 @@ class GroupServiceServicer:
 
     def TransferOwnership(self, request, context):
         """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SendChatMessage(self, request, context):
+        """Any member of an ACTIVE group. A repeated Idempotency-Key returns the first message.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListChatMessages(self, request, context):
+        """Current members only. An open conversation asks again with after_change.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeleteChatMessage(self, request, context):
+        """Only the author. The text is erased and the message stays as deleted.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ReportPresence(self, request, context):
+        """The caller has the app open. Repeated every minute while that is so. Members of the same groups see it.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -522,6 +570,26 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.TransferOwnership,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.TransferOwnershipRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.TransferOwnershipResponse.SerializeToString,
+            ),
+            'SendChatMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.SendChatMessage,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.SendChatMessageRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.SendChatMessageResponse.SerializeToString,
+            ),
+            'ListChatMessages': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListChatMessages,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ListChatMessagesRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ListChatMessagesResponse.SerializeToString,
+            ),
+            'DeleteChatMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeleteChatMessage,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.SerializeToString,
+            ),
+            'ReportPresence': grpc.unary_unary_rpc_method_handler(
+                    servicer.ReportPresence,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceResponse.SerializeToString,
             ),
             'GetEffectiveRules': grpc.unary_unary_rpc_method_handler(
                     servicer.GetEffectiveRules,
@@ -1008,6 +1076,114 @@ class GroupService:
             '/circleup.group.v1.GroupService/TransferOwnership',
             circleup_dot_group_dot_v1_dot_group__pb2.TransferOwnershipRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.TransferOwnershipResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SendChatMessage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/SendChatMessage',
+            circleup_dot_group_dot_v1_dot_group__pb2.SendChatMessageRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.SendChatMessageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListChatMessages(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/ListChatMessages',
+            circleup_dot_group_dot_v1_dot_group__pb2.ListChatMessagesRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.ListChatMessagesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeleteChatMessage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/DeleteChatMessage',
+            circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ReportPresence(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/ReportPresence',
+            circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceResponse.FromString,
             options,
             channel_credentials,
             insecure,

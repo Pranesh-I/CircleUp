@@ -18,10 +18,10 @@ from circleup_events import Handler, Job
 from circleup_events.jobs import JobHandler
 from circleup_grpc import Conflict
 
-from . import lifecycle
+from . import chat, lifecycle
 from .identity import Check, IdentityClient, is_active
 from .invitations import WITHDRAWN
-from .models import Invitation, InvitationAttempt, Membership, jobs
+from .models import ChatMessage, Invitation, InvitationAttempt, Membership, Presence, jobs
 from .store import CURRENT, State, Store
 
 SUCCESSION_JOB = "pass_on_group"
@@ -46,11 +46,15 @@ class Succession:
         await session.execute(update(Invitation).where(
             Invitation.inviter_account_id == account_id, Invitation.status == "PENDING").values(**WITHDRAWN))
         await session.execute(delete(InvitationAttempt).where(InvitationAttempt.account_id == account_id))
-        # Always in the same order, so that two deletions cannot block each other.
-        group_ids = list(await session.scalars(select(Membership.group_id).where(
-            Membership.account_id == account_id, CURRENT).order_by(Membership.group_id)))
+        await session.execute(delete(Presence).where(Presence.account_id == account_id))
+        # Also groups left long ago, because of the messages there. Always in the same order,
+        # so that two deletions cannot block each other.
+        group_ids = sorted(set(await session.scalars(select(Membership.group_id).where(
+            Membership.account_id == account_id, CURRENT).union(select(ChatMessage.group_id).where(
+                ChatMessage.account_id == account_id, ChatMessage.text.is_not(None))))))
         for group_id in group_ids:
             state = await self._store.state(session, group_id, lock=True)
+            await chat.erase(session, group_id, account_id)
             member = await self._member(session, group_id, account_id)
             if state is None or member is None:
                 continue  # removed at the same moment

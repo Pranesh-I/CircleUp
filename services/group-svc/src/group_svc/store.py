@@ -59,7 +59,8 @@ class State:
             group_id=str(group.group_id), name=group.name, description=group.description, status=self.status,
             organization_id=group.organization_id or "", owner_account_id=self.owner_account_id,
             member_count=self.member_count, create_time=group.create_time, version=group.version,
-            colour=cast(group_pb2.GroupColour, group.colour or own_colour(group.group_id)))
+            colour=cast(group_pb2.GroupColour, group.colour or own_colour(group.group_id)),
+            picture_photo_id=str(group.picture_photo_id or ""), banner_photo_id=str(group.banner_photo_id or ""))
 
 
 def parse_id(value: str) -> uuid.UUID | None:

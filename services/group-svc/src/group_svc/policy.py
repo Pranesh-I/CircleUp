@@ -34,7 +34,8 @@ OWNER_ONLY = frozenset({a.ACTION_GROUP_UPDATE, a.ACTION_GROUP_CLOSE, a.ACTION_ME
                         a.ACTION_OWNERSHIP_TRANSFER})
 #: New ordinary activity. Needs an ACTIVE group and a member within the current age range.
 NEW_ACTIVITY = frozenset({a.ACTION_LOCATION_SHARE, a.ACTION_PIN_CREATE, a.ACTION_PHOTO_UPLOAD, a.ACTION_EXPENSE_CREATE,
-                          a.ACTION_CALL_START, a.ACTION_CALL_JOIN, a.ACTION_EVENT_CREATE, a.ACTION_EVENT_RSVP})
+                          a.ACTION_CALL_START, a.ACTION_CALL_JOIN, a.ACTION_EVENT_CREATE, a.ACTION_EVENT_RSVP,
+                          a.ACTION_MESSAGE_SEND})
 #: Also needs the age range: positions are live data, not a historical record.
 AGE_LIMITED = NEW_ACTIVITY | {a.ACTION_LOCATION_VIEW}
 #: One's own debts can always be settled: after leaving, and in a suspended or closed group.

@@ -54,7 +54,7 @@ def test_idempotency_key_is_required_exactly_where_the_contract_says():
         assert sum("IdempotencyKey" in p for p in parameters) == (key[0] != "GET"), key
         if "RequiredIdempotencyKey" in parameters:
             required.add(operation["operationId"])
-    assert required == {"createExpense", "proposeSettlement"}
+    assert required == {"createExpense", "proposeSettlement", "sendChatMessage"}
     header = DOCUMENT["components"]["parameters"]["RequiredIdempotencyKey"]
     assert header["name"] == "Idempotency-Key" and header["required"] is True
     assert "required" not in DOCUMENT["components"]["parameters"]["IdempotencyKey"]
