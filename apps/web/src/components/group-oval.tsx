@@ -7,6 +7,7 @@ import { groupPages } from "@/lib/group-pages";
 import { GroupPicture, type PictureRef } from "./group-picture";
 import { Icon } from "./icon";
 import Link from "./link";
+import { Decode } from "./moving-text";
 
 /** The half oval at the top of a group's pages. The group itself, in the middle, leads to its members. A call has the whole page for itself. */
 export function GroupOval({ base, name, picture, memberCount, canManage, hasCalls }: { base: string; name: string; picture?: PictureRef; memberCount: number; canManage: boolean; hasCalls: boolean }) {
@@ -26,7 +27,7 @@ export function GroupOval({ base, name, picture, memberCount, canManage, hasCall
   return (
     <div className="oval-frame">
       <div className="oval">
-        <p className="oval-name">{name}</p>
+        <p className="oval-name"><Decode>{name}</Decode></p>
         <p className="text-sm font-medium">{countMembers(memberCount)}</p>
         {canManage && <Link href={`${base}/settings`} className="oval-pill"><Icon name="settings" />Group settings</Link>}
       </div>
