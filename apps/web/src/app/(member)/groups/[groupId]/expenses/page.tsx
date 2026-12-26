@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { DebtList } from "@/components/debt-list";
 import { Face } from "@/components/face";
+import { Icon } from "@/components/icon";
 import Link from "@/components/link";
-import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Badge, ButtonLink, Card, Columns, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
@@ -42,46 +43,19 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
   const isOpen = typeof book !== "string";
   const nameOf = (id: string) => (id === me ? "You" : (isOpen && book.names?.get(id)) || "Unknown member");
 
+  const myNet = BigInt((isOpen && book.balances.find((one) => one.accountId === me)?.netMinor) || 0);
+
   return (
     <>
-      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
-      <PageHeader title="Expenses" action={isOpen && group.status === "GROUP_STATUS_ACTIVE" && <ButtonLink href={`${path}/new`}>Add an expense</ButtonLink>}>
+      <PageHeader title="Expenses" action={isOpen && group.status === "GROUP_STATUS_ACTIVE" && <ButtonLink href={`${path}/new`}><Icon name="plus" />Add an expense</ButtonLink>}>
         Who paid, who takes part, and who owes whom.
       </PageHeader>
       {!isOpen && <Notice>{book === "FEATURE_DISABLED" ? "Expenses are switched off for this group." : "The expenses of this group cannot be opened in its current state."} You can still settle your own debts.</Notice>}
       {isOpen && !book.names && <Notice>Names are temporarily unavailable.</Notice>}
       {isOpen && group.status !== "GROUP_STATUS_ACTIVE" && <Notice>Expenses can be added while the group is active.</Notice>}
 
-      <Card title="Your debts in this group">
-        {debts.length === 0 ? <p className="text-muted">You owe nothing here, and nobody owes you anything.</p> : <DebtList debts={debts} />}
-        <p className="mt-4"><ButtonLink href={`${path}/payments`} variant="secondary">All payments</ButtonLink></p>
-      </Card>
-
-      {isOpen && (
+      <Columns side={isOpen && (
         <>
-          <Card title="Expenses">
-            {book.expenses.length === 0 ? <p className="text-muted">There are no expenses {pageToken ? "on this page" : "yet"}.</p> : (
-              <ul className="divide-y divide-line">
-                {book.expenses.map((expense) => {
-                  const isVoided = expense.status === "EXPENSE_STATUS_VOIDED";
-                  return (
-                    <li key={expense.expenseId} className="relative flex hover:bg-tint flex-wrap items-center justify-between gap-2 py-3">
-                      <div className="min-w-0">
-                        <Link href={`${path}/${expense.expenseId}`} className="font-medium break-words text-accent after:absolute after:inset-0">{expense.description}</Link>
-                        <p className="text-sm break-words text-muted">{nameOf(expense.payerAccountId)} paid, {formatDate(expense.expenseTime)}</p>
-                      </div>
-                      <p className="flex flex-wrap items-center gap-3">
-                        {isVoided && <Badge>Voided</Badge>}
-                        <span className={isVoided ? "text-muted line-through" : "font-medium"}>{formatMoney(expense.amountMinor, expense.currencyCode)}</span>
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <Pagination path={path} current={pageToken} next={book.nextPageToken} />
-          </Card>
-
           {book.currencyCode && (
             <Card title="Balances">
               <ul className="divide-y divide-line">
@@ -90,7 +64,7 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
                   const [getsBack, owes] = accountId === me ? ["Get back", "Owe"] : ["Gets back", "Owes"];
                   return (
                     <li key={accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <span className="flex min-w-0 items-center gap-3"><Face accountId={accountId} name={accountId === me ? myName : nameOf(accountId)} /><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
+                      <span className="flex min-w-0 items-center gap-3"><Face name={accountId === me ? myName : nameOf(accountId)} /><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
                       <span>{net === 0n ? "Even" : `${net > 0n ? getsBack : owes} ${formatMoney(net > 0n ? net : -net, book.currencyCode)}`}</span>
                     </li>
                   );
@@ -115,7 +89,42 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
             </Card>
           )}
         </>
+      )}>
+      <Card title="Your debts in this group">
+        {isOpen && book.currencyCode && <p className="mb-3 text-muted">{myNet > 0n ? "You are owed in total" : myNet < 0n ? "You owe in total" : "You are even"} <span className="block font-display text-[2.75rem] leading-12 font-extrabold text-ink">{formatMoney(myNet < 0n ? -myNet : myNet, book.currencyCode)}</span></p>}
+        {debts.length === 0 ? <p className="text-muted">You owe nothing here, and nobody owes you anything.</p> : <DebtList debts={debts} />}
+        <p className="mt-4"><ButtonLink href={`${path}/payments`} variant="secondary">All payments</ButtonLink></p>
+      </Card>
+
+      {isOpen && (
+          <Card title="Expenses">
+            {book.expenses.length === 0 ? <p className="text-muted">There are no expenses {pageToken ? "on this page" : "yet"}.</p> : (
+              <ul className="divide-y divide-line">
+                {book.expenses.map((expense) => {
+                  const isVoided = expense.status === "EXPENSE_STATUS_VOIDED";
+                  const share = expense.shares.find((one) => one.accountId === me)?.amountMinor;
+                  return (
+                    <li key={expense.expenseId} className="relative flex hover:bg-tint flex-wrap items-center justify-between gap-2 py-3">
+                      <div className="min-w-0">
+                        <Link href={`${path}/${expense.expenseId}`} className="font-medium break-words text-accent after:absolute after:inset-0">{expense.description}</Link>
+                        <p className="text-sm break-words text-muted">{nameOf(expense.payerAccountId)} paid, {formatDate(expense.expenseTime)}</p>
+                      </div>
+                      <div className="sm:text-right">
+                        <p className="flex flex-wrap items-center gap-3 sm:justify-end">
+                          {isVoided && <Badge>Voided</Badge>}
+                          <span className={isVoided ? "text-muted line-through" : "font-medium"}>{formatMoney(expense.amountMinor, expense.currencyCode)}</span>
+                        </p>
+                        {share && !isVoided && <p className="text-sm text-muted">Your share {formatMoney(share, expense.currencyCode)}</p>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <Pagination path={path} current={pageToken} next={book.nextPageToken} />
+          </Card>
       )}
+      </Columns>
     </>
   );
 }

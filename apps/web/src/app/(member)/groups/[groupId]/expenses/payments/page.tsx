@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BackLink, Badge, Card, PageHeader, Pagination } from "@/components/ui";
+import { Time } from "@/components/time";
 import { type Schemas, unwrap } from "@/lib/api/client";
-import { formatTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
@@ -42,7 +42,7 @@ export default async function PaymentsPage({ params, searchParams }: PageProps<"
               <li key={s.settlementId} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div className="min-w-0">
                   <p className="break-words">{nameOf(s.payerAccountId, s, "You")} paid {nameOf(s.payeeAccountId, s, "you")} {formatMoney(s.amountMinor, s.currencyCode)}</p>
-                  <p className="text-sm text-muted">Recorded {formatTime(s.createTime)}</p>
+                  <p className="text-sm text-muted">Recorded <Time at={s.createTime} /></p>
                 </div>
                 <Badge>{STATUS[s.status] ?? "Unknown status"}</Badge>
               </li>

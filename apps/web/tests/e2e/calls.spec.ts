@@ -78,13 +78,11 @@ test("two people start, join, see and hear each other, and leave; the token is o
   const callId = page.url().split("/").pop()!;
   await expect.poll(() => gateway("inCall", groupId, callId, username)).toMatchObject({ status: "PARTICIPANT_STATUS_JOINED", audioMuted: false, videoMuted: false });
 
-  // On the group's page, Ravi sees that somebody calls.
+  // Ravi accepts on the group's page.
   const other = await another(browser, ravi, group);
-  await expect(other.page.getByRole("region", { name: "Call" })).toContainText("In the call: Asha");
-  await other.page.getByRole("region", { name: "Call" }).getByRole("link", { name: "Open call" }).click();
-  await expect(other.page.getByText("In the call: Asha")).toBeVisible();
+  await other.page.getByRole("alertdialog", { name: "Asha is calling" }).getByRole("button", { name: "Accept" }).click();
+  await expect(inside(other.page)).toBeVisible();
   await expect(camera(other.page)).not.toBeChecked(); // Nobody is seen without having asked for it.
-  await join(other.page).click();
   await expect(person(page, "Ravi")).toContainText("Microphone on");
   await moves(other.page, "Asha");
   await camera(other.page).check();
@@ -219,12 +217,12 @@ test("somebody who is called can decline, on the group's page and on the call's"
   await signIn(page, ravi, group);
   await expect(callOn(page)).toHaveCount(0);
   const callId = await gateway("callAs", groupId, username);
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // Coming back to the window.
-  await expect(callOn(page)).toContainText("Asha is calling");
+  const ringing = page.getByRole("alertdialog", { name: "Asha is calling" });
   await gateway("failNext", ravi, "declineCall", { status: 503, reason: "UNAVAILABLE" });
-  await callOn(page).getByRole("button", { name: "Decline" }).click();
-  await expect(callOn(page).getByRole("alert")).toContainText("temporarily unavailable");
-  await callOn(page).getByRole("button", { name: "Decline" }).dblclick();
+  await ringing.getByRole("button", { name: "Decline" }).click();
+  await expect(ringing.getByRole("alert")).toContainText("temporarily unavailable");
+  await ringing.getByRole("button", { name: "Decline" }).dblclick();
+  await expect(ringing).toHaveCount(0);
   await expect(callOn(page)).toContainText("Audio call now"); // It still rings for Meera, and Ravi may change his mind.
   await expect(callOn(page).getByRole("button", { name: "Decline" })).toHaveCount(0);
   await expect(callOn(page).getByRole("link", { name: "Open call" })).toBeVisible();
@@ -397,6 +395,7 @@ test("warns before the time limit, shows who speaks, and works with the keyboard
 test("explains a suspended group, a feature that is off, and hides calls from strangers", async ({ page, username }) => {
   const { ravi, groupId, path } = await trio(username);
   const callId = await gateway("callAs", groupId, username);
+  await gateway("declineAs", groupId, callId, ravi); // It must not ring: that asks for the call too, and would get the refusals meant for the page.
   await signIn(page, ravi, path);
   for (const [status, reason, text] of [[422, "FEATURE_DISABLED", "Calls are switched off for this group."], [403, "AGE_NOT_ELIGIBLE", "do not meet the age requirement"]] as const) {
     await gateway("failNext", ravi, "getCall", { status, reason });
@@ -432,11 +431,12 @@ test("eight people fit a phone, and leaving is always in view", async ({ page, u
     await expect(target).toBeInViewport({ ratio: 1 });
     expect(await target.evaluate((element) => (element.closest("label") ?? element).getBoundingClientRect().height)).toBeGreaterThanOrEqual(56);
   }
-  // Nothing hides behind them: the last thing on the page can be seen above.
-  const end = page.getByRole("button", { name: "End call for everybody" });
-  await end.focus();
+  await expect(page.getByRole("button", { name: "End call for everybody" })).toBeInViewport({ ratio: 1 });
+  // Nothing hides behind them: the last person on the page can be seen above.
+  const last = page.getByRole("list", { name: "In the call" }).getByRole("listitem").last();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const bar = (await page.getByRole("region", { name: "Your microphone and camera" }).boundingBox())!;
-  await expect.poll(async () => { const box = (await end.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(bar.y);
+  await expect.poll(async () => { const box = (await last.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(bar.y);
   for (const path of ["", "/calls", `/calls/${callId}`]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
     await page.goto(`/groups/${groupId}${path}`);

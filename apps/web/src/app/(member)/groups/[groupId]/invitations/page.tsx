@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { BackLink, Card, PageHeader, Pagination } from "@/components/ui";
+import { Card, Columns, PageHeader, Pagination } from "@/components/ui";
+import { Time } from "@/components/time";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { formatTime } from "@/lib/format";
 import { asMember } from "@/server/member";
 import { InviteAddress } from "./invite-address";
 import { InvitationLink, WithdrawInvitation } from "./invitation-link";
@@ -35,12 +35,14 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
 
   return (
     <>
-      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title={`Invite people to ${group.name}`} />
       {!isOwner ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
-        <>
-          <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
-          <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
+        <Columns isSideFirst side={(
+          <>
+            <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
+            <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
+          </>
+        )}>
           <Card title="Open invitations">
             {!pending ? <p className="text-muted">Open invitations cannot be shown or withdrawn yet. A link stops working once it is used or expires.</p>
             : pending.invitations.length === 0 ? <p className="text-muted">There are no open invitations.</p> : (
@@ -51,7 +53,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
                     <li key={invitation.invitationId} className="flex flex-wrap items-center justify-between gap-3 py-3">
                       <div>
                         <p className="break-all">{label}</p>
-                        <p className="text-sm text-muted">Expires {formatTime(invitation.expireTime)}</p>
+                        <p className="text-sm text-muted">Expires <Time at={invitation.expireTime} /></p>
                       </div>
                       <WithdrawInvitation groupId={group.groupId} invitationId={invitation.invitationId} label={label} />
                     </li>
@@ -61,7 +63,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
             )}
             {pending && <Pagination path={path} current={pageToken} next={pending.nextPageToken} />}
           </Card>
-        </>
+        </Columns>
       )}
     </>
   );

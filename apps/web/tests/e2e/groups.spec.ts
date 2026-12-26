@@ -29,7 +29,8 @@ test("creates a group and an invitation link, then withdraws it", async ({ page,
   await page.getByRole("button", { name: "Withdraw: Invitation link" }).click();
   await expect(page.getByText("There are no open invitations.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Groups" }).click();
+  await page.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("link", { name: "See all groups" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Weekend hikers" })).toContainText("Waiting for members");
 });
 
@@ -113,7 +114,7 @@ test("says that the next page is loading", async ({ page, username }) => {
   await expect(page.getByText("Loading…")).toBeHidden();
 });
 
-test("the sidebar leads to the pages of the group and to the other groups, and learns about new ones", async ({ page, username }) => {
+test("a group leads to its pages, and Home to the other groups", async ({ page, username }) => {
   await gateway("register", username, "Asha");
   const other = await gateway("createGroup", "Book circle", [username]);
   await signIn(page, username, "/groups/new");
@@ -123,20 +124,55 @@ test("the sidebar leads to the pages of the group and to the other groups, and l
   await expect(here.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
   await here.getByRole("link", { name: "Expenses" }).click();
   await expect(here.getByRole("link", { name: "Expenses" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("navigation", { name: "Your other groups" }).getByRole("link", { name: "Book circle" }).click();
+  await page.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("region", { name: "Your groups" }).getByRole("link", { name: "Book circle" }).click();
   await expect(page).toHaveURL(new RegExp(`/groups/${other}$`));
   await page.getByRole("button", { name: "Leave and close group" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Leave and close" }).click();
   await expect(page).toHaveURL(/\/groups$/);
   await page.getByRole("link", { name: "Weekend hikers" }).click();
   await expect(here).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Your other groups" })).toHaveCount(0);
 
-  // On a phone, the tabs are at the bottom, and the group's page leads to the others.
+  // On a phone, the tabs are at the bottom.
   await page.setViewportSize({ width: 360, height: 740 });
-  await expect(here).toBeHidden();
-  await page.getByRole("navigation", { name: "In this group" }).getByRole("link", { name: "Map" }).click();
+  await here.getByRole("link", { name: "Map" }).click();
   await expect(page.getByRole("heading", { name: "Map" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Debts" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Profile" })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("Home shows six groups at a time, in the wallpaper and the menu that were chosen", async ({ page, username }) => {
+  await gateway("register", username);
+  for (let i = 1; i <= 8; i += 1) await gateway("createGroup", `Circle ${i}`, [username]);
+  await signIn(page, username);
+  await page.goto("/");
+  const groups = page.getByRole("region", { name: "Your groups" });
+  await expect(groups.getByRole("listitem")).toHaveCount(6);
+  await expect(groups.getByRole("button", { name: "Previous group" })).toBeDisabled();
+  await groups.getByRole("button", { name: "Next group" }).click();
+  await groups.getByRole("button", { name: "Next group" }).click();
+  await expect(groups.getByRole("button", { name: "Next group" })).toBeDisabled();
+  await expect(groups.getByRole("link", { name: "Circle 8" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: "City night" }).check();
+  await page.getByRole("button", { name: "Narrow menu" }).click();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "City night, in use" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Narrow menu", pressed: true })).toBeVisible();
+  expect((await page.locator("header").boundingBox())?.width).toBe(72);
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page.locator(".wallpaper-city")).toBeVisible();
+});
+
+test("finds a group by its name", async ({ page, username }) => {
+  await gateway("register", username);
+  for (const name of ["Weekend hikers", "Book circle"]) await gateway("createGroup", name, [username]);
+  await signIn(page, username, "/groups");
+  await page.getByLabel("Search your groups").fill("BOOK");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("link", { name: "Book circle" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Weekend hikers" })).toBeHidden();
+  await page.getByRole("link", { name: "Show all" }).click();
+  await expect(page.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
 });

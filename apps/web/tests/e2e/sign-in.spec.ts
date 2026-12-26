@@ -21,7 +21,8 @@ test("explains a cancelled sign-in and lets the person try again", async ({ page
   await expect(page.getByRole("alert").filter({ hasText: "cancelled" })).toBeVisible();
   await page.getByRole("link", { name: "Continue to sign in" }).click();
   await submitLogin(page, username);
-  await expect(page).toHaveURL("/groups");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Your groups" })).toBeVisible();
 });
 
 test("asks for sign-in on every member page", async ({ page }) => {

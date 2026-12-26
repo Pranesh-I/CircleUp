@@ -99,7 +99,8 @@ test("answers invitations that were sent to a verified address", async ({ page, 
   await expect(page.getByText("From Ravi.")).toBeVisible();
   await page.getByRole("button", { name: "Join Weekend hikers" }).click();
   await expect(page.getByRole("heading", { name: "Weekend hikers", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "All groups" }).click();
+  await page.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("link", { name: "See all groups" }).click();
   await expect(page.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Invitations for you" })).toBeHidden();
 });

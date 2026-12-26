@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { Icon } from "@/components/icon";
-import Link from "@/components/link";
 import { OpenCall } from "@/components/open-call";
+import { ReportButton } from "@/components/report-button";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
-import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Badge, ButtonLink, Card, Columns, Notice, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
-import { countMembers, describeGroupStatus, formatTime } from "@/lib/format";
+import { describeGroupStatus } from "@/lib/format";
 import { isOver } from "@/lib/calls";
-import { groupPages } from "@/lib/group-pages";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
@@ -40,26 +39,29 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
 
   return (
     <>
-      <BackLink href="/groups">All groups</BackLink>
-      <PageHeader title={group.name} action={canManage && <ButtonLink href={`${path}/invitations`}>Invite people</ButtonLink>}>
-        {group.description}
-      </PageHeader>
-      <p className="mb-4 flex flex-wrap items-center gap-3 text-muted"><Badge>{label}</Badge>{countMembers(group.memberCount)}</p>
+      {/* The oval already shows the name. */}
+      <h1 className="sr-only">{group.name}</h1>
+      <div className="mb-5 flex flex-wrap items-center justify-center gap-3 text-center">
+        <Badge>{label}</Badge>
+        {group.description && <p className="max-w-prose break-words">{group.description}</p>}
+      </div>
       {explanation && <Notice>{explanation}</Notice>}
       {hasCalls && <RefreshOnReturn />}
       {call && <OpenCall call={call} me={me.accountId} names={names} />}
-      {/* On a wide screen the sidebar leads there. */}
-      <nav aria-label="In this group" className="mb-6 lg:hidden">
-        <ul className="divide-y divide-line border-y border-line">
-          {groupPages(hasCalls).map(([page, label, icon]) => (
-            <li key={page}>
-              <Link href={`${path}/${page}`} className="flex min-h-13 items-center gap-4 font-medium hover:bg-tint">
-                <span className="text-accent"><Icon name={icon} /></span><span className="flex-1">{label}</span><span className="text-muted"><Icon name="next" /></span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <Columns side={(
+        <>
+          {canManage && <Card title="Invite people"><p className="mb-4 text-muted">Send a link, or invite somebody by email or phone number.</p><ButtonLink href={`${path}/invitations`}><Icon name="plus" />Create an invitation</ButtonLink></Card>}
+          <Card title="Leave this group">
+            <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
+          </Card>
+          {!isOwner && (
+            <Card title="Report this group">
+              <p className="mb-4 text-muted">Tell the administrators if something is wrong here.</p>
+              <ReportButton title={`Report ${group.name}`} accessibleLabel="Report this group" subject="GROUP" subjectId={group.groupId} groupId={group.groupId} />
+            </Card>
+          )}
+        </>
+      )}>
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
         <MemberList
@@ -67,16 +69,14 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           members={members.map((member) => ({
             accountId: member.accountId,
             name: member.accountId === me.accountId ? me.displayName : names?.get(member.accountId) || "Unknown member",
-            joined: formatTime(member.joinTime),
+            joined: member.joinTime,
             isMe: member.accountId === me.accountId,
             isOwner: member.role === "MEMBER_ROLE_OWNER",
           }))}
         />
         <Pagination path={path} current={pageToken} next={nextPageToken} />
       </Card>
-      <Card title="Leave this group">
-        <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
-      </Card>
+      </Columns>
     </>
   );
 }

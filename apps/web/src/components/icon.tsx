@@ -1,7 +1,7 @@
 export const ICONS = {
   people: "M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2.500.7 4 2.500 4 5.500",
   photo: "M4 6h16v13H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01",
-  money: "M3 7h18v11H3zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v5M18 10v5",
+  money: "M5 3v18l2.5-2 2.5 2 2-2 2 2 2.5-2 2.5 2V3zM9 8h6M9 12h6",
   event: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   map: "M12 21c5-6 7-9 7-12a7 7 0 1 0-14 0c0 3 2 6 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7",
@@ -12,6 +12,11 @@ export const ICONS = {
   video: "M3 7h12v10H3zM15 11l6-3v8l-6-3z",
   mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   check: "M5 12l5 5 9-10",
+  home: "M4 11l8-7 8 7v9h-6v-6h-4v6H4z",
+  menu: "M4 5h16v14H4zM9 5v14",
+  settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  leave: "M10 4H5v16h5M9 12h11M16 8l4 4-4 4",
+  plus: "M12 5v14M5 12h14",
 };
 export type IconName = keyof typeof ICONS;
 

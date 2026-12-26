@@ -36,6 +36,9 @@ export default function Layout() {
           <Stack.Screen name="groups/[groupId]/map/index" options={{ title: "Map" }} />
           <Stack.Screen name="groups/[groupId]/map/share" options={{ title: "Share your location" }} />
           <Stack.Screen name="groups/[groupId]/map/pin" options={{ title: "Add a pin" }} />
+          <Stack.Screen name="groups/[groupId]/photos/index" options={{ title: "Photos" }} />
+          <Stack.Screen name="groups/[groupId]/photos/add" options={{ title: "Add photos" }} />
+          <Stack.Screen name="groups/[groupId]/photos/[photoId]" options={{ title: "Photo" }} />
           <Stack.Screen name="groups/[groupId]/expenses/index" options={{ title: "Expenses" }} />
           <Stack.Screen name="groups/[groupId]/expenses/new" options={{ title: "Add an expense" }} />
           <Stack.Screen name="groups/[groupId]/expenses/payments" options={{ title: "Payments" }} />

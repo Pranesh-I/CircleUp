@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackLink, Notice, PageHeader } from "@/components/ui";
+import { Notice, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { config } from "@/server/config";
@@ -36,7 +36,6 @@ export default async function LocationPage({ params }: PageProps<"/groups/[group
 
   return (
     <>
-      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title="Map" />
       {typeof pins === "string" ? <Notice>{CLOSED[pins]}</Notice> : (
         <Places groupId={group.groupId} groupName={group.name} me={me.accountId} names={names} pins={pins} hasMap={!!config().mapOrigin} isActive={group.status === "GROUP_STATUS_ACTIVE"} />

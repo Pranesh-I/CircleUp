@@ -184,11 +184,12 @@ test("after the start, the end and the time zone can still change", async ({ pag
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(end).toHaveAccessibleDescription(/The end must be after the start\.$/);
   await expect(end).toBeFocused();
-  await end.fill(wall(2 * HOUR));
+  const later = wall(2 * HOUR); // Once: the minute can change while the page saves.
+  await end.fill(later);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "Sunrise walk" })).toBeVisible();
   const ended = await stored(groupId, id);
-  expect(toWallTime(ended.endTime as string, "Asia/Kolkata")).toBe(wall(2 * HOUR));
+  expect(toWallTime(ended.endTime as string, "Asia/Kolkata")).toBe(later);
   expect(ended).toMatchObject({ startTime: before.startTime, status: "EVENT_STATUS_STARTED", reminderMinutesBefore: [60], timeZone: "Asia/Kolkata" });
 
   // Another zone: the end keeps what the clock shows, the start keeps its moment.
