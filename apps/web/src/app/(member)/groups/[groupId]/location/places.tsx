@@ -28,7 +28,9 @@ export function Places({ groupId, groupName, me, names, pins, hasMap, isActive }
   return (
     <>
       {!isActive && <Notice>Pins can be added, and locations shared, while the group is active.</Notice>}
+      <div className="map-page">
       {hasMap ? <MapView ref={map} places={places} onShown={setMapShown} onCrowd={showList} /> : <Notice>There is no map here at the moment. The list shows everything.</Notice>}
+      <div className="map-panel">
       {isActive && (
         <>
           <div ref={list}><Card title="Live"><People live={live} nameOf={nameOf} show={show} /></Card></div>
@@ -38,6 +40,8 @@ export function Places({ groupId, groupName, me, names, pins, hasMap, isActive }
       <Card title="Pins">
         <PinList groupId={groupId} me={me} nameOf={nameOf} pins={pins} canAdd={isActive} show={show} middle={isMapShown ? () => map.current?.middle() : undefined} />
       </Card>
+      </div>
+      </div>
     </>
   );
 }

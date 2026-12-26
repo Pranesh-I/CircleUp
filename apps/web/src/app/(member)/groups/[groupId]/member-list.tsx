@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Face } from "@/components/face";
+import { ReportButton } from "@/components/report-button";
+import { Time } from "@/components/time";
 import { Badge, Notice } from "@/components/ui";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
-export interface MemberRow { accountId: string; name: string; joined: string; isMe: boolean; isOwner: boolean }
+export interface MemberRow { accountId: string; name: string; joined?: string; isMe: boolean; isOwner: boolean }
 
 /** Only the owner may remove members or hand the group over. Group checks that again. */
 export function MemberList({ groupId, groupName, members, canManage }: {
@@ -32,15 +34,16 @@ export function MemberList({ groupId, groupName, members, canManage }: {
         {members.map(({ accountId, name, joined, isMe, isOwner }) => (
           <li key={accountId} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <Face accountId={accountId} name={name} />
+              <Face name={name} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{name}{isMe && " (you)"}</p>
-                <p className="text-sm text-muted">Joined {joined}</p>
+                <p className="text-sm text-muted">Joined <Time at={joined} /></p>
               </div>
             </div>
             {isOwner && <Badge>Owner</Badge>}
-            {canManage && !isMe && (
+            {!isMe && (
               <div className="flex flex-wrap gap-3">
+                {canManage && <>
                 <ConfirmAction
                   label="Make owner" accessibleLabel={`Make ${name} the owner`} variant="secondary"
                   title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing…"
@@ -69,6 +72,8 @@ export function MemberList({ groupId, groupName, members, canManage }: {
                 >
                   They lose access to the group&apos;s photos, calls, events and locations at once. Debts between them and other members stay, and can still be settled.
                 </ConfirmAction>
+                </>}
+                <ReportButton title={`Report ${name}`} accessibleLabel={`Report ${name}`} subject="ACCOUNT" subjectId={accountId} groupId={groupId} />
               </div>
             )}
           </li>

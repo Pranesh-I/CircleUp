@@ -48,7 +48,7 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", titl
       <Button variant={variant} aria-label={accessibleLabel} aria-haspopup="dialog" disabled={done} onClick={() => dialog.current?.showModal()}>{label}</Button>
       <dialog
         ref={dialog} aria-labelledby={titleId} onCancel={(event) => { if (pending) event.preventDefault(); }}
-        className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-md border border-line bg-page p-5 text-ink backdrop:bg-black/50"
+        className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-md border border-line bg-surface p-5 text-ink backdrop:bg-black/50"
       >
         <h2 id={titleId} className="mb-3 text-lg font-bold break-words">{title}</h2>
         <div className="mb-5 break-words text-muted">{children}</div>
