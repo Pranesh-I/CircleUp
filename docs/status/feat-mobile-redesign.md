@@ -32,3 +32,8 @@ The phone app in the design of 26 December ([plan](../plan-26-december.md)). It 
 - Pictures of 23 pages in Chrome at 390 × 844, with sample answers in place of the server and stand-ins for map, calls and camera. This shows the layout only.
 - After adding group settings `npm run verify` passed again. The group settings page was not looked at yet.
 - **NOT RUN:** on a phone, with the real services, with large text, with a screen reader.
+
+## Tried on the phone, 26 December, 17:27
+
+A release build of `1c10c5e` runs on Pranesh's phone with the local services. By Pranesh's word the screens, the group colour changed on the web and a short call from the laptop work.
+**Open:** a call of at least 3 minutes with this build, and an invitation and a change of the group made on the phone.
