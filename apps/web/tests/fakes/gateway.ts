@@ -54,6 +54,7 @@ export class FakeGateway {
   readonly #sockets = new WebSocketServer({ noServer: true, autoPong: false });
   readonly #watching = new Map<WebSocket, string>();
   readonly #silent = new Set<string>();
+  readonly #preferences = new Map<string, Schemas["Preferences"]>();
 
   constructor(oidc: FakeOidc, storage?: FakeStorage, livekit?: FakeLiveKit) {
     this.#oidc = oidc;
@@ -95,6 +96,14 @@ export class FakeGateway {
 
   accountStatus(username: string): Schemas["AccountStatus"] {
     return this.#accounts.get(username)!.status;
+  }
+
+  preferencesOf(username: string): Schemas["Preferences"] {
+    return this.#preferences.get(username) ?? { pushEnabled: true, emailEnabled: false, smsEnabled: false, mutedKinds: [] };
+  }
+
+  setPreferences(username: string, preferences: Schemas["Preferences"]): void {
+    this.#preferences.set(username, preferences);
   }
 
   reportsIn(groupId: string): Schemas["Report"][] {
@@ -520,6 +529,11 @@ export class FakeGateway {
       for (const request of this.requests) if (request.username === username) this.#oidc.blockAccessToken(request.authorization.replace(/^Bearer /, ""));
       this.#oidc.refreshFailure.set(username, "invalid_grant");
       return {};
+    },
+    getPreferences: ({ username }) => ({ preferences: this.preferencesOf(username) }),
+    updatePreferences: ({ username, body }) => {
+      this.#preferences.set(username, (body as { preferences?: Schemas["Preferences"] }).preferences!);
+      return { preferences: this.preferencesOf(username) };
     },
     startContactVerification: ({ account, body }) => {
       const contact: Schemas["Contact"] = { contactId: randomUUID(), kind: body.kind as Schemas["ContactKind"], address: body.address!, verified: false };

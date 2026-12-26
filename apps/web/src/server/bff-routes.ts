@@ -16,6 +16,7 @@ const ALLOWED: readonly Operation[] = [
   "POST /v1/me/contacts",
   "POST /v1/me/contacts/{contactId}/confirm",
   "POST /v1/me/sessions/revoke",
+  "PUT /v1/me/notification-preferences",
   "POST /v1/groups",
   "PATCH /v1/groups/{groupId}",
   "POST /v1/groups/{groupId}/invitations",
