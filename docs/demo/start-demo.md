@@ -106,10 +106,20 @@ Made on 26 December from the version that Pranesh tried with the phone. The fold
 | Phone app | `circleup-59136a1-photos.apk`, Git tag `demo-fallback-26-dec` | The same checksum as the installed one |
 | Services, web and admin | 12 images with the tag `:demo-fallback` | They are the images that ran in the demo |
 | 8 databases | One `.dump` each, and `roles.sql` without passwords | Restored into a separate server: every table has the same number of rows |
-| Photos | `photos.tar`, 29 files | The files can be listed. **Not restored yet** |
+| Photos | `photos.tar`, 29 files | Restored into a separate storage server on 26 December: all 3 photos and their small pictures could be read, with the right sizes |
 | Checksums | `SHA256SUMS` | All right |
 
-**Going back has not been tried yet.** It is tried before the stack update.
+**Tried on 26 December in a separate copy of the stack,** made from this backup:
+
+| Step | Result | Time |
+| --- | --- | --- |
+| Start empty stores, restore the 8 databases | Groups and memberships are the same as in the backup | 65 s |
+| Restore the photos | See above | 33 s |
+| Migration `0010` and the new Group service | Healthy, all groups and memberships unchanged | 42 s |
+| Go back to the old Group service on the changed database | Healthy. It reads, changes and creates groups | 60 s |
+
+**Not tried:** the gateway, web, admin and phone app in that copy, and going back in the running stack. It is little data, on a laptop that was also building the phone app. So
+this says nothing about the time for a large database.
 
 1. **Phone app.** `adb install -r` keeps the sign-in, if the new app was signed with the same key. If it refuses, remove the app first and sign in again.
 
