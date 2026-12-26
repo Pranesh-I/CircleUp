@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { sendFile } from "@/components/send-file";
+import { toast } from "@/components/toasts";
 import { Button, Field, Notice, ProgressBar } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { unwrap, withKey } from "@/lib/api/client";
@@ -49,7 +50,7 @@ export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; 
   const [progress, setProgress] = useState(0);
   const [invalid, setInvalid] = useState<string>();
   const [error, setError] = useState<unknown>();
-  const [result, setResult] = useState<"added" | "cancelled">();
+  const [result, setResult] = useState<"cancelled">();
   // Leaving the page stops the transfer.
   useEffect(() => () => running.current?.stop.abort(), []);
 
@@ -82,7 +83,7 @@ export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; 
       await upload.run(setStage);
       previous.current = undefined;
       form.current?.reset();
-      setResult("added");
+      toast("Your photo was added.");
       router.refresh();
     } catch (failure) {
       if (failure instanceof UploadCancelled) {
@@ -123,7 +124,7 @@ export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; 
   return (
     <form ref={form} onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} messages={MESSAGES} />
-      {result && <Notice>{result === "added" ? "Your photo was added." : "The upload was cancelled."}</Notice>}
+      {result && <Notice>The upload was cancelled.</Notice>}
       <fieldset disabled={Boolean(stage)}>
         <Field
           name="photo" type="file" label="Photo" accept={types.join(",")} error={invalid}

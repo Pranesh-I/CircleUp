@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { toWallTime } from "../../src/lib/event-time.ts";
-import { APP_WITHOUT_CALLS, expect, gateway, gatewayWithoutCalls, signIn, test } from "./fixtures";
+import { APP_WITHOUT_CALLS, expect, gateway, gatewayWithoutCalls, hold, signIn, test } from "./fixtures";
 
 test.use({ timezoneId: "Asia/Kolkata" });
 
@@ -237,7 +237,7 @@ test("the owner starts, and cancels, somebody else's event", async ({ page, user
   await page.getByRole("dialog").getByRole("button", { name: "Keep event" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Cancel event" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel event" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Cancel event" }));
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Your answer" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel event" })).toHaveCount(0);
@@ -298,7 +298,7 @@ test("in a group with too few members an event can only be cancelled", async ({ 
   await expect(page.getByRole("link", { name: "Change event" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Notify everybody now" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel event" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel event" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Cancel event" }));
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
 });
 

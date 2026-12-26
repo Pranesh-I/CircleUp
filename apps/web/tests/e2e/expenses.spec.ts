@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gateway, signIn, test } from "./fixtures";
+import { expect, gateway, hold, signIn, test } from "./fixtures";
 
 /** Asha (`username`), Ravi and Meera in one group. */
 async function trio(username: string) {
@@ -127,7 +127,7 @@ test("the creator changes and voids an expense, others cannot", async ({ page, u
   await theirs.close();
 
   await page.getByRole("button", { name: "Void expense" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Void" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Void" }));
   await expect(page.getByText("It no longer counts.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Change expense" })).toBeHidden();
   await page.goto(path);
@@ -143,7 +143,7 @@ test("an expense with a former member can be voided, not changed", async ({ page
   await expect(page.getByText("so it cannot be changed. You can void it")).toBeVisible();
   await expect(item(page, "Divided equally", "Meera")).toBeVisible();
   await page.getByRole("button", { name: "Void expense" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Void" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Void" }));
   await expect(page.getByText("It no longer counts.")).toBeVisible();
 });
 
@@ -217,7 +217,7 @@ test("explains a payment that is larger than the debt has become", async ({ page
   await page.context().clearCookies();
   await signIn(page, ravi, `${path}/${id}`);
   await page.getByRole("button", { name: "Void expense" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Void" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Void" }));
   await expect(page.getByText("It no longer counts.")).toBeVisible();
   await page.goto(path);
   await expect(page.getByText("You and Asha owe each other nothing.")).toBeVisible();

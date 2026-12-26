@@ -8,7 +8,7 @@ export function VoidExpense({ groupId, expenseId, description }: { groupId: stri
   const router = useRouter();
   return (
     <ConfirmAction
-      label="Void expense" title={`Void “${description}”?`} confirm="Void" confirming="Voiding…"
+      label="Void expense" title={`Void “${description}”?`} confirm="Void" confirming="Voiding…" isHeld
       perform={(api, key) => unwrap(api.DELETE("/v1/groups/{groupId}/expenses/{expenseId}", { params: { path: { groupId, expenseId }, header: withKey(key) } }))}
       onDone={() => router.refresh()}
     >

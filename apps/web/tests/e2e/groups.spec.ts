@@ -177,3 +177,41 @@ test("finds a group by its name", async ({ page, username }) => {
   await page.getByRole("link", { name: "Show all" }).click();
   await expect(page.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
 });
+
+test("the groups can be put in another order, with the mouse and with the keyboard", async ({ page, username }) => {
+  await gateway("register", username);
+  for (const name of ["Cooks", "Runners", "Singers"]) await gateway("createGroup", name, [username]);
+  await signIn(page, username, "/groups");
+  const names = page.getByRole("main").getByRole("heading", { level: 2 });
+  const before = await names.allTextContents();
+  const handle = page.getByRole("button", { name: `Move ${before[0]}` });
+  await handle.press("ArrowDown");
+  await expect(names).toHaveText([before[1]!, before[0]!, before[2]!]);
+  await expect(handle).toBeFocused();
+
+  await handle.hover();
+  await page.mouse.down();
+  const last = (await page.getByRole("button", { name: `Move ${before[2]}` }).boundingBox())!;
+  await page.mouse.move(last.x + 20, last.y + 60, { steps: 8 });
+  await page.mouse.up();
+  const after = [before[1]!, before[2]!, before[0]!];
+  await expect(names).toHaveText(after);
+  await page.reload();
+  await expect(names).toHaveText(after);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Your groups" }).getByRole("listitem")).toHaveText(after);
+});
+
+test("dark mode counts at once and on the next page", async ({ page, username }) => {
+  await gateway("register", username);
+  await signIn(page, username, "/groups");
+  const button = page.getByRole("switch", { name: "Dark mode" });
+  await button.click();
+  await expect(button).toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 16, 23)");
+  await button.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});

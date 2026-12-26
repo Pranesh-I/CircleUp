@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gateway, signIn, test } from "./fixtures";
+import { choose, expect, gateway, hold, signIn, test } from "./fixtures";
 
 /** A group that `username` owns, with one other member. */
 async function owned(username: string) {
@@ -58,16 +58,22 @@ test("the owner removes a member, who loses access", async ({ page, username, br
   const { other, groupId } = await owned(username);
   const theirs = await browser.newPage();
   await signIn(theirs, other, `/groups/${groupId}`);
-  await expect(theirs.getByRole("button", { name: /Remove|Make/ })).toHaveCount(0);
+  await theirs.getByRole("button", { name: "Options for Asha" }).click();
+  await expect(theirs.getByRole("menuitem")).toHaveText(["Report"]);
 
   await signIn(page, username, `/groups/${groupId}`);
-  await page.getByRole("button", { name: "Remove Ravi" }).click();
+  await choose(page, "Ravi", "Remove from the group");
   const dialog = page.getByRole("dialog", { name: "Remove Ravi from Weekend hikers?" });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Remove Ravi" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Options for Ravi" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await dialog.getByRole("button", { name: "Remove" }).dblclick();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  // A short press only explains what to do.
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(dialog.getByText("Keep it pressed a moment longer")).toBeVisible();
+  await hold(dialog.getByRole("button", { name: "Remove" }));
   await expect(page.getByText("Ravi is no longer in this group.")).toBeVisible();
   await expect(members(page)).toHaveCount(1);
   await expect(page.getByText("Too few members")).toBeVisible();
@@ -81,10 +87,10 @@ test("removing again after a lost answer succeeds", async ({ page, username }) =
   const { groupId } = await owned(username);
   await signIn(page, username, `/groups/${groupId}`);
   await gateway("failNext", username, "removeMember", { status: 504, reason: "DEADLINE_EXCEEDED", afterCommit: true });
-  await page.getByRole("button", { name: "Remove Ravi" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await choose(page, "Ravi", "Remove from the group");
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Remove" }));
   await expect(page.getByRole("alert").filter({ hasText: "took too long" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Remove" }));
   await expect(page.getByText("Ravi is no longer in this group.")).toBeVisible();
 });
 
@@ -93,14 +99,16 @@ test("the owner hands the group over and then leaves", async ({ page, username }
   await signIn(page, username, `/groups/${groupId}`);
   await expect(page.getByText("Make another member the owner first.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Leave group" })).toBeHidden();
-  await page.getByRole("button", { name: "Make Ravi the owner" }).click();
+  await choose(page, "Ravi", "Make owner");
   await page.getByRole("dialog").getByRole("button", { name: "Make owner" }).click();
   await expect(page.getByText("Ravi is now the owner of this group.")).toBeVisible();
   await expect(members(page).filter({ hasText: "Ravi" })).toContainText("Owner");
-  await expect(page.getByRole("button", { name: "Remove Ravi" })).toBeHidden();
+  await page.getByRole("button", { name: "Options for Ravi" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Report"]);
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Leave group" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Leave" }));
   await expect(page).toHaveURL("/groups");
   await expect(page.getByText("You are not in a group yet")).toBeVisible();
 });
@@ -109,14 +117,14 @@ test("explains a member who cannot become the owner, and one who has left", asyn
   const { other, groupId } = await owned(username);
   await signIn(page, username, `/groups/${groupId}`);
   await gateway("setAccountStatus", other, "ACCOUNT_STATUS_SUSPENDED");
-  await page.getByRole("button", { name: "Make Ravi the owner" }).click();
+  await choose(page, "Ravi", "Make owner");
   await page.getByRole("dialog").getByRole("button", { name: "Make owner" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Choose somebody else" })).toBeVisible();
   // From a fresh page, because the refusal itself also reloads the list.
   await page.reload();
   await expect(members(page)).toHaveCount(2);
   await gateway("removeFromGroup", groupId, other);
-  await page.getByRole("button", { name: "Make Ravi the owner" }).click();
+  await choose(page, "Ravi", "Make owner");
   await page.getByRole("dialog").getByRole("button", { name: "Make owner" }).click();
   // The refusal reloads the list, so the person disappears from it.
   await expect(members(page)).toHaveCount(1);
@@ -127,14 +135,16 @@ test("a person who is no longer the owner is refused", async ({ page, username, 
   await signIn(page, username, `/groups/${groupId}`);
   const second = await browser.newPage();
   await signIn(second, username, `/groups/${groupId}`);
-  await second.getByRole("button", { name: "Make Ravi the owner" }).click();
+  await choose(second, "Ravi", "Make owner");
   await second.getByRole("dialog").getByRole("button", { name: "Make owner" }).click();
   await expect(second.getByText("Ravi is now the owner of this group.")).toBeVisible();
   await second.close();
-  await page.getByRole("button", { name: "Remove Ravi" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await choose(page, "Ravi", "Remove from the group");
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Remove" }));
   await expect(page.getByRole("button", { name: "Leave group" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove Ravi" })).toBeHidden();
+  await page.getByRole("button", { name: "Options for Ravi" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Report"]);
+  await page.keyboard.press("Escape");
   expect(other).toBeTruthy();
 });
 
@@ -144,7 +154,7 @@ test("the only member closes the group by leaving", async ({ page, username }) =
   await signIn(page, username, `/groups/${groupId}`);
   await page.getByRole("button", { name: "Leave and close group" }).click();
   await expect(page.getByRole("dialog")).toContainText("cannot be opened again");
-  await page.getByRole("dialog").getByRole("button", { name: "Leave and close" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Leave and close" }));
   await expect(page).toHaveURL("/groups");
 });
 
@@ -153,10 +163,12 @@ test("a suspended group can be left but not managed", async ({ page, username })
   await gateway("setGroupStatus", groupId, "GROUP_STATUS_SUSPENDED");
   await signIn(page, username, `/groups/${groupId}`);
   await expect(page.getByText("cannot be handed over in its current state")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove Ravi" })).toBeHidden();
+  await page.getByRole("button", { name: "Options for Ravi" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Report"]);
+  await page.keyboard.press("Escape");
   await page.context().clearCookies();
   await signIn(page, other, `/groups/${groupId}`);
   await page.getByRole("button", { name: "Leave group" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Leave" }));
   await expect(page).toHaveURL("/groups");
 });

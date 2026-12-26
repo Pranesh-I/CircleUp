@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { landscape } from "../fakes/png.ts";
-import { expect, gateway, signIn, test } from "./fixtures";
+import { expect, gateway, hold, signIn, test } from "./fixtures";
 
 const STORAGE = "http://127.0.0.1:4301/**";
 
@@ -147,7 +147,7 @@ test("the owner deletes a photo after a question, and its space becomes free", a
   await expect(viewer).toBeVisible();
 
   await viewer.getByRole("button", { name: "Delete photo" }).click();
-  await question.getByRole("button", { name: "Delete" }).click();
+  await hold(question.getByRole("button", { name: "Delete" }));
   await expect(page.getByText("The photo was deleted.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open: Lake view" })).toHaveCount(0);
@@ -156,7 +156,7 @@ test("the owner deletes a photo after a question, and its space becomes free", a
 
   await page.getByRole("button", { name: "Open: Last light" }).click();
   await page.getByRole("button", { name: "Delete photo" }).click();
-  await question.getByRole("button", { name: "Delete" }).click();
+  await hold(question.getByRole("button", { name: "Delete" }));
   await expect(page.getByText("There are no photos yet.")).toBeVisible();
   await expect(page.getByText("The photo was deleted.")).toBeVisible();
 });
@@ -174,7 +174,7 @@ test("a member deletes only photos of their own, also one that is already gone",
   await page.getByRole("button", { name: "Open: My own" }).click();
   await page.getByRole("button", { name: "Delete photo" }).click();
   await gateway("deletePhoto", groupId, own);
-  await page.getByRole("dialog", { name: "Delete this photo?" }).getByRole("button", { name: "Delete" }).click();
+  await hold(page.getByRole("dialog", { name: "Delete this photo?" }).getByRole("button", { name: "Delete" }));
   await expect(page.getByText("The photo was deleted.")).toBeVisible();
 });
 
@@ -185,8 +185,8 @@ test("a photo that could not be deleted stays, with the reason", async ({ page, 
   await page.getByRole("button", { name: "Delete photo" }).click();
   await gateway("failNext", username, "deletePhoto", { status: 403, reason: "PERMISSION_DENIED" });
   const question = page.getByRole("dialog", { name: "Delete this photo?" });
-  await question.getByRole("button", { name: "Delete" }).click();
+  await hold(question.getByRole("button", { name: "Delete" }));
   await expect(question.getByRole("alert")).toContainText("Only the person who added this photo");
-  await question.getByRole("button", { name: "Delete" }).click();
+  await hold(question.getByRole("button", { name: "Delete" }));
   await expect(page.getByText("The photo was deleted.")).toBeVisible();
 });

@@ -3,8 +3,10 @@ import { DebtList } from "@/components/debt-list";
 import { Face } from "@/components/face";
 import { Icon } from "@/components/icon";
 import Link from "@/components/link";
-import { Badge, ButtonLink, Card, Columns, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Odometer } from "@/components/moving-text";
+import { Badge, ButtonLink, Card, Columns, Empty, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
+import { ownColour } from "@/lib/colours";
 import { formatDate } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { closedReason } from "@/server/closed";
@@ -64,7 +66,7 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
                   const [getsBack, owes] = accountId === me ? ["Get back", "Owe"] : ["Gets back", "Owes"];
                   return (
                     <li key={accountId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <span className="flex min-w-0 items-center gap-3"><Face name={accountId === me ? myName : nameOf(accountId)} /><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
+                      <span className="flex min-w-0 items-center gap-3"><span className={`face-frame colour-${ownColour(accountId)}`}><Face name={accountId === me ? myName : nameOf(accountId)} /></span><span className="min-w-0 break-words">{nameOf(accountId)}</span></span>
                       <span>{net === 0n ? "Even" : `${net > 0n ? getsBack : owes} ${formatMoney(net > 0n ? net : -net, book.currencyCode)}`}</span>
                     </li>
                   );
@@ -91,14 +93,14 @@ export default async function ExpensesPage({ params, searchParams }: PageProps<"
         </>
       )}>
       <Card title="Your debts in this group">
-        {isOpen && book.currencyCode && <p className="mb-3 text-muted">{myNet > 0n ? "You are owed in total" : myNet < 0n ? "You owe in total" : "You are even"} <span className="block font-display text-[2.75rem] leading-12 font-extrabold text-ink">{formatMoney(myNet < 0n ? -myNet : myNet, book.currencyCode)}</span></p>}
+        {isOpen && book.currencyCode && <p className="mb-3 text-muted">{myNet > 0n ? "You are owed in total" : myNet < 0n ? "You owe in total" : "You are even"} <span className="block font-display text-[2.75rem] leading-12 font-extrabold text-ink"><Odometer>{formatMoney(myNet < 0n ? -myNet : myNet, book.currencyCode)}</Odometer></span></p>}
         {debts.length === 0 ? <p className="text-muted">You owe nothing here, and nobody owes you anything.</p> : <DebtList debts={debts} />}
         <p className="mt-4"><ButtonLink href={`${path}/payments`} variant="secondary">All payments</ButtonLink></p>
       </Card>
 
       {isOpen && (
           <Card title="Expenses">
-            {book.expenses.length === 0 ? <p className="text-muted">There are no expenses {pageToken ? "on this page" : "yet"}.</p> : (
+            {book.expenses.length === 0 ? <Empty icon="money">There are no expenses {pageToken ? "on this page" : "yet"}.</Empty> : (
               <ul className="divide-y divide-line">
                 {book.expenses.map((expense) => {
                   const isVoided = expense.status === "EXPENSE_STATUS_VOIDED";

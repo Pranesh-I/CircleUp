@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import Link from "@/components/link";
+import { toast } from "@/components/toasts";
 import { ButtonLink, Notice } from "@/components/ui";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 
@@ -31,7 +32,7 @@ export function EventControls({ groupId, event, canChange, hasCalls }: { groupId
             <ConfirmAction
               label="Notify everybody now" variant="secondary" title="Notify everybody now?" confirm="Notify" confirming="Notifying…"
               perform={(api, key) => unwrap(api.POST("/v1/groups/{groupId}/events/{eventId}/call-or-notify", { params: { path, header: withKey(key) }, body: { action: "START_ACTION_NOTIFY" } }))}
-              onDone={() => finish("Everybody in the group is being notified.")}
+              onDone={() => { toast("Everybody in the group is being notified."); finish(); }}
             >
               All members hear that the event has started.{isScheduled && " This replaces what was planned for the start, and no more reminders are sent."}
             </ConfirmAction>
@@ -48,7 +49,7 @@ export function EventControls({ groupId, event, canChange, hasCalls }: { groupId
           </>
         )}
         <ConfirmAction
-          label="Cancel event" title={`Cancel “${event.title}”?`} confirm="Cancel event" confirming="Cancelling…" dismiss="Keep event"
+          label="Cancel event" title={`Cancel “${event.title}”?`} confirm="Cancel event" confirming="Cancelling…" dismiss="Keep event" isHeld
           perform={(api, key) => unwrap(api.POST("/v1/groups/{groupId}/events/{eventId}/cancel", { params: { path, header: withKey(key) } }))}
           onDone={() => finish()}
         >
