@@ -1,4 +1,4 @@
-import { expect, gateway, signIn, test } from "./fixtures";
+import { expect, gateway, hold, signIn, test } from "./fixtures";
 
 test("creates a group and an invitation link, then withdraws it", async ({ page, username, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -129,7 +129,7 @@ test("a group leads to its pages, and Home to the other groups", async ({ page, 
   await expect(page).toHaveURL(new RegExp(`/groups/${other}/chat$`));
   await here.getByRole("link", { name: "Members" }).click();
   await page.getByRole("button", { name: "Leave and close group" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Leave and close" }).click();
+  await hold(page.getByRole("dialog").getByRole("button", { name: "Leave and close" }));
   await expect(page).toHaveURL(/\/groups$/);
   await page.getByRole("link", { name: "Weekend hikers" }).click();
   await expect(here).toBeVisible();
@@ -189,6 +189,8 @@ test("the groups can be put in another order, with the mouse and with the keyboa
   await expect(names).toHaveText([before[1]!, before[0]!, before[2]!]);
   await expect(handle).toBeFocused();
 
+  // The cards still glide to their places.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((one) => one.finished)));
   await handle.hover();
   await page.mouse.down();
   const last = (await page.getByRole("button", { name: `Move ${before[2]}` }).boundingBox())!;

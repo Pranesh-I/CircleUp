@@ -38,7 +38,7 @@ export function Toasts() {
   const [isHeld, setHeld] = useState(false);
   return (
     <ol
-      aria-live="polite" aria-relevant="additions" aria-label="Updates" className="toasts"
+      aria-live="polite" aria-relevant="additions" aria-label="What worked" className="toasts"
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
     >
       {shown.map((one) => <ToastItem key={one.id} toast={one} isHeld={isHeld && shown.length > 0} />)}

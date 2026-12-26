@@ -891,6 +891,8 @@ main > :nth-child(n + 3), .in-group > :nth-child(n + 4) { animation-delay: 100ms
 
 /* It fills while it is held. The time is HOLD_MS in hold-button.tsx. */
 .hold-frame { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* Both hints need the same room. Otherwise the dialog would move, and the button would slip away from under the finger. */
+.hold-hint { min-width: 7rem; white-space: nowrap; }
 .hold { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; }
 .hold::before { content: ""; position: absolute; inset: 0; background: var(--danger); transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
 .hold.is-held::before { transform: none; transition: transform 800ms linear; }

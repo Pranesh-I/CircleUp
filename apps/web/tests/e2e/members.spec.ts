@@ -72,7 +72,7 @@ test("the owner removes a member, who loses access", async ({ page, username, br
   await page.keyboard.press("Enter");
   // A short press only explains what to do.
   await dialog.getByRole("button", { name: "Remove" }).click();
-  await expect(dialog.getByText("Keep it pressed a moment longer")).toBeVisible();
+  await expect(dialog.getByText("Hold it longer")).toBeVisible();
   await hold(dialog.getByRole("button", { name: "Remove" }));
   await expect(page.getByText("Ravi is no longer in this group.")).toBeVisible();
   await expect(members(page)).toHaveCount(1);

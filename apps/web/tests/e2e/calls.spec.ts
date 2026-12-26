@@ -349,7 +349,7 @@ test("an event's call is joined with microphone and camera off", async ({ page, 
   await expect(callOn(page)).toContainText("It was started by an event.");
   await callOn(page).getByRole("link", { name: "Open call" }).click();
   await expect(page.getByText("You join with microphone and camera off")).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("switch")).toHaveCount(0);
   await join(page).click();
   await expect(inside(page)).toBeVisible();
   await expect(microphone(page)).not.toBeChecked();

@@ -38,7 +38,7 @@ export function HoldButton({ disabled, onHeld, children }: { disabled: boolean; 
       >
         <span>{children}</span>
       </Button>
-      <span role="status" className="text-sm text-muted">{wasShort ? "Keep it pressed a moment longer" : "Press and hold"}</span>
+      <span role="status" className="hold-hint text-sm text-muted">{wasShort ? "Hold it longer" : "Press and hold"}</span>
     </span>
   );
 }

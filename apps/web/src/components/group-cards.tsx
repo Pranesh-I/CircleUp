@@ -95,7 +95,8 @@ export function GroupCards({ groups, canMove }: { groups: GroupCard[]; canMove: 
     <>
       {canMove && <p id="move-hint" className="mb-3 text-sm text-muted">Pull a group by its handle to change the order, or use the arrow keys on it. Home follows. Only this browser remembers it.</p>}
       <p role="status" className="sr-only">{said}</p>
-      <ul ref={list} className="relative grid gap-5">
+      {/* Otherwise the browser sometimes drags the link of the card instead, and ends ours. */}
+      <ul ref={list} className="relative grid gap-5" onDragStart={(event) => event.preventDefault()}>
         {shown.map(({ groupId, name, description, colour, members, status, picture, banner }, i) => (
           <li key={groupId} className={`group-card colour-${colour}`}>
             <GroupBanner picture={banner} />
@@ -109,7 +110,7 @@ export function GroupCards({ groups, canMove }: { groups: GroupCard[]; canMove: 
             {canMove && (
               <button
                 type="button" disabled={!isReady} aria-label={`Move ${name}`} aria-describedby="move-hint" className="group-handle"
-                onPointerDown={(event) => lift(event, i)} onPointerMove={pull} onPointerUp={() => drop(true)} onPointerCancel={() => drop(false)} onKeyDown={(event) => onKeyDown(event, i)}
+                onPointerDown={(event) => lift(event, i)} onPointerMove={pull} onPointerUp={(event) => { pull(event); drop(true); }} onPointerCancel={() => drop(false)} onKeyDown={(event) => onKeyDown(event, i)}
               >
                 <Icon name="grip" />
               </button>

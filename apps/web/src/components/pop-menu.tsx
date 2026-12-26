@@ -58,7 +58,7 @@ export function PopMenu({ label, items, className, children }: { label: string; 
           return "href" in item
             ? <Link key={item.label} href={item.href} {...common} onClick={() => list.current!.hidePopover()}>{content}</Link>
             // Closed first, so that the focus is back at the button before a dialog opens.
-            : <button key={item.label} type="button" {...common} onClick={() => { list.current!.hidePopover(); item.onSelect(); }}>{content}</button>;
+            : <button key={item.label} type="button" disabled={!isReady} {...common} onClick={() => { list.current!.hidePopover(); item.onSelect(); }}>{content}</button>;
         })}
       </div>
     </>
