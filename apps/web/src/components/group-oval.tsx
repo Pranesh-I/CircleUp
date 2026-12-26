@@ -8,7 +8,7 @@ import { Icon } from "./icon";
 import Link from "./link";
 
 /** The half oval at the top of a group's pages. Chat is not built yet: its place belongs to the members until then. A call has the whole page for itself. */
-export function GroupOval({ base, name, memberCount, canInvite, hasCalls }: { base: string; name: string; memberCount: number; canInvite: boolean; hasCalls: boolean }) {
+export function GroupOval({ base, name, memberCount, canManage, hasCalls }: { base: string; name: string; memberCount: number; canManage: boolean; hasCalls: boolean }) {
   const path = usePathname();
   if (/\/calls\/[^/]+$/.test(path)) return null;
   const pages = groupPages(hasCalls);
@@ -27,7 +27,7 @@ export function GroupOval({ base, name, memberCount, canInvite, hasCalls }: { ba
       <div className="oval">
         <p className="oval-name">{name}</p>
         <p className="text-sm font-medium">{countMembers(memberCount)}</p>
-        {canInvite && <Link href={`${base}/invitations`} className="oval-pill">Invite people</Link>}
+        {canManage && <Link href={`${base}/settings`} className="oval-pill"><Icon name="settings" />Group settings</Link>}
       </div>
       <nav aria-label="This group" className="oval-buttons">
         {item(base, "Members", "people", 1)}

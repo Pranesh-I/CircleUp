@@ -15,10 +15,10 @@ export default async function GroupLayout({ children, params }: LayoutProps<"/gr
     unwrap(api.GET("/v1/me")).then(({ account }) => account?.accountId, () => undefined),
   ]) : [];
   if (!group) return children;
-  const canInvite = group.ownerAccountId === me && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
+  const canManage = group.ownerAccountId === me && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
   return (
     <div className={`in-group colour-${colourOf(group)}`}>
-      <GroupOval base={`/groups/${encodeURIComponent(group.groupId)}`} name={group.name} memberCount={group.memberCount} canInvite={canInvite} hasCalls={!!config().livekitOrigin} />
+      <GroupOval base={`/groups/${encodeURIComponent(group.groupId)}`} name={group.name} memberCount={group.memberCount} canManage={canManage} hasCalls={!!config().livekitOrigin} />
       {children}
     </div>
   );
