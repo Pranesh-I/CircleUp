@@ -561,7 +561,7 @@ export class FakeGateway {
     confirmContactVerification: ({ account, path, body }) => {
       const contact = account!.contacts.find((c) => c.contactId === path.contactId);
       if (!contact) throw new Refusal(404, "NOT_FOUND");
-      if (body.code !== "123456") throw invalid("The code is wrong or has expired");
+      if (body.code !== "123456") throw new Refusal(422, "CONTACT_NOT_VERIFIED", "The code is wrong or has expired");
       contact.verified = true;
       return { contact };
     },

@@ -85,12 +85,13 @@ test("changes the name and verifies a phone number", async ({ page, username }) 
 
   const address = page.getByLabel("Add an email address or phone number");
   await address.fill("98765");
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Add and ask for a code" }).click();
   await expect(address).toHaveAccessibleDescription(/country code/);
   await address.fill("+91 98765 43210");
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Add and ask for a code" }).click();
 
-  const code = page.getByLabel("Code sent to +919876543210");
+  const code = page.getByLabel("Code for +919876543210");
+  await expect(page.getByText("We asked for a code. If none arrives")).toBeVisible();
   await code.fill("000000");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByText("The code is wrong or has expired")).toBeVisible();
