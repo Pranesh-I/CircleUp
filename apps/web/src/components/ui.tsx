@@ -1,5 +1,5 @@
 import { Button, type Variant } from "./button";
-import { Icon } from "./icon";
+import { Icon, type IconName } from "./icon";
 import Link from "./link";
 import { VARIANTS } from "./variants";
 import type { ComponentProps, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
@@ -7,12 +7,12 @@ import type { ComponentProps, ReactNode, SelectHTMLAttributes, TextareaHTMLAttri
 export { Button, type Variant };
 
 export function ButtonLink({ variant = "primary", ...props }: ComponentProps<typeof Link> & { variant?: Variant }) {
-  return <Link className={VARIANTS[variant]} {...props} />;
+  return <Link className={`press ${VARIANTS[variant]}`} {...props} />;
 }
 
 /** A full page load. Use it for /auth routes, which must never be prefetched. */
 export function HardLink({ variant = "primary", ...props }: ComponentProps<"a"> & { variant?: Variant }) {
-  return <a className={VARIANTS[variant]} {...props} />;
+  return <a className={`press ${VARIANTS[variant]}`} {...props} />;
 }
 
 /** Above the heading: the way to the page that this one belongs to. */
@@ -35,11 +35,16 @@ export function PageHeader({ title, children, action }: { title: ReactNode; chil
 /** One part of a page. */
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mb-6 rounded-lg border border-line bg-surface p-4 lg:p-5">
+    <section className="card mb-6 rounded-lg border border-line bg-surface p-4 lg:p-5">
       {title && <h2 className="mb-3 text-lg font-bold">{title}</h2>}
       {children}
     </section>
   );
+}
+
+/** A list without anything in it yet. */
+export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return <div className="empty"><span aria-hidden="true"><Icon name={icon} /></span><p>{children}</p></div>;
 }
 
 /** Two columns on a wide screen, the second one narrower. On a small one they follow each other, or the second one comes first. */

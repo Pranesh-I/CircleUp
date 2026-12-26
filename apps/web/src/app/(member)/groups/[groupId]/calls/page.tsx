@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { OpenCall } from "@/components/open-call";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { Time } from "@/components/time";
-import { Card, Columns, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Card, Columns, Empty, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { CLOSED, describeLength, isOver, isVideo, kindOf, listNames, withStatus } from "@/lib/calls";
@@ -54,12 +54,12 @@ export default async function CallsPage({ params, searchParams }: PageProps<"/gr
           <Columns isSideFirst side={!calls.open && (isActive ? <StartCall groupId={group.groupId} /> : <Notice>Calls can be started while the group is active.</Notice>)}>
           {!names && <Notice>Names are temporarily unavailable.</Notice>}
           <Card title="Earlier calls">
-            {calls.earlier.calls.length === 0 ? <p className="text-muted">{pageToken ? "There are no calls on this page." : "There were no calls yet."}</p> : (
+            {calls.earlier.calls.length === 0 ? <Empty icon="call">{pageToken ? "There are no calls on this page." : "There were no calls yet."}</Empty> : (
               <ul className="divide-y divide-line">
                 {calls.earlier.calls.map((call) => {
                   const came = withStatus(call, "LEFT").concat(withStatus(call, "REMOVED").filter((id) => call.participants.some((p) => p.accountId === id && p.joinTime)));
                   return (
-                    <li key={call.callId} className="flex items-center gap-3.5 py-3">
+                    <li key={call.callId} className="fans-out flex items-center gap-3.5 py-3">
                       <Faces names={(came.length ? came : [call.initiatorAccountId]).map((id) => (id === me.accountId ? me.displayName : names?.get(id) ?? ""))} />
                       <div className="min-w-0 flex-1">
                       <p className="font-medium break-words">{kindOf(call)}, started by {call.eventId ? "an event" : nameOf(call.initiatorAccountId)}</p>

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Icon } from "@/components/icon";
-import Link from "@/components/link";
-import { GroupBanner, GroupCircle } from "@/components/group-circle";
-import { Button, ButtonLink, Badge, Card, Field, PageHeader, Pagination } from "@/components/ui";
+import { GroupCards } from "@/components/group-cards";
+import { Button, ButtonLink, Card, Field, PageHeader, Pagination } from "@/components/ui";
 import { type ApiClient, type Schemas, unwrap } from "@/lib/api/client";
 import { colourOf } from "@/lib/colours";
 import { countMembers, describeGroupStatus } from "@/lib/format";
+import { inMyOrder } from "@/server/look";
 import { asMember } from "@/server/member";
 import { picturesOf } from "@/server/pictures";
 import { PendingInvitation } from "./pending-invitation";
@@ -53,23 +53,13 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
       {groups.length === 0 ? (
         <Card><p className="text-muted">{text ? `No group matches “${text}”.` : "You are not in a group yet. Create one, or open an invitation link that somebody sent you."}</p></Card>
       ) : (
-        <ul className="grid gap-5">
-          {groups.map((group) => (
-            <li key={group.groupId} className={`group-card colour-${colourOf(group)}`}>
-              <GroupBanner picture={picturesOf(group).banner} />
-              <GroupCircle name={group.name} colour={colourOf(group)} picture={picturesOf(group).picture} />
-              <div className="group-card-text">
-                {/* The link covers the whole card. */}
-                <h2><Link href={`/groups/${group.groupId}/chat`} className="after:absolute after:inset-0">{group.name}</Link></h2>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                  {group.status !== "GROUP_STATUS_ACTIVE" && <Badge>{describeGroupStatus(group.status).label}</Badge>}
-                  {countMembers(group.memberCount)}
-                </p>
-                {group.description && <p className="line-clamp-2 basis-full break-words">{group.description}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <GroupCards
+          canMove={!text && !pageToken && groups.length > 1}
+          groups={(text || pageToken ? groups : await inMyOrder(groups)).map((group) => ({
+            groupId: group.groupId, name: group.name, description: group.description, colour: colourOf(group), members: countMembers(group.memberCount), ...picturesOf(group),
+            status: group.status === "GROUP_STATUS_ACTIVE" ? undefined : describeGroupStatus(group.status).label,
+          }))}
+        />
       )}
       <Pagination path="/groups" current={pageToken} next={nextPageToken} />
     </>

@@ -33,8 +33,12 @@ test("members write to each other, and a deleted message disappears for both", a
   await other.getByRole("button", { name: "Send" }).click();
   // Without loading the page again, on both sides.
   await expect(page.getByRole("log").getByText("Me <b>!</b>")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Delete your message/ })).toHaveCount(1);
-  await page.getByRole("button", { name: "Delete your message: Who brings" }).click();
+  await expect(page.getByRole("button", { name: /^Options for your message/ })).toHaveCount(1);
+  await page.getByRole("button", { name: "Options for the message: Me" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Copy"]); // Nobody else's can be deleted.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Options for your message: Who brings" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(mine).toHaveCount(0);
   await expect(other.getByText("This message was deleted")).toBeVisible();
@@ -77,6 +81,27 @@ test("the newest messages stand in view, older ones come while scrolling up", as
   await gateway("sayAs", groupId, ravi, "Message 71");
   await expect(log.getByText("Message 71", { exact: true })).toBeAttached();
   await expect(log.getByText("Message 21", { exact: true })).toBeInViewport();
+});
+
+test("a search marks the messages, and goes from one to the next", async ({ page, username }) => {
+  const { ravi, groupId, path } = await hikers(username);
+  for (let n = 1; n <= 40; n += 1) await gateway("sayAs", groupId, ravi, n % 20 === 5 ? `Bring Water ${n}` : `Message ${n}`);
+  await signIn(page, username, path);
+  const log = page.getByRole("log");
+  await page.getByRole("button", { name: "Search the messages" }).click();
+  const field = page.getByRole("searchbox", { name: "Search the messages" });
+  await expect(field).toBeFocused();
+  await field.fill("water");
+  await expect(page.getByText("1 of 2")).toBeVisible();
+  await expect(log.getByText("Bring Water 25")).toBeInViewport();
+  await expect(log.locator("mark")).toHaveText(["Water", "Water"]);
+  await field.press("Enter");
+  await expect(log.getByText("Bring Water 5", { exact: true })).toBeInViewport();
+  await page.getByRole("button", { name: "Go to the newest message" }).click();
+  await expect(log.getByText("Message 40", { exact: true })).toBeInViewport();
+  await field.press("Escape");
+  await expect(log.locator("mark")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Search the messages" })).toBeFocused();
 });
 
 test("a group that is too small can be read, and whoever was removed sees nothing more", async ({ page, username }) => {

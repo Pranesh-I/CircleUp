@@ -7,6 +7,7 @@ import { currencyDigits, formatMoney, parseDecimal, toDecimal } from "@/lib/mone
 import { ConfirmAction } from "./confirm-action";
 import { ErrorNotice } from "./error-notice";
 import { Face } from "./face";
+import { Odometer } from "./moving-text";
 import { Button, Field, Notice } from "./ui";
 import { useAction } from "./use-action";
 
@@ -48,7 +49,7 @@ function DebtItem({ debt }: { debt: Debt }) {
         <div className="flex min-w-0 items-center gap-3">
         <Face name={debt.name} />
         <p className="min-w-0 break-words">
-          {net === 0n ? <>You and {debt.name} owe each other nothing.</> : net < 0n ? <>You owe {debt.name} <strong>{amount}</strong></> : <>{debt.name} owes you <strong>{amount}</strong></>}
+          {net === 0n ? <>You and {debt.name} owe each other nothing.</> : net < 0n ? <>You owe {debt.name} <strong><Odometer>{amount}</Odometer></strong></> : <>{debt.name} owes you <strong><Odometer>{amount}</Odometer></strong></>}
         </p>
         </div>
         {!recording && debt.availableMinor !== "0" && (

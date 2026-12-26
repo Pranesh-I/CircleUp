@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gateway, signIn, test } from "./fixtures";
+import { choose, expect, gateway, signIn, test } from "./fixtures";
 
 /** Asha (`username`) is a member. Ravi owns the group. */
 async function hikers(username: string) {
@@ -21,14 +21,14 @@ async function report(page: Page, title: string, reason: string, details = "") {
 test("reports a member and the group", async ({ page, username }) => {
   const { me, raviId, groupId, path } = await hikers(username);
   await signIn(page, username, path);
-  await expect(page.getByRole("button", { name: "Report Asha" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Report Ravi" }).click();
+  await expect(page.getByRole("button", { name: "Options for Asha" })).toHaveCount(0);
+  await choose(page, "Ravi", "Report");
   // Without a reason nothing is sent.
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByLabel("Reason")).toBeFocused();
   expect(await gateway("reportsIn", groupId)).toEqual([]);
   await report(page, "Report Ravi", "Harassment", " He shouts. ");
-  await expect(page.getByRole("button", { name: "Report Ravi" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Options for Ravi" })).toBeFocused();
 
   await page.getByRole("button", { name: "Report this group" }).click();
   await report(page, "Report Weekend hikers", "Spam");
@@ -68,7 +68,7 @@ test("reports a photo and an event of somebody else, not one's own", async ({ pa
 test("keeps what was typed when a report fails, and sends it once", async ({ page, username }) => {
   const { groupId, path } = await hikers(username);
   await signIn(page, username, path);
-  await page.getByRole("button", { name: "Report Ravi" }).click();
+  await choose(page, "Ravi", "Report");
   const dialog = page.getByRole("dialog", { name: "Report Ravi" });
   await dialog.getByLabel("Reason").selectOption("Spam");
   await dialog.getByLabel("What happened?").fill("Adverts");

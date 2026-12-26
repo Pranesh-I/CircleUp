@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
 import { Time } from "@/components/time";
+import { toast } from "@/components/toasts";
 import { Badge, Button, Notice } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
@@ -16,11 +17,9 @@ export interface Organization { organizationId: string; name: string; isAdmin: b
 /** One's organizations, and the invitations of others that wait for an answer. With the words of the phone app. */
 export function Organizations({ mine, invitations }: { mine: Organization[]; /** Undefined if they could not be loaded. */ invitations?: Invitation[] }) {
   const router = useRouter();
-  const [message, setMessage] = useState<string>();
-  const finish = (text: string) => { setMessage(text); router.refresh(); };
+  const finish = (text: string) => { toast(text); router.refresh(); };
   return (
     <>
-      {message && <Notice>{message}</Notice>}
       {!invitations && <Notice>Invitations are temporarily unavailable.</Notice>}
       {!!invitations?.length && (
         <>
@@ -33,11 +32,11 @@ export function Organizations({ mine, invitations }: { mine: Organization[]; /**
       {mine.length === 0 ? <p className="text-muted">You do not belong to an organization.</p> : (
         <ul className="divide-y divide-line">
           {mine.map(({ organizationId, name, isAdmin }) => (
-            <li key={organizationId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <li key={organizationId} data-row className="flex flex-wrap items-center justify-between gap-3 py-3">
               <span className="min-w-0 flex-1 break-words">{name}</span>
               <Badge>{isAdmin ? "Administrator" : "Member"}</Badge>
               <ConfirmAction
-                label="Leave" accessibleLabel={`Leave ${name}`} title={`Leave ${name}?`} confirm="Leave" confirming="Leaving…"
+                label="Leave" accessibleLabel={`Leave ${name}`} title={`Leave ${name}?`} confirm="Leave" confirming="Leaving…" collapses
                 messages={{ LAST_ORGANIZATION_ADMIN: "You are the only administrator. Make another member an administrator first, in the admin portal." }}
                 perform={(api, key) => unwrap(api.POST("/v1/organizations/{organizationId}/leave", { params: { path: { organizationId }, header: withKey(key) } })).catch((error: unknown) => {
                   // Left already, for example after a lost answer.

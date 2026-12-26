@@ -1,9 +1,10 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type Ref, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
+import { CheckMark } from "./check-mark";
 import { ErrorNotice } from "./error-notice";
-import { Button, Notice, SelectField, TextAreaField } from "./ui";
+import { Button, SelectField, TextAreaField } from "./ui";
 import { useAction } from "./use-action";
 
 type Subject = "ACCOUNT" | "GROUP" | "PHOTO" | "EVENT";
@@ -17,16 +18,20 @@ const REASONS: [Schemas["ReportCategory"], string][] = [
 const DETAILS_LENGTH = 2000;
 
 /** Tells the administrators about a member, a photo, an event or the group. */
-export function ReportButton({ title, accessibleLabel, ...reported }: Reported & {
+export function ReportButton({ title, accessibleLabel, trigger, ask, ...reported }: Reported & {
   /** The heading of the question: "Report Ravi". */
   title: string;
   /** When there is more than one Report button on the page. */
   accessibleLabel?: string;
+  /** As in ConfirmAction: something else opens it, for example a menu. */
+  trigger?: ReactNode;
+  ask?: Ref<() => void>;
 }) {
   const [isOpen, setOpen] = useState(false);
+  useImperativeHandle(ask, () => () => setOpen(true), []);
   return (
     <>
-      <Button variant="secondary" aria-label={accessibleLabel} aria-haspopup="dialog" onClick={() => setOpen(true)}>Report</Button>
+      {trigger ?? <Button variant="secondary" aria-label={accessibleLabel} aria-haspopup="dialog" onClick={() => setOpen(true)}>Report</Button>}
       {isOpen && <ReportDialog title={title} reported={reported} onClose={() => setOpen(false)} />}
     </>
   );
@@ -50,12 +55,12 @@ function ReportDialog({ title, reported: { subject, subjectId, groupId }, onClos
   return (
     <dialog
       ref={dialog} aria-labelledby={id} onClose={onClose} onCancel={(event) => { if (pending) event.preventDefault(); }}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-md border border-line bg-surface p-5 text-ink backdrop:bg-black/50"
+      className="dialog m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg border border-line bg-surface p-5 text-ink backdrop:bg-black/50"
     >
       <h2 id={id} className="mb-3 text-lg font-bold break-words">{title}</h2>
       {isSent ? (
         <>
-          <Notice>Your report was sent. Thank you.</Notice>
+          <p role="status" className="mb-5 flex items-center gap-3"><CheckMark />Your report was sent. Thank you.</p>
           <Button autoFocus onClick={() => dialog.current?.close()}>Close</Button>
         </>
       ) : (

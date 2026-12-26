@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gateway, signIn, test } from "./fixtures";
+import { choose, expect, gateway, signIn, test } from "./fixtures";
 
 test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }, permissions: ["microphone", "camera"] });
 
@@ -71,7 +71,7 @@ test("stops when the call is answered, declined or ended elsewhere", async ({ pa
 test("is above an open dialog, never answers while somebody types, and keeps what was typed", async ({ page, username }) => {
   const { ravi, groupId } = await trio(username);
   await signIn(page, username, `/groups/${groupId}`);
-  await page.getByRole("button", { name: "Report Ravi" }).click();
+  await choose(page, "Ravi", "Report");
   const details = page.getByLabel("What happened?");
   await details.fill("He shou");
   const callId = await gateway("callAs", groupId, ravi);

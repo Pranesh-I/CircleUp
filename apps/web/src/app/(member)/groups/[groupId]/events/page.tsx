@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Icon } from "@/components/icon";
 import Link from "@/components/link";
-import { Badge, ButtonLink, Card, Columns, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Badge, ButtonLink, Card, Columns, Empty, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { comingUp, currentName, formatEventTime, knownZone, monthOf } from "@/lib/event-time";
 import { closedReason } from "@/server/closed";
@@ -55,7 +55,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/g
             </Card>
           )}>
           <Card title={month ? month.name : "Coming up"}>
-            {list.events.length === 0 ? <p className="text-muted">{pageToken ? "There are no events on this page." : month ? "There were no events in this month." : "Nothing is planned yet."}</p> : (
+            {list.events.length === 0 ? <Empty icon="event">{pageToken ? "There are no events on this page." : month ? "There were no events in this month." : "Nothing is planned yet."}</Empty> : (
               <ul className="divide-y divide-line">
                 {list.events.map((event) => {
                   const label = eventLabel(event.status);

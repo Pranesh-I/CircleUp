@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Card, Columns, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
+import { Card, Columns, Empty, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatBytes } from "@/lib/format";
@@ -65,7 +65,7 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
               canDelete: photo.uploaderAccountId === me.accountId || group.ownerAccountId === me.accountId,
             }))}
           />
-          {album.photos.length === 0 && <Card><p className="text-muted">There are no photos {pageToken ? "on this page" : "yet"}.</p></Card>}
+          {album.photos.length === 0 && <Card><Empty icon="photo">There are no photos {pageToken ? "on this page" : "yet"}.</Empty></Card>}
           <Pagination path={path} current={pageToken} next={album.nextPageToken} />
         </Columns>
       )}

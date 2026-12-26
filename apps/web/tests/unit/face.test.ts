@@ -51,3 +51,36 @@ test("the app has the colours of the design", () => {
   expect(neutral.length).toBeGreaterThan(10);
   expect(neutral.filter((value) => !known.includes(value))).toEqual([]);
 });
+
+/** WCAG 2: at least 4.5 for text. */
+function contrast(one: number[], other: number[]): number {
+  const [a, b] = [one, other].map((colour) => {
+    const [r, g, b] = colour.map((part) => (part / 255 <= 0.03928 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }) as [number, number];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+const partsOf = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+test("everything can be read in the dark look", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const block = (start: string) => { const at = css.indexOf(start); return css.slice(at, css.indexOf("\n}", at)); };
+  const dark = Object.fromEntries([...block('[data-theme="dark"] {').matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map(([, name, value]) => [name, partsOf(value!)])) as Record<string, number[]>;
+  const readable = (what: string, text: number[], under: number[]) => expect(contrast(text, under), what).toBeGreaterThanOrEqual(4.5);
+  for (const under of ["page", "surface", "tint"]) for (const text of ["ink", "muted"]) readable(`${text} on ${under}`, dark[text]!, dark[under]!);
+  readable("danger", dark.danger!, dark["danger-tint"]!);
+  readable("danger on a card", dark.danger!, dark.surface!);
+  readable("warn", dark.warn!, dark["warn-tint"]!);
+  readable("the button that leaves a call", dark.surface!, dark["leave-call"]!);
+  const mixes = Object.fromEntries([...block('[data-theme="dark"] body:has(.in-group[').matchAll(/--([\w-]+): color-mix\(in srgb, var\(--main\) (\d+)%, (#[0-9a-f]{6})\)/g)].map(([, name, share, other]) => [name, { share: Number(share) / 100, other: partsOf(other!) }]));
+  expect(Object.keys(mixes)).toHaveLength(4);
+  for (const [, name, main] of css.matchAll(/, \.colour-(\w+) \{ --main: (#[0-9a-f]{6});/g)) {
+    const mix = (which: string) => partsOf(main!).map((part, i) => part * mixes[which]!.share + mixes[which]!.other[i]! * (1 - mixes[which]!.share));
+    for (const under of [dark.surface!, mix("page-tint"), mix("soft-tint")]) {
+      readable(`${name}: ink`, dark.ink!, under);
+      readable(`${name}: muted`, dark.muted!, under);
+    }
+    readable(`${name}: links`, mix("deep"), dark.surface!);
+    readable(`${name}: links on the page`, mix("deep"), mix("page-tint"));
+  }
+});

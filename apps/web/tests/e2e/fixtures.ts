@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test as base } from "@playwright/test";
+import { expect, type Locator, type Page, test as base } from "@playwright/test";
 import type { FakeGateway } from "../fakes/gateway.ts";
 
 const controls = (port: number) => async <K extends keyof FakeGateway>(
@@ -50,3 +50,12 @@ export async function signIn(page: Page, username: string, path = "/groups"): Pr
 export async function isReady(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeEnabled();
 }
+
+/** One of the actions behind the three dots of a member. */
+export async function choose(page: Page, name: string, action: string): Promise<void> {
+  await page.getByRole("button", { name: `Options for ${name}` }).click();
+  await page.getByRole("menuitem", { name: action }).click();
+}
+
+/** What cannot be undone must be held. A little longer than HOLD_MS in hold-button.tsx. */
+export const hold = (button: Locator) => button.click({ delay: 1_100 });

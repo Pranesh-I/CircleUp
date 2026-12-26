@@ -23,7 +23,7 @@ export function LeaveGroup({ groupId, groupName, isOwner, isAlone, canTransfer }
       <ConfirmAction
         label={isOwner ? "Leave and close group" : "Leave group"}
         title={isOwner ? `Leave and close ${groupName}?` : `Leave ${groupName}?`}
-        confirm={isOwner ? "Leave and close" : "Leave"} confirming="Leaving…"
+        confirm={isOwner ? "Leave and close" : "Leave"} confirming="Leaving…" isHeld
         perform={(api, key) => unwrap(api.POST("/v1/groups/{groupId}/leave", { params: { path: { groupId }, header: withKey(key) } }))}
         onDone={() => { router.push("/groups"); router.refresh(); }} // The sidebar lists the groups.
       >
