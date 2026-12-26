@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/auth";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { initialsOf } from "@/lib/face";
@@ -11,14 +12,15 @@ import { Icon, type IconName } from "@/ui/icons";
 import { at, Oval, OvalLabel, RoundButton, useOval } from "@/ui/oval";
 import { display, EDGE, font, GroupColourContext, radius, useColours } from "@/ui/theme";
 import { useData } from "@/ui/use-data";
+import { GroupPicture } from "./group-picture";
 import { knownGroup, rememberGroups } from "./known";
 
-/** Chat is not built yet. Its place belongs to the members until then, so that no button leads nowhere. */
+/** The members are behind the group itself, in the middle. */
 const SECTIONS = [
-  { name: "members", label: "Members", icon: "members" }, { name: "photos", label: "Photos", icon: "photos" }, { name: "expenses", label: "Expenses", icon: "expenses", shift: -13 },
+  { name: "chat", label: "Chat", icon: "chat" }, { name: "photos", label: "Photos", icon: "photos" }, { name: "expenses", label: "Expenses", icon: "expenses", shift: -13 },
   { name: "events", label: "Events", icon: "events", shift: 11 }, { name: "map", label: "Map", icon: "map" }, { name: "calls", label: "Calls", icon: "calls" },
 ] as const satisfies { name: string; label: string; icon: IconName; shift?: number }[];
-export type Section = (typeof SECTIONS)[number]["name"];
+export type Section = (typeof SECTIONS)[number]["name"] | "members";
 
 interface Frame { groupId: string; minimum?: number; group?: Schemas["Group"]; me?: string; error?: unknown; reload: () => Promise<void> }
 const FrameContext = createContext<Frame | undefined>(undefined);
@@ -43,7 +45,7 @@ export function GroupFrame({ children }: { children: ReactNode }) {
 }
 
 /** Room for the labels that hang below the half oval. */
-const BELOW = 60;
+const BELOW = 72;
 /** How much of a page the half oval takes, for scrolling to something below it. */
 export const useHeaderSize = () => useOval("group", 0).height + BELOW;
 
@@ -85,11 +87,26 @@ export function GroupHeader({ current }: { current: Section }) {
           );
         })}
         <View style={at(points[middle]!, 88)}>
-          <RoundButton label={`${group?.name ?? "Group"}, see the members`} size={88} onPress={() => go("members")} style={{ borderWidth: 5, borderColor: neutral.surface, backgroundColor: colour.deep }}>
+          <RoundButton label={current === "members" ? "Members, open now" : `${group?.name ?? "Group"}, see the members`} size={88} onPress={() => go("members")} style={{ borderWidth: 5, borderColor: neutral.surface, backgroundColor: colour.deep }}>
             <NativeText allowFontScaling={false} style={styles.initials}>{initialsOf(group?.name ?? "")}</NativeText>
+            <GroupPicture groupId={groupId} photoId={group?.picturePhotoId} isRound />
           </RoundButton>
+          <OvalLabel isCurrent={current === "members"}>Members</OvalLabel>
         </View>
       </Oval>
+    </View>
+  );
+}
+
+/** In place of the half oval while somebody types, so that the messages stay in view above the keyboard. */
+export function GroupBar() {
+  const { groupId, group } = useGroupFrame()!;
+  const { top } = useSafeAreaInsets();
+  const colour = groupColours[colourOf(group ?? { groupId })];
+  return (
+    <View style={{ paddingTop: top + 8, paddingBottom: 8, paddingHorizontal: EDGE, backgroundColor: colour.main }}>
+      <StatusBar style={colour.onMain === neutral.surface ? "light" : "dark"} />
+      <NativeText accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.name, { fontSize: 20, lineHeight: 26, color: colour.onMain }]}>{group?.name ?? " "}</NativeText>
     </View>
   );
 }
