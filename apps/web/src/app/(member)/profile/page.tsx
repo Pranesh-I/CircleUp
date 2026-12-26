@@ -3,19 +3,21 @@ import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { asMember } from "@/server/member";
 import { ContactForm, NameForm, VerifyContact } from "./forms";
+import { Organizations } from "./organizations";
 import { SignOutEverywhere } from "./sign-out-everywhere";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  const { account, organizations } = await asMember("/profile", async (api) => {
-    const [me, list] = await Promise.all([
+  const { account, organizations, invitations } = await asMember("/profile", async (api) => {
+    const [me, list, waiting] = await Promise.all([
       unwrap(api.GET("/v1/me")),
       // Names only. The profile stays usable without them.
-      unwrap(api.GET("/v1/organizations")).catch(() => undefined),
+      unwrap(api.GET("/v1/organizations", { params: { query: { pageSize: 100 } } })).catch(() => undefined),
+      unwrap(api.GET("/v1/organization-invitations", { params: { query: { pageSize: 50 } } })).catch(() => undefined),
     ]);
     if (!me.account) throw new Error("the API returned no account");
-    return { account: me.account, organizations: list?.organizations ?? [] };
+    return { account: me.account, organizations: list?.organizations ?? [], invitations: waiting?.invitations };
   });
   const nameOf = (id: string) => organizations.find((o) => o.organizationId === id)?.name ?? "Unknown organization";
   const hasVerifiedContact = account.contacts.some((c) => c.verified);
@@ -46,16 +48,7 @@ export default async function ProfilePage() {
       </Card>
 
       <Card title="Organizations">
-        {account.organizations.length === 0 ? <p className="text-muted">You do not belong to an organization.</p> : (
-          <ul className="divide-y divide-line">
-            {account.organizations.map((membership) => (
-              <li key={membership.organizationId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <span className="break-words">{nameOf(membership.organizationId)}</span>
-                <Badge>{membership.role === "ORGANIZATION_ROLE_ADMIN" ? "Administrator" : "Member"}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Organizations invitations={invitations} mine={account.organizations.map(({ organizationId, role }) => ({ organizationId, name: nameOf(organizationId), isAdmin: role === "ORGANIZATION_ROLE_ADMIN" }))} />
       </Card>
 
       <Card title="Debts">

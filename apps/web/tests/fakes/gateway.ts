@@ -54,6 +54,9 @@ export class FakeGateway {
   readonly #sockets = new WebSocketServer({ noServer: true, autoPong: false });
   readonly #watching = new Map<WebSocket, string>();
   readonly #silent = new Set<string>();
+  /** Invitations to organizations of people who have an account, by username. */
+  readonly #furtherInvitations = new Map<string, Schemas["OrganizationInvitation"][]>();
+  readonly #furtherOrganizations: Schemas["Organization"][] = [];
   readonly #preferences = new Map<string, Schemas["Preferences"]>();
 
   constructor(oidc: FakeOidc, storage?: FakeStorage, livekit?: FakeLiveKit) {
@@ -88,6 +91,21 @@ export class FakeGateway {
   /** How often this person's client has called an operation. */
   sent(username: string, operation: string): number {
     return this.requests.filter((one) => one.username === username && one.operation === operation).length;
+  }
+
+  /** Invite somebody who has an account to another organization. */
+  inviteToFurtherOrganization(username: string, name: string): void {
+    const organization = { organizationId: randomUUID(), name, region: "IN", memberCount: 3, createTime: later(-HOUR) };
+    this.#furtherOrganizations.push(organization);
+    this.#furtherInvitations.set(username, [...(this.#furtherInvitations.get(username) ?? []), {
+      invitationId: randomUUID(), organizationId: organization.organizationId, organizationName: name, status: "ORGANIZATION_INVITATION_STATUS_PENDING",
+      addressHint: `${username[0]}***@example.com`, expireTime: later(48 * HOUR),
+    }]);
+  }
+
+  /** The only administrator, as far as leaving is concerned. */
+  makeOrganizationAdmin(username: string): void {
+    this.#accounts.get(username)!.organizations[0]!.role = "ORGANIZATION_ROLE_ADMIN";
   }
 
   setAccountStatus(username: string, status: Schemas["AccountStatus"]): void {
@@ -554,7 +572,27 @@ export class FakeGateway {
         .map(({ accountId, displayName, avatarUrl }) => ({ accountId, displayName, avatarUrl }));
       return { profiles };
     },
-    listOrganizations: () => ({ organizations: [this.#organization], nextPageToken: "" }),
+    listOrganizations: ({ account }) => ({
+      organizations: [this.#organization, ...this.#furtherOrganizations].filter((one) => account!.organizations.some((o) => o.organizationId === one.organizationId)), nextPageToken: "",
+    }),
+    listMyOrganizationInvitations: ({ username }) => ({ invitations: this.#furtherInvitations.get(username) ?? [], nextPageToken: "" }),
+    acceptOrganizationInvitation: ({ username, account, body }) => {
+      const { organizationId } = this.#answerOrganization(username, body);
+      const membership: Schemas["OrganizationMembership"] = { organizationId, role: "ORGANIZATION_ROLE_MEMBER", region: "IN" };
+      account!.organizations.push(membership);
+      return { membership };
+    },
+    declineOrganizationInvitation: ({ username, body }) => {
+      this.#answerOrganization(username, body);
+      return {};
+    },
+    leaveOrganization: ({ account, path }) => {
+      const mine = account!.organizations.find((o) => o.organizationId === path.organizationId);
+      if (!mine) throw new Refusal(404, "NOT_FOUND", "Organization not found");
+      if (mine.role === "ORGANIZATION_ROLE_ADMIN") throw new Refusal(422, "LAST_ORGANIZATION_ADMIN", "Appoint another administrator first");
+      account!.organizations = account!.organizations.filter((o) => o !== mine);
+      return {};
+    },
     createGroup: ({ account, body }) => {
       if (!body.name?.trim()) throw invalid("Name is required");
       if (body.name.length > 100) throw invalid("Name must be at most 100 characters");
@@ -1024,6 +1062,14 @@ export class FakeGateway {
     if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     if (group.value.ownerAccountId !== call.account!.accountId) throw new Refusal(403, "PERMISSION_DENIED");
     return group;
+  }
+
+  #answerOrganization(username: string, { invitationId }: Body): Schemas["OrganizationInvitation"] {
+    const all = this.#furtherInvitations.get(username) ?? [];
+    const found = all.find((one) => one.invitationId === invitationId);
+    if (!found) throw new Refusal(422, "INVITATION_INVALID");
+    this.#furtherInvitations.set(username, all.filter((one) => one !== found));
+    return found;
   }
 
   #usableInvitation({ token, invitationId }: Body): { group: Group; invitation: Invitation } {

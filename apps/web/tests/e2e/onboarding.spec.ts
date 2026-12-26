@@ -24,7 +24,7 @@ test("an invited person signs in, registers and reaches the profile", async ({ p
 
   await page.getByRole("link", { name: "Review your profile" }).click();
   await expect(page.getByLabel("Display name")).toHaveValue("Asha");
-  await expect(page.getByText("Riverside Club")).toBeVisible();
+  await expect(page.getByText("Riverside Club", { exact: true })).toBeVisible();
   await expect(page.getByText("has not verified it")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("1990");
   // The invitation and the birth date were never part of a URL that reached a server.
