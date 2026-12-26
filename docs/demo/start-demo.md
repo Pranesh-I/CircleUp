@@ -153,4 +153,20 @@ this says nothing about the time for a large database.
 
    The backup from just before that update is in `C:\CircleUp-demo-files\before-settings-26-dec`. It was restored into a separate server, and every table had the same number of rows.
 
+   **Since 26 December, about 20:35, the running stack has chat, group pictures and online status:** new Group service and gateway, web app `circleup-web:chat`, and database
+   version `0011`, which only adds. Groups and memberships were the same before and after. To go back to the version before, in Git Bash in `C:\circleup1`. The database stays as it is.
+   Going back was not tried for this version:
+
+   ```sh
+   for s in group-svc api-gateway; do docker tag circleup/$s:group-update circleup/$s:dev; done
+   docker compose --env-file .env -p circleup -f infra/compose/compose.yaml -f infra/compose/storage-browser.yaml -f infra/compose/livekit.yaml \
+     -f infra/compose/livekit-local.yaml -f infra/compose/phone-gateway.yaml -f infra/compose/push.yaml --profile services \
+     up -d --no-build --no-deps --wait group-svc api-gateway
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-chat
+   docker rename circleup-web-calls-forms circleup-web-calls && docker start circleup-web-calls
+   ```
+
+   The phone app from before is `C:\CircleUp-demo-files\circleup-new-design.apk`. The new one needs the new services, because a group opens on its chat. The backup from just before
+   the update is in `C:\CircleUp-demo-files\before-chat-26-dec`. Its files can be read, but it was not restored as a whole.
+
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
