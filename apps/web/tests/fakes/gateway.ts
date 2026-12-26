@@ -98,6 +98,10 @@ export class FakeGateway {
     return group.value.groupId;
   }
 
+  joinGroup(groupId: string, username: string): void {
+    this.#join(this.#groups.get(groupId)!, this.#accounts.get(username)!);
+  }
+
   /** Add an expense that `payer` paid and that is split equally between these people. */
   addExpense(groupId: string, payer: string, description: string, amountMinor: string, usernames: string[], currencyCode = "INR"): string {
     const group = this.#groups.get(groupId)!;
@@ -510,6 +514,16 @@ export class FakeGateway {
       return { groups: items.map((g) => g.value), nextPageToken };
     },
     getGroup: (call) => ({ group: this.#groupOf(call).value }),
+    updateGroup: (call) => {
+      const { value } = this.#ownedGroup(call);
+      const { expectedVersion, ...body } = call.body as Schemas["UpdateGroupBody"];
+      if (value.status === "GROUP_STATUS_CLOSED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+      if (body.name !== undefined && !body.name.trim()) throw invalid("name is required");
+      if (body.colour === "GROUP_COLOUR_UNSPECIFIED") throw invalid("colour is unknown");
+      if (expectedVersion !== value.version) throw new Refusal(409, "STALE_VERSION");
+      Object.assign(value, body, { version: String(Number(value.version) + 1) });
+      return { group: value };
+    },
     listMembers: (call) => {
       const { items, nextPageToken } = page(this.#groupOf(call).members, call.query);
       return { members: items, nextPageToken };
@@ -821,6 +835,7 @@ export class FakeGateway {
     group.members.push({ accountId: account.accountId, role: "MEMBER_ROLE_MEMBER", joinTime: later(0) });
     group.value.memberCount = group.members.length;
     group.value.status = "GROUP_STATUS_ACTIVE";
+    group.value.version = String(Number(group.value.version) + 1);
   }
 
   /** The person becomes a former member. A group with too few members is restricted. */

@@ -36,7 +36,7 @@ test("someone new opens a link, signs in, registers and joins", async ({ page, u
   await expect(members.filter({ hasText: "Ravi" })).toContainText("Owner");
   await expect(members.filter({ hasText: "Asha (you)" })).toBeVisible();
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Invite people" })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^(Group settings|Create an invitation)$/ })).toBeHidden();
   expect(urls.filter((url) => url.includes(token))).toEqual([]);
   expect(failures).toEqual([]);
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
