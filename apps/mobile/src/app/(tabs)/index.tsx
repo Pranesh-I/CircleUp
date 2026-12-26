@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { GroupPicture } from "@/groups/group-picture";
 import { loadMine } from "@/groups/load";
 import { waitingToken } from "@/groups/links";
 import type { Schemas } from "@/lib/api/client";
@@ -120,6 +121,7 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
               style={[styles.group, { backgroundColor: main }, isHeld && { transform: [{ scale: 1.25 }] }]}
             >
               <NativeText allowFontScaling={false} style={[styles.initials, { color: onMain }]}>{initialsOf(group.name)}</NativeText>
+              <GroupPicture groupId={group.groupId} photoId={group.picturePhotoId} isRound />
             </Pressable>
             {!isHeld && <OvalLabel lines={2} width={78} shift={side * shift}>{group.name}</OvalLabel>}
           </View>

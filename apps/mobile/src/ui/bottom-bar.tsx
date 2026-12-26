@@ -1,11 +1,11 @@
 import { usePathname, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { neutral } from "./colours";
 import { Icon, type IconName } from "./icons";
 import { useSignOut } from "./sign-out";
 import { font } from "./theme";
+import { useIsTyping } from "./use-is-typing";
 
 const PAGES = [["/settings", "Settings", "settings"], ["/", "Home", "home"], ["/profile", "Profile", "profile"]] as const;
 /** A call fills the screen, and the bar must not take away its buttons. */
@@ -17,15 +17,7 @@ export function BottomBar({ isShown, children }: { isShown: boolean; children: R
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { ask, dialog } = useSignOut();
-  const [isTyping, setTyping] = useState(false);
-  useEffect(() => {
-    const shown = Keyboard.addListener("keyboardDidShow", () => setTyping(true));
-    const hidden = Keyboard.addListener("keyboardDidHide", () => setTyping(false));
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
+  const isTyping = useIsTyping();
   const hasBar = isShown && !isInCall(pathname) && !isTyping;
   return (
     <View style={{ flex: 1 }}>

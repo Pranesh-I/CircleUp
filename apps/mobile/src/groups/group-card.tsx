@@ -6,19 +6,23 @@ import { countMembers, describeGroupStatus } from "@/lib/format";
 import { colourOf, groupColours, neutral } from "@/ui/colours";
 import { Text } from "@/ui/parts";
 import { display, radius } from "@/ui/theme";
+import { GroupPicture } from "./group-picture";
 
-/** A group in the list, with a drawn banner in its colour. */
+/** A group in the list, with its banner, or a drawn one in its colour. */
 export function GroupCard({ group, onPress }: { group: Schemas["Group"]; onPress: () => void }) {
   const { main, deep, line } = groupColours[colourOf(group)];
   const status = describeGroupStatus(group.status);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, { borderColor: deep }, pressed && { opacity: 0.85 }]}>
+      <View>
       <Svg width="100%" height={54} viewBox="0 0 360 54" preserveAspectRatio="xMidYMid slice" style={{ backgroundColor: main }}>
         <Circle cx={140} cy={10} r={22} fill="none" stroke={line} strokeWidth={12} opacity={0.5} />
         <Circle cx={236} cy={44} r={34} fill="none" stroke={line} strokeWidth={16} opacity={0.6} />
         <Circle cx={330} cy={14} r={40} fill="none" stroke={deep} strokeWidth={18} opacity={0.5} />
       </Svg>
-      <View style={[styles.photo, { backgroundColor: deep }]}><NativeText allowFontScaling={false} style={styles.initials}>{initialsOf(group.name)}</NativeText></View>
+      <GroupPicture groupId={group.groupId} photoId={group.bannerPhotoId} />
+      </View>
+      <View style={[styles.photo, { backgroundColor: deep }]}><NativeText allowFontScaling={false} style={styles.initials}>{initialsOf(group.name)}</NativeText><GroupPicture groupId={group.groupId} photoId={group.picturePhotoId} isRound /></View>
       <View style={styles.text}>
         <Text kind="heading" style={{ fontSize: 21, lineHeight: 27, fontWeight: "800" }}>{group.name}</Text>
         <Text kind="extra">{countMembers(group.memberCount)}{group.status === "GROUP_STATUS_ACTIVE" ? "" : `, ${status.label.toLowerCase()}`}</Text>

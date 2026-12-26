@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { api } from "@/auth";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { formatDate } from "@/lib/format";
+import { describeLastSeen, formatDate } from "@/lib/format";
 import { allMembers, loadNames, UNKNOWN } from "@/lib/people";
 import { ConfirmButton } from "@/ui/forms";
 import { Button, Card, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
@@ -20,10 +20,10 @@ export default function Members() {
     const [{ group }, { account }, members] = await Promise.all([
       unwrap(api.GET("/v1/groups/{groupId}", { params: { path } })), unwrap(api.GET("/v1/me")), allMembers(api, groupId),
     ]);
-    return group && { group, me: account?.accountId, members, names: await loadNames(api, members.map((one) => one.accountId)) };
-  });
+    return group && { group, me: account?.accountId, members, names: await loadNames(api, members.map((one) => one.accountId)), now: Date.now() };
+  }, 30_000);
   if (!data) return <Page section="members"><ErrorNote error={error} />{!error && <Loading />}</Page>;
-  const { group, me, members, names } = data;
+  const { group, me, members, names, now } = data;
   const isOwner = group.ownerAccountId === me;
   const isAlone = members.length <= 1;
   const canManage = isOwner && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
@@ -35,12 +35,12 @@ export default function Members() {
       {canManage && <Button label="Invite people" icon="add" onPress={() => router.push({ pathname: "/groups/[groupId]/invite", params: { groupId } })} />}
       <Card>
       <Text kind="heading">Members</Text>
-      {members.map(({ accountId, joinTime }) => {
+      {members.map(({ accountId, joinTime, online, lastSeenTime }) => {
         const name = names[accountId] ?? UNKNOWN;
         return (
           <View key={accountId} style={{ gap: 12 }}>
             <Row
-              title={accountId === me ? `${name} (you)` : name} extra={`Joined ${formatDate(joinTime)}`} face={<Face accountId={accountId} name={names[accountId] ?? ""} />}
+              title={accountId === me ? `${name} (you)` : name} extra={[online || accountId === me ? "Online now" : describeLastSeen(lastSeenTime, now), `Joined ${formatDate(joinTime)}`].filter(Boolean).join("\n")} face={<Face accountId={accountId} name={names[accountId] ?? ""} />}
               end={accountId === group.ownerAccountId && <Text kind="extra">Owner</Text>}
             />
             {canManage && accountId !== me && (

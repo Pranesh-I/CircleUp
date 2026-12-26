@@ -1,9 +1,11 @@
+import { Image } from "expo-image";
 import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { session, useSessionState } from "@/auth";
 import { Ringer } from "@/calls/ringer";
 import { forgetGroups } from "@/groups/known";
+import { Presence } from "@/groups/presence";
 import { SharingFrame } from "@/location/sharing-bar";
 import { registration } from "@/push";
 import { PushRegistration } from "@/push/setup";
@@ -18,7 +20,7 @@ export default function Layout() {
   const state = useSessionState();
   useEffect(() => { void session.restore(); void loadSettings(); }, []);
   // Also when the session ended by itself: the next person must not get the messages of the last one.
-  useEffect(() => { if (state !== "signed-out") return; void registration.stop(); forgetGroups(); }, [state]);
+  useEffect(() => { if (state !== "signed-out") return; void registration.stop(); forgetGroups(); void Image.clearMemoryCache(); }, [state]);
   if (state === "loading") return <Page><Loading /></Page>;
   const isIn = state === "signed-in";
   return (
@@ -43,7 +45,7 @@ export default function Layout() {
       </Stack>
       </SharingFrame>
       </BottomBar>
-      {isIn && <><Ringer /><PushRegistration /></>}
+      {isIn && <><Ringer /><PushRegistration /><Presence /></>}
     </ThemeProvider>
   );
 }
