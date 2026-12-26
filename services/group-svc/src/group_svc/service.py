@@ -41,6 +41,7 @@ from .store import State, parse_id, storable
 #: Tries when the age rules change between the Identity check and the commit.
 RULE_RETRIES = 3
 BATCH_LIMIT = 500
+COLOURS = frozenset(group_pb2.GroupColour.values()) - {group_pb2.GROUP_COLOUR_UNSPECIFIED}
 CHANNELS: dict[int, str] = {group_pb2.INVITATION_CHANNEL_LINK: "LINK", group_pb2.INVITATION_CHANNEL_EMAIL: "EMAIL",
                             group_pb2.INVITATION_CHANNEL_PHONE: "PHONE"}
 
@@ -149,6 +150,34 @@ class GroupService(RuleMethods, ReportMethods, ModerationMethods):
     async def GetGroup(self, request, context):
         _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
         return group_pb2.GetGroupResponse(group=state.message())
+
+    # --- CU-121: change the name, the description and the colour ---
+
+    async def UpdateGroup(self, request, context):
+        """Only the owner. What is absent stays. A repeated request changes nothing."""
+        action = actions_pb2.ACTION_GROUP_UPDATE
+        wanted: dict[str, str | int] = {}
+        if request.HasField("name"):
+            wanted["name"] = _clean_name(request.name)
+        if request.HasField("description"):
+            wanted["description"] = _clean_description(request.description)
+        if request.HasField("colour"):
+            if request.colour not in COLOURS:
+                raise InvalidArgument("This colour is not known")
+            wanted["colour"] = request.colour
+        account_id, state = await self._require(request.group_id, action)
+        async with self._deps.sessions.begin() as session:
+            state = await self._lock(session, state.group.group_id, account_id, action)
+            group = state.group
+            different = {name: value for name, value in wanted.items() if getattr(group, name) != value}
+            if different:
+                if request.expected_version != group.version:
+                    raise Conflict("The group has changed in the meantime", reason="STALE_VERSION")
+                for name, value in different.items():
+                    setattr(group, name, value)
+                group.version += 1
+                await session.flush()
+            return group_pb2.UpdateGroupResponse(group=state.message())
 
     # --- CU-036: invitation links. CU-054: invitations to an address ---
 
