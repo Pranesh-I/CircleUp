@@ -770,7 +770,7 @@ export class FakeGateway {
     const group: Group = {
       value: {
         groupId: randomUUID(), name: body.name!.trim(), description: body.description ?? "", status: "GROUP_STATUS_PENDING", region: "",
-        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1",
+        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_BLUE",
       },
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
       former: new Set(),
