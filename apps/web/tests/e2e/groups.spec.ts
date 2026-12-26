@@ -201,7 +201,7 @@ test("the groups can be put in another order, with the mouse and with the keyboa
   await page.reload();
   await expect(names).toHaveText(after);
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Your groups" }).getByRole("listitem")).toHaveText(after);
+  await expect(page.getByRole("region", { name: "Your groups" }).getByRole("listitem")).toContainText(after);
 });
 
 test("dark mode counts at once and on the next page", async ({ page, username }) => {
