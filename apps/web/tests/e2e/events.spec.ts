@@ -229,6 +229,9 @@ test("the owner starts, and cancels, somebody else's event", async ({ page, user
   await page.getByRole("dialog").getByRole("button", { name: "Start call" }).click();
   await expect(page.getByText("The call was requested.")).toBeVisible();
   expect(await gateway("triggeredIn", groupId)).toEqual(["NOTIFY", "AUDIO"]);
+  // It rings for everybody, also for who started it, and lies above the page until there is an answer.
+  await page.getByRole("alertdialog", { name: "A call has started" }).getByRole("button", { name: "Decline" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
 
   await page.getByRole("button", { name: "Cancel event" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Keep event" }).click();

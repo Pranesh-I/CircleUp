@@ -516,6 +516,26 @@ h2 {
 .pick-colour:has(:checked) { box-shadow: 0 0 0 3px var(--ink); }
 .pick-colour:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; }
 
+/* A long form: what it is about, and beside it the choices with the button. */
+.form-cards { display: grid; gap: 0 1.25rem; align-items: start; }
+.form-cards > * > section { min-width: 0; }
+.form-notice { grid-column: 1 / -1; }
+@media (min-width: 64rem) {
+  .form-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* One of a few, as buttons in a row. */
+.choices { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 6px; }
+.choices.is-stacked { grid-auto-flow: row; }
+.choice { position: relative; display: grid; place-items: center; min-height: 44px; border: 1px solid var(--field); border-radius: 10px; padding: 4px 8px; font-weight: 600; line-height: 1.25; text-align: center; background: var(--surface); cursor: pointer; }
+.choice input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
+.choice:hover { background: var(--tint); }
+.choice:has(:checked) { color: var(--on-fill); background: var(--fill); }
+.choice:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .choice:has(:checked) { outline: 3px solid Highlight; }
+}
+.share-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 52px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+
 /* Two columns. The first one is for reading, the second one for doing. */
 .columns { display: grid; gap: 0 1.25rem; }
 .columns.is-side-first > :last-child { order: -1; }
