@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { CURRENCIES, currencyDigits, formatMoney, parseDecimal, toDecimal } from "@/lib/money";
+import { CURRENCIES, currencyDigits, formatMoney, parseDecimal, splitByPercentage, splitEqually, sum, toDecimal } from "@/lib/money";
 
 it.each([
   ["10050", "INR", "INR 100.50"], ["5", "INR", "INR 0.05"], ["-123456789", "EUR", "EUR -1,234,567.89"], ["1500", "JPY", "JPY 1,500"],
@@ -25,4 +25,19 @@ it("offers exactly the currencies that Expense accepts", () => {
   const accepted = /frozenset\("""([\s\S]*?)"""/.exec(source)![1]!.trim().split(/\s+/);
   expect(CURRENCIES).toEqual(accepted);
   expect(CURRENCIES.filter((code) => currencyDigits(code) !== 2)).toHaveLength(23);
+});
+
+// The same cases as services/expense-svc/tests/test_money.py.
+it("divides equally like Expense, whatever the order", () => {
+  expect(Object.fromEntries(splitEqually(10_000n, ["c", "a", "b"]))).toEqual({ a: 3334n, b: 3333n, c: 3333n });
+  expect(Object.fromEntries(splitEqually(1n, ["b", "a", "c"]))).toEqual({ a: 1n, b: 0n, c: 0n });
+});
+
+it.each([
+  [100n, { a: 3333n, b: 3333n, c: 3334n }, { a: 33n, b: 33n, c: 34n }], [1n, { b: 5000n, a: 5000n }, { a: 1n, b: 0n }],
+  [10n, { a: 1000n, b: 2500n, c: 6500n }, { a: 1n, b: 3n, c: 6n }], [5n, { a: 3000n, b: 7000n }, { a: 2n, b: 3n }], [7n, { a: 0n, b: 10_000n }, { a: 0n, b: 7n }],
+])("divides %s by percentage like Expense", (total, points, expected) => {
+  const shares = splitByPercentage(total, new Map(Object.entries(points)));
+  expect(Object.fromEntries(shares)).toEqual(expected);
+  expect(sum(shares.values())).toBe(total);
 });

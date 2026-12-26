@@ -15,7 +15,7 @@ export function AnswerInvitation({ credential, onAnswered }: { credential: Crede
   const decline = useAction((body: Credential, key) => unwrap(api.POST("/v1/invitations/decline", { params: { header: withKey(key) }, body })));
   return (
     <View style={{ gap: 12 }}>
-      <ErrorNote error={accept.error ?? decline.error} messages={{ CONTACT_NOT_VERIFIED: "Verify the address that was invited in your profile on the web first." }} />
+      <ErrorNote error={accept.error ?? decline.error} messages={{ CONTACT_NOT_VERIFIED: "Verify the address that was invited in your profile first." }} />
       <Button
         label="Join group" busyLabel="Joining" isBusy={accept.isPending} isDisabled={decline.isPending}
         onPress={() => void accept.run(credential, ({ group }) => {

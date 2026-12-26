@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { api } from "@/auth";
 import { ConfirmAction, Problem, Screen } from "@/expenses/parts";
+import { ReportButton } from "@/groups/report-button";
 import type { Schemas } from "@/lib/api/client";
 import { formatBytes, formatTime } from "@/lib/format";
 import { storageOrigin } from "@/photos/config";
@@ -45,6 +46,7 @@ export default function Photo() {
               It disappears for everybody in the group, and its space becomes free. Copies that somebody has downloaded stay. This cannot be undone.
             </ConfirmAction>
           )}
+          {!data.isMine && <ReportButton title="Report this photo" subject="PHOTO" subjectId={photoId} groupId={groupId} />}
         </>
       )}
     </Screen>

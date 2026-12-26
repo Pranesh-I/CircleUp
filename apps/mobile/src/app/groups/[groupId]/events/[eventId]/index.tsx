@@ -7,6 +7,7 @@ import { ANSWERS, CLOSED, describeStart, eventLabel, isOpen } from "@/events/sta
 import { describeTimes } from "@/events/time";
 import { isRefusal } from "@/expenses/pages";
 import { Choice, Problem, Screen } from "@/expenses/parts";
+import { ReportButton } from "@/groups/report-button";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { describeReminder } from "@/lib/event-time";
 import { UNKNOWN } from "@/lib/people";
@@ -69,6 +70,7 @@ export default function Event() {
           {isOpen(event.status) && !data.isActive && <Note>Events can be answered and changed while the group is active.</Note>}
           <View>{data.answers.map(({ text, people }) => <Row key={text} title={`${text} (${people.length})`} extra={people.map(nameOf).join(", ")} />)}</View>
           {data.canCancel && <EventControls groupId={groupId} event={event} canChange={data.canChange} reload={reload} />}
+          {event.creatorAccountId !== data.me.accountId && <ReportButton title={`Report “${event.title}”`} spoken="Report this event" subject="EVENT" subjectId={eventId} groupId={groupId} />}
         </>
       )}
     </Screen>

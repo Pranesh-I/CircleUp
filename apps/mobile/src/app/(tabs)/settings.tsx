@@ -1,10 +1,11 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RingingCard } from "@/calls/ringing-card";
 import { type CallPosition, changeSettings, useSettings } from "@/settings";
 import { neutral } from "@/ui/colours";
-import { Button, Card, Page, Text } from "@/ui/parts";
+import { Button, Card, Page, Row, Text } from "@/ui/parts";
 import { Wallpaper, wallpapers } from "@/ui/wallpaper";
 
 const POSITIONS: { name: CallPosition; label: string }[] = [
@@ -13,6 +14,7 @@ const POSITIONS: { name: CallPosition; label: string }[] = [
 
 export default function SettingsPage() {
   const { wallpaper, callPosition } = useSettings();
+  const router = useRouter();
   const [isTrying, setTrying] = useState(false);
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
@@ -36,6 +38,9 @@ export default function SettingsPage() {
             ))}
           </View>
           <Button kind="ordinary" label="Try it" onPress={() => setTrying(true)} />
+        </Card>
+        <Card>
+          <Row title="Notifications" extra="What your phones tell you" onPress={() => router.push("/account/notifications")} />
         </Card>
       </Page>
       {isTrying && <View style={StyleSheet.absoluteFill}><RingingCard title="An example" text="This is how a call looks" position={callPosition} onDecline={() => setTrying(false)} onAccept={() => setTrying(false)} /></View>}

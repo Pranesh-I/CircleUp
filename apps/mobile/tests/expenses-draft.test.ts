@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CURRENCY_NAMES } from "@/expenses/currency-names";
-import { describeRest, type Draft, readDraft, startDraft } from "@/expenses/draft";
+import { describeRest, type Draft, previewShares, readDraft, startDraft } from "@/expenses/draft";
 import type { Schemas } from "@/lib/api/client";
 import { CURRENCIES } from "@/lib/money";
 
@@ -57,6 +57,20 @@ describe("a new expense", () => {
     expect(describeRest(draft({ method: "SPLIT_METHOD_EXACT", amount: "x", amounts: { a: "1" } }), people)).toBeUndefined();
     expect(describeRest(draft({ method: "SPLIT_METHOD_EXACT", amounts: { a: "40" } }), people)).toBe("INR 60.00 left to divide.");
   });
+});
+
+describe("the share of each person, while somebody types", () => {
+  it.each<[string, Partial<Draft>, Record<string, string>]>([
+    ["equally, with what is left over", {}, { a: "INR 33.34", m: "INR 33.33", r: "INR 33.33" }],
+    ["equally, without one person", { included: ["a", "m"] }, { a: "INR 50.00", m: "INR 50.00" }],
+    ["by percentage", { method: "SPLIT_METHOD_PERCENTAGE", percentages: { a: "33.33", r: "66.67" } }, { a: "INR 33.33", r: "INR 66.67" }],
+    ["by percentage, not complete", { method: "SPLIT_METHOD_PERCENTAGE", percentages: { a: "33.33" } }, {}],
+    ["by percentage, unreadable", { method: "SPLIT_METHOD_PERCENTAGE", percentages: { a: "x" } }, {}],
+    ["by amount, which is what was typed", { method: "SPLIT_METHOD_EXACT", amounts: { a: "100" } }, {}],
+    ["no amount yet", { amount: "" }, {}], ["an unreadable amount", { amount: "1,0" }, {}], ["nobody", { included: [] }, {}],
+  ])("is shown %s", (_, part, expected) => expect(previewShares(draft(part), people)).toEqual(expected));
+
+  it("follows the currency", () => expect(previewShares(draft({ amount: "100" }, "JPY"), people)).toEqual({ a: "JPY 34", m: "JPY 33", r: "JPY 33" }));
 });
 
 describe("changing an expense", () => {
