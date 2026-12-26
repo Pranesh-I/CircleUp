@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { Filter } from "@/components/filter";
 import Link from "@/components/link";
 import { NotAllowed } from "@/components/not-allowed";
+import { Outcome } from "@/components/outcome";
 import { Status } from "@/components/status";
+import { Suspension } from "@/components/suspension";
 import { Table } from "@/components/table";
 import { PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
+import { colourOf } from "@/lib/colours";
 import { formatTime } from "@/lib/format";
 import { GROUP_STATUS, labelOf, optionsOf, valueIn } from "@/lib/labels";
 import { textIn, withQuery } from "@/lib/return-to";
@@ -31,7 +34,7 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
   const filter = { ...(text && { q: text }), ...(organizationId && { organization: organizationId }), ...(status && { status }) };
   const isFiltered = Object.keys(filter).length > 0;
   return (
-    <>
+    <Outcome>
       <PageHeader title="Groups">{admin.isPlatform ? "All groups. You see what a group is, not what its members share in it." : "The groups of what you administer. You see what a group is, not what its members share in it."}</PageHeader>
       <Filter
         key={JSON.stringify(filter)} path="/groups" action="Search"
@@ -45,17 +48,18 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
       {groups.length === 0 && <p>{nextPageToken ? "No group on this page fits. There is more to search: go to the next page." : isFiltered || pageToken ? "No group fits this search." : "There is no group yet."}</p>}
       {groups.length > 0 && (
         <Table
-          label="Groups" columns={["Name", "Status", "Organization", "Members", "Created"]}
+          label="Groups" columns={["Group", "Status", "Organization", "Members", "Created", "Action"]}
           rows={groups.map((group) => ({
             key: group.groupId,
             cells: [
-              <Link key="name" href={`/groups/${group.groupId}`} className="inline-flex min-h-11 items-center break-words text-accent underline">{group.name}</Link>,
+              <Link key="name" href={`/groups/${group.groupId}`} className="flex min-h-11 items-center gap-3 text-accent underline"><span className={`group-dot colour-${colourOf(group)}`} /><span className="min-w-0 break-words">{group.name}</span></Link>,
               <Status key="status" {...labelOf(GROUP_STATUS, group.status)} />, group.organizationId ? names.get(group.organizationId) ?? "Unknown" : "None", group.memberCount, formatTime(group.createTime),
+              group.status === "GROUP_STATUS_CLOSED" ? "None" : <Suspension key="action" what="group" id={group.groupId} name={group.name} isSuspended={group.status === "GROUP_STATUS_SUSPENDED"} isInList />,
             ],
           }))}
         />
       )}
       <Pagination path="/groups" query={filter} current={pageToken || undefined} next={nextPageToken} />
-    </>
+    </Outcome>
   );
 }

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { CSRF_HEADER } from "@/lib/api/csrf";
+import { Icon } from "./icon";
 import { useCsrfToken } from "./session";
 import { Button } from "./ui";
 
-export function SignOutButton() {
+export function SignOutButton({ isInMenu }: { isInMenu?: boolean }) {
   const csrfToken = useCsrfToken();
   const [state, setState] = useState<"idle" | "pending" | "failed">("idle");
 
@@ -23,8 +24,10 @@ export function SignOutButton() {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {state === "failed" && <span role="alert" className="text-sm text-danger">You are still signed in. Reload the page and try again.</span>}
-      <Button variant="secondary" onClick={signOut} disabled={state === "pending"}>Sign out</Button>
+      {state === "failed" && <span role="alert" className="rounded-md bg-danger-tint px-3 py-2 text-sm text-danger">You are still signed in. Reload the page and try again.</span>}
+      {isInMenu
+        ? <Button className="menu-item" onClick={signOut} disabled={state === "pending"}><Icon name="leave" /><span className="menu-label">Sign out</span></Button>
+        : <Button variant="secondary" onClick={signOut} disabled={state === "pending"}>Sign out</Button>}
     </div>
   );
 }
