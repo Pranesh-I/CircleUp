@@ -43,6 +43,10 @@
   --accent: var(--ink); --fill: var(--ink); --on-fill: var(--surface);
   --warn: #624400; --warn-tint: #ffecbd; --danger: #b3142c; --danger-tint: #fde0e4; --on: #157a3e;
   --good: #0f5c2e; --good-tint: #d5f2df;
+  /* The menu and the head of a table are dark in both looks. */
+  --side: #17161f; --on-side: #ffffff;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow: 0 1px 2px rgb(20 16 40 / 6%), 0 10px 28px -10px rgb(20 16 40 / 18%); --shadow-small: 0 1px 3px rgb(20 16 40 / 14%); --shadow-card: 0 1px 2px rgb(20 16 40 / 4%), 0 6px 18px -12px rgb(20 16 40 / 16%);
 }
 
 /* The nine colours of groups. The numbers of the overview use four of them. */
@@ -56,19 +60,30 @@
 .colour-red { --main: #d92d3a; --on-main: #ffffff; --deep: #b61d28; --page-tint: #fbeaeb; --soft-tint: #f4c4c8; --group-line: #f0abb0; }
 .colour-lime { --main: #a3dc2f; --on-main: #17161f; --deep: #48640e; --page-tint: #f6fcea; --soft-tint: #e5f5c5; --group-line: #daf1ac; }
 
+/* The dark look, see docs/design/dark-and-motion.md. A unit test checks that everything can be read. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111017; --surface: #1c1b25; --ink: #f2f1f8; --muted: #b3b0c6; --line: #353342; --field: #8a87a0; --tint: #2b2939;
+  --warn: #ffd98a; --warn-tint: #3f3216; --danger: #ff93a3; --danger-tint: #45202b; --good: #8fe3b0; --good-tint: #173626; --on: #4cc985;
+  --side: #0b0a10; --on-side: #ffffff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 30px -10px rgb(0 0 0 / 60%); --shadow-small: 0 1px 3px rgb(0 0 0 / 45%); --shadow-card: none;
+}
+[data-theme="dark"] .number.is-ink { box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme="dark"] .sidebar { box-shadow: inset -1px 0 var(--line); }
+
 body { background: var(--page); color: var(--ink); }
 h1, h2 { font-family: var(--font-display); }
 
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* The frame: a dark sidebar on a wide screen, a dark bar with a menu on a small one. */
-.sidebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 18px; color: var(--surface); background: var(--ink); }
-.sidebar :focus-visible, .plain-side :focus-visible { outline-color: var(--surface); }
+.sidebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 18px; color: var(--on-side); background: var(--side); }
+.sidebar :focus-visible, .plain-side :focus-visible { outline-color: var(--on-side); }
 .brand { display: inline-flex; flex-direction: column; justify-content: center; min-height: 44px; font-size: 0.875rem; line-height: 1.125rem; }
 .brand b { font: 800 1.5rem/1.625rem var(--font-display); }
 .menu-item { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; border-radius: 10px; padding: 0 12px; font-weight: 500; }
 .menu-item:hover { background: rgb(255 255 255 / 14%); }
-.menu-item.is-chosen { font-weight: 600; color: var(--ink); background: var(--surface); }
+.menu-item.is-chosen { font-weight: 600; color: var(--side); background: var(--on-side); }
 .menu-item:disabled { opacity: 0.75; }
 .menu-switch { display: none; }
 main { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 1.5rem 1.125rem 2rem; }
@@ -88,7 +103,7 @@ main { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 1.5rem 1.125rem
 
 /* Before somebody is in. */
 .plain { display: grid; grid-template-rows: auto 1fr; min-height: 100dvh; background: var(--surface); }
-.plain-side { padding: 1.5rem 1.125rem; color: var(--surface); background: var(--ink); }
+.plain-side { padding: 1.5rem 1.125rem; color: var(--on-side); background: var(--side); }
 @media (min-width: 48rem) {
   .plain { grid-template: 1fr / 42% 1fr; }
   .plain-side { padding: 2.5rem; }
@@ -100,7 +115,8 @@ main { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 1.5rem 1.125rem
 .number { display: block; border-radius: 18px; padding: 14px 18px; font-weight: 600; color: var(--on-main); background: var(--main); }
 .number:hover { box-shadow: 0 0 0 4px var(--line); }
 .number b { display: block; font: 800 2.875rem/3.125rem var(--font-display); }
-.number.is-ink { color: var(--surface); background: var(--ink); }
+.number.is-ink { --on-main: var(--on-side); color: var(--on-side); background: var(--side); }
+.number .moving-text { --moving: var(--on-main); }
 .group-dot { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--main); }
 
 /* A quick page change should not flash a message. */
@@ -176,7 +192,7 @@ main { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 1.5rem 1.125rem
   overflow-wrap: anywhere;
 }
 .table-rows th { font-weight: 600; }
-.table-rows thead th { border: 0; padding-block: 0.75rem; font-size: 0.875rem; overflow-wrap: normal; color: var(--surface); background: var(--ink); }
+.table-rows thead th { border: 0; padding-block: 0.75rem; font-size: 0.875rem; overflow-wrap: normal; color: var(--on-side); background: var(--side); }
 section .table-rows { margin: 0; border: 0; border-radius: 0; }
 section .table-rows :is(th, td) { padding-inline: 0 1rem; }
 section .table-rows thead th { padding-top: 0; color: var(--muted); background: none; }
@@ -203,5 +219,130 @@ section .table-rows thead th { padding-top: 0; color: var(--muted); background: 
   .table-rows .cell-label {
     display: block;
     color: var(--muted);
+  }
+}
+
+.card { box-shadow: var(--shadow-card); }
+.empty { display: flex; align-items: center; gap: 14px; padding: 6px 0 10px; color: var(--muted); }
+.empty > span { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--accent); background: var(--tint); }
+.round-button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; transition: background-color 0.2s, transform 0.18s var(--ease); }
+.round-button:hover, .round-button[aria-expanded="true"] { background: var(--tint); }
+.round-button svg { stroke-width: 3.2; }
+.round-button:active { transform: scale(0.92); }
+:is(input, select, textarea):not([type="checkbox"]) { transition: border-color 0.2s, box-shadow 0.2s; }
+:is(input, select, textarea):not([type="checkbox"]):focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/*
+ * Movement. Each one says something: where a thing came from, that it worked, that it is gone.
+ * Nothing moves for somebody who asked their device for less movement: see the end of the file.
+ */
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.8); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+/* The parts of a page arrive one after the other, and then the rows of a table. */
+main > :not(.skeleton-page, .toasts) { animation: rise 0.42s var(--ease) backwards; }
+main > :nth-child(2) { animation-delay: 50ms; } main > :nth-child(n + 3) { animation-delay: 100ms; }
+.table-rows tbody tr { animation: fade 0.35s var(--ease) backwards; transition: background-color 0.2s; }
+.table-rows tbody tr:nth-child(2) { animation-delay: 40ms; } .table-rows tbody tr:nth-child(3) { animation-delay: 80ms; } .table-rows tbody tr:nth-child(4) { animation-delay: 120ms; } .table-rows tbody tr:nth-child(n + 5) { animation-delay: 160ms; }
+.table-rows tbody tr:hover { background: color-mix(in srgb, var(--tint) 40%, transparent); }
+
+.press { transition: background-color 0.15s, border-color 0.15s, transform 0.18s var(--ease), box-shadow 0.18s; }
+.press:hover:not(:disabled) { box-shadow: var(--shadow-small); }
+.press:active:not(:disabled) { transform: scale(0.97); }
+/* It goes on for an unknown time, so the bar has no end. */
+.is-working { position: relative; overflow: hidden; }
+.is-working::after { content: ""; position: absolute; inset: auto 0 0; width: 35%; height: 3px; border-radius: 2px; background: var(--accent); animation: slide 1.1s ease-in-out infinite; }
+
+.menu-item, .switch::before { transition: background-color 0.2s, color 0.2s, transform 0.25s var(--ease); }
+.menu-item:active { transform: scale(0.97); }
+.number { transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+.number:hover { transform: translateY(-3px); }
+.number:active { transform: scale(0.98); }
+.switch::after { transition: left 0.25s var(--ease); }
+/* An amount that rolls and a name that decodes: drawn over the text, which stays where it is. */
+.moving-text { position: relative; display: inline-block; max-width: 100%; }
+.moving-text.is-covered { color: transparent; }
+.roll, .decode { position: absolute; inset: 0; color: var(--moving, var(--ink)); pointer-events: none; }
+.roll { display: flex; white-space: pre; }
+.decode::before { content: attr(data-text); white-space: nowrap; }
+.roll-cell { position: relative; overflow: hidden; }
+.roll-cell::before { content: attr(data-char); }
+.roll-cell.is-rolling::before { visibility: hidden; }
+.roll-strip { position: absolute; top: 0; left: 0; right: 0; text-align: center; }
+.roll-strip::before { content: attr(data-digits); white-space: pre; }
+
+/* A list that grows out of its button. The place is set by pop-menu.tsx. */
+.pop-menu { position: fixed; inset: auto; margin: 0; min-width: 11rem; max-width: calc(100vw - 16px); border: 1px solid var(--line); border-radius: 14px; padding: 6px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow); opacity: 0; transform: scale(0.7); transition: opacity 0.16s, transform 0.22s var(--ease), overlay 0.22s allow-discrete, display 0.22s allow-discrete; }
+.pop-menu:popover-open { opacity: 1; transform: none; }
+@starting-style { .pop-menu:popover-open { opacity: 0; transform: scale(0.7); } }
+.pop-menu > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; border-radius: 10px; padding: 0 14px 0 10px; font-weight: 500; text-align: left; }
+.pop-menu > :hover, .pop-menu > :focus-visible { outline-offset: -3px; background: var(--tint); }
+.pop-menu > .is-danger { color: var(--danger); }
+.pop-menu > .is-danger:hover { background: var(--danger-tint); }
+
+.dialog { box-shadow: var(--shadow); transition: opacity 0.18s, transform 0.26s var(--ease), overlay 0.26s allow-discrete, display 0.26s allow-discrete; opacity: 0; transform: translateY(14px) scale(0.96); }
+.dialog[open] { opacity: 1; transform: none; }
+@starting-style { .dialog[open] { opacity: 0; transform: translateY(14px) scale(0.96); } }
+.dialog::backdrop { animation: fade 0.2s; }
+@keyframes fade { from { opacity: 0; } }
+
+/* It fills while it is held. The time is HOLD_MS in hold-button.tsx. */
+.hold-frame { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* Both hints need the same room. Otherwise the dialog would move, and the button would slip away from under the finger. */
+.hold-hint { min-width: 7rem; white-space: nowrap; }
+.hold { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; }
+.hold::before { content: ""; position: absolute; inset: 0; background: var(--danger); transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
+.hold.is-held::before { transform: none; transition: transform 800ms linear; }
+.hold > span { position: relative; transition: color 0.4s; }
+.hold.is-held > span { color: var(--surface); }
+
+/* What worked, on top of each other. */
+.toasts { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; z-index: 30; display: grid; justify-items: center; pointer-events: none; }
+.toast { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; width: min(24rem, 100%); min-height: 60px; border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 16px; font-weight: 500; pointer-events: auto; color: var(--ink); background: var(--surface); box-shadow: var(--shadow); transition: transform 0.35s var(--ease), opacity 0.35s; animation: toast-in 0.4s var(--ease); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(120%); } }
+.toast p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.toast button:hover { background: var(--tint); }
+.toast:nth-last-child(2) { transform: translateY(-12px) scale(0.95); }
+.toast:nth-last-child(3) { transform: translateY(-24px) scale(0.9); }
+.toast:nth-last-child(n + 4) { opacity: 0; transform: translateY(-34px) scale(0.86); }
+.toasts:is(:hover, :focus-within) .toast:nth-last-child(2) { transform: translateY(calc(-100% - 8px)); }
+.toasts:is(:hover, :focus-within) .toast:nth-last-child(3) { transform: translateY(calc(-200% - 16px)); }
+.toasts:is(:hover, :focus-within) .toast:nth-last-child(4) { opacity: 1; transform: translateY(calc(-300% - 24px)); }
+@media (min-width: 64rem) {
+  .toasts { right: 1.5rem; bottom: 1.5rem; left: auto; width: 24rem; }
+}
+
+.check-mark { flex: none; width: 28px; height: 28px; stroke-width: 2; }
+.check-mark circle { stroke: #1fb35c; fill: rgb(31 179 92 / 14%); stroke-dasharray: 1; animation: draw 0.4s ease-out backwards; }
+.check-mark path { stroke: #1fb35c; stroke-width: 2.6; stroke-dasharray: 1; animation: draw 0.3s 0.32s ease-out backwards; }
+
+/* While the next page is on its way: its outline. The old page is hidden, not removed, and comes back if nothing follows. */
+.loading-line { position: fixed; inset: 0 0 auto; z-index: 40; overflow: hidden; height: 3px; background: var(--tint); }
+.loading-line::before { content: ""; display: block; width: 35%; height: 100%; background: var(--accent); animation: slide 1.1s ease-in-out infinite; }
+.skeleton-page { position: absolute; inset: 0; z-index: 5; overflow: hidden; padding: inherit; background: var(--page); animation: fade 0.18s 260ms backwards; }
+main:has(> .skeleton-page) { position: relative; }
+.skeleton-card { max-width: 72.5rem; margin: 0 auto 1.5rem; border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.25rem; background: var(--surface); }
+.skeleton-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.bone { display: block; flex: 1; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--tint) 25%, color-mix(in srgb, var(--tint) 45%, var(--surface)) 50%, var(--tint) 75%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+.bone.is-face { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.bone.is-title { width: 12rem; max-width: 62.5rem; height: 26px; margin: 0 0 1.5rem; }
+/* The picture takes over from its outline. */
+.arrives { animation: arrives 0.45s var(--ease); }
+@keyframes arrives { from { opacity: 0; filter: blur(8px); transform: scale(1.04); } }
+
+/* The other look grows out of its button. */
+.is-wiping::view-transition-old(root), .is-wiping::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-wiping::view-transition-new(root) { z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
   }
 }
