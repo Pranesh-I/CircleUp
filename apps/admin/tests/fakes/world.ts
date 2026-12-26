@@ -91,12 +91,12 @@ export class World {
   /** Create a group of these people. The first is the owner. */
   addGroup(name: string, usernames: string[], organizationId = ""): string {
     const groupId = randomUUID();
-    const members = usernames.map((username, i) => ({ accountId: this.#accounts.get(username)!.accountId, role: i ? "MEMBER_ROLE_MEMBER" as const : "MEMBER_ROLE_OWNER" as const, joinTime: later(0) }));
+    const members = usernames.map((username, i) => ({ accountId: this.#accounts.get(username)!.accountId, role: i ? "MEMBER_ROLE_MEMBER" as const : "MEMBER_ROLE_OWNER" as const, joinTime: later(0), online: false }));
     this.#groups.set(groupId, {
       members,
       value: {
         groupId, name, description: "", status: "GROUP_STATUS_ACTIVE", region: this.#organizations.get(organizationId)?.region ?? "IN", organizationId,
-        ownerAccountId: members[0]!.accountId, memberCount: members.length, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED",
+        ownerAccountId: members[0]!.accountId, memberCount: members.length, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED", picturePhotoId: "", bannerPhotoId: "",
       },
     });
     return groupId;

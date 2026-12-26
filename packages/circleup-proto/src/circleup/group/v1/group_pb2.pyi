@@ -206,7 +206,7 @@ class RuleRevision(_message.Message):
     def __init__(self, revision_id: _Optional[str] = ..., revision: _Optional[int] = ..., scope: _Optional[_Union[RuleScope, str]] = ..., scope_id: _Optional[str] = ..., rules: _Optional[_Union[RuleSet, _Mapping]] = ..., reason: _Optional[str] = ..., author_account_id: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Group(_message.Message):
-    __slots__ = ("group_id", "name", "description", "status", "region", "organization_id", "owner_account_id", "member_count", "create_time", "version", "colour")
+    __slots__ = ("group_id", "name", "description", "status", "region", "organization_id", "owner_account_id", "member_count", "create_time", "version", "colour", "picture_photo_id", "banner_photo_id")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
@@ -218,6 +218,8 @@ class Group(_message.Message):
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     COLOUR_FIELD_NUMBER: _ClassVar[int]
+    PICTURE_PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
+    BANNER_PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     name: str
     description: str
@@ -229,17 +231,41 @@ class Group(_message.Message):
     create_time: _timestamp_pb2.Timestamp
     version: int
     colour: GroupColour
-    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., status: _Optional[_Union[GroupStatus, str]] = ..., region: _Optional[str] = ..., organization_id: _Optional[str] = ..., owner_account_id: _Optional[str] = ..., member_count: _Optional[int] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., version: _Optional[int] = ..., colour: _Optional[_Union[GroupColour, str]] = ...) -> None: ...
+    picture_photo_id: str
+    banner_photo_id: str
+    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., status: _Optional[_Union[GroupStatus, str]] = ..., region: _Optional[str] = ..., organization_id: _Optional[str] = ..., owner_account_id: _Optional[str] = ..., member_count: _Optional[int] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., version: _Optional[int] = ..., colour: _Optional[_Union[GroupColour, str]] = ..., picture_photo_id: _Optional[str] = ..., banner_photo_id: _Optional[str] = ...) -> None: ...
 
 class Member(_message.Message):
-    __slots__ = ("account_id", "role", "join_time")
+    __slots__ = ("account_id", "role", "join_time", "online", "last_seen_time")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     ROLE_FIELD_NUMBER: _ClassVar[int]
     JOIN_TIME_FIELD_NUMBER: _ClassVar[int]
+    ONLINE_FIELD_NUMBER: _ClassVar[int]
+    LAST_SEEN_TIME_FIELD_NUMBER: _ClassVar[int]
     account_id: str
     role: MemberRole
     join_time: _timestamp_pb2.Timestamp
-    def __init__(self, account_id: _Optional[str] = ..., role: _Optional[_Union[MemberRole, str]] = ..., join_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    online: bool
+    last_seen_time: _timestamp_pb2.Timestamp
+    def __init__(self, account_id: _Optional[str] = ..., role: _Optional[_Union[MemberRole, str]] = ..., join_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., online: _Optional[bool] = ..., last_seen_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class ChatMessage(_message.Message):
+    __slots__ = ("message_id", "sequence", "change", "account_id", "text", "create_time", "deleted")
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
+    DELETED_FIELD_NUMBER: _ClassVar[int]
+    message_id: str
+    sequence: int
+    change: int
+    account_id: str
+    text: str
+    create_time: _timestamp_pb2.Timestamp
+    deleted: bool
+    def __init__(self, message_id: _Optional[str] = ..., sequence: _Optional[int] = ..., change: _Optional[int] = ..., account_id: _Optional[str] = ..., text: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., deleted: _Optional[bool] = ...) -> None: ...
 
 class Invitation(_message.Message):
     __slots__ = ("invitation_id", "group_id", "group_name", "inviter_account_id", "channel", "status", "expire_time", "address_hint", "inviter_display_name")
@@ -456,24 +482,84 @@ class GetGroupResponse(_message.Message):
     def __init__(self, group: _Optional[_Union[Group, _Mapping]] = ...) -> None: ...
 
 class UpdateGroupRequest(_message.Message):
-    __slots__ = ("group_id", "name", "description", "expected_version", "colour")
+    __slots__ = ("group_id", "name", "description", "expected_version", "colour", "picture_photo_id", "banner_photo_id")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_VERSION_FIELD_NUMBER: _ClassVar[int]
     COLOUR_FIELD_NUMBER: _ClassVar[int]
+    PICTURE_PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
+    BANNER_PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     name: str
     description: str
     expected_version: int
     colour: GroupColour
-    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., expected_version: _Optional[int] = ..., colour: _Optional[_Union[GroupColour, str]] = ...) -> None: ...
+    picture_photo_id: str
+    banner_photo_id: str
+    def __init__(self, group_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., expected_version: _Optional[int] = ..., colour: _Optional[_Union[GroupColour, str]] = ..., picture_photo_id: _Optional[str] = ..., banner_photo_id: _Optional[str] = ...) -> None: ...
 
 class UpdateGroupResponse(_message.Message):
     __slots__ = ("group",)
     GROUP_FIELD_NUMBER: _ClassVar[int]
     group: Group
     def __init__(self, group: _Optional[_Union[Group, _Mapping]] = ...) -> None: ...
+
+class SendChatMessageRequest(_message.Message):
+    __slots__ = ("group_id", "text")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    text: str
+    def __init__(self, group_id: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
+
+class SendChatMessageResponse(_message.Message):
+    __slots__ = ("message",)
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    message: ChatMessage
+    def __init__(self, message: _Optional[_Union[ChatMessage, _Mapping]] = ...) -> None: ...
+
+class ListChatMessagesRequest(_message.Message):
+    __slots__ = ("group_id", "page_size", "after_change", "before_sequence")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    AFTER_CHANGE_FIELD_NUMBER: _ClassVar[int]
+    BEFORE_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    page_size: int
+    after_change: int
+    before_sequence: int
+    def __init__(self, group_id: _Optional[str] = ..., page_size: _Optional[int] = ..., after_change: _Optional[int] = ..., before_sequence: _Optional[int] = ...) -> None: ...
+
+class ListChatMessagesResponse(_message.Message):
+    __slots__ = ("messages", "latest_change", "more")
+    MESSAGES_FIELD_NUMBER: _ClassVar[int]
+    LATEST_CHANGE_FIELD_NUMBER: _ClassVar[int]
+    MORE_FIELD_NUMBER: _ClassVar[int]
+    messages: _containers.RepeatedCompositeFieldContainer[ChatMessage]
+    latest_change: int
+    more: bool
+    def __init__(self, messages: _Optional[_Iterable[_Union[ChatMessage, _Mapping]]] = ..., latest_change: _Optional[int] = ..., more: _Optional[bool] = ...) -> None: ...
+
+class DeleteChatMessageRequest(_message.Message):
+    __slots__ = ("group_id", "message_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    message_id: str
+    def __init__(self, group_id: _Optional[str] = ..., message_id: _Optional[str] = ...) -> None: ...
+
+class DeleteChatMessageResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ReportPresenceRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ReportPresenceResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class CloseGroupRequest(_message.Message):
     __slots__ = ("group_id",)

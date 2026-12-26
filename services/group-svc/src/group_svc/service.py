@@ -29,7 +29,8 @@ from circleup_grpc import (
     current_actor,
 )
 
-from . import invitations, lifecycle, outbound, paging, policy, rule_store
+from . import chat, invitations, lifecycle, outbound, paging, policy, rule_store
+from .chat_api import ChatMethods
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
 from .moderation_api import ModerationMethods
@@ -42,6 +43,7 @@ from .store import State, parse_id, storable
 RULE_RETRIES = 3
 BATCH_LIMIT = 500
 COLOURS = frozenset(group_pb2.GroupColour.values()) - {group_pb2.GROUP_COLOUR_UNSPECIFIED}
+PICTURES = ("picture_photo_id", "banner_photo_id")
 CHANNELS: dict[int, str] = {group_pb2.INVITATION_CHANNEL_LINK: "LINK", group_pb2.INVITATION_CHANNEL_EMAIL: "EMAIL",
                             group_pb2.INVITATION_CHANNEL_PHONE: "PHONE"}
 
@@ -58,6 +60,16 @@ def _clean_description(value: str) -> str:
     if len(description) > DESCRIPTION_LENGTH or not storable(description):
         raise InvalidArgument(f"description must be at most {DESCRIPTION_LENGTH} characters")
     return description
+
+
+def _photo_id(value: str) -> uuid.UUID | None:
+    """A photo of the album, or none. Media refuses a photo of another group when an app loads it."""
+    if not value:
+        return None
+    photo_id = parse_id(value)
+    if photo_id is None:
+        raise InvalidArgument("This photo is not known")
+    return photo_id
 
 
 def _require_joinable(eligibility: Eligibility) -> None:
@@ -82,7 +94,7 @@ def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.In
         expire_time=invitation.expire_time, address_hint=invitation.address_hint or "")
 
 
-class GroupService(RuleMethods, ReportMethods, ModerationMethods):
+class GroupService(ChatMethods, RuleMethods, ReportMethods, ModerationMethods):
     # --- CU-059: the rules that apply to a group ---
 
     async def GetEffectiveRules(self, request, context):
@@ -151,12 +163,12 @@ class GroupService(RuleMethods, ReportMethods, ModerationMethods):
         _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
         return group_pb2.GetGroupResponse(group=state.message())
 
-    # --- CU-121: change the name, the description and the colour ---
+    # --- CU-121: change the name, the description, the colour and the pictures ---
 
     async def UpdateGroup(self, request, context):
         """Only the owner. What is absent stays. A repeated request changes nothing."""
         action = actions_pb2.ACTION_GROUP_UPDATE
-        wanted: dict[str, str | int] = {}
+        wanted: dict[str, str | int | uuid.UUID | None] = {}
         if request.HasField("name"):
             wanted["name"] = _clean_name(request.name)
         if request.HasField("description"):
@@ -165,6 +177,9 @@ class GroupService(RuleMethods, ReportMethods, ModerationMethods):
             if request.colour not in COLOURS:
                 raise InvalidArgument("This colour is not known")
             wanted["colour"] = request.colour
+        for field in PICTURES:
+            if request.HasField(field):
+                wanted[field] = _photo_id(getattr(request, field))
         account_id, state = await self._require(request.group_id, action)
         async with self._deps.sessions.begin() as session:
             state = await self._lock(session, state.group.group_id, account_id, action)
@@ -350,9 +365,10 @@ class GroupService(RuleMethods, ReportMethods, ModerationMethods):
         _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
         async with self._deps.sessions() as session:
             found = await self._groups.members(session, state.group.group_id, after, size + 1)
-        page = found[:size]
+            page = found[:size]
+            seen = await chat.last_seen(session, [m.account_id for m in page])
         return group_pb2.ListMembersResponse(
-            members=[state.role(m) for m in page],
+            members=[chat.with_presence(state.role(m), seen.get(m.account_id)) for m in page],
             next_page_token=paging.token((page[-1].join_time, page[-1].membership_id)) if len(found) > size else "")
 
     async def RemoveMember(self, request, context):

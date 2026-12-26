@@ -24,14 +24,14 @@ to T-11 are NOT RUN. What must be built is listed per task in the
 | Service | Covered | Partial | Missing |
 | --- | --- | --- | --- |
 | Identity | 9 | 0 | 0 |
-| Group | 11 | 0 | 0 |
+| Group | 13 | 0 | 0 |
 | Expense | 4 | 0 | 0 |
 | Location | 4 | 0 | 0 |
 | Media | 4 | 0 | 0 |
 | Call | 4 | 0 | 0 |
 | Event | 3 | 0 | 0 |
 | Notification | 3 | 0 | 0 |
-| **Total** | **42** | **0** | **0** |
+| **Total** | **44** | **0** | **0** |
 
 ## Decisions
 
@@ -64,7 +64,7 @@ created the item.
 | Action | Member | Owner | Source |
 | --- | --- | --- | --- |
 | View the group, its members, rules and calls | Yes | Yes | PDF |
-| Edit the name and description | No | Yes | D1 |
+| Edit the name, description, colour and pictures | No | Yes | D1 |
 | Invite; list and withdraw invitations | No | Yes | PDF |
 | Remove a member | No | Yes | PDF p. 10, D1 |
 | Transfer ownership | No | Yes | PDF |
@@ -89,6 +89,8 @@ created the item.
 | Create an event | Yes | Yes | D1 |
 | View and answer an event | Yes | Yes | PDF |
 | Change, cancel or trigger an event | Own | Any. The creator is notified, see below | D1 |
+| Write a message to the group | Yes | Yes | Pranesh, 26 December |
+| Delete a message | Own | Own | Pranesh, 26 December |
 
 ### People who are not members
 
@@ -111,7 +113,7 @@ An administrator who is also a member has the member's rights as well, never mor
 
 | State | Allowed | Refused |
 | --- | --- | --- |
-| Pending or restricted (too few members) | View existing content; invite, join, leave and remove; edit and transfer the group; delete photos and pins; correct or void an expense; settle debts; cancel an event | Share location, add pins, upload photos, add expenses, start or join calls, create, change, trigger or answer events |
+| Pending or restricted (too few members) | View existing content; invite, join, leave and remove; edit and transfer the group; delete photos, pins and own messages; correct or void an expense; settle debts; cancel an event | Share location, add pins, upload photos, add expenses, start or join calls, create, change, trigger or answer events, write messages |
 | Suspended by an administrator | Leave; stop sharing; settle own debts; administrators may reinstate it and handle its reports | Everything else, for members and the owner. Calls and sharing end within 5 seconds |
 | Closed | See and settle own debts, which closing never cancels | Everything else |
 
@@ -177,6 +179,8 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | FR-02: invite by link, email or phone; list; withdraw | `CreateInvitation`, `ListGroupInvitations`, `RevokeInvitation` | Covered |  |
 | FR-02: preview, accept, decline | `ListMyInvitations`, `ResolveInvitation`, `AcceptInvitation`, `DeclineInvitation` | Covered |  |
 | FR-02, OPEN-04: list, remove, leave, transfer ownership | `ListMembers`, `RemoveMember`, `LeaveGroup`, `TransferOwnership` | Covered |  |
+| Added on 26 December: the group's conversation | `SendChatMessage`, `ListChatMessages`, `DeleteChatMessage` | Covered |  |
+| Added on 26 December: who has the app open | `ReportPresence`, `ListMembers` | Covered |  |
 | OPEN-04: close a group | `CloseGroup` | Covered |  |
 | NFR-04, OPEN-06: decide every action with current rules | `Authorize` | Covered |  |
 | OPEN-06, OPEN-17: recheck active sessions in time, for many at once | `AuthorizeSessions`, `CheckEligibilityBatch` | Covered |  |

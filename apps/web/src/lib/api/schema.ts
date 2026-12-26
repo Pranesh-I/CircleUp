@@ -815,6 +815,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current members only. An open conversation asks again with after_change. */
+        get: operations["listChatMessages"];
+        put?: never;
+        /** @description Any member of an ACTIVE group. A repeated Idempotency-Key returns the first message. */
+        post: operations["sendChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/messages/{messageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Only the author. The text is erased and the message stays as deleted. */
+        delete: operations["deleteChatMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/photos": {
         parameters: {
             query?: never;
@@ -1278,6 +1313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The caller has the app open. Repeated every minute while that is so. Members of the same groups see it. */
+        post: operations["reportPresence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/sessions/revoke": {
         parameters: {
             query?: never;
@@ -1620,6 +1672,25 @@ export interface components {
         CancelSettlementResponse: {
             settlement?: components["schemas"]["Settlement"];
         };
+        ChatMessage: {
+            messageId: string;
+            /**
+             * Format: int64
+             * @description The place in the conversation. Never changes.
+             */
+            sequence: string;
+            /**
+             * Format: int64
+             * @description From one increasing sequence of the group. Deleting a message gives it a new, higher one.
+             */
+            change: string;
+            accountId: string;
+            /** @description Empty once deleted. */
+            text: string;
+            /** Format: date-time */
+            createTime?: string;
+            deleted: boolean;
+        };
         CloseGroupResponse: {
             group?: components["schemas"]["Group"];
         };
@@ -1778,6 +1849,7 @@ export interface components {
             token?: string;
         };
         DeclineOrganizationInvitationResponse: Record<string, never>;
+        DeleteChatMessageResponse: Record<string, never>;
         DeleteMyAccountResponse: {
             /** Format: date-time */
             deletionDueTime?: string;
@@ -1932,6 +2004,9 @@ export interface components {
             version: string;
             /** @description Until the owner chooses one: number FNV-1a (32 bits, of the lower-case text of group_id) modulo 9, plus 1. An app that gets UNSPECIFIED from an older server calculates the same. */
             colour: components["schemas"]["GroupColour"];
+            /** @description Photos of the group's album, chosen by the owner. Empty for none. Media decides who may load them, so an app shows the group without a picture when loading fails, for example after the photo was deleted. */
+            picturePhotoId: string;
+            bannerPhotoId: string;
         };
         /** @enum {string} */
         GroupColour: "GROUP_COLOUR_UNSPECIFIED" | "GROUP_COLOUR_BLUE" | "GROUP_COLOUR_ORANGE" | "GROUP_COLOUR_YELLOW" | "GROUP_COLOUR_GREEN" | "GROUP_COLOUR_TEAL" | "GROUP_COLOUR_PINK" | "GROUP_COLOUR_VIOLET" | "GROUP_COLOUR_RED" | "GROUP_COLOUR_LIME";
@@ -1975,6 +2050,17 @@ export interface components {
         ListCallsResponse: {
             calls: components["schemas"]["Call"][];
             nextPageToken: string;
+        };
+        ListChatMessagesResponse: {
+            /** @description Without after_change: the newest matching messages, oldest first. */
+            messages: components["schemas"]["ChatMessage"][];
+            /**
+             * Format: int64
+             * @description Send this as the next after_change.
+             */
+            latestChange: string;
+            /** @description There are more: later changes with after_change, otherwise older messages. */
+            more: boolean;
         };
         ListEventsResponse: {
             events: components["schemas"]["Event"][];
@@ -2062,6 +2148,13 @@ export interface components {
             role: components["schemas"]["MemberRole"];
             /** Format: date-time */
             joinTime?: string;
+            /** @description Whether one of the person's apps is open now. False when it is not known. */
+            online: boolean;
+            /**
+             * Format: date-time
+             * @description When one of the person's apps was last open. Absent when it is not known.
+             */
+            lastSeenTime?: string;
         };
         /** @enum {string} */
         MemberRole: "MEMBER_ROLE_UNSPECIFIED" | "MEMBER_ROLE_MEMBER" | "MEMBER_ROLE_OWNER";
@@ -2277,6 +2370,7 @@ export interface components {
         };
         /** @enum {string} */
         ReportCategory: "REPORT_CATEGORY_UNSPECIFIED" | "REPORT_CATEGORY_HARASSMENT" | "REPORT_CATEGORY_INAPPROPRIATE_CONTENT" | "REPORT_CATEGORY_SPAM" | "REPORT_CATEGORY_SAFETY" | "REPORT_CATEGORY_OTHER";
+        ReportPresenceResponse: Record<string, never>;
         /** @enum {string} */
         ReportStatus: "REPORT_STATUS_UNSPECIFIED" | "REPORT_STATUS_OPEN" | "REPORT_STATUS_RESOLVED" | "REPORT_STATUS_DISMISSED" | "REPORT_STATUS_REVIEWING";
         /** @enum {string} */
@@ -2361,6 +2455,13 @@ export interface components {
             maximumCallParticipants?: number;
             /** Format: int32 */
             maximumCallDurationSeconds?: number;
+        };
+        SendChatMessageBody: {
+            /** @description 1 to 2000 characters. */
+            text?: string;
+        };
+        SendChatMessageResponse: {
+            message?: components["schemas"]["ChatMessage"];
         };
         SetMediaStateBody: {
             audioMuted?: boolean;
@@ -2532,6 +2633,9 @@ export interface components {
             expectedVersion?: string;
             /** @description Absent changes nothing. UNSPECIFIED is refused. */
             colour?: components["schemas"]["GroupColour"];
+            /** @description Absent changes nothing. Empty removes the picture. */
+            picturePhotoId?: string;
+            bannerPhotoId?: string;
         };
         UpdateGroupResponse: {
             group?: components["schemas"]["Group"];
@@ -4429,6 +4533,100 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listChatMessages: {
+        parameters: {
+            query?: {
+                pageSize?: number;
+                afterChange?: string;
+                beforeSequence?: string;
+            };
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListChatMessagesResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    sendChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Required. Reuse the same key when retrying the same operation. The same key with a different request fails with 409 IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendChatMessageBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendChatMessageResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteChatMessage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteChatMessageResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listPhotos: {
         parameters: {
             query?: {
@@ -5399,6 +5597,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetMyObligationsResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    reportPresence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPresenceResponse"];
                 };
             };
             default: components["responses"]["Error"];
