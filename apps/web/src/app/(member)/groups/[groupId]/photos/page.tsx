@@ -22,9 +22,8 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
   const path = `/groups/${encodeURIComponent(groupId)}/photos`;
   const { me, group, album } = await asMember(path, async (api) => {
     const inGroup = { path: { groupId } };
-    const [{ account }, { group }] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }))]);
-    if (!account || !group) throw new Error("the API returned no group or account");
-    const me = account.accountId;
+    const [{ account: me }, { group }] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }))]);
+    if (!me || !group) throw new Error("the API returned no group or account");
     try {
       const [list, storage, rules] = await Promise.all([
         unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { ...inGroup, query: { pageSize: 24, pageToken } } })),
@@ -57,15 +56,16 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
           </>
         )}>
           {!album.names && <Notice>Names are temporarily unavailable.</Notice>}
-          {album.photos.length === 0 ? <Card><p className="text-muted">There are no photos {pageToken ? "on this page" : "yet"}.</p></Card> : (
-            <Gallery
-              photos={album.photos.map((photo) => ({
-                groupId: group.groupId, photoId: photo.photoId, caption: photo.caption, contentType: photo.contentType,
-                uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: formatTime(photo.createTime), day: formatDate(photo.createTime), isMine: photo.uploaderAccountId === me,
-                byteSize: Number(photo.byteSize), width: photo.width, height: photo.height, thumbnailReady: photo.thumbnailReady,
-              }))}
-            />
-          )}
+          {/* Also without photos: it says that the last one was deleted. */}
+          <Gallery
+            photos={album.photos.map((photo) => ({
+              groupId: group.groupId, photoId: photo.photoId, caption: photo.caption, contentType: photo.contentType,
+              uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: formatTime(photo.createTime), day: formatDate(photo.createTime), isMine: photo.uploaderAccountId === me.accountId,
+              byteSize: Number(photo.byteSize), width: photo.width, height: photo.height, thumbnailReady: photo.thumbnailReady,
+              canDelete: photo.uploaderAccountId === me.accountId || group.ownerAccountId === me.accountId,
+            }))}
+          />
+          {album.photos.length === 0 && <Card><p className="text-muted">There are no photos {pageToken ? "on this page" : "yet"}.</p></Card>}
           <Pagination path={path} current={pageToken} next={album.nextPageToken} />
         </Columns>
       )}
