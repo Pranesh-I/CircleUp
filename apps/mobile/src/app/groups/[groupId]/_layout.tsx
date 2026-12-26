@@ -26,6 +26,7 @@ function Pages() {
       <Stack.Screen name="map/index" options={section} />
       <Stack.Screen name="calls/index" options={section} />
       <Stack.Screen name="invite" options={{ title: "Invite people" }} />
+      <Stack.Screen name="settings" options={{ title: "Group settings" }} />
       <Stack.Screen name="photos/add" options={{ title: "Add photos" }} />
       <Stack.Screen name="photos/[photoId]" options={{ title: "Photo" }} />
       <Stack.Screen name="map/share" options={{ title: "Share your location" }} />

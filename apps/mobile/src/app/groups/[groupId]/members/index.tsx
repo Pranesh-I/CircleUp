@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import { allMembers, loadNames, UNKNOWN } from "@/lib/people";
 import { ConfirmButton } from "@/ui/forms";
-import { Card, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
+import { Button, Card, ErrorNote, Face, Loading, Note, Page, Row, Text } from "@/ui/parts";
 import { useData } from "@/ui/use-data";
 
 /** Members, leave, remove, hand over the group (M7). Group checks again who may do what. */
@@ -32,6 +32,7 @@ export default function Members() {
     <Page section="members">
       <ErrorNote error={error} />
       {message && <Note>{message}</Note>}
+      {canManage && <Button label="Invite people" icon="add" onPress={() => router.push({ pathname: "/groups/[groupId]/invite", params: { groupId } })} />}
       <Card>
       <Text kind="heading">Members</Text>
       {members.map(({ accountId, joinTime }) => {

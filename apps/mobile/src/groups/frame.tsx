@@ -20,14 +20,14 @@ const SECTIONS = [
 ] as const satisfies { name: string; label: string; icon: IconName; shift?: number }[];
 export type Section = (typeof SECTIONS)[number]["name"];
 
-interface Frame { groupId: string; minimum?: number; group?: Schemas["Group"]; me?: string; reload: () => Promise<void> }
+interface Frame { groupId: string; minimum?: number; group?: Schemas["Group"]; me?: string; error?: unknown; reload: () => Promise<void> }
 const FrameContext = createContext<Frame | undefined>(undefined);
 export const useGroupFrame = () => useContext(FrameContext);
 
 /** Around every page of a group: its colour, and what the half oval shows. */
 export function GroupFrame({ children }: { children: ReactNode }) {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
-  const { data, reload } = useData(groupId, async () => {
+  const { data, error, reload } = useData(groupId, async () => {
     const [{ group }, { account }] = await Promise.all([unwrap(api.GET("/v1/groups/{groupId}", { params: { path: { groupId } } })), unwrap(api.GET("/v1/me"))]);
     if (group) rememberGroups([group]);
     // Only an unusual state needs the number. The page works without it.
@@ -38,7 +38,7 @@ export function GroupFrame({ children }: { children: ReactNode }) {
   const group = data?.group ?? knownGroup(groupId);
   const me = data?.me;
   const minimum = data?.minimum;
-  const frame = useMemo(() => ({ groupId, group, me, minimum, reload }), [groupId, group, me, minimum, reload]);
+  const frame = useMemo(() => ({ groupId, group, me, minimum, error, reload }), [groupId, group, me, minimum, error, reload]);
   return <GroupColourContext.Provider value={colourOf(group ?? { groupId })}><FrameContext.Provider value={frame}>{children}</FrameContext.Provider></GroupColourContext.Provider>;
 }
 
@@ -56,7 +56,7 @@ export function GroupHeader({ current }: { current: Section }) {
   const { points, ...oval } = useOval("group", SECTIONS.length + 1);
   const middle = SECTIONS.length / 2;
   const go = (name: Section) => { if (name !== current) router.replace({ pathname: `/groups/[groupId]/${name}`, params: { groupId } }); };
-  const canInvite = group !== undefined && group.ownerAccountId === me && !["GROUP_STATUS_SUSPENDED", "GROUP_STATUS_CLOSED"].includes(group.status);
+  const canManage = group !== undefined && group.ownerAccountId === me && !["GROUP_STATUS_SUSPENDED", "GROUP_STATUS_CLOSED"].includes(group.status);
   return (
     <View style={{ paddingBottom: BELOW }}>
       <StatusBar style={colour.onMain === neutral.surface ? "light" : "dark"} />
@@ -64,9 +64,9 @@ export function GroupHeader({ current }: { current: Section }) {
         <View style={[styles.middle, { top: 46 + oval.above }]}>
           <NativeText accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.name, { color: colour.onMain }]}>{group?.name ?? " "}</NativeText>
           <NativeText maxFontSizeMultiplier={1.2} style={[styles.count, { color: colour.onMain }]}>{group ? countMembers(group.memberCount) : " "}</NativeText>
-          {canInvite && (
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/groups/[groupId]/invite", params: { groupId } })} style={({ pressed }) => [styles.invite, pressed && { opacity: 0.8 }]}>
-              <Icon name="add" size={17} color={neutral.ink} /><NativeText maxFontSizeMultiplier={1.2} style={styles.inviteText}>Invite people</NativeText>
+          {canManage && (
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/groups/[groupId]/settings", params: { groupId } })} style={({ pressed }) => [styles.invite, pressed && { opacity: 0.8 }]}>
+              <Icon name="settings" size={17} color={neutral.ink} /><NativeText maxFontSizeMultiplier={1.2} style={styles.inviteText}>Group settings</NativeText>
             </Pressable>
           )}
         </View>
