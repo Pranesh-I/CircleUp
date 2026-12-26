@@ -5,25 +5,24 @@ import { api } from "@/auth";
 import { config } from "@/config";
 import { ConfirmAction } from "@/expenses/parts";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
-import { Button, Note } from "@/ui/parts";
+import { Button } from "@/ui/parts";
+import { toast } from "@/ui/toasts";
 
 /** For the person who planned the event and the group's owner. */
 export function EventControls({ groupId, event, canChange, reload }: { groupId: string; event: Schemas["Event"]; canChange: boolean; reload: () => Promise<void> }) {
   const router = useRouter();
-  const [message, setMessage] = useState("");
   const [isCalling, setCalling] = useState(false);
   const path = { groupId, eventId: event.eventId };
   const isVideo = event.callKind === "CALL_KIND_VIDEO";
   const replaces = event.status === "EVENT_STATUS_SCHEDULED" ? " This replaces what was planned for the start, and no more reminders are sent." : "";
   const refresh = () => void reload();
   const finish = (text: string, isCall = false) => {
-    setMessage(text);
+    if (text) toast(text);
     setCalling(isCall);
     refresh();
   };
   return (
     <>
-      {message ? <Note>{message}</Note> : null}
       {isCalling && <Button label="Go to calls" onPress={() => router.push({ pathname: "/groups/[groupId]/calls", params: { groupId } })} />}
       {/* A new version of the event makes the buttons available again. */}
       <View key={event.version} style={{ gap: 16 }}>
@@ -52,7 +51,7 @@ export function EventControls({ groupId, event, canChange, reload }: { groupId: 
           </>
         )}
         <ConfirmAction
-          label="Cancel event" title={`Cancel “${event.title}”?`} confirm="Cancel event" confirming="Cancelling" dismiss="Keep event" onDone={() => finish("")} onRefused={refresh}
+          isHeld label="Cancel event" title={`Cancel “${event.title}”?`} confirm="Cancel event" confirming="Cancelling" dismiss="Keep event" onDone={() => finish("")} onRefused={refresh}
           perform={(key) => unwrap(api.POST("/v1/groups/{groupId}/events/{eventId}/cancel", { params: { path, header: withKey(key) } }))}
         >
           It stays in the list, marked as cancelled. The person who planned it and everybody who answered yes or maybe are told. This cannot be undone.

@@ -10,6 +10,7 @@ import { type ColourName, colourNames, groupColours } from "@/ui/colours";
 import { Field } from "@/ui/forms";
 import { Button, Card, ErrorNote, Loading, Note, Page, Text } from "@/ui/parts";
 import { useColours } from "@/ui/theme";
+import { toast } from "@/ui/toasts";
 import { useAction } from "@/ui/use-action";
 
 /** Pictures, name, description and colour. Group checks again that only the owner changes them. */
@@ -25,7 +26,6 @@ function Form({ group, reload }: { group: Schemas["Group"]; reload: () => Promis
   const [before, setBefore] = useState(() => draftOf(group));
   const [draft, setDraft] = useState(before);
   const [problem, setProblem] = useState<string>();
-  const [isSaved, setSaved] = useState(false);
   const save = useAction((body: Schemas["UpdateGroupBody"], key) => unwrap(
     api.PATCH("/v1/groups/{groupId}", { params: { path: { groupId: group.groupId }, header: withKey(key) }, body }),
   ).catch(async (failure: unknown) => {
@@ -33,7 +33,7 @@ function Form({ group, reload }: { group: Schemas["Group"]; reload: () => Promis
     if (failure instanceof ApiError && failure.reason === "STALE_VERSION") await reload();
     throw failure;
   }));
-  const change = (part: Partial<SettingsDraft>) => { setSaved(false); setDraft((now) => ({ ...now, ...part })); };
+  const change = (part: Partial<SettingsDraft>) => { setDraft((now) => ({ ...now, ...part })); };
   const wanted = changeOf(draft, before);
 
   function submit() {
@@ -41,14 +41,13 @@ function Form({ group, reload }: { group: Schemas["Group"]; reload: () => Promis
     if (!draft.name.trim()) return;
     void save.run({ ...wanted, expectedVersion: group.version }, ({ group: saved }) => {
       if (saved) { setBefore(draftOf(saved)); setDraft(draftOf(saved)); }
-      setSaved(true);
+      toast("Your changes are saved.");
       void reload();
     });
   }
   return (
     <Page footer={<>
       <ErrorNote error={save.error} messages={{ STALE_VERSION: "The group changed in the meantime, for example because somebody joined. Your entries are still here. Save them again." }} />
-      {isSaved && <Note>Your changes are saved.</Note>}
       <Button label="Save changes" busyLabel="Saving" isBusy={save.isPending} isDisabled={Object.keys(wanted).length === 0} onPress={submit} />
     </>}>
       <GroupPictures group={group} reload={reload} />

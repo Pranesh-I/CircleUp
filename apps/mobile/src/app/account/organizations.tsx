@@ -1,21 +1,20 @@
-import { useState } from "react";
 import { View } from "react-native";
 import { answerInvitation, JOINING, LEAVING, leaveOrganization, loadOrganizations } from "@/account/organizations";
 import { api } from "@/auth";
 import { Badge, ConfirmAction, Problem, Screen } from "@/expenses/parts";
 import type { Schemas } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
-import { Button, Card, ErrorNote, Loading, Note, Row, Text } from "@/ui/parts";
+import { glide } from "@/ui/motion";
+import { Button, Card, ErrorNote, Loading, Row, Text } from "@/ui/parts";
+import { toast } from "@/ui/toasts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
 export default function Organizations() {
   const { data, error, reload } = useData("organizations", () => loadOrganizations(api));
-  const [message, setMessage] = useState<string>();
-  const finish = (text: string) => { setMessage(text); void reload(); };
+  const finish = (text: string) => { toast(text); void reload().finally(glide); };
   return (
     <Screen reload={reload}>
-      {message && <Note>{message}</Note>}
       <Problem error={error} onRetry={reload} />
       {!data && !error && <Loading />}
       {data && data.invitations.length > 0 && <Text kind="heading">Invitations</Text>}

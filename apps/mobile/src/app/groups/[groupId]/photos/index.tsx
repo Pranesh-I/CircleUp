@@ -10,7 +10,7 @@ import { storageOrigin } from "@/photos/config";
 import { loadAlbum, VIEWING } from "@/photos/load";
 import { ProgressBar } from "@/photos/parts";
 import { Thumbnail } from "@/photos/thumbnail";
-import { Button, Loading, Note, Text } from "@/ui/parts";
+import { Button, Empty, Loading, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -59,11 +59,11 @@ export default function Photos() {
             <Text kind="extra">{`${formatBytes(album.used)} of ${formatBytes(album.limit)} used`}</Text>
             <ProgressBar label="Space used" value={album.limit ? album.used / album.limit : 1} />
           </View>
-          {album.photos.length === 0 && <Text>There are no photos yet.</Text>}
+          {album.photos.length === 0 && <Empty icon="photos">There are no photos yet.</Empty>}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-            {album.photos.map((photo) => (
+            {album.photos.map((photo, i) => (
               <Thumbnail
-                key={photo.photoId} photo={photo} uploader={album.names[photo.uploaderAccountId] || UNKNOWN}
+                key={photo.photoId} place={i} photo={photo} uploader={album.names[photo.uploaderAccountId] || UNKNOWN}
                 onOpen={() => router.push({ pathname: "/groups/[groupId]/photos/[photoId]", params: { groupId, photoId: photo.photoId } })}
               />
             ))}

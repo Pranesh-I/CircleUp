@@ -6,8 +6,9 @@ import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { storageOrigin } from "@/photos/config";
 import { Dialog } from "@/ui/forms";
-import { Button, Card, ErrorNote, Loading, Note, Text } from "@/ui/parts";
+import { Button, Card, ErrorNote, Loading, Text } from "@/ui/parts";
 import { useColours } from "@/ui/theme";
+import { toast } from "@/ui/toasts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 import { GroupCard } from "./group-card";
@@ -25,17 +26,15 @@ export function GroupPictures({ group, reload }: { group: Schemas["Group"]; relo
   const router = useRouter();
   const colours = useColours();
   const [part, setPart] = useState<Part>();
-  const [saved, setSaved] = useState<string>();
   const album = useData(groupId, async () => (await unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { path: { groupId }, query: { pageSize: 24 } } }))).photos.filter((photo) => photo.thumbnailReady));
   const save = useAction((body: Schemas["UpdateGroupBody"], key) => unwrap(api.PATCH("/v1/groups/{groupId}", { params: { path: { groupId }, header: withKey(key) }, body })).catch(async (failure: unknown) => {
     if (failure instanceof ApiError && failure.reason === "STALE_VERSION") await reload();
     throw failure;
   }));
   const choose = (which: Part, photoId: string) => {
-    setSaved(undefined);
     void save.run({ expectedVersion: group.version, [which]: photoId }, () => {
       setPart(undefined);
-      setSaved(TEXTS[which].saved);
+      toast(TEXTS[which].saved);
       void reload();
     });
   };
@@ -46,10 +45,9 @@ export function GroupPictures({ group, reload }: { group: Schemas["Group"]; relo
       <View><Text kind="heading">Photo and banner</Text><Text kind="extra">Everybody in the group sees them.</Text></View>
       <View pointerEvents="none"><GroupCard group={group} onPress={() => undefined} /></View>
       {!part && problem}
-      {saved && <Note>{saved}</Note>}
       {(["picturePhotoId", "bannerPhotoId"] as const).map((which) => (
         <View key={which} style={styles.buttons}>
-          <Button kind="ordinary" label={TEXTS[which].change} isDisabled={save.isPending} onPress={() => { setSaved(undefined); setPart(which); }} />
+          <Button kind="ordinary" label={TEXTS[which].change} isDisabled={save.isPending} onPress={() => setPart(which)} />
           {group[which] ? <Button kind="ordinary" label={TEXTS[which].remove} isDisabled={save.isPending} onPress={() => choose(which, "")} /> : null}
         </View>
       ))}

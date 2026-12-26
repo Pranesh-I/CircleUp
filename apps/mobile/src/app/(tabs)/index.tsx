@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GroupPicture } from "@/groups/group-picture";
 import { loadMine } from "@/groups/load";
@@ -10,13 +10,14 @@ import type { Schemas } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { initialsOf } from "@/lib/face";
 import { countMembers } from "@/lib/format";
-import { useSettings } from "@/settings";
+import { inOrder, useSettings } from "@/settings";
 import { colourOf, groupColours, neutral } from "@/ui/colours";
 import { lastStart, moveStart, ON_OVAL } from "@/ui/half-dozen";
 import { Icon } from "@/ui/icons";
+import { glide, Pop, useFollow } from "@/ui/motion";
 import { at, Oval, OvalLabel, RoundButton, useOval } from "@/ui/oval";
 import { Button, Card, ErrorNote, Loading, Page, Text } from "@/ui/parts";
-import { display, EDGE, font } from "@/ui/theme";
+import { display, EDGE, font, useIsDark, usePlainColours } from "@/ui/theme";
 import { useData } from "@/ui/use-data";
 import { Wallpaper } from "@/ui/wallpaper";
 
@@ -24,7 +25,7 @@ import { Wallpaper } from "@/ui/wallpaper";
 export default function Home() {
   const router = useRouter();
   const { height } = useWindowDimensions();
-  const { wallpaper } = useSettings();
+  const { wallpaper, order } = useSettings();
   const { data, error } = useData("groups", loadMine);
   const isKnown = data !== undefined;
   // A link that was opened before signing in or registering goes on here.
@@ -47,7 +48,7 @@ export default function Home() {
     <View style={{ flex: 1 }}>
       <StatusBar style="light" />
       <Wallpaper name={wallpaper} height={Math.min(400, height * 0.5)} />
-      <GroupsOval groups={data?.groups} />
+      <GroupsOval groups={data && inOrder(data.groups, order)} />
       <View style={styles.below}>
         {!data && !error && <Card><Loading /></Card>}
         {error !== undefined && <Card><ErrorNote error={error} /></Card>}
@@ -71,6 +72,8 @@ const Plain = ({ title, text, children }: { title: string; text: string; childre
 
 function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
   const router = useRouter();
+  const isDark = useIsDark();
+  const { ink, surface, line } = usePlainColours();
   const [start, setStart] = useState(0);
   const [heldId, setHeldId] = useState<string>();
   const first = Math.min(start, lastStart(groups.length)); // The list can become shorter.
@@ -83,14 +86,14 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
     const isEnd = moveStart(first, step, groups.length) === first;
     return (
       <View style={at(point, 46)}>
-        <RoundButton label={step < 0 ? "Previous group" : "Next group"} size={46} isDisabled={isEnd} onPress={() => setStart(moveStart(first, step, groups.length))} style={{ backgroundColor: neutral.surface }}>
-          <Icon name={step < 0 ? "previous" : "next"} size={20} color={isEnd ? neutral.disabledArrow : neutral.ink} />
+        <RoundButton label={step < 0 ? "Previous group" : "Next group"} size={46} isDisabled={isEnd} onPress={() => { glide(); setStart(moveStart(first, step, groups.length)); }} style={{ backgroundColor: surface }}>
+          <Icon name={step < 0 ? "previous" : "next"} size={20} color={isEnd ? neutral.disabledArrow : ink} />
         </RoundButton>
       </View>
     );
   };
   return (
-    <Oval {...oval} fill={colour.main} line={neutral.surface}>
+    <Oval {...oval} fill={colour.main} line={isDark ? line : neutral.surface}>
       <View style={[styles.middle, { top: 92 + oval.above }]}>
         {held ? (
           <>
@@ -115,20 +118,30 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
         const shift = depth > 280 ? 8 : depth > 200 ? 14 : 0; // Away from the neighbour below.
         return (
           <View key={group.groupId} style={[at(points[i]!, 62), { zIndex: isHeld ? ON_OVAL + 1 : side < 0 ? ON_OVAL - i : i }]}>
-            <Pressable
-              accessibilityRole="button" accessibilityLabel={`Open ${group.name}`} delayLongPress={250} onLongPress={() => setHeldId(group.groupId)} onPressOut={() => setHeldId(undefined)}
-              onPress={() => router.push({ pathname: "/groups/[groupId]", params: { groupId: group.groupId } })}
-              style={[styles.group, { backgroundColor: main }, isHeld && { transform: [{ scale: 1.25 }] }]}
-            >
-              <NativeText allowFontScaling={false} style={[styles.initials, { color: onMain }]}>{initialsOf(group.name)}</NativeText>
-              <GroupPicture groupId={group.groupId} photoId={group.picturePhotoId} isRound />
-            </Pressable>
+            <Pop delay={i * 55}>
+              <Bouncing isHeld={isHeld}>
+                <Pressable
+                  accessibilityRole="button" accessibilityLabel={`Open ${group.name}`} delayLongPress={250} onLongPress={() => setHeldId(group.groupId)} onPressOut={() => setHeldId(undefined)}
+                  onPress={() => router.push({ pathname: "/groups/[groupId]", params: { groupId: group.groupId } })}
+                  style={[styles.group, { backgroundColor: main }]}
+                >
+                  <NativeText allowFontScaling={false} style={[styles.initials, { color: onMain }]}>{initialsOf(group.name)}</NativeText>
+                  <GroupPicture groupId={group.groupId} photoId={group.picturePhotoId} isRound />
+                </Pressable>
+              </Bouncing>
+            </Pop>
             {!isHeld && <OvalLabel lines={2} width={78} shift={side * shift}>{group.name}</OvalLabel>}
           </View>
         );
       })}
     </Oval>
   );
+}
+
+/** The group under the finger comes forward. */
+function Bouncing({ isHeld, children }: { isHeld: boolean; children: React.ReactNode }) {
+  const value = useFollow(isHeld, 200);
+  return <Animated.View style={{ transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) }] }}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
