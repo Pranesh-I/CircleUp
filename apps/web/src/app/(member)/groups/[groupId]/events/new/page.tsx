@@ -16,7 +16,7 @@ export default async function NewEventPage({ params }: PageProps<"/groups/[group
     <>
       <BackLink href={back}>Back to events</BackLink>
       <PageHeader title="Plan an event" />
-      <Card>{group?.status === "GROUP_STATUS_ACTIVE" ? <EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} /> : <p>Events can be planned while the group is active.</p>}</Card>
+      {group?.status === "GROUP_STATUS_ACTIVE" ? <EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} /> : <Card>Events can be planned while the group is active.</Card>}
     </>
   );
 }

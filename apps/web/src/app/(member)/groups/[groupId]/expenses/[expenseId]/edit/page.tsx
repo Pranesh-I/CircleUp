@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { BackLink, Card, PageHeader } from "@/components/ui";
+import { BackLink, PageHeader } from "@/components/ui";
 import { ExpenseForm } from "../../expense-form";
 import { loadExpense } from "../load";
 
@@ -15,7 +15,7 @@ export default async function EditExpensePage({ params }: PageProps<"/groups/[gr
     <>
       <BackLink href={back}>Back to the expense</BackLink>
       <PageHeader title="Change an expense">Debts are corrected. What was already paid stays recorded.</PageHeader>
-      <Card><ExpenseForm groupId={groupId} me={me.accountId} people={people} currency={expense.currencyCode} currencies={[]} expense={expense} /></Card>
+      <ExpenseForm groupId={groupId} me={me.accountId} people={people} currency={expense.currencyCode} currencies={[]} expense={expense} />
     </>
   );
 }

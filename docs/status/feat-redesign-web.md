@@ -8,7 +8,8 @@ The new design for the web app. The branch starts from `release/v1.0.0` with PR 
 | A group's pages in its colour, with the half oval instead of the list of pages | DONE |
 | Home with the oval and wallpaper, Settings, All groups with search, the narrow menu | DONE |
 | Call screen, members, invitations, photos, expenses, events and map in the layout of the design | DONE |
-| Create a group, new expense, new event, sign-up, answering an invitation | Only the new colours, fonts and fields |
+| New expense, new event | DONE on `feat/web-form-layout` |
+| Create a group, sign-up, answering an invitation | Only the new colours, fonts and fields |
 | Position of incoming calls | OPEN. It needs the web app to ring first (CAL-4) |
 | Group settings: name, description, colour | DONE on `feat/web-group-settings`. Needs the server part of `feat/group-update`, so it must not run before that stack update |
 | Own photo as wallpaper, picture and banner of a group, "Add people" in a call, chat | Not built, so not shown |
