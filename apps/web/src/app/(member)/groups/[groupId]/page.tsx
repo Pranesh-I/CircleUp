@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { Icon } from "@/components/icon";
 import { OpenCall } from "@/components/open-call";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
-import { BackLink, Badge, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Badge, ButtonLink, Card, Columns, Notice, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
-import { countMembers, describeGroupStatus, formatTime } from "@/lib/format";
+import { describeGroupStatus, formatTime } from "@/lib/format";
 import { isOver } from "@/lib/calls";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
@@ -37,14 +38,23 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
 
   return (
     <>
-      <BackLink href="/groups">All groups</BackLink>
-      <PageHeader title={group.name}>
-        {group.description}
-      </PageHeader>
-      <p className="mb-4 flex flex-wrap items-center gap-3 text-muted"><Badge>{label}</Badge>{countMembers(group.memberCount)}</p>
+      {/* The oval already shows the name. */}
+      <h1 className="sr-only">{group.name}</h1>
+      <div className="mb-5 flex flex-wrap items-center justify-center gap-3 text-center">
+        <Badge>{label}</Badge>
+        {group.description && <p className="max-w-prose break-words">{group.description}</p>}
+      </div>
       {explanation && <Notice>{explanation}</Notice>}
       {hasCalls && <RefreshOnReturn />}
       {call && <OpenCall call={call} me={me.accountId} names={names} />}
+      <Columns side={(
+        <>
+          {canManage && <Card title="Invite people"><p className="mb-4 text-muted">Send a link, or invite somebody by email or phone number.</p><ButtonLink href={`${path}/invitations`}><Icon name="plus" />Create an invitation</ButtonLink></Card>}
+          <Card title="Leave this group">
+            <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
+          </Card>
+        </>
+      )}>
       <Card title="Members">
         {!names && <Notice>Names are temporarily unavailable.</Notice>}
         <MemberList
@@ -59,9 +69,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         />
         <Pagination path={path} current={pageToken} next={nextPageToken} />
       </Card>
-      <Card title="Leave this group">
-        <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
-      </Card>
+      </Columns>
     </>
   );
 }

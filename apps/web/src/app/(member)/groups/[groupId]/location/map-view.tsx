@@ -125,7 +125,7 @@ export function MapView({ ref, places, onShown, onCrowd }: {
         </Notice>
       )}
       <div hidden={problem === "all"}>
-        <div ref={container} className="h-80 rounded-md border border-line bg-tint sm:h-112" />
+        <div ref={container} className="map-canvas" />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted">
             <a href="https://openfreemap.org" className="inline-flex min-h-11 items-center underline">OpenFreeMap</a>{" "}

@@ -27,7 +27,7 @@ export function CreateGroupForm({ organizations }: { organizations: { organizati
     void run({ name: text("name"), description: text("description"), organizationId: text("organizationId") }, ({ group }) => {
       setCreated(true); // Stays disabled while the next page loads.
       router.push(group ? `/groups/${group.groupId}/invitations` : "/groups");
-      router.refresh(); // The sidebar lists the groups.
+      router.refresh(); // Home lists the groups.
     });
   }
 

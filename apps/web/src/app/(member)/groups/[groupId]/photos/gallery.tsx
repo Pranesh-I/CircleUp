@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
+import { Face } from "@/components/face";
 import { Button, Notice } from "@/components/ui";
 import { useIsReady } from "@/components/button";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
@@ -10,6 +11,7 @@ import { formatBytes } from "@/lib/format";
 
 export interface GalleryPhoto {
   groupId: string; photoId: string; caption: string; uploader: string; added: string;
+  day: string; isMine: boolean;
   contentType: string; byteSize: number; width: number; height: number; thumbnailReady: boolean;
 }
 
@@ -18,6 +20,17 @@ const describe = (photo: GalleryPhoto) => photo.caption || `Photo by ${photo.upl
 
 const REFRESH_MS = 2_000;
 const REFRESHES = 15;
+
+/** Photos of one person on one day that follow each other, like one message in a chat. */
+function runsOf(photos: GalleryPhoto[]): GalleryPhoto[][] {
+  const runs: GalleryPhoto[][] = [];
+  for (const photo of photos) {
+    const last = runs.at(-1);
+    if (last && last[0]!.day === photo.day && last[0]!.uploader === photo.uploader && last[0]!.isMine === photo.isMine) last.push(photo);
+    else runs.push([photo]);
+  }
+  return runs;
+}
 
 export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
   const router = useRouter();
@@ -36,17 +49,31 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        {photos.map((photo) => (
-          <li key={photo.photoId} className="min-w-0">
-            {photo.thumbnailReady
-              ? <Thumbnail photo={photo} onOpen={() => setOpen(photo)} />
-              : <OpenButton photo={photo} onOpen={() => setOpen(photo)}>Preview is being prepared</OpenButton>}
-            <p className="mt-2 truncate">{photo.caption}</p>
-            <p className="text-sm break-words text-muted">{photo.uploader}, {photo.added}</p>
-          </li>
-        ))}
-      </ul>
+      {runsOf(photos).map((run, i, runs) => {
+        const [{ day, uploader, isMine, photoId }] = run as [GalleryPhoto];
+        return (
+          <div key={photoId}>
+            {runs[i - 1]?.[0]!.day !== day && <p className="photo-day">{day}</p>}
+            <div className={`photo-run ${isMine ? "is-mine" : ""}`}>
+              {!isMine && <Face name={uploader} />}
+              <div className="min-w-0">
+                <p className="mb-1 text-sm font-medium break-words">{isMine ? "You" : uploader}</p>
+                <ul>
+                  {run.map((photo) => (
+                    <li key={photo.photoId}>
+                      {photo.thumbnailReady
+                        ? <Thumbnail photo={photo} onOpen={() => setOpen(photo)} />
+                        : <OpenButton photo={photo} onOpen={() => setOpen(photo)}>Preview is being prepared</OpenButton>}
+                      <p className="mt-1 truncate text-sm">{photo.caption}</p>
+                      <p className="text-sm text-muted">{photo.added.split(", ").at(-1)}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        );
+      })}
       {open && <Viewer key={open.photoId} photo={open} onClose={() => setOpen(undefined)} />}
     </>
   );
@@ -57,7 +84,7 @@ function OpenButton({ photo, onOpen, children }: { photo: GalleryPhoto; onOpen: 
   return (
     <button
       type="button" disabled={!isReady} aria-haspopup="dialog" aria-label={`Open: ${describe(photo)}`} onClick={onOpen}
-      className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md border border-line bg-tint p-0 text-sm text-muted"
+      className="flex aspect-3/2 w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-tint p-0 text-sm text-muted"
     >
       {children}
     </button>

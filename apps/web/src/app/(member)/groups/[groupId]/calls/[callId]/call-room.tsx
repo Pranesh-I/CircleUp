@@ -172,8 +172,8 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
   const invited = (status: string) => withStatus(call, status).filter((id) => !view.people.some((one) => one.accountId === id)).map((id) => names[id] || "an unknown member");
   const [ringing, declined] = [invited("RINGING"), invited("DECLINED")];
   return (
-    <div className="max-lg:pb-40">
-      <h2 ref={heading} tabIndex={-1} className="mb-3 text-lg font-bold">You are in the call</h2>
+    <div className="in-call">
+      <h2 ref={heading} tabIndex={-1} className="mb-4 text-center text-lg font-bold">You are in the call</h2>
       <div role="status">
         {view.isReconnecting && <p className="mb-4 rounded-md bg-warn-tint px-4 py-3 text-warn">The connection is interrupted. We are trying to bring you back…</p>}
         {isSoonOver && <p className="mb-4 rounded-md bg-warn-tint px-4 py-3 text-warn">This call ends at {formatClock(call.endDeadline)}, because a call has a time limit.</p>}
@@ -187,13 +187,13 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
           {declined.length > 0 && <p className="break-words">Declined: {listNames(declined)}</p>}
         </Card>
       )}
-      {endForAll && <div className="mb-6">{endForAll}</div>}
       <section aria-label="Your microphone and camera" className="call-controls">
-        <div className="lg:flex lg:gap-8">
+        <div className="call-switches">
           <Switch icon="mic" label="Microphone" checked={turning.microphone ?? view.microphone} disabled={isLeaving} onChange={(on) => void turn("microphone", on)} />
           {hasCamera && <Switch icon="video" label="Camera" checked={turning.camera ?? view.camera} disabled={isLeaving} onChange={(on) => void turn("camera", on)} />}
         </div>
-        <div className="grid min-h-14 lg:min-w-48"><Button variant="danger" disabled={isLeaving} onClick={() => void goAway()}>{isLeaving ? "Leaving…" : "Leave call"}</Button></div>
+        {endForAll}
+        <div className="grid lg:min-w-40"><Button className="leave-call" disabled={isLeaving} onClick={() => void goAway()}>{isLeaving ? "Leaving…" : "Leave call"}</Button></div>
       </section>
     </div>
   );

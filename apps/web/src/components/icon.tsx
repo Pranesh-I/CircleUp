@@ -12,6 +12,11 @@ export const ICONS = {
   video: "M3 7h12v10H3zM15 11l6-3v8l-6-3z",
   mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   check: "M5 12l5 5 9-10",
+  home: "M4 11l8-7 8 7v9h-6v-6h-4v6H4z",
+  menu: "M4 5h16v14H4zM9 5v14",
+  settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  leave: "M10 4H5v16h5M9 12h11M16 8l4 4-4 4",
+  plus: "M12 5v14M5 12h14",
 };
 export type IconName = keyof typeof ICONS;
 

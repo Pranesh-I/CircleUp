@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackLink, Card, PageHeader, Pagination } from "@/components/ui";
+import { Card, Columns, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatTime } from "@/lib/format";
@@ -35,12 +35,14 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
 
   return (
     <>
-      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title={`Invite people to ${group.name}`} />
       {!isOwner ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
-        <>
-          <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
-          <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
+        <Columns side={(
+          <>
+            <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
+            <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
+          </>
+        )}>
           <Card title="Open invitations">
             {!pending ? <p className="text-muted">Open invitations cannot be shown or withdrawn yet. A link stops working once it is used or expires.</p>
             : pending.invitations.length === 0 ? <p className="text-muted">There are no open invitations.</p> : (
@@ -61,7 +63,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
             )}
             {pending && <Pagination path={path} current={pageToken} next={pending.nextPageToken} />}
           </Card>
-        </>
+        </Columns>
       )}
     </>
   );

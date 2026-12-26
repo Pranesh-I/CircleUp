@@ -42,6 +42,11 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
+/** Two columns on a wide screen, the second one narrower. On a small one they follow each other. */
+export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
+  return <div className="columns"><div className="min-w-0">{children}</div><div className="min-w-0">{side}</div></div>;
+}
+
 export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; children: ReactNode }) {
   const danger = tone === "danger";
   return (
