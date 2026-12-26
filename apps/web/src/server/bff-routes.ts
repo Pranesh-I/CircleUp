@@ -12,6 +12,7 @@ type Operation = { [P in keyof paths]: { [M in Writable]: paths[P][M] extends { 
 const ALLOWED: readonly Operation[] = [
   "POST /v1/accounts",
   "PATCH /v1/me",
+  "DELETE /v1/me",
   "POST /v1/me/contacts",
   "POST /v1/me/contacts/{contactId}/confirm",
   "POST /v1/groups",

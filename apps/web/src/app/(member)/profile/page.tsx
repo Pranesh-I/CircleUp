@@ -65,6 +65,11 @@ export default async function ProfilePage() {
       <Card title="Age">
         <p className="text-muted">You declared your own date of birth when you registered. CircleUp has not verified it.</p>
       </Card>
+
+      <Card title="Delete account">
+        <p className="mb-3 text-muted">Deletes your profile, photos and memberships for good. You can read first what goes and what stays.</p>
+        <ButtonLink href="/profile/delete" variant="secondary">Delete account</ButtonLink>
+      </Card>
     </>
   );
 }

@@ -86,6 +86,10 @@ export class FakeGateway {
     this.#accounts.get(username)!.status = status;
   }
 
+  accountStatus(username: string): Schemas["AccountStatus"] {
+    return this.#accounts.get(username)!.status;
+  }
+
   reportsIn(groupId: string): Schemas["Report"][] {
     return this.#reports.filter((r) => r.groupId === groupId);
   }
@@ -479,6 +483,12 @@ export class FakeGateway {
         account!.displayName = body.displayName.trim();
       }
       return { account };
+    },
+    // What the other services erase is not visible to the person any more.
+    deleteMyAccount: ({ account }) => {
+      account!.status = "ACCOUNT_STATUS_DELETED";
+      this.#hiddenProfiles.add(account!.accountId);
+      return { deletionDueTime: later(30 * 24 * HOUR) };
     },
     startContactVerification: ({ account, body }) => {
       const contact: Schemas["Contact"] = { contactId: randomUUID(), kind: body.kind as Schemas["ContactKind"], address: body.address!, verified: false };

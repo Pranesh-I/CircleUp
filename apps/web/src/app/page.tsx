@@ -1,3 +1,4 @@
+import { AccountDeletedNotice } from "@/components/account-deleted";
 import { HomeOval } from "@/components/home-oval";
 import { ButtonLink, HardLink, PageHeader } from "@/components/ui";
 import { Welcome } from "@/components/welcome";
@@ -12,6 +13,7 @@ export default async function HomePage() {
   if (!await currentSession()) {
     return (
       <Welcome>
+        <AccountDeletedNotice />
         <PageHeader title="Keep your circle in one place">
           Plan, share and settle up with a small private group. CircleUp is open by invitation to people aged 18 and over.
         </PageHeader>
