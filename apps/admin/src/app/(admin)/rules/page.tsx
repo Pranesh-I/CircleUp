@@ -40,7 +40,7 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
         {/* The key: a question about one scope must never stay open and be answered for another. */}
         <Features key={`${scope.kind} ${scope.id}`} scope={scope} name={name} active={active && { revision: active.revision, rules: own }} author={author} inForce={inForce} wider={wider} mayEdit={mayEdit} />
       </Card>
-      {PARTS.map(({ part, title }) => (
+      <div className={isGlobal ? "grid gap-x-5 lg:grid-cols-2" : undefined}>{PARTS.map(({ part, title }) => (
         <Card key={part} title={title}>
           <Table
             label={title}
@@ -54,7 +54,7 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
             })}
           />
         </Card>
-      ))}
+      ))}</div>
       <ButtonLink href={rulesHref(scope, "/history")} variant="secondary">Earlier versions</ButtonLink>
     </>
   );

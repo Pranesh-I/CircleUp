@@ -85,7 +85,7 @@ test("no page offers a button before it works", async ({ page, username }) => {
   await gateway("addPhoto", groupId, username, "Lake view");
   const callId = await gateway("callAs", groupId, `${username}-other`, "VIDEO");
   await signIn(page, username, "/groups");
-  for (const path of ["/groups/new", "/profile", `/groups/${groupId}`, `/groups/${groupId}/invitations`, `/groups/${groupId}/photos`, `/groups/${groupId}/expenses/new`, `/groups/${groupId}/events/new`, `/groups/${groupId}/location`, `/groups/${groupId}/calls/${callId}`]) {
+  for (const path of ["/settings", "/groups/new", "/profile", `/groups/${groupId}`, `/groups/${groupId}/invitations`, `/groups/${groupId}/settings`, `/groups/${groupId}/photos`, `/groups/${groupId}/expenses/new`, `/groups/${groupId}/events/new`, `/groups/${groupId}/location`, `/groups/${groupId}/calls/${callId}`]) {
     const html = await (await page.request.get(path)).text();
     const buttons = html.match(/<button[^>]*>|<input[^>]*role="switch"[^>]*>/g) ?? [];
     expect(buttons.length, path).toBeGreaterThan(0);

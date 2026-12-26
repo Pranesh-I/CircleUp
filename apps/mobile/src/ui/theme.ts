@@ -1,17 +1,29 @@
-import { useColorScheme } from "react-native";
+import { createContext, useContext } from "react";
+import { type ColourName, groupColours, neutral, status } from "./colours";
 
-/** docs/design/tokens.css; a test compares the two. */
+/** What the parts use. Outside a group everything is black and grey, so that the colours of the groups stand out. The design is light only. */
 export const light = {
-  page: "#ffffff", side: "#eef5f4", ink: "#10262b", muted: "#48606a", line: "#cfdcdd", field: "#48606a", accent: "#0a5a66", onAccent: "#ffffff",
-  tint: "#d9ecec", warn: "#8a4b00", warnTint: "#fdeed3", danger: "#a8242f", dangerTint: "#fbe9ea",
+  page: neutral.pageBackground, surface: neutral.surface, side: neutral.neutralTint, ink: neutral.ink, muted: neutral.mutedText, line: neutral.softLine, field: neutral.controlBorder,
+  /** Links, icons, focus and marks. */
+  accent: neutral.ink,
+  /** The main button and what is chosen, with the text on it. */
+  fill: neutral.ink, onFill: neutral.surface,
+  tint: neutral.neutralTint, warn: status.chipAmberText, warnTint: status.chipAmber, danger: status.dangerText, dangerTint: status.chipRed,
 };
-export const dark: typeof light = {
-  page: "#0f1b1f", side: "#15262b", ink: "#e6f0f1", muted: "#a5bbc0", line: "#2c4249", field: "#a5bbc0", accent: "#83d0d6", onAccent: "#06282d",
-  tint: "#1c3f46", warn: "#ffcf87", warnTint: "#3d2d10", danger: "#ff9ca2", dangerTint: "#3b1d22",
-};
-export const faceInk = "#10262b";
-export const faces = ["#f2c09f", "#f0d47c", "#c5dc9a", "#9fdcc4", "#9fd3e8", "#b9c6f5", "#dcbcf0", "#f3b5c6"];
-export const useColours = () => (useColorScheme() === "dark" ? dark : light);
-export const font = "Atkinson";
+export type Colours = typeof light;
+
+export function coloursOf(name: ColourName | undefined): Colours {
+  if (!name) return light;
+  const { main, onMain, deep, pageTint, softTint, line } = groupColours[name];
+  return { ...light, page: pageTint, side: softTint, line, accent: deep, fill: main, onFill: onMain, tint: softTint };
+}
+/** Everything inside a group has its colour. */
+export const GroupColourContext = createContext<ColourName | undefined>(undefined);
+export const useColours = () => coloursOf(useContext(GroupColourContext));
+
+export const font = "Inter";
+/** Headings, names of groups, initials and large amounts. */
+export const display = "Baloo 2";
+export const radius = { control: 10, card: 14, groupRow: 18, pill: 22, sheetTop: 28 };
 /** The edge of a page on a phone. */
-export const EDGE = 18;
+export const EDGE = 16;

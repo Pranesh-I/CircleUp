@@ -6,9 +6,10 @@ import { ErrorNotice } from "@/components/error-notice";
 import { forgetLinkToken, useLinkToken } from "@/components/link-token";
 import { Button, ButtonLink, Card, HardLink, PageHeader } from "@/components/ui";
 import { useAction } from "@/components/use-action";
+import { Time } from "@/components/time";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { countMembers, formatTime } from "@/lib/format";
+import { countMembers } from "@/lib/format";
 import { loginHref } from "@/lib/return-to";
 
 const FINAL = new Set(["INVITATION_INVALID", "INVITATION_EXPIRED"]);
@@ -94,7 +95,7 @@ function Preview({ token, onAnswered }: { token: string; onAnswered: (answer: "a
       </PageHeader>
       <Card>
         <p className="mb-4 text-muted">
-          Members will see your name. The invitation expires {formatTime(invitation.expireTime)}.
+          Members will see your name. The invitation expires <Time at={invitation.expireTime} />.
         </p>
         <AnswerInvitation credential={{ token }} groupName={invitation.groupName} onAnswered={onAnswered} />
       </Card>

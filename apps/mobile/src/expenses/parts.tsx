@@ -4,16 +4,17 @@ import { useHeaderHeight } from "expo-router/react-navigation";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Section } from "@/groups/frame";
 import { formatDate } from "@/lib/format";
 import { Button, ErrorNote, Page, Text } from "@/ui/parts";
-import { EDGE, font, useColours } from "@/ui/theme";
+import { EDGE, font, radius, useColours } from "@/ui/theme";
 import { useAction } from "@/ui/use-action";
 import { isRefusal } from "./pages";
 
 /** What expenses and events need and src/ui/parts does not have yet. */
 
 /** A page with its title, except in a tab, which has its own. Pulling it down reads it again. The keyboard never covers a field. */
-export function Screen({ title, reload, children }: { title?: string; reload?: () => Promise<void>; children: ReactNode }) {
+export function Screen({ title, section, reload, children }: { title?: string; section?: Section; reload?: () => Promise<void>; children: ReactNode }) {
   const colours = useColours();
   const headerHeight = useHeaderHeight();
   const [isPulled, setPulled] = useState(false);
@@ -23,8 +24,8 @@ export function Screen({ title, reload, children }: { title?: string; reload?: (
   };
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1, backgroundColor: colours.page }}>
-      {title !== undefined && <Stack.Screen options={{ title }} />}
-      <Page refreshControl={reload && <RefreshControl refreshing={isPulled} onRefresh={pull} colors={[colours.accent]} tintColor={colours.accent} progressBackgroundColor={colours.page} />}>{children}</Page>
+      {title !== undefined && !section && <Stack.Screen options={{ title }} />}
+      <Page section={section} refreshControl={reload && <RefreshControl refreshing={isPulled} onRefresh={pull} colors={[colours.accent]} tintColor={colours.accent} progressBackgroundColor={colours.surface} />}>{children}</Page>
     </KeyboardAvoidingView>
   );
 }
@@ -65,7 +66,7 @@ export function Field({ label, hint, error, multiline, style, ...rest }: Compone
     <Labelled label={label} hint={hint} error={error}>
       <TextInput
         accessibilityLabel={label} accessibilityHint={describe(hint, error)} multiline={multiline} autoComplete="off" selectionColor={colours.accent} {...rest}
-        style={[styles.input, { color: colours.ink, backgroundColor: colours.page, borderColor: error ? colours.danger : colours.field, borderWidth: error ? 2 : 1 }, multiline && styles.lines, style]}
+        style={[styles.input, { color: colours.ink, backgroundColor: colours.surface, borderColor: error ? colours.danger : colours.field, borderWidth: error ? 2 : 1 }, multiline && styles.lines, style]}
       />
     </Labelled>
   );
@@ -78,7 +79,7 @@ function FieldButton({ label, hint, error, value, onPress }: { label: string; hi
     <Labelled label={label} hint={hint} error={error}>
       <Pressable
         accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityHint={describe(hint, error)} onPress={onPress}
-        style={({ pressed }) => [styles.input, styles.choose, { backgroundColor: pressed ? colours.side : colours.page, borderColor: error ? colours.danger : colours.field, borderWidth: error ? 2 : 1 }]}
+        style={({ pressed }) => [styles.input, styles.choose, { backgroundColor: pressed ? colours.side : colours.surface, borderColor: error ? colours.danger : colours.field, borderWidth: error ? 2 : 1 }]}
       >
         <Text style={styles.grow}>{value}</Text>
         <Text tone="accent" kind="label">Choose</Text>
@@ -92,8 +93,8 @@ export function Choice({ label, isChosen, isOne = false, onPress }: { label: str
   const colours = useColours();
   return (
     <Pressable accessibilityRole={isOne ? "radio" : "checkbox"} accessibilityState={{ checked: isChosen }} onPress={onPress} style={({ pressed }) => [styles.choice, pressed && { backgroundColor: colours.side }]}>
-      <View style={[styles.mark, { borderRadius: isOne ? 12 : 6, borderColor: isChosen ? colours.accent : colours.field, backgroundColor: isChosen && !isOne ? colours.accent : colours.page }]}>
-        {isChosen && (isOne ? <View style={[styles.dot, { backgroundColor: colours.accent }]} /> : <View style={[styles.tick, { borderColor: colours.onAccent }]} />)}
+      <View style={[styles.mark, { borderRadius: isOne ? 12 : 6, borderColor: isChosen ? colours.accent : colours.field, backgroundColor: isChosen && !isOne ? colours.accent : colours.surface }]}>
+        {isChosen && (isOne ? <View style={[styles.dot, { backgroundColor: colours.accent }]} /> : <View style={[styles.tick, { borderColor: colours.surface }]} />)}
       </View>
       <Text kind={isChosen ? "label" : "body"} style={styles.grow}>{label}</Text>
     </Pressable>
@@ -201,7 +202,7 @@ export function ConfirmAction({ label, kind = "danger", title, children, confirm
       <Button kind={kind} label={label} isDisabled={isDone} onPress={() => setOpen(true)} />
       <Modal visible={isOpen} transparent animationType="none" onRequestClose={close}>
         <View style={styles.shade}>
-          <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colours.page }]}>
+          <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colours.surface }]}>
             <ScrollView contentContainerStyle={styles.dialogContent}>
               <Text kind="heading">{title}</Text>
               <Text>{children}</Text>
@@ -218,9 +219,9 @@ export function ConfirmAction({ label, kind = "danger", title, children, confirm
 
 const styles = StyleSheet.create({
   badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2, alignSelf: "center" },
-  badgeText: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
+  badgeText: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
   field: { gap: 4 },
-  input: { minHeight: 48, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font, fontSize: 17 },
+  input: { minHeight: 48, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font, fontSize: 16 },
   lines: { minHeight: 120, textAlignVertical: "top" },
   choose: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
@@ -230,6 +231,6 @@ const styles = StyleSheet.create({
   tick: { width: 7, height: 12, borderRightWidth: 2, borderBottomWidth: 2, transform: [{ rotate: "45deg" }], marginTop: -3 },
   top: { padding: EDGE, gap: 12 },
   shade: { flex: 1, justifyContent: "center", padding: EDGE, backgroundColor: "rgba(0, 0, 0, 0.5)" },
-  dialog: { borderRadius: 8, maxHeight: "90%" },
+  dialog: { borderRadius: radius.groupRow, maxHeight: "90%" },
   dialogContent: { padding: 20, gap: 16 },
 });

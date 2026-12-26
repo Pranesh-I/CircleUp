@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { BackLink, Badge, Card, Notice, PageHeader } from "@/components/ui";
+import { BackLink, Badge, Card, Columns, Notice, PageHeader } from "@/components/ui";
+import { ReportButton } from "@/components/report-button";
 import { unwrap } from "@/lib/api/client";
 import { currentName, describeReminder, formatEventTime } from "@/lib/event-time";
 import { config } from "@/server/config";
@@ -43,7 +44,8 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
         <p>{formatEventTime(event.startTime, event.endTime, event.timeZone)} ({currentName(event.timeZone)})</p>
         <YourTime start={event.startTime} end={event.endTime} zone={event.timeZone} />
       </PageHeader>
-      <Card title="Details">
+      <Columns side={(
+        <Card title="Details">
         {event.description && <p className="mb-4 break-words whitespace-pre-wrap">{event.description}</p>}
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[auto_1fr]">
           {place && (
@@ -68,6 +70,7 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
           <dd className="min-w-0 break-words">{event.creatorAccountId ? nameOf(event.creatorAccountId) : "Somebody who has deleted their account"}</dd>
         </dl>
       </Card>
+      )}>
       <Card title="Answers">
         {canAnswer && <Answer groupId={groupId} eventId={event.eventId} current={event.myRsvp} />}
         {isOpen(event.status) && !isActive && <Notice>Events can be answered and changed while the group is active.</Notice>}
@@ -81,7 +84,9 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
           ))}
         </dl>
       </Card>
+      </Columns>
       {canCancel && <EventControls groupId={groupId} event={event} canChange={canChange} hasCalls={!!config().livekitOrigin} />}
+      {event.creatorAccountId !== me.accountId && <div className="mt-3"><ReportButton title={`Report “${event.title}”`} accessibleLabel="Report this event" subject="EVENT" subjectId={event.eventId} groupId={groupId} /></div>}
     </>
   );
 }

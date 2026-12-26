@@ -18,6 +18,6 @@ function Pending() {
   const { pending } = useLinkStatus();
   // Outside the link, so that it does not become part of the link's name.
   return pending && createPortal(
-    <p role="status" className="appear-late fixed inset-x-0 top-0 z-10 bg-accent py-1 text-center text-sm text-on-accent">Loading…</p>, document.body,
+    <p role="status" className="appear-late fixed inset-x-0 top-0 z-10 bg-fill py-1 text-center text-sm text-on-fill">Loading…</p>, document.body,
   );
 }

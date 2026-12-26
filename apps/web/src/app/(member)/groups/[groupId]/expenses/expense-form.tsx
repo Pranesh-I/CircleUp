@@ -160,7 +160,7 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
               <input
                 id={`share-${accountId}`} inputMode="decimal" autoComplete="off" value={texts[accountId] ?? ""}
                 onChange={(event) => (isExact ? setAmounts : setPercentages)({ ...texts, [accountId]: event.target.value })}
-                className="min-h-11 w-32 rounded-md border border-field bg-page px-3 py-2 text-right"
+                className="min-h-11 w-32 rounded-md border border-field bg-surface px-3 py-2 text-right"
               />
               <span className="w-10 text-muted">{isExact ? currency : "%"}</span>
             </span>

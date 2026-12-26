@@ -96,7 +96,7 @@ export class World {
       members,
       value: {
         groupId, name, description: "", status: "GROUP_STATUS_ACTIVE", region: this.#organizations.get(organizationId)?.region ?? "IN", organizationId,
-        ownerAccountId: members[0]!.accountId, memberCount: members.length, createTime: later(0), version: "1",
+        ownerAccountId: members[0]!.accountId, memberCount: members.length, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED",
       },
     });
     return groupId;

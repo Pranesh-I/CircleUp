@@ -8,7 +8,7 @@ import { Icon, type IconName } from "./icon";
 export function Switch({ id, icon, label, checked, onChange, children }: { id: string; icon: IconName; label: string; checked: boolean; onChange: (on: boolean) => void; children?: ReactNode }) {
   const isReady = useIsReady();
   return (
-    <div className="border-t border-line first:border-0">
+    <div className="border-b border-line">
       <label className="flex min-h-14 cursor-pointer items-center gap-3 has-disabled:cursor-default">
         <Icon name={icon} />
         <span className="flex-1 font-medium">{label}</span>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { HardLink, Notice, PageHeader } from "@/components/ui";
+import { Welcome } from "@/components/welcome";
 import { loginHref, safeReturnTo } from "@/lib/return-to";
 import { currentSession } from "@/server/session";
 
@@ -20,10 +21,10 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   if (await currentSession()) redirect(target);
   const message = typeof reason === "string" && Object.hasOwn(REASONS, reason) ? REASONS[reason] : undefined;
   return (
-    <>
+    <Welcome>
       <PageHeader title="Sign in">You use the same CircleUp account on the web and in the mobile app.</PageHeader>
       {message && <Notice tone={reason === "expired" ? "info" : "danger"}>{message}</Notice>}
       <HardLink href={loginHref(target)}>Continue to sign in</HardLink>
-    </>
+    </Welcome>
   );
 }

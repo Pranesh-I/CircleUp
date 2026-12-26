@@ -6,10 +6,10 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, Field, Notice } from "@/components/ui";
 import { useAction } from "@/components/use-action";
+import { Time } from "@/components/time";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { currentPosition, formatPlace } from "@/lib/device-position";
-import { formatTime } from "@/lib/format";
 
 type Position = Schemas["Position"];
 const UNCLEAR = "We do not know whether the pin was saved. Check the list before you try again.";
@@ -46,7 +46,7 @@ export function PinList({ groupId, me, nameOf, pins, canAdd, show, middle }: {
               <li key={pinId} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="break-words">{title}</p>
-                  <p className="text-sm break-words text-muted">{nameOf(accountId)}, until {formatTime(expireTime)}</p>
+                  <p className="text-sm break-words text-muted">{nameOf(accountId)}, until <Time at={expireTime} /></p>
                   {position && <p className="text-sm text-muted">{formatPlace(position)}</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">

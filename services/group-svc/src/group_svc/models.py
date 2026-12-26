@@ -17,6 +17,7 @@ from sqlalchemy import (
     Identity,
     Index,
     LargeBinary,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -53,6 +54,8 @@ class Group(Base):
     #: Copied from trusted Identity data at creation and never changed.
     region: Mapped[str] = mapped_column(Text)
     organization_id: Mapped[str | None] = mapped_column(Text)
+    #: Number of GroupColour. NULL until the owner chooses one: then it follows from the ID (see policy.py).
+    colour: Mapped[int | None] = mapped_column(SmallInteger)
     #: The owner is a membership, so nobody can own a group without being in it.
     owner_membership_id: Mapped[uuid.UUID]
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
@@ -76,6 +79,7 @@ class Group(Base):
         CheckConstraint(f"char_length(name) BETWEEN 1 AND {NAME_LENGTH}", name="name_length"),
         CheckConstraint(f"char_length(description) <= {DESCRIPTION_LENGTH}", name="description_length"),
         CheckConstraint("region <> ''", name="region_known"),
+        CheckConstraint("colour BETWEEN 1 AND 9", name="colour_known"),
         CheckConstraint("organization_id <> ''", name="organization_not_empty"),
         CheckConstraint("version > 0", name="version_positive"),
         Index(None, "create_time", "group_id"),

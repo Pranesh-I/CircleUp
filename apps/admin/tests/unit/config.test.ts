@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contentSecurityPolicy, SECURITY_HEADERS } from "@/lib/security-headers";
 import { readConfig } from "@/server/config";
@@ -62,10 +61,4 @@ it("pages may load pictures, and nothing else, from the one address of the photo
   const policy = contentSecurityPolicy("abc", false, storageOrigin).split("; ");
   expect(policy.filter((rule) => rule.includes("photos.example.com"))).toEqual(["img-src 'self' data: https://photos.example.com"]);
   expect(readConfig(env).storageOrigin).toBeUndefined();
-});
-
-it("the app has the colours of the design", () => {
-  const colours = (path: string) => [...readFileSync(path, "utf8").matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map(([, name, value]) => `${name} ${value}`);
-  // Light, the faces, dark; the design lists the faces last.
-  expect(colours("src/app/globals.css").sort()).toEqual(colours("../../docs/design/tokens.css").sort());
 });

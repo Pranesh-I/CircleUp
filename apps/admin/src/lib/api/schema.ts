@@ -1930,7 +1930,11 @@ export interface components {
             createTime?: string;
             /** Format: int64 */
             version: string;
+            /** @description Until the owner chooses one: number FNV-1a (32 bits, of the lower-case text of group_id) modulo 9, plus 1. An app that gets UNSPECIFIED from an older server calculates the same. */
+            colour: components["schemas"]["GroupColour"];
         };
+        /** @enum {string} */
+        GroupColour: "GROUP_COLOUR_UNSPECIFIED" | "GROUP_COLOUR_BLUE" | "GROUP_COLOUR_ORANGE" | "GROUP_COLOUR_YELLOW" | "GROUP_COLOUR_GREEN" | "GROUP_COLOUR_TEAL" | "GROUP_COLOUR_PINK" | "GROUP_COLOUR_VIOLET" | "GROUP_COLOUR_RED" | "GROUP_COLOUR_LIME";
         /** @enum {string} */
         GroupStatus: "GROUP_STATUS_UNSPECIFIED" | "GROUP_STATUS_PENDING" | "GROUP_STATUS_ACTIVE" | "GROUP_STATUS_RESTRICTED" | "GROUP_STATUS_SUSPENDED" | "GROUP_STATUS_CLOSED";
         /** @enum {string} */
@@ -2526,6 +2530,8 @@ export interface components {
             description?: string;
             /** Format: int64 */
             expectedVersion?: string;
+            /** @description Absent changes nothing. UNSPECIFIED is refused. */
+            colour?: components["schemas"]["GroupColour"];
         };
         UpdateGroupResponse: {
             group?: components["schemas"]["Group"];

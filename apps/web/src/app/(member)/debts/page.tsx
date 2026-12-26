@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { DebtList } from "@/components/debt-list";
-import { Card, PageHeader } from "@/components/ui";
+import { BackLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { debtsIn } from "@/server/debts";
@@ -25,6 +25,7 @@ export default async function DebtsPage() {
   });
   return (
     <>
+      <BackLink href="/profile">Profile</BackLink>
       <PageHeader title="Your debts">What you and others owe each other, also in groups that you have left. CircleUp keeps the record. It moves no money.</PageHeader>
       {groups.length === 0 ? <Card><p className="text-muted">You owe nothing, and nobody owes you anything.</p></Card>
       : groups.map(({ groupId, name, debts }) => <Card key={groupId} title={name ?? "A group you are no longer in"}><DebtList debts={debts} /></Card>)}

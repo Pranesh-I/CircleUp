@@ -21,12 +21,14 @@ const WRITES = {
   },
 };
 
-export function Suspension({ what, id, name, isSuspended }: { what: keyof typeof WRITES; id: string; name: string; isSuspended: boolean }) {
+/** `isInList`: a short label, because the row says who or what it is about. */
+export function Suspension({ what, id, name, isSuspended, isInList }: { what: keyof typeof WRITES; id: string; name: string; isSuspended: boolean; isInList?: boolean }) {
   const say = useOutcome();
   const { suspend, reinstate, suspended, reinstated, messages } = WRITES[what];
   return (
     <ConfirmAction
-      label={isSuspended ? `Reinstate this ${what}` : `Suspend this ${what}`} variant={isSuspended ? "secondary" : "danger"} version={String(isSuspended)}
+      label={`${isSuspended ? "Reinstate" : "Suspend"}${isInList ? "" : ` this ${what}`}`} accessibleLabel={isInList ? `${isSuspended ? "Reinstate" : "Suspend"} ${name}` : undefined}
+      variant={isSuspended || isInList ? "secondary" : "danger"} confirmVariant={isSuspended ? "primary" : "danger"} version={String(isSuspended)}
       title={isSuspended ? `Reinstate ${name}?` : `Suspend ${name}?`} reason="Reason" confirm={isSuspended ? "Reinstate now" : "Suspend now"} confirming={isSuspended ? "Reinstating" : "Suspending"}
       perform={(api, key, reason) => (isSuspended ? reinstate : suspend)(api, id, reason, key)} messages={messages}
       onDone={() => say(isSuspended ? `${name} was reinstated.` : `${name} was suspended.`)}

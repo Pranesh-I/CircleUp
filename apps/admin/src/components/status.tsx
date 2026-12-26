@@ -1,5 +1,6 @@
 import type { Label } from "@/lib/labels";
 
-export function Status({ text, isBad }: Label) {
-  return <span className={`inline-block rounded-sm px-2.5 py-0.5 text-[0.9375rem] leading-5.5 font-medium whitespace-nowrap ${isBad ? "bg-danger-tint text-danger" : "bg-tint text-ink"}`}>{text}</span>;
+export function Status({ text, isBad, isGood, isWaiting }: Label) {
+  const colours = isBad ? "bg-danger-tint text-danger" : isGood ? "bg-good-tint text-good" : isWaiting ? "bg-warn-tint text-warn" : "bg-tint text-ink";
+  return <span className={`inline-block rounded-sm px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ${colours}`}>{text}</span>;
 }

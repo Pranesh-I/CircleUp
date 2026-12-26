@@ -24,7 +24,7 @@ export function StartCall({ groupId }: { groupId: string }) {
       <div className="flex flex-wrap gap-3">
         {KINDS.map(([kind, label, icon]) => (
           <Button
-            key={kind} variant="secondary" disabled={start.pending || started}
+            key={kind} variant={kind === "CALL_KIND_AUDIO" ? "primary" : "secondary"} disabled={start.pending || started}
             onClick={() => void start.run(kind, ({ call }) => {
               setStarted(true); // Stays disabled while the next page loads.
               loadPage(`/groups/${groupId}/calls${call ? `/${call.callId}` : ""}`);

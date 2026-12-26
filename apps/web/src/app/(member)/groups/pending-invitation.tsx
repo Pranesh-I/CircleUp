@@ -1,6 +1,6 @@
 import { AnswerInvitation } from "@/components/answer-invitation";
+import { Time } from "@/components/time";
 import type { Schemas } from "@/lib/api/client";
-import { formatTime } from "@/lib/format";
 
 export function PendingInvitation({ invitation }: { invitation: Schemas["Invitation"] }) {
   return (
@@ -8,7 +8,7 @@ export function PendingInvitation({ invitation }: { invitation: Schemas["Invitat
       <div className="min-w-0">
         <p className="font-medium break-words">{invitation.groupName}</p>
         <p className="text-sm break-words text-muted">
-          From {invitation.inviterDisplayName || "an unknown member"}. Expires {formatTime(invitation.expireTime)}
+          From {invitation.inviterDisplayName || "an unknown member"}. Expires <Time at={invitation.expireTime} />
         </p>
       </div>
       <AnswerInvitation credential={{ invitationId: invitation.invitationId }} groupName={invitation.groupName} />

@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Face } from "@/components/face";
+import { Icon } from "@/components/icon";
 import { OpenCall } from "@/components/open-call";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
-import { BackLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { Time } from "@/components/time";
+import { Card, Columns, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { CLOSED, describeLength, isOver, kindOf, listNames, withStatus } from "@/lib/calls";
+import { CLOSED, describeLength, isOver, isVideo, kindOf, listNames, withStatus } from "@/lib/calls";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
@@ -44,12 +47,11 @@ export default async function CallsPage({ params, searchParams }: PageProps<"/gr
   return (
     <>
       <RefreshOnReturn />
-      <BackLink href={`/groups/${group.groupId}`}>Back to {group.name}</BackLink>
       <PageHeader title="Calls" />
       {typeof calls === "string" ? <Notice>{CLOSED[calls]}</Notice> : (
         <>
-          {calls.open ? <OpenCall call={calls.open} me={me.accountId} names={names} />
-            : isActive ? <StartCall groupId={group.groupId} /> : <Notice>Calls can be started while the group is active.</Notice>}
+          {calls.open && <OpenCall call={calls.open} me={me.accountId} names={names} />}
+          <Columns isSideFirst side={!calls.open && (isActive ? <StartCall groupId={group.groupId} /> : <Notice>Calls can be started while the group is active.</Notice>)}>
           {!names && <Notice>Names are temporarily unavailable.</Notice>}
           <Card title="Earlier calls">
             {calls.earlier.calls.length === 0 ? <p className="text-muted">{pageToken ? "There are no calls on this page." : "There were no calls yet."}</p> : (
@@ -57,10 +59,14 @@ export default async function CallsPage({ params, searchParams }: PageProps<"/gr
                 {calls.earlier.calls.map((call) => {
                   const came = withStatus(call, "LEFT").concat(withStatus(call, "REMOVED").filter((id) => call.participants.some((p) => p.accountId === id && p.joinTime)));
                   return (
-                    <li key={call.callId} className="py-3">
+                    <li key={call.callId} className="flex items-center gap-3.5 py-3">
+                      <Faces names={(came.length ? came : [call.initiatorAccountId]).map((id) => (id === me.accountId ? me.displayName : names?.get(id) ?? ""))} />
+                      <div className="min-w-0 flex-1">
                       <p className="font-medium break-words">{kindOf(call)}, started by {call.eventId ? "an event" : nameOf(call.initiatorAccountId)}</p>
-                      <p className="text-sm text-muted">{describeLength(call)}</p>
+                      <p className="text-sm text-muted"><Time at={call.startTime} />{describeLength(call)}</p>
                       <p className="text-sm break-words text-muted">{came.length ? `In the call: ${listNames(came.map(nameOf))}` : "Nobody joined"}</p>
+                      </div>
+                      <span className="text-accent"><Icon name={isVideo(call) ? "video" : "call"} /></span>
                     </li>
                   );
                 })}
@@ -68,8 +74,20 @@ export default async function CallsPage({ params, searchParams }: PageProps<"/gr
             )}
             <Pagination path={path} current={pageToken} next={calls.earlier.nextPageToken} />
           </Card>
+          </Columns>
         </>
       )}
     </>
+  );
+}
+
+/** At most three. The text beside them names everybody. */
+function Faces({ names }: { names: string[] }) {
+  const shown = names.length > 3 ? 2 : 3;
+  return (
+    <span aria-hidden="true" className="faces">
+      {names.slice(0, shown).map((name, i) => <Face key={i} name={name} />)}
+      {names.length > shown && <span className="face">+{names.length - shown}</span>}
+    </span>
   );
 }

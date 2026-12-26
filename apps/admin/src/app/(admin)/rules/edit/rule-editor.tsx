@@ -49,9 +49,9 @@ export function RuleEditor({ scope, name, active, inForce, wider }: { scope: Sco
           </Notice>
         </div>
       )}
-      <div className="max-w-140">
+      <div>
         <Card title="Features">
-          <div>{FEATURES.map((feature) => {
+          <div className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-3">{FEATURES.map((feature) => {
             const isOn = edits[feature.key] ?? isOnHere(active.rules, feature.key);
             const change = changeOf.get(feature.key);
             const isOffElsewhere = kind !== "GLOBAL" && (wider ? wider[feature.key] === false : inForce[feature.key] === false && isOnHere(active.rules, feature.key));
@@ -67,9 +67,9 @@ export function RuleEditor({ scope, name, active, inForce, wider }: { scope: Sco
             );
           })}</div>
         </Card>
-        {PARTS.map(({ part, title }) => (
+        <div className="grid gap-x-5 lg:grid-cols-2">{PARTS.map(({ part, title }) => (
           <Card key={part} title={title}>
-            {NUMBERS.filter((rule) => rule.part === part).map((rule) => {
+            <div className="grid items-end gap-x-4 sm:grid-cols-2">{NUMBERS.filter((rule) => rule.part === part).map((rule) => {
               const change = changeOf.get(rule.key);
               const limit = widerRules(rule.key, active.rules, inForce, wider);
               return (
@@ -81,9 +81,9 @@ export function RuleEditor({ scope, name, active, inForce, wider }: { scope: Sco
                   note={change && <Changed before={change.before} />}
                 />
               );
-            })}
+            })}</div>
           </Card>
-        ))}
+        ))}</div>
         {isChecked && Object.keys(errors).length === 0 && changes.length === 0 && <Notice>Nothing is different from version {active.revision}, so there is nothing to publish.</Notice>}
         {isChecked && Object.keys(errors).length > 0 && <Notice tone="danger">Nothing was published. Correct the marked values first.</Notice>}
         <div className="flex flex-wrap gap-3">
