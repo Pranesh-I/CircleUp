@@ -132,3 +132,61 @@ test("pages through a large album on a phone", async ({ page, username }) => {
   await shown(page, "Photo 1");
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
 });
+
+test("the owner deletes a photo after a question, and its space becomes free", async ({ page, username }) => {
+  const { path } = await album(username, ["Lake view", "Last light"]);
+  await signIn(page, username, path);
+  const used = page.getByText(/ of 1 GB used$/);
+  const before = await used.textContent();
+  await page.getByRole("button", { name: "Open: Lake view" }).click();
+  const viewer = page.getByRole("dialog", { name: "Lake view" });
+  const question = page.getByRole("dialog", { name: "Delete this photo?" });
+  await viewer.getByRole("button", { name: "Delete photo" }).click();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(viewer).toBeVisible();
+
+  await viewer.getByRole("button", { name: "Delete photo" }).click();
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("The photo was deleted.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open: Lake view" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open: Last light" })).toBeVisible();
+  await expect(used).not.toHaveText(before!);
+
+  await page.getByRole("button", { name: "Open: Last light" }).click();
+  await page.getByRole("button", { name: "Delete photo" }).click();
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("There are no photos yet.")).toBeVisible();
+  await expect(page.getByText("The photo was deleted.")).toBeVisible();
+});
+
+test("a member deletes only photos of their own, also one that is already gone", async ({ page, username }) => {
+  const { groupId, path } = await album(username);
+  await gateway("addPhoto", groupId, username, "By the owner", 0);
+  const own = await gateway("addPhoto", groupId, `${username}-other`, "My own", 1);
+  await signIn(page, `${username}-other`, path);
+  await page.getByRole("button", { name: "Open: By the owner" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Download" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete photo" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Open: My own" }).click();
+  await page.getByRole("button", { name: "Delete photo" }).click();
+  await gateway("deletePhoto", groupId, own);
+  await page.getByRole("dialog", { name: "Delete this photo?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("The photo was deleted.")).toBeVisible();
+});
+
+test("a photo that could not be deleted stays, with the reason", async ({ page, username }) => {
+  const { path } = await album(username, ["Lake view"]);
+  await signIn(page, username, path);
+  await page.getByRole("button", { name: "Open: Lake view" }).click();
+  await page.getByRole("button", { name: "Delete photo" }).click();
+  await gateway("failNext", username, "deletePhoto", { status: 403, reason: "PERMISSION_DENIED" });
+  const question = page.getByRole("dialog", { name: "Delete this photo?" });
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(question.getByRole("alert")).toContainText("Only the person who added this photo");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("The photo was deleted.")).toBeVisible();
+});

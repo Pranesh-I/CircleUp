@@ -614,6 +614,14 @@ export class FakeGateway {
       if (upload.state === "pending") upload.state = "aborted";
       return {};
     },
+    deletePhoto: (call) => {
+      const { album, value } = this.#groupOf(call); // In every state of the group, also with photos switched off.
+      const photo = album.photos.find((p) => p.photoId === call.path.photoId);
+      if (!photo) throw new Refusal(404, "NOT_FOUND", "No such photo");
+      if (![photo.uploaderAccountId, value.ownerAccountId].includes(call.account!.accountId)) throw new Refusal(403, "PERMISSION_DENIED");
+      album.photos = album.photos.filter((p) => p !== photo);
+      return {};
+    },
     createDownloadUrl: (call) => {
       const { album } = this.#viewed(call);
       const photo = album.photos.find((p) => p.photoId === call.path.photoId);
@@ -762,7 +770,7 @@ export class FakeGateway {
     const group: Group = {
       value: {
         groupId: randomUUID(), name: body.name!.trim(), description: body.description ?? "", status: "GROUP_STATUS_PENDING", region: "",
-        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1",
+        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_BLUE",
       },
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
       former: new Set(),
