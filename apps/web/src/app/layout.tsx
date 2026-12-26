@@ -5,6 +5,7 @@ import { type ReactNode, Suspense } from "react";
 import { IncomingCall } from "@/components/incoming-call";
 import { MySharing } from "@/components/my-sharing";
 import { MainNavigation, MenuSwitch } from "@/components/navigation";
+import { Presence } from "@/components/presence";
 import { SessionProvider } from "@/components/session";
 import { SharingProvider } from "@/components/sharing";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <main id="main">{children}</main>
             </div>
             {session && <Suspense fallback={null}><MySharing sessionId={session.id} /></Suspense>}
+            {session && <Presence />}
             {session && config().livekitOrigin && <IncomingCall />}
           </SharingProvider>
         </SessionProvider>

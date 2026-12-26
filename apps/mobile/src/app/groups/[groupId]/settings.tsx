@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { api } from "@/auth";
 import { GroupStatus, useGroupFrame } from "@/groups/frame";
+import { GroupPictures } from "@/groups/group-pictures";
 import { changeOf, draftOf, type SettingsDraft } from "@/groups/settings";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -11,7 +12,7 @@ import { Button, Card, ErrorNote, Loading, Note, Page, Text } from "@/ui/parts";
 import { useColours } from "@/ui/theme";
 import { useAction } from "@/ui/use-action";
 
-/** Name, description and colour. Group checks again that only the owner changes them. */
+/** Pictures, name, description and colour. Group checks again that only the owner changes them. */
 export default function GroupSettings() {
   const { group, me, error, reload } = useGroupFrame()!;
   if (!group || !me) return <Page><ErrorNote error={error} />{error === undefined && <Loading />}</Page>;
@@ -50,6 +51,7 @@ function Form({ group, reload }: { group: Schemas["Group"]; reload: () => Promis
       {isSaved && <Note>Your changes are saved.</Note>}
       <Button label="Save changes" busyLabel="Saving" isBusy={save.isPending} isDisabled={Object.keys(wanted).length === 0} onPress={submit} />
     </>}>
+      <GroupPictures group={group} reload={reload} />
       <Card>
         <View><Text kind="heading">Group colour</Text><Text kind="extra">Everybody in the group sees it.</Text></View>
         <View accessibilityRole="radiogroup" accessibilityLabel="Group colour" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>

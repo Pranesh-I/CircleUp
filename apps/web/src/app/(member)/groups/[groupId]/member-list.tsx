@@ -10,7 +10,7 @@ import { Badge, Notice } from "@/components/ui";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
-export interface MemberRow { accountId: string; name: string; joined?: string; isMe: boolean; isOwner: boolean }
+export interface MemberRow { accountId: string; name: string; joined?: string; isOnline: boolean; lastSeen?: string; isMe: boolean; isOwner: boolean }
 
 /** Only the owner may remove members or hand the group over. Group checks that again. */
 export function MemberList({ groupId, groupName, members, canManage }: {
@@ -31,12 +31,13 @@ export function MemberList({ groupId, groupName, members, canManage }: {
     <>
       <div ref={notice} tabIndex={-1}>{message && <Notice>{message}</Notice>}</div>
       <ul className="divide-y divide-line">
-        {members.map(({ accountId, name, joined, isMe, isOwner }) => (
+        {members.map(({ accountId, name, joined, isOnline, lastSeen, isMe, isOwner }) => (
           <li key={accountId} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <Face name={name} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{name}{isMe && " (you)"}</p>
+                {isOnline ? <p className="is-online">Online now</p> : lastSeen && <p className="text-sm text-muted">Last seen <Time at={lastSeen} /></p>}
                 <p className="text-sm text-muted">Joined <Time at={joined} /></p>
               </div>
             </div>
