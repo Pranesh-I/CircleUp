@@ -1,6 +1,8 @@
 # Start the demo after a restart of the laptop
 
-For Pranesh and Claude. **Not tested yet from a full restart** (26 December). Do it once before 28 December and write the date and the result here.
+For Pranesh and Claude. **Used once after a real restart:** on 26 December the laptop switched off by itself at about 10:09.
+Docker Desktop was started at 10:14, its engine answered by 10:16, and at 10:19 all five addresses of section 2 answered correctly and port 7881 was open. Sign-in, the phone and a call
+were not part of it, so do the whole page once more before 28 December.
 
 Everything runs on the laptop. The phone reaches it through the **USB cable**, so the address of the laptop does not matter.
 **The phone's Wi-Fi must be on and connected**, or calls fail (seen on 26 December). It need not be the laptop's Wi-Fi.
@@ -8,7 +10,7 @@ Everything runs on the laptop. The phone reaches it through the **USB cable**, s
 ## 1. Start (about 5 minutes)
 
 1. Connect the laptop to the internet, and the phone to a Wi-Fi. If the room's Wi-Fi is uncertain, see section 4.
-2. Start **Docker Desktop** and wait until it says that it is running. All services and databases start by themselves.
+2. Start **Docker Desktop** (Start menu) and wait until it says that it is running, about 2 minutes. It does not start by itself. All services and databases start by themselves.
 3. Start the two web servers. They do not start by themselves. In PowerShell:
 
    ```powershell
