@@ -1,0 +1,7 @@
+# Status: `feat/mobile-account`
+
+What the phone app still lacked for one's own account, from `release/v1.0.0` at `5e31e85`. **Nothing here was tried on a phone or with real services: NOT RUN.** So every task is OPEN.
+
+| Task | What | State |
+| --- | --- | --- |
+| CU-200 | End a call for everybody, for who started it and the group's owner. Asks first | OPEN: built, tests pass |
