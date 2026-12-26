@@ -21,6 +21,7 @@ export default function Group() {
       {data && <Row title="Members" extra="Who is here, leave, hand over" onPress={() => router.push({ pathname: "/groups/[groupId]/members", params: { groupId } })} />}
       {data && <Row title="Map" extra="Who is where, and meeting places" onPress={() => router.push({ pathname: "/groups/[groupId]/map", params: { groupId } })} />}
       {data && <Row title="Calls" extra="Talk to everybody" onPress={() => router.push({ pathname: "/groups/[groupId]/calls", params: { groupId } })} />}
+      {data && <Row title="Photos" extra="See, add and download pictures" onPress={() => router.push({ pathname: "/groups/[groupId]/photos", params: { groupId } })} />}
       {data && <Row title="Expenses" extra="Who paid, and who owes whom" onPress={() => router.push({ pathname: "/groups/[groupId]/expenses", params: { groupId } })} />}
       {data && <Row title="Events" extra="What is planned, and who is coming" onPress={() => router.push({ pathname: "/groups/[groupId]/events", params: { groupId } })} />}
     </Page>
