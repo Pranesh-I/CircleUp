@@ -70,6 +70,8 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             accountId: member.accountId,
             name: member.accountId === me.accountId ? me.displayName : names?.get(member.accountId) || "Unknown member",
             joined: member.joinTime,
+            isOnline: member.online,
+            lastSeen: member.lastSeenTime,
             isMe: member.accountId === me.accountId,
             isOwner: member.role === "MEMBER_ROLE_OWNER",
           }))}

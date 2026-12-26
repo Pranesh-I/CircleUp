@@ -6,6 +6,7 @@ import { colourOf } from "@/lib/colours";
 import { loginHref } from "@/lib/return-to";
 import { currentLook } from "@/server/look";
 import { asMember } from "@/server/member";
+import { picturesOf } from "@/server/pictures";
 import { currentSession } from "@/server/session";
 
 export default async function HomePage() {
@@ -27,7 +28,7 @@ export default async function HomePage() {
   const { wallpaper } = await currentLook();
   return (
     <div className={`home wallpaper-${wallpaper}`}>
-      <HomeOval groups={groups.map((group) => ({ groupId: group.groupId, name: group.name, colour: colourOf(group) }))} />
+      <HomeOval groups={groups.map((group) => ({ groupId: group.groupId, name: group.name, colour: colourOf(group), picture: picturesOf(group).picture }))} />
       {waiting > 0 && (
         <div className="home-invitations">
           <p className="font-medium">{waiting === 1 ? "Somebody invited you to a group." : "You have several invitations to groups."}</p>

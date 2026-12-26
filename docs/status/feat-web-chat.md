@@ -1,0 +1,18 @@
+# feat/web-chat: chat, group pictures and online status in the member web app
+
+26 December 2026. The server part is #62.
+
+| Task | What | State |
+| --- | --- | --- |
+| CU-195 | Chat page of a group: write, read, delete one's own, older messages, sending again after a failure | Done against stand-ins. Not tried with the real services yet |
+| CU-196 | The owner chooses the group's photo and banner in Group settings. Shown on Home, All groups and the half oval | Same |
+| CU-197 | Online now, or last seen, in the list of members | Same |
+
+- Chat stands first on the half oval, as in the design. The members are behind the group itself, in the middle. Home and All groups open the chat.
+- The page asks for changes every 2 seconds, only while it is in view, and more slowly while the server does not answer. These requests do not keep a session alive.
+- A message that failed stays and can be sent again with the same key, so it appears once.
+- A photo has to be in the album first. When it is deleted, the initials stand there again.
+
+**Tests:** types, lint and build passed. Unit tests: 285 of 286 in the full run. `map-source.test.ts` ran into its time limit, and passed when it ran alone. Browser tests for chat, group settings, groups and members: 27 passed. The rest runs in CI.
+
+**Not built:** the plus button and the cards for photos, expenses, events and pins in the chat, unread counts, notifications for messages.

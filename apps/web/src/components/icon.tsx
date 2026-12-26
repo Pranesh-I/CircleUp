@@ -16,6 +16,8 @@ export const ICONS = {
   menu: "M4 5h16v14H4zM9 5v14",
   settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   leave: "M10 4H5v16h5M9 12h11M16 8l4 4-4 4",
+  chat: "M4 5h16v12H9l-5 4z",
+  send: "M4 5l17 7-17 7 3-7zM7 12h14",
   plus: "M12 5v14M5 12h14",
 };
 export type IconName = keyof typeof ICONS;

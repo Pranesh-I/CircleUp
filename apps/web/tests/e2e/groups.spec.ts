@@ -121,12 +121,13 @@ test("a group leads to its pages, and Home to the other groups", async ({ page, 
   await page.getByLabel("Name", { exact: true }).fill("Weekend hikers");
   await page.getByRole("button", { name: "Create group" }).click();
   const here = page.getByRole("navigation", { name: "This group", exact: true });
-  await expect(here.getByRole("link", { name: "Weekend hikers" })).toBeVisible();
+  await expect(here.getByRole("link", { name: "Members" })).toBeVisible();
   await here.getByRole("link", { name: "Expenses" }).click();
   await expect(here.getByRole("link", { name: "Expenses" })).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Home" }).click();
   await page.getByRole("region", { name: "Your groups" }).getByRole("link", { name: "Book circle" }).click();
-  await expect(page).toHaveURL(new RegExp(`/groups/${other}$`));
+  await expect(page).toHaveURL(new RegExp(`/groups/${other}/chat$`));
+  await here.getByRole("link", { name: "Members" }).click();
   await page.getByRole("button", { name: "Leave and close group" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Leave and close" }).click();
   await expect(page).toHaveURL(/\/groups$/);

@@ -1,0 +1,92 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Message, merge, runsOf, stillOutgoing } from "@/lib/chat";
+import { FakeGateway } from "../fakes/gateway.ts";
+import type { FakeOidc } from "../fakes/oidc.ts";
+import { Browser, signIn, startOidc } from "./helpers";
+
+const say = (sequence: number, values: Partial<Message> = {}): Message => ({ id: `m${sequence}`, sequence, change: sequence, accountId: "ravi", name: "Ravi", text: `text ${sequence}`, isDeleted: false, ...values });
+const gone = (sequence: number, change: number) => say(sequence, { change, text: "", isDeleted: true });
+const ids = (messages: Message[]) => messages.map(({ id }) => id);
+
+describe("merge", () => {
+  it("keeps the order of the conversation, and every message once", () => {
+    expect(ids(merge([say(1), say(2)], [say(3), say(2)], false))).toEqual(["m1", "m2", "m3"]);
+    expect(ids(merge([say(5), say(6)], [say(3), say(4)], false))).toEqual(["m3", "m4", "m5", "m6"]);
+  });
+  it("lets the later change count, whatever comes first", () => {
+    expect(merge([say(1), say(2)], [gone(1, 3)], false)[0]!.isDeleted).toBe(true);
+    expect(merge([gone(1, 3), say(2)], [say(1)], false)[0]!.isDeleted).toBe(true);
+  });
+  it("leaves out a change of a message that is not loaded", () => {
+    expect(ids(merge([say(5)], [gone(2, 9), say(6)], true))).toEqual(["m5", "m6"]);
+    expect(ids(merge([say(5)], [gone(2, 9)], false))).toEqual(["m2", "m5"]);
+  });
+});
+
+it("a message whose answer was lost does not stand there twice", () => {
+  const mine = (sequence: number, text: string) => say(sequence, { accountId: "me", text });
+  const outgoing = [{ key: "a", text: "ok" }, { key: "b", text: "ok" }, { key: "c", text: "later" }];
+  expect(stillOutgoing(outgoing, [mine(1, "ok")], [mine(1, "ok"), mine(2, "ok"), say(3, { text: "later" })], "me").map(({ key }) => key)).toEqual(["b", "c"]);
+});
+
+it("messages of one person on one day belong together", () => {
+  const day = ({ sequence }: Message) => (sequence < 4 ? "Monday" : "Tuesday");
+  const runs = runsOf([say(1), say(2), say(3, { accountId: "me" }), say(4, { accountId: "me" }), say(5)], day);
+  expect(runs.map((run) => [run.day, run.isNewDay, ids(run.messages)])).toEqual([["Monday", true, ["m1", "m2"]], ["Monday", false, ["m3"]], ["Tuesday", true, ["m4"]], ["Tuesday", false, ["m5"]]]);
+});
+
+describe("the routes that pages ask by themselves", () => {
+  let oidc: FakeOidc;
+  let gateway: FakeGateway;
+  let browser: Browser;
+  let csrf: Record<string, string>;
+  let groupId: string;
+  let count = 0;
+
+  beforeAll(async () => {
+    oidc = await startOidc();
+    gateway = await new FakeGateway(oidc).start();
+    vi.stubEnv("GATEWAY_URL", gateway.origin);
+  });
+  afterAll(() => Promise.all([oidc.stop(), gateway.stop()]));
+  beforeEach(async () => {
+    count += 1;
+    gateway.register(`reader${count}`, "Asha");
+    gateway.register(`writer${count}`, "Ravi");
+    groupId = gateway.createGroup("Hikers", [`writer${count}`, `reader${count}`]);
+    browser = new Browser();
+    await signIn(browser, oidc, `reader${count}`);
+    const { sessions } = await import("@/server/session");
+    csrf = { "x-csrf-token": (await sessions().peek(browser.cookies.get("circleup_session")!))!.csrfToken };
+  });
+  const look = async (query: string, headers = csrf, id = groupId) => {
+    const { GET } = await import("@/app/api/chat/[groupId]/route");
+    const response = await GET(browser.request(`/api/chat/${id}${query}`, { headers }), { params: Promise.resolve({ groupId: id }) });
+    return { status: response.status, body: await response.json() as { messages: Message[]; latestChange: number; more: boolean } };
+  };
+
+  it("give what changed, with the names", async () => {
+    gateway.sayAs(groupId, `writer${count}`, "one");
+    gateway.sayAs(groupId, `writer${count}`, "two");
+    const { body } = await look("?after=1");
+    expect(body).toMatchObject({ latestChange: 2, more: false, messages: [{ sequence: 2, name: "Ravi", text: "two", isDeleted: false }] });
+    expect((await look("?before=2")).body.messages.map(({ text }) => text)).toEqual(["one"]);
+  });
+  it("refuse everything else", async () => {
+    for (const query of ["", "?after=x", "?after=1&before=2", "?pageSize=5"]) expect((await look(query)).status).toBe(404);
+    expect((await look("?after=0", {} as typeof csrf)).status).toBe(403);
+    expect((await look("?after=0", csrf, "another-group")).status).toBe(403);
+    browser = new Browser();
+    expect((await look("?after=0")).status).toBe(401);
+  });
+  it("say that somebody is here, only from our own page", async () => {
+    const { POST } = await import("@/app/api/presence/route");
+    const tell = (headers: Record<string, string>) => POST(browser.request("/api/presence", { method: "POST", headers }));
+    expect((await tell(csrf)).status).toBe(403);
+    expect(gateway.requests.filter(({ username, operation }) => username === `reader${count}` && operation === "reportPresence")).toHaveLength(0);
+    const { config } = await import("@/server/config");
+    expect((await tell({ ...csrf, origin: config().appOrigin })).status).toBe(200);
+    expect(gateway.requests.filter(({ username, operation }) => username === `reader${count}` && operation === "reportPresence")).toHaveLength(1);
+  });
+});
