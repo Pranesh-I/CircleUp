@@ -7,6 +7,9 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | Limit | Why |
 | --- | --- |
 | Invitations by email and SMS are not delivered | Email can be sent since 26 December, but no mail account is set up. SMS providers cost money. The person sees the invitation in CircleUp, or gets a link |
+| No code is delivered for a new email address or phone number, so it stays unverified | The same: no mail account is set up, and there is no SMS provider. The pages do not promise a code |
+| After "Sign out on all devices" another phone may still ring for calls until CircleUp is opened on it | The sessions end, but the server keeps the phone's address for notifications. Both apps say so |
+| Only five kinds of notification have a switch: incoming call, group invitation, event changed, event reminder, event started | The services send no other kinds to phones, so a switch for them would do nothing |
 | An invitation link leads to the web app on this laptop | CircleUp runs only here. On the phone, copy the link and use "Open an invitation link" |
 | The minimum age is 18. An administrator cannot set it lower | An approved rule |
 | Signing up needs the invitation of an organization | An approved rule |
