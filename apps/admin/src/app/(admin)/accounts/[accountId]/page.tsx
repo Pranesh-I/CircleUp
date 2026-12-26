@@ -13,7 +13,7 @@ import { ACCOUNT_STATUS, labelOf } from "@/lib/labels";
 import { asAdmin, unlessRefused } from "@/server/admin";
 import { administeredOrganizations } from "@/server/organizations";
 
-export const metadata: Metadata = { title: "Account" };
+export const metadata: Metadata = { title: "User" };
 
 export default async function AccountPage({ params }: PageProps<"/accounts/[accountId]">) {
   const { accountId } = await params;
@@ -29,8 +29,8 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[acco
   const isDeleted = account.status === "ACCOUNT_STATUS_DELETED";
   return (
     <Outcome key={accountId}>
-      <BackLink href="/accounts">Accounts</BackLink>
-      <PageHeader title={<span className="flex items-center gap-3"><Face accountId={account.accountId} name={name} /><span className="min-w-0 break-words">{isMe ? `${name} (you)` : name}</span></span>} />
+      <BackLink href="/accounts">Users</BackLink>
+      <PageHeader title={<span className="flex items-center gap-3"><Face name={name} /><span className="min-w-0 break-words">{isMe ? `${name} (you)` : name}</span></span>} />
       <Card title="Details">
         <Facts facts={[
           ["Status", <Status key="status" {...labelOf(ACCOUNT_STATUS, account.status)} />],

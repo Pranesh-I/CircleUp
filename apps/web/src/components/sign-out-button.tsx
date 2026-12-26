@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CSRF_HEADER } from "@/lib/api/csrf";
 import { useCsrfToken } from "./session";
 import { useSharing } from "./sharing";
+import { Icon } from "./icon";
 import { Button } from "./ui";
 
 export function SignOutButton() {
@@ -27,10 +28,13 @@ export function SignOutButton() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {state === "failed" && <span role="alert" className="text-sm text-danger">You are still signed in. Reload the page and try again.</span>}
-      {state === "sharing" && <span role="alert" className="text-sm text-danger">We could not stop sharing your location. Try to stop it, or sign out anyway.</span>}
-      <Button variant="secondary" onClick={signOut} disabled={state === "pending"}>{state === "sharing" ? "Sign out anyway" : "Sign out"}</Button>
+    <div className="sign-out">
+      {(state === "failed" || state === "sharing") && (
+        <p role="alert" className="sign-out-problem">
+          {state === "failed" ? "You are still signed in. Reload the page and try again." : "We could not stop sharing your location. Try to stop it, or sign out anyway."}
+        </p>
+      )}
+      <Button className="menu-item" onClick={signOut} disabled={state === "pending"}><Icon name="leave" /><span className="menu-label">{state === "sharing" ? "Sign out anyway" : "Sign out"}</span></Button>
     </div>
   );
 }

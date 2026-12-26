@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Filter } from "@/components/filter";
 import { NotAllowed } from "@/components/not-allowed";
+import { Outcome } from "@/components/outcome";
 import { Person } from "@/components/person";
 import { Status } from "@/components/status";
+import { Suspension } from "@/components/suspension";
 import { Table } from "@/components/table";
 import { PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
@@ -12,7 +14,7 @@ import { textIn, withQuery } from "@/lib/return-to";
 import { asAdmin, unlessRefused } from "@/server/admin";
 import { administeredOrganizations } from "@/server/organizations";
 
-export const metadata: Metadata = { title: "Accounts" };
+export const metadata: Metadata = { title: "Users" };
 
 export default async function AccountsPage({ searchParams }: PageProps<"/accounts">) {
   const query = await searchParams;
@@ -30,8 +32,8 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
   const names = new Map(organizations.map((o) => [o.organizationId, o.name]));
   const filter = { ...(text && { q: text }), ...(organizationId && { organization: organizationId }), ...(status && { status }) };
   return (
-    <>
-      <PageHeader title="Accounts">{admin.isPlatform ? "Everybody who has registered. The oldest accounts come first." : "The members of what you administer. The oldest accounts come first."}</PageHeader>
+    <Outcome>
+      <PageHeader title="Users">{admin.isPlatform ? "Everybody who has registered. The oldest accounts come first." : "The members of what you administer. The oldest accounts come first."}</PageHeader>
       <Filter
         key={JSON.stringify(filter)} path="/accounts" action="Search"
         fields={[
@@ -43,19 +45,19 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
       {accounts.length === 0 && <p>{Object.keys(filter).length > 0 || pageToken ? "Nobody fits this search." : "There is no account yet."}</p>}
       {accounts.length > 0 && (
         <Table
-          label="Accounts" columns={["Name", "Status", ...(admin.isPlatform ? ["Contacts"] : []), "Organizations", "Registered"]}
+          label="Users" columns={["User", "Status", "Organizations", "Registered", ...(admin.isPlatform ? ["Action"] : [])]}
           rows={accounts.map((account) => ({
             key: account.accountId,
             cells: [
-              <Person key="name" accountId={account.accountId} name={account.accountId === admin.accountId ? `${account.displayName} (you)` : account.displayName || "No name"} />,
+              <Person key="name" accountId={account.accountId} name={account.accountId === admin.accountId ? `${account.displayName} (you)` : account.displayName || "No name"} note={admin.isPlatform ? account.contacts.map((c) => c.address).join(", ") || "No contacts" : undefined} />,
               <Status key="status" {...labelOf(ACCOUNT_STATUS, account.status)} />,
-              ...(admin.isPlatform ? [account.contacts.map((c) => c.address).join(", ") || "None"] : []),
               account.organizations.map((o) => names.get(o.organizationId) ?? "Unknown").join(", ") || "None", formatTime(account.createTime),
+              ...(admin.isPlatform ? [account.accountId === admin.accountId || account.status === "ACCOUNT_STATUS_DELETED" ? "None" : <Suspension key="action" what="account" id={account.accountId} name={account.displayName || "No name"} isSuspended={account.status === "ACCOUNT_STATUS_SUSPENDED"} isInList />] : []),
             ],
           }))}
         />
       )}
       <Pagination path="/accounts" query={filter} current={pageToken || undefined} next={nextPageToken} />
-    </>
+    </Outcome>
   );
 }

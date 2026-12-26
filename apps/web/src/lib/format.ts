@@ -23,15 +23,20 @@ export function formatBytes(bytes: number): string {
   return `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 }).format(bytes / size)} ${unit}`;
 }
 
-/** The day in UTC. */
-export function formatDate(timestamp: string | undefined): string {
+/** The day in this time zone. The date of an expense is a day and not a moment, kept as noon in UTC: it needs no zone. */
+export function formatDate(timestamp: string | undefined, zone = "UTC"): string {
   const date = new Date(timestamp ?? "");
-  return Number.isNaN(date.getTime()) ? "an unknown date" : new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
+  return Number.isNaN(date.getTime()) ? "an unknown date" : new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: zone }).format(date);
 }
 
-/** In UTC, so that the server and the browser render the same text. */
-export function formatTime(timestamp: string | undefined): string {
+/** In the viewer's own zone. Without one in UTC, and it says so. Pages use <Time>, which knows the zone. */
+export function formatTime(timestamp: string | undefined, zone?: string): string {
   const date = new Date(timestamp ?? "");
   if (Number.isNaN(date.getTime())) return "an unknown time";
-  return `${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date)} UTC`;
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: zone ?? "UTC" }).format(date) + (zone ? "" : " UTC");
+}
+
+/** Only the time of day, where the day stands above it. */
+export function formatClock(timestamp: string | undefined, zone?: string): string {
+  return formatTime(timestamp, zone).split(", ").at(-1)!;
 }

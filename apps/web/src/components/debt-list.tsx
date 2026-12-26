@@ -46,7 +46,7 @@ function DebtItem({ debt }: { debt: Debt }) {
     <li className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-        <Face accountId={debt.accountId} name={debt.name} />
+        <Face name={debt.name} />
         <p className="min-w-0 break-words">
           {net === 0n ? <>You and {debt.name} owe each other nothing.</> : net < 0n ? <>You owe {debt.name} <strong>{amount}</strong></> : <>{debt.name} owes you <strong>{amount}</strong></>}
         </p>

@@ -43,6 +43,7 @@ export class FakeGateway {
   readonly #accounts = new Map<string, Schemas["Account"]>();
   readonly #organizationInvitations = new Map<string, "valid" | "expired">();
   readonly #groups = new Map<string, Group>();
+  readonly #reports: Schemas["Report"][] = [];
   readonly #hiddenProfiles = new Set<string>();
   readonly #failures = new Map<string, Failure[]>();
   readonly #unbuilt = new Set<string>();
@@ -85,12 +86,20 @@ export class FakeGateway {
     this.#accounts.get(username)!.status = status;
   }
 
+  reportsIn(groupId: string): Schemas["Report"][] {
+    return this.#reports.filter((r) => r.groupId === groupId);
+  }
+
   /** Create a group of these registered people. The first is the owner. */
   createGroup(name: string, usernames: string[]): string {
     const [owner, ...others] = usernames.map((username) => this.#accounts.get(username)!);
     const group = this.#newGroup(owner!, { name });
     for (const other of others) this.#join(group, other);
     return group.value.groupId;
+  }
+
+  joinGroup(groupId: string, username: string): void {
+    this.#join(this.#groups.get(groupId)!, this.#accounts.get(username)!);
   }
 
   /** Add an expense that `payer` paid and that is split equally between these people. */
@@ -252,12 +261,12 @@ export class FakeGateway {
   }
 
   /** Add an invented picture to the album, as if this member had uploaded it. */
-  addPhoto(groupId: string, username: string, caption = "", seed = 0): string {
+  addPhoto(groupId: string, username: string, caption = "", seed = 0, createTime = later(0)): string {
     const group = this.#groups.get(groupId)!;
     const bytes = landscape(seed);
     const photo: Schemas["Photo"] = {
       photoId: randomUUID(), groupId, uploaderAccountId: this.#accounts.get(username)!.accountId, status: "PHOTO_STATUS_READY", contentType: "image/png",
-      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime: later(0),
+      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime,
     };
     this.#storage!.objects.set(`photos/${photo.photoId}`, { bytes, type: "image/png" });
     group.album.photos.unshift(photo);
@@ -505,6 +514,16 @@ export class FakeGateway {
       return { groups: items.map((g) => g.value), nextPageToken };
     },
     getGroup: (call) => ({ group: this.#groupOf(call).value }),
+    updateGroup: (call) => {
+      const { value } = this.#ownedGroup(call);
+      const { expectedVersion, ...body } = call.body as Schemas["UpdateGroupBody"];
+      if (value.status === "GROUP_STATUS_CLOSED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
+      if (body.name !== undefined && !body.name.trim()) throw invalid("name is required");
+      if (body.colour === "GROUP_COLOUR_UNSPECIFIED") throw invalid("colour is unknown");
+      if (expectedVersion !== value.version) throw new Refusal(409, "STALE_VERSION");
+      Object.assign(value, body, { version: String(Number(value.version) + 1) });
+      return { group: value };
+    },
     listMembers: (call) => {
       const { items, nextPageToken } = page(this.#groupOf(call).members, call.query);
       return { members: items, nextPageToken };
@@ -703,6 +722,29 @@ export class FakeGateway {
       const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
       return { rsvps: items, nextPageToken };
     },
+    createReport: ({ account, body }) => {
+      const { subject, subjectId = "", groupId = "", category, details = "" } = body as Schemas["CreateReportBody"];
+      const group = this.#groupOf({ account, path: { groupId } } as unknown as Call); // In every state of the group.
+      if (!subject || !category || details.length > 2000 || (subject === "REPORT_SUBJECT_GROUP" && subjectId !== groupId)) throw invalid("The report is not valid");
+      if (subject === "REPORT_SUBJECT_ACCOUNT" && subjectId === account!.accountId) throw invalid("You cannot report yourself");
+      if (subject === "REPORT_SUBJECT_ACCOUNT" && !memberIds(group).has(subjectId) && !group.former.has(subjectId)) throw new Refusal(404, "NOT_A_MEMBER");
+      const report: Schemas["Report"] = {
+        reportId: randomUUID(), subject, subjectId, groupId, category, details, reporterAccountId: account!.accountId, status: "REPORT_STATUS_OPEN", resolution: "", createTime: later(0),
+      };
+      this.#reports.push(report);
+      return { report };
+    },
+    // Notification keeps the message only while the call rings for this person.
+    listNotifications: ({ account, query }) => {
+      const ringing = [...this.#groups.values()].flatMap(({ value, calls }) => calls.calls
+        .filter((c) => c.status !== "CALL_STATUS_ENDED" && c.participants.some((p) => p.accountId === account!.accountId && p.status === "PARTICIPANT_STATUS_RINGING"))
+        .map((c): Schemas["Notification"] => ({
+          notificationId: c.callId, kind: "NOTIFICATION_KIND_INCOMING_CALL", title: "Incoming call", body: "A group is calling you.",
+          data: { group_id: value.groupId, call_id: c.callId }, read: false, createTime: c.startTime,
+        })));
+      const { items, nextPageToken } = page(ringing, query);
+      return { notifications: items, unreadCount: ringing.length, nextPageToken };
+    },
     startCall: (call) => {
       const group = this.#active(call);
       return { call: group.calls.start(call.account!.accountId, call.body.kind, memberIds(group)) };
@@ -770,7 +812,7 @@ export class FakeGateway {
     const group: Group = {
       value: {
         groupId: randomUUID(), name: body.name!.trim(), description: body.description ?? "", status: "GROUP_STATUS_PENDING", region: "",
-        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_BLUE",
+        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED",
       },
       members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
       former: new Set(),
@@ -793,6 +835,7 @@ export class FakeGateway {
     group.members.push({ accountId: account.accountId, role: "MEMBER_ROLE_MEMBER", joinTime: later(0) });
     group.value.memberCount = group.members.length;
     group.value.status = "GROUP_STATUS_ACTIVE";
+    group.value.version = String(Number(group.value.version) + 1);
   }
 
   /** The person becomes a former member. A group with too few members is restricted. */

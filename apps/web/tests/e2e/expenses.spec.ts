@@ -240,7 +240,8 @@ test("a former member still sees and settles their own debt, and nothing else", 
   await gateway("removeFromGroup", groupId, username);
   await signIn(page, username, path);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await page.getByRole("link", { name: "Debts" }).click();
+  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("link", { name: "See your debts" }).click();
   const debt = item(page, "A group you are no longer in", "Ravi");
   await expect(debt).toContainText("You owe Ravi INR 30.00");
   await expect(page.getByText(/Meera|Weekend hikers/)).toHaveCount(0);
