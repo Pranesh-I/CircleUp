@@ -7,9 +7,8 @@ because an event may be cancelled there; Event must refuse any other change unle
 """
 from __future__ import annotations
 
-import uuid
-
 import enum
+import uuid
 
 from circleup.common.v1 import actions_pb2 as a
 from circleup.group.v1 import group_pb2 as g

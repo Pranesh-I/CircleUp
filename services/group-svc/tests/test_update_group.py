@@ -4,13 +4,12 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from test_invitations import outcomes, set_group
+from test_invitations import outcomes
 from test_ownership import close, transfer
 
 from circleup.group.v1 import group_pb2 as g
 from circleup.identity.v1 import identity_pb2 as i
 from group_svc.policy import own_colour
-
 
 #: The same list is a test of the web app.
 VECTORS = [
@@ -42,7 +41,8 @@ async def test_the_owner_changes_everything_and_each_member_sees_it(world):
     assert before.colour == own_colour(uuid.UUID(group_id)), "nobody has chosen one yet"
     chosen = g.GROUP_COLOUR_LIME if before.colour != g.GROUP_COLOUR_LIME else g.GROUP_COLOUR_BLUE
     changed = await change(world, owner, group_id, before.version, name="  Goa trip ", description=" Beach ", colour=chosen)
-    assert (changed.name, changed.description, changed.colour, changed.version) == ("Goa trip", "Beach", chosen, before.version + 1)
+    assert (changed.name, changed.description, changed.colour) == ("Goa trip", "Beach", chosen)
+    assert changed.version == before.version + 1
     assert await world.get(member, group_id) == changed
     listed = await world.call(member, "ListMyGroups", g.ListMyGroupsRequest())
     assert [x.colour for x in listed.groups] == [chosen]

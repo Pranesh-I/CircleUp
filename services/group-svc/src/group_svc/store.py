@@ -5,6 +5,7 @@ import datetime as dt
 import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
+from typing import cast
 
 from sqlalchemy import ARRAY, ColumnElement, Select, Text, Uuid, and_, any_, column, func, literal, not_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,7 +59,7 @@ class State:
             group_id=str(group.group_id), name=group.name, description=group.description, status=self.status,
             organization_id=group.organization_id or "", owner_account_id=self.owner_account_id,
             member_count=self.member_count, create_time=group.create_time, version=group.version,
-            colour=group.colour or own_colour(group.group_id))
+            colour=cast(group_pb2.GroupColour, group.colour or own_colour(group.group_id)))
 
 
 def parse_id(value: str) -> uuid.UUID | None:
