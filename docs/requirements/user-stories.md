@@ -1,6 +1,6 @@
 # User stories
 
-What people can do with CircleUp, and how far each story is built. State: 26 December 2026, release commit `db04913`.
+What people can do with CircleUp, and how far each story is built. State: 26 December 2026, release commit `5071603`.
 The rules behind the stories are in the [requirements](baseline-v2.md) and the [business rules](business-rules-v1.md).
 
 ## How to read the status
@@ -20,16 +20,17 @@ Clients: **W** = web app, **P** = Android app, **A** = admin portal. There is no
 
 | Area | Stories | Built | Partly built | Not built |
 | --- | --- | --- | --- | --- |
-| [Account and profile](#account-and-profile) | 6 | 1 | 3 | 2 |
+| [Account and profile](#account-and-profile) | 6 | 2 | 4 | 0 |
 | [Groups](#groups) | 6 | 5 | 1 | 0 |
 | [Location](#location) | 4 | 4 | 0 | 0 |
 | [Photos](#photos) | 3 | 3 | 0 | 0 |
 | [Expenses](#expenses) | 4 | 4 | 0 | 0 |
-| [Calls](#calls) | 3 | 2 | 1 | 0 |
+| [Calls](#calls) | 3 | 3 | 0 | 0 |
 | [Events](#events) | 4 | 4 | 0 | 0 |
-| [Notices and safety](#notices-and-safety) | 2 | 0 | 1 | 1 |
-| [Administration](#administration) | 6 | 4 | 1 | 1 |
-| **Total** | **38** | **27** | **7** | **4** |
+| [Notices and safety](#notices-and-safety) | 2 | 1 | 1 | 0 |
+| [Administration](#administration) | 6 | 5 | 1 | 0 |
+| [Chat, pictures and online status](#chat-pictures-and-online-status) | 3 | 3 | 0 | 0 |
+| **Total** | **41** | **34** | **7** | **0** |
 
 ## Account and profile
 
@@ -61,26 +62,29 @@ As a member, I want to change my name, so that others recognise me.
 
 - The new name appears in my groups.
 
-**Partly built.** Available on: W. Web only, not on the phone.\
-Tests: Identity `test_accounts.py`
+**Built.** Available on: W, P. Phone: CU-202. **By hand: NOT RUN.**\
+Tests: Identity [`test_accounts.py`](../../services/identity-svc/tests/test_accounts.py); web [`onboarding.spec.ts`](../../apps/web/tests/e2e/onboarding.spec.ts); mobile [`profile.test.ts`](../../apps/mobile/tests/profile.test.ts)
 
 ### US-04
 
 As a member, I want to verify my email address or phone number, so that invitations reach me.
 
-- A code is sent, valid for 10 minutes.
+- I can ask for a code, valid for 10 minutes, and for a new one after a minute.
 - Only a verified address counts.
+- The page does not say that a code has arrived, because it cannot know.
 
-**Partly built.** Available on: W. No email or SMS provider, so no code is delivered. Not on the phone.\
-Tests: Identity `test_accounts.py`; web `contact.test.ts`
+**Partly built.** Available on: W, P. No code is delivered until a mail account is set up, and none by SMS. An added address cannot be removed. CU-203. **By hand: NOT RUN.**\
+Tests: Identity [`test_accounts.py`](../../services/identity-svc/tests/test_accounts.py); web [`onboarding.spec.ts`](../../apps/web/tests/e2e/onboarding.spec.ts), [`contact.test.ts`](../../apps/web/tests/unit/contact.test.ts); mobile [`profile.test.ts`](../../apps/mobile/tests/profile.test.ts), [`contact.test.ts`](../../apps/mobile/tests/contact.test.ts)
 
 ### US-05
 
 As a member, I want to sign out on all devices, so that a lost phone is no risk.
 
-- Every session of the account ends.
+- It asks first, and stops sharing my location from this device.
+- Every session of the account ends, this one too.
 
-**Not built.** Available on: no client. The service has the operation; no app offers it.
+**Partly built.** Available on: W, P. Another phone may still ring for calls until CircleUp is opened on it. CU-205. **By hand: NOT RUN.**\
+Tests: Identity [`test_accounts.py`](../../services/identity-svc/tests/test_accounts.py); web [`sign-out-everywhere.spec.ts`](../../apps/web/tests/e2e/sign-out-everywhere.spec.ts), [`live-location.spec.ts`](../../apps/web/tests/e2e/live-location.spec.ts); mobile [`sign-out-everywhere.test.ts`](../../apps/mobile/tests/sign-out-everywhere.test.ts)
 
 ### US-06
 
@@ -90,7 +94,8 @@ As a member, I want to delete my account, so that my personal data is erased.
 - Personal data is erased within 30 days. Debts stay, without the name.
 - Groups I own pass to another member, or close.
 
-**Not built.** Available on: no client. Built for the services and the web on the branch `feat/delete-account`, not merged. There, the sign-in at Cognito must still be deleted by hand. Not on the phone.
+**Partly built.** Available on: W, P. The sign-in at Cognito must still be deleted by hand. Tried twice with all eight services on a separate stack. On a phone: **NOT RUN.**\
+Tests: Identity [`test_deletion.py`](../../services/identity-svc/tests/test_deletion.py); all services [`run.mjs`](../../tests/e2e/deletion/run.mjs); web [`delete-account.spec.ts`](../../apps/web/tests/e2e/delete-account.spec.ts); mobile [`deletion.test.ts`](../../apps/mobile/tests/deletion.test.ts)
 
 ## Groups
 
@@ -134,7 +139,7 @@ As a group owner, I want to change the name, description and look of my group, s
 - Only the owner can change it.
 - The change appears on web and phone.
 
-**Built.** Available on: W, P. No own picture or banner.\
+**Built.** Available on: W, P. For a photo and a banner see US-40.\
 Tests: Group `test_update_group.py`; web `group-settings.spec.ts`; mobile `group-settings.test.ts`
 
 ### US-11
@@ -247,10 +252,11 @@ As a member, I want to add an expense and split it, so that everybody pays their
 
 - Equal, by exact amounts or by percentage.
 - The shares add up exactly, to the smallest unit.
+- Each person's share is shown while I type, equally or by percentage, as it will be saved.
 - Sending it twice counts once.
 
-**Built.** Available on: W, P.\
-Tests: Expense `test_expenses.py`, `test_money.py`; web `expenses.spec.ts`; mobile `expenses-draft.test.ts`
+**Built.** Available on: W, P. The shares while typing on the phone: CU-204, by hand **NOT RUN.**\
+Tests: Expense [`test_expenses.py`](../../services/expense-svc/tests/test_expenses.py), [`test_money.py`](../../services/expense-svc/tests/test_money.py); web [`expenses.spec.ts`](../../apps/web/tests/e2e/expenses.spec.ts), [`money.test.ts`](../../apps/web/tests/unit/money.test.ts); mobile [`expenses-draft.test.ts`](../../apps/mobile/tests/expenses-draft.test.ts), [`money.test.ts`](../../apps/mobile/tests/money.test.ts)
 
 ### US-21
 
@@ -310,10 +316,11 @@ Tests: Call `test_ringing.py`; Notification `test_fcm.py`; mobile `incoming.test
 
 As the person who started a call, I want to end it for everybody, so that it does not go on.
 
-- The owner of the group can do the same, and this is recorded.
+- It asks first. Everybody is out at once, and it stops ringing.
+- The owner of the group can do the same, and this is recorded. Nobody else can.
 
-**Partly built.** Available on: W. Web only. On the phone I can only leave.\
-Tests: Call `test_lifecycle.py`; web `calls.spec.ts`
+**Built.** Available on: W, P. Phone: CU-200. **By hand: NOT RUN.**\
+Tests: Call [`test_lifecycle.py`](../../services/call-svc/tests/test_lifecycle.py); web [`calls.spec.ts`](../../apps/web/tests/e2e/calls.spec.ts); mobile [`end-call.test.ts`](../../apps/mobile/tests/end-call.test.ts)
 
 ## Events
 
@@ -366,19 +373,21 @@ Requirements: FR-02, FR-06 to FR-08
 
 As a member, I want to choose which notices I get, so that I am not disturbed.
 
-- Each kind can be switched off.
+- I can switch off everything, or one kind. It counts for all my phones.
+- Without "Incoming calls" the phone rings only while CircleUp is open.
 
-**Not built.** Available on: no client. The service has the operation; no app offers it. The same goes for marking notices as read.
+**Partly built.** Available on: W, P. Only five kinds have a switch: incoming call, group invitation, event changed, event reminder, event started. The services send no others to phones. Notices cannot be marked as read. CU-206. **By hand: NOT RUN.**\
+Tests: Notification [`test_delivery.py`](../../services/notification-svc/tests/test_delivery.py); web [`notifications.spec.ts`](../../apps/web/tests/e2e/notifications.spec.ts); mobile [`notifications.test.ts`](../../apps/mobile/tests/notifications.test.ts)
 
 ### US-32
 
-As a member, I want to report a person, group or photo, so that somebody looks into it.
+As a member, I want to report a person, group, photo or event, so that somebody looks into it.
 
-- I choose a category.
-- The report goes to the administrators in charge.
+- I choose a reason, and can add what happened.
+- The report goes to the administrators in charge. They see who sent it, the group does not.
 
-**Partly built.** Available on: W. Web only, not on the phone.\
-Tests: Group `test_reports.py`; web `reports.spec.ts`
+**Built.** Available on: W, P. Phone: CU-201. **By hand: NOT RUN.**\
+Tests: Group [`test_reports.py`](../../services/group-svc/tests/test_reports.py); web [`reports.spec.ts`](../../apps/web/tests/e2e/reports.spec.ts); mobile [`report.test.ts`](../../apps/mobile/tests/report.test.ts)
 
 ## Administration
 
@@ -440,10 +449,16 @@ Tests: Group `test_moderation.py`; admin `history.spec.ts`, `audit.test.ts`
 
 As a person who already has an account, I want to join or leave a further organization, so that my work and private groups fit.
 
-- I can accept or decline an invitation.
+- I see my organizations, and can accept or decline an invitation.
 - The rules of that organization apply.
+- When I leave, my account and my groups stay. The only administrator cannot leave.
 
-**Not built.** Available on: no client. The service has the operations; no app offers them.
+**Built.** Available on: W, P. An invitation appears only if the invited address is verified on the account. CU-207. **By hand: NOT RUN.**\
+Tests: Identity [`test_organizations.py`](../../services/identity-svc/tests/test_organizations.py); web [`organizations.spec.ts`](../../apps/web/tests/e2e/organizations.spec.ts); mobile [`organizations.test.ts`](../../apps/mobile/tests/organizations.test.ts)
+
+## Chat, pictures and online status
+
+CU-195
 
 ### US-39
 
@@ -453,6 +468,7 @@ As a member, I want to write to my group, so that we can plan without another ap
 - A message that could not be sent stays, and sending it again does not make a second one.
 - I can delete my own messages. Whoever left the group can no longer read them.
 
+**Built.** Available on: W, P.\
 Tests: Group `test_chat.py`; web `chat.spec.ts`, `chat.test.ts`; mobile `chat.test.ts`. **Not tried with the real services yet.**
 
 ### US-40
@@ -461,6 +477,7 @@ As the owner, I want to give the group a photo and a banner, so that everybody r
 
 - Both are photos of the group's album. If the photo is deleted, the initials stand there again.
 
+**Built.** Available on: W, P.\
 Tests: Group `test_chat.py`; web `chat.spec.ts`. **Not tried with the real services yet.**
 
 ### US-41
@@ -469,6 +486,7 @@ As a member, I want to see who is online, so that I know when a call makes sense
 
 - The list of members says "Online now", or when somebody was seen last.
 
+**Built.** Available on: W, P.\
 Tests: Group `test_chat.py`; web `chat.spec.ts`; mobile `chat.test.ts`. **Not tried with the real services yet.**
 
 ## Not in this version
@@ -490,7 +508,8 @@ On 26 December 2026, with the real services on one laptop and one Android phone 
 | US-24 | PARTIAL: calls of up to 25 seconds. 3 minutes: NOT RUN |
 | US-27, US-28 | PASS: 1 event, 2 answers |
 | US-08, US-09 and US-10 from the phone | NOT RUN |
-| US-33 to US-38, admin portal | NOT RUN |
+| US-33 to US-37, admin portal | NOT RUN |
+| CU-200 to CU-207: US-03, US-04, US-05, US-26, US-31, US-32, US-38, and the shares while typing in US-20 | NOT RUN: [checklist](../demo/checklist-account-functions.md) |
 
 Pranesh gave the phone result as one answer for the whole checklist, not per step. A story that is not listed has no recorded try.
 The other known problems are in the [known limits](known-limits.md).
