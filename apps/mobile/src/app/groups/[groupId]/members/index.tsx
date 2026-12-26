@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@/auth";
+import { ReportButton } from "@/groups/report-button";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { describeLastSeen, formatDate } from "@/lib/format";
@@ -43,8 +44,9 @@ export default function Members() {
               title={accountId === me ? `${name} (you)` : name} extra={[online || accountId === me ? "Online now" : describeLastSeen(lastSeenTime, now), `Joined ${formatDate(joinTime)}`].filter(Boolean).join("\n")} face={<Face accountId={accountId} name={names[accountId] ?? ""} />}
               end={accountId === group.ownerAccountId && <Text kind="extra">Owner</Text>}
             />
-            {canManage && accountId !== me && (
+            {me && accountId !== me && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                {canManage && <>
                 <ConfirmButton
                   kind="ordinary" label="Make owner" spoken={`Make ${name} the owner`} title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing"
                   explanation={`${name} will decide who can join ${group.name} and who has to leave. You stay in the group as a member. Only ${name} can give it back to you.`}
@@ -62,6 +64,8 @@ export default function Members() {
                   })}
                   onDone={() => finish(`${name} is no longer in this group.`)}
                 />
+                </>}
+                <ReportButton title={`Report ${name}`} spoken={`Report ${name}`} subject="ACCOUNT" subjectId={accountId} groupId={groupId} />
               </View>
             )}
           </View>
@@ -86,6 +90,13 @@ export default function Members() {
         </>
       )}
       </Card>
+      {me && !isOwner && (
+        <Card>
+          <Text kind="heading">Report this group</Text>
+          <Text>Tell the administrators if something is wrong here.</Text>
+          <ReportButton title={`Report ${group.name}`} spoken="Report this group" subject="GROUP" subjectId={groupId} groupId={groupId} />
+        </Card>
+      )}
     </Page>
   );
 }

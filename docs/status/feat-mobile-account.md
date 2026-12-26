@@ -5,3 +5,4 @@ What the phone app still lacked for one's own account, from `release/v1.0.0` at 
 | Task | What | State |
 | --- | --- | --- |
 | CU-200 | End a call for everybody, for who started it and the group's owner. Asks first | OPEN: built, tests pass |
+| CU-201 | Report a member, the group, a photo or an event, with the choices and words of the web app | OPEN: built, tests pass |

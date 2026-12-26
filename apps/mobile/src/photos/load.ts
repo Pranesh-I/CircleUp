@@ -58,6 +58,7 @@ export async function loadPhoto(api: ApiClient, groupId: string, photoId: string
   if (!account || !group || !photo) throw new Error("the API returned no photo, group or account");
   return {
     photo, uploader: (await loadNames(api, [photo.uploaderAccountId]))[photo.uploaderAccountId] || UNKNOWN,
+    isMine: photo.uploaderAccountId === account.accountId,
     canDelete: photo.uploaderAccountId === account.accountId || group.ownerAccountId === account.accountId,
   };
 }
