@@ -89,4 +89,13 @@ describe("the routes that pages ask by themselves", () => {
     expect((await tell({ ...csrf, origin: config().appOrigin })).status).toBe(200);
     expect(gateway.requests.filter(({ username, operation }) => username === `reader${count}` && operation === "reportPresence")).toHaveLength(1);
   });
+  it("somebody who still has to register gets no error", async () => {
+    browser = new Browser();
+    await signIn(browser, oidc, `new${count}`);
+    const { sessions } = await import("@/server/session");
+    const { config } = await import("@/server/config");
+    const { POST } = await import("@/app/api/presence/route");
+    const token = (await sessions().peek(browser.cookies.get("circleup_session")!))!.csrfToken;
+    expect((await POST(browser.request("/api/presence", { method: "POST", headers: { "x-csrf-token": token, origin: config().appOrigin } }))).status).toBe(200);
+  });
 });

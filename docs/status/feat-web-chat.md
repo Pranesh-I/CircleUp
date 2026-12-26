@@ -15,4 +15,8 @@
 
 **Tests:** types, lint and build passed. Unit tests: 285 of 286 in the full run. In `map-source.test.ts`, "stops somebody who copies the map" (610 requests) ran into its limit of 5 seconds. Alone, that file first failed with 2 of 23 tests, then passed with 23 of 23. So it is not reliable on this laptop. This branch does not change the map; CI decides. Browser tests for chat, group settings, groups and members: 27 passed. The rest runs in CI.
 
+**First CI run:** 146 browser tests passed and 2 failed, both because of this change. The online ping failed for somebody who still has to register, and the buttons for choosing a picture could be pressed before the page worked. Both are fixed.
+
+**On the laptop,** the chat tests ran twice in a row after that: 10 of 12 passed. All local traffic stops there at times: during that run, an independent small server also paused three times, for 10 to 30 seconds. So the CI result counts.
+
 **Not built:** the plus button and the cards for photos, expenses, events and pins in the chat, unread counts, notifications for messages.

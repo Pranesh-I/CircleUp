@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useIsReady } from "@/components/button";
 import { ErrorNotice } from "@/components/error-notice";
 import { GroupBanner, GroupCircle } from "@/components/group-circle";
 import { GroupPicture, type PictureRef } from "@/components/group-picture";
@@ -23,6 +24,7 @@ export function GroupPictures({ groupId, name, colour, version, picture, banner,
   groupId: string; name: string; colour: Colour; version: string; picture?: PictureRef; banner?: PictureRef; photos: { photoId: string; label: string }[];
 }) {
   const router = useRouter();
+  const isReady = useIsReady();
   const dialog = useRef<HTMLDialogElement>(null);
   const [part, setPart] = useState<Part>("picturePhotoId");
   const [saved, setSaved] = useState("");
@@ -57,7 +59,7 @@ export function GroupPictures({ groupId, name, colour, version, picture, banner,
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
           {photos.map(({ photoId, label }) => (
             <li key={photoId}>
-              <button type="button" disabled={pending} aria-label={`Use: ${label}`} onClick={() => choose(part, photoId)} className="relative block aspect-3/2 w-full overflow-hidden rounded-lg border border-field bg-tint">
+              <button type="button" disabled={pending || !isReady} aria-label={`Use: ${label}`} onClick={() => choose(part, photoId)} className="relative block aspect-3/2 w-full overflow-hidden rounded-lg border border-field bg-tint">
                 <GroupPicture picture={{ groupId, photoId }} />
               </button>
             </li>

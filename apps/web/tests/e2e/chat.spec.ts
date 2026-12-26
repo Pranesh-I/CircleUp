@@ -45,11 +45,12 @@ test("members write to each other, and a deleted message disappears for both", a
 test("a message that fails stays, and sent again it appears once", async ({ page, username }) => {
   const { groupId, path } = await hikers(username);
   await signIn(page, username, path);
+  const field = page.getByRole("textbox", { name: "Message Weekend hikers" });
+  await expect(field).toBeEnabled(); // Otherwise the failures below could hit the page itself.
   // The server stored it, but the answer was lost.
   await gateway("failNext", username, "sendChatMessage", { status: 503, reason: "UNAVAILABLE", afterCommit: true });
-  await gateway("failNext", username, "listChatMessages", { status: 503, reason: "UNAVAILABLE" });
-  await gateway("failNext", username, "listChatMessages", { status: 503, reason: "UNAVAILABLE" });
-  const field = page.getByRole("textbox", { name: "Message Weekend hikers" });
+  // Long enough that no look finds the message before somebody presses "Send again".
+  for (let i = 0; i < 4; i += 1) await gateway("failNext", username, "listChatMessages", { status: 503, reason: "UNAVAILABLE" });
   await field.fill("Hello");
   await field.press("Enter");
   await expect(page.getByText(/^Not sent\./)).toBeVisible();
