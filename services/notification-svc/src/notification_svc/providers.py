@@ -1,7 +1,7 @@
 """What Notification needs from an email, SMS or push provider (CU-091, CU-093, CU-094).
 
-Push to Android has a provider, ``fcm.py``, which is off without its key. Email and SMS have none, because there are
-no accounts for them yet. A provider is one class per channel with the method below; the rest of the service does not
+Push to Android has ``fcm.py`` and email has ``smtp.py``. Each is off without its settings. SMS has none, because there
+is no account for it yet. A provider is one class per channel with the method below; the rest of the service does not
 change. Its credentials belong in secret files, like the database password.
 """
 from __future__ import annotations
