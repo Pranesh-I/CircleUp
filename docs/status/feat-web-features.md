@@ -23,7 +23,7 @@ the merged code.
 
 ## Needs a decision
 
-- **Deleting photos.** The API has `DeletePhoto`, but no task asks for a screen. Without one, members of a full album cannot make room.
+- **Deleting photos.** Decided on 26 December 2026: both apps get it. See [feat-web-photo-delete](feat-web-photo-delete.md).
 - **Two duplicates remain possible** after a lost answer, because Group and Media do not store idempotency keys: a second message for
   one invitation to an address, and a second reservation of space, which ends by itself after 20 minutes. The web app sends the right key.
 
