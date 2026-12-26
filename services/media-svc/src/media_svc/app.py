@@ -14,6 +14,7 @@ from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from . import erasure
 from .config import StorageSettings
 from .group import GroupClient
 from .images import ImageReader
@@ -52,10 +53,10 @@ class Application:
         # An unexpected database error is logged. Its parameters can be somebody's caption.
         engine.sync_engine.hide_parameters = True
         sessions = session_factory(engine)
-        runner = JobRunner(jobs, sessions, Work(storage, images).handlers())
+        runner = JobRunner(jobs, sessions, {**Work(storage, images).handlers(), **erasure.JOB_HANDLERS})
         try:
             async with (secure_channel("group-svc", TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)) as channel,
-                        event_workers(broker, messaging, sessions, {}, jobs=runner)):
+                        event_workers(broker, messaging, sessions, erasure.EVENT_HANDLERS, jobs=runner)):
                 self._dependencies = Dependencies(sessions, GroupClient(channel), storage, images)
                 yield
         finally:
