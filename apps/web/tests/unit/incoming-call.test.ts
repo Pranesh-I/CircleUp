@@ -79,6 +79,12 @@ describe("GET /api/incoming-call", () => {
     expect(await look()).toMatchObject({ status: 401, body: { error: { reason: "SESSION_EXPIRED" } } });
   });
 
+  it("has nothing for an account that is not active", async () => {
+    gateway.callAs(groupId, `caller${count}`);
+    gateway.setAccountStatus(`called${count}`, "ACCOUNT_STATUS_SUSPENDED");
+    expect(await look()).toMatchObject({ status: 200, body: {} });
+  });
+
   it("reports a failure instead of silence, so that a call goes on ringing", async () => {
     gateway.failNext(`called${count}`, "listNotifications", { status: 503, reason: "UNAVAILABLE" });
     gateway.failNext(`called${count}`, "listNotifications", { status: 503, reason: "UNAVAILABLE" });
