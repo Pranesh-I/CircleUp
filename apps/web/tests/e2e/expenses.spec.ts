@@ -28,6 +28,11 @@ test("adds an expense split equally, exact to the smallest unit", async ({ page,
   await add(page).click();
   await expect(page.getByLabel("Amount in INR")).toBeFocused();
   await page.getByLabel("Amount in INR").fill("100");
+  const preview = card(page, "The split").getByText(/^INR /);
+  expect((await preview.allInnerTexts()).sort()).toEqual(["INR 33.33", "INR 33.33", "INR 33.34"]);
+  await page.getByLabel("Meera").uncheck(); // The others share it at once.
+  await expect(preview).toHaveText(["INR 50.00", "INR 50.00"]);
+  await page.getByLabel("Meera").check();
   await page.getByLabel("Date").fill("2026-12-20");
   await add(page).dblclick();
 

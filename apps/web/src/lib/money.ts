@@ -52,5 +52,19 @@ export function formatMoney(minor: bigint | string, code: string): string {
   return `${code} ${grouped}${fraction ? `.${fraction}` : ""}`;
 }
 
+/** The same shares as `split_equal` in services/expense-svc/src/expense_svc/money.py: what is left goes to the lowest account IDs, one unit each. */
+export function splitEqually(total: bigint, accounts: readonly string[]): Map<string, bigint> {
+  const count = BigInt(accounts.length);
+  return new Map([...accounts].sort().map((account, index) => [account, total / count + (BigInt(index) < total % count ? 1n : 0n)]));
+}
+
+/** The same shares as `split_percentage` there: what is left goes to whoever lost most by rounding down. The basis points must add up to WHOLE. */
+export function splitByPercentage(total: bigint, points: ReadonlyMap<string, bigint>): Map<string, bigint> {
+  const parts = [...points].map(([account, share]) => ({ account, units: total * share / WHOLE, lost: total * share % WHOLE }));
+  const left = Number(total - sum(parts.map((part) => part.units)));
+  parts.sort((a, b) => (a.lost !== b.lost ? (a.lost > b.lost ? -1 : 1) : a.account < b.account ? -1 : 1));
+  return new Map(parts.map(({ account, units }, index) => [account, index < left ? units + 1n : units]));
+}
+
 export const absolute = (value: bigint) => (value < 0n ? -value : value);
 export const sum = (values: Iterable<bigint>) => [...values].reduce((total, value) => total + value, 0n);
