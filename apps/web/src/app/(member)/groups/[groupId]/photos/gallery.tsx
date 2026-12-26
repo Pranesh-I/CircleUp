@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
+import { ReportButton } from "@/components/report-button";
 import { Button, Notice } from "@/components/ui";
 import { useIsReady } from "@/components/button";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
@@ -114,7 +115,9 @@ function Viewer({ photo, onClose }: { photo: GalleryPhoto; onClose: () => void }
   useEffect(() => { dialog.current?.showModal(); }, []);
   return (
     <dialog
-      ref={dialog} aria-labelledby="photo-title" onClose={onClose}
+      ref={dialog} aria-labelledby="photo-title"
+      // Not when a dialog inside it is closed: React passes that on.
+      onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}
       className="m-auto w-[min(56rem,calc(100%-1rem))] rounded-md border border-line bg-surface p-4 text-ink backdrop:bg-black/70"
     >
       <h2 id="photo-title" className="text-lg font-bold break-words">{describe(photo)}</h2>
@@ -131,6 +134,7 @@ function Viewer({ photo, onClose }: { photo: GalleryPhoto; onClose: () => void }
         <img src={url} alt={describe(photo)} width={photo.width} height={photo.height} referrerPolicy="no-referrer" onError={onError} className="mx-auto mb-3 h-auto max-h-[65dvh] w-auto max-w-full" />
       )}
       <Download photo={photo} onClose={() => dialog.current?.close()} />
+      {!photo.isMine && <div className="mt-3"><ReportButton title="Report this photo" subject="PHOTO" subjectId={photo.photoId} groupId={photo.groupId} /></div>}
     </dialog>
   );
 }

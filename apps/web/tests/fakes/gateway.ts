@@ -43,6 +43,7 @@ export class FakeGateway {
   readonly #accounts = new Map<string, Schemas["Account"]>();
   readonly #organizationInvitations = new Map<string, "valid" | "expired">();
   readonly #groups = new Map<string, Group>();
+  readonly #reports: Schemas["Report"][] = [];
   readonly #hiddenProfiles = new Set<string>();
   readonly #failures = new Map<string, Failure[]>();
   readonly #unbuilt = new Set<string>();
@@ -83,6 +84,10 @@ export class FakeGateway {
 
   setAccountStatus(username: string, status: Schemas["AccountStatus"]): void {
     this.#accounts.get(username)!.status = status;
+  }
+
+  reportsIn(groupId: string): Schemas["Report"][] {
+    return this.#reports.filter((r) => r.groupId === groupId);
   }
 
   /** Create a group of these registered people. The first is the owner. */
@@ -694,6 +699,18 @@ export class FakeGateway {
       const group = this.#viewed(call);
       const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
       return { rsvps: items, nextPageToken };
+    },
+    createReport: ({ account, body }) => {
+      const { subject, subjectId = "", groupId = "", category, details = "" } = body as Schemas["CreateReportBody"];
+      const group = this.#groupOf({ account, path: { groupId } } as unknown as Call); // In every state of the group.
+      if (!subject || !category || details.length > 2000 || (subject === "REPORT_SUBJECT_GROUP" && subjectId !== groupId)) throw invalid("The report is not valid");
+      if (subject === "REPORT_SUBJECT_ACCOUNT" && subjectId === account!.accountId) throw invalid("You cannot report yourself");
+      if (subject === "REPORT_SUBJECT_ACCOUNT" && !memberIds(group).has(subjectId) && !group.former.has(subjectId)) throw new Refusal(404, "NOT_A_MEMBER");
+      const report: Schemas["Report"] = {
+        reportId: randomUUID(), subject, subjectId, groupId, category, details, reporterAccountId: account!.accountId, status: "REPORT_STATUS_OPEN", resolution: "", createTime: later(0),
+      };
+      this.#reports.push(report);
+      return { report };
     },
     startCall: (call) => {
       const group = this.#active(call);

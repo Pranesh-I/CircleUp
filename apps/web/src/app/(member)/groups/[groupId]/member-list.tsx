@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Face } from "@/components/face";
+import { ReportButton } from "@/components/report-button";
 import { Badge, Notice } from "@/components/ui";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -39,8 +40,9 @@ export function MemberList({ groupId, groupName, members, canManage }: {
               </div>
             </div>
             {isOwner && <Badge>Owner</Badge>}
-            {canManage && !isMe && (
+            {!isMe && (
               <div className="flex flex-wrap gap-3">
+                {canManage && <>
                 <ConfirmAction
                   label="Make owner" accessibleLabel={`Make ${name} the owner`} variant="secondary"
                   title={`Make ${name} the owner?`} confirm="Make owner" confirming="Changing…"
@@ -69,6 +71,8 @@ export function MemberList({ groupId, groupName, members, canManage }: {
                 >
                   They lose access to the group&apos;s photos, calls, events and locations at once. Debts between them and other members stay, and can still be settled.
                 </ConfirmAction>
+                </>}
+                <ReportButton title={`Report ${name}`} accessibleLabel={`Report ${name}`} subject="ACCOUNT" subjectId={accountId} groupId={groupId} />
               </div>
             )}
           </li>

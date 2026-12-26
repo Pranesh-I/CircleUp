@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BackLink, Badge, Card, Columns, Notice, PageHeader } from "@/components/ui";
+import { ReportButton } from "@/components/report-button";
 import { unwrap } from "@/lib/api/client";
 import { currentName, describeReminder, formatEventTime } from "@/lib/event-time";
 import { config } from "@/server/config";
@@ -85,6 +86,7 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
       </Card>
       </Columns>
       {canCancel && <EventControls groupId={groupId} event={event} canChange={canChange} hasCalls={!!config().livekitOrigin} />}
+      {event.creatorAccountId !== me.accountId && <div className="mt-3"><ReportButton title={`Report “${event.title}”`} accessibleLabel="Report this event" subject="EVENT" subjectId={event.eventId} groupId={groupId} /></div>}
     </>
   );
 }

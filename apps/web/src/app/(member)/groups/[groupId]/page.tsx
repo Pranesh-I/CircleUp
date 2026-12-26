@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Icon } from "@/components/icon";
 import { OpenCall } from "@/components/open-call";
+import { ReportButton } from "@/components/report-button";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { Badge, ButtonLink, Card, Columns, Notice, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
@@ -53,6 +54,12 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           <Card title="Leave this group">
             <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
           </Card>
+          {!isOwner && (
+            <Card title="Report this group">
+              <p className="mb-4 text-muted">Tell the administrators if something is wrong here.</p>
+              <ReportButton title={`Report ${group.name}`} accessibleLabel="Report this group" subject="GROUP" subjectId={group.groupId} groupId={group.groupId} />
+            </Card>
+          )}
         </>
       )}>
       <Card title="Members">
