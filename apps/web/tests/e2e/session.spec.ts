@@ -6,7 +6,7 @@ test("signs out here and at the provider", async ({ page, username, context }) =
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   const [cookie] = await context.cookies();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   expect(await context.cookies()).toEqual([]);

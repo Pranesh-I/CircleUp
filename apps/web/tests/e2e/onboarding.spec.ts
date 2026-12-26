@@ -24,7 +24,7 @@ test("an invited person signs in, registers and reaches the profile", async ({ p
 
   await page.getByRole("link", { name: "Review your profile" }).click();
   await expect(page.getByLabel("Display name")).toHaveValue("Asha");
-  await expect(page.getByText("Riverside Club")).toBeVisible();
+  await expect(page.getByText("Riverside Club", { exact: true })).toBeVisible();
   await expect(page.getByText("has not verified it")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("1990");
   // The invitation and the birth date were never part of a URL that reached a server.
@@ -85,12 +85,13 @@ test("changes the name and verifies a phone number", async ({ page, username }) 
 
   const address = page.getByLabel("Add an email address or phone number");
   await address.fill("98765");
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Add and ask for a code" }).click();
   await expect(address).toHaveAccessibleDescription(/country code/);
   await address.fill("+91 98765 43210");
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Add and ask for a code" }).click();
 
-  const code = page.getByLabel("Code sent to +919876543210");
+  const code = page.getByLabel("Code for +919876543210");
+  await expect(page.getByText("We asked for a code. If none arrives")).toBeVisible();
   await code.fill("000000");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByText("The code is wrong or has expired")).toBeVisible();
@@ -108,6 +109,6 @@ test("a suspended person gets an explanation and can sign out", async ({ page, u
   await signIn(page, username, "/groups");
   await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "This account is not active" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });

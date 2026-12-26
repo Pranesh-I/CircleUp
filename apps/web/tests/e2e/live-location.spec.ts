@@ -131,6 +131,21 @@ test("signing out ends an active sharing in one step", async ({ page, username }
   expect((await gateway("sharedBy", groupId, username)).isActive).toBe(false);
 });
 
+test("signing out on all devices stops sharing first, and goes on without that at the second press", async ({ page, username }) => {
+  await open(page, username);
+  await share(page);
+  await gateway("failNext", username, "stopSharing", { status: 503, reason: "UNAVAILABLE" });
+  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Sign out on all devices" }).click();
+  const confirm = page.getByRole("button", { name: "Sign out everywhere" });
+  await confirm.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("We could not stop sharing your location");
+  expect(await gateway("sent", username, "revokeMySessions")).toBe(0);
+  await confirm.click();
+  await expect(page).toHaveURL("/");
+  expect(await gateway("sent", username, "revokeMySessions")).toBe(1);
+});
+
 test("follows others live, and forgets everything within five seconds of a removal", async ({ page, username }) => {
   const groupId = await open(page, username);
   await expect(page.getByText("Nobody shares their location now.")).toBeVisible();
