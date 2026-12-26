@@ -10,3 +10,4 @@ What the phone app still lacked for one's own account, from `release/v1.0.0` at 
 | CU-203 | Add an email address or phone number, verify it with a code, ask for a new code | OPEN: built, tests pass. No code is delivered until a mail account is set up, and the page says so |
 | CU-204 | Each person's share while an expense is typed, divided exactly like the server does | OPEN: built, tests pass |
 | CU-205 | Sign out on all devices. Asks first, stops sharing the location, then ends every session | OPEN: built, tests pass |
+| CU-206 | Choose notifications: all of them, or one of the five kinds that the services send today | OPEN: built, tests pass |
