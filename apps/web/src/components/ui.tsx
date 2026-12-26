@@ -70,9 +70,9 @@ export function Badge({ children }: { children: ReactNode }) {
   return <span className="inline-block rounded-sm bg-tint px-2.5 py-0.5 text-[0.9375rem] leading-5.5 font-medium whitespace-nowrap text-ink">{children}</span>;
 }
 
-type FieldProps = ComponentProps<"input"> & { name: string; label: string; hint?: string; error?: string };
+type FieldProps = ComponentProps<"input"> & { name: string; label: string; hint?: string; error?: string; isLarge?: boolean };
 
-export function Field({ label, hint, error, name, id = name, ...props }: FieldProps) {
+export function Field({ label, hint, error, isLarge, name, id = name, ...props }: FieldProps) {
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="mb-4">
@@ -83,7 +83,7 @@ export function Field({ label, hint, error, name, id = name, ...props }: FieldPr
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
-        className="min-h-11 w-full rounded-md border border-field bg-surface px-3 py-2 aria-invalid:border-2 aria-invalid:border-danger"
+        className={`${isLarge ? "min-h-14 text-2xl font-bold" : "min-h-11"} w-full rounded-md border border-field bg-surface px-3 py-2 aria-invalid:border-2 aria-invalid:border-danger`}
         {...props}
       />
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}

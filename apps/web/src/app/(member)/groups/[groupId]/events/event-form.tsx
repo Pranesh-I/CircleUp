@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { useIsReady } from "@/components/button";
 import { ErrorNotice } from "@/components/error-notice";
-import { Button, Field, SelectField, TextAreaField } from "@/components/ui";
+import { Button, Card, Field, SelectField, TextAreaField } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { useTimeZone } from "@/components/use-time-zone";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
@@ -120,9 +120,10 @@ export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string
   return (
     // Nothing can be entered, or brought back by the browser, before this code runs. The page would show it, but another time zone
     // or other reminders would be saved.
-    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-[35rem]">
+    <form onSubmit={submit} noValidate autoComplete="off" className="form-cards">
       <fieldset disabled={!isReady} className="contents">
-      <ErrorNotice error={create.error ?? update.error} />
+      <div className="form-notice"><ErrorNotice error={create.error ?? update.error} /></div>
+      <Card title="The event">
       <Field name="title" label="Title" maxLength={200} autoComplete="off" defaultValue={event?.title} error={errors.title} />
       {hasStarted
         ? <p className="mb-4">Started: {formatEventTime(event.startTime, undefined, zone)}</p>
@@ -141,16 +142,18 @@ export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string
       />
       <Field name="placeAddress" label="Address (optional)" maxLength={500} autoComplete="off" defaultValue={event?.place?.address} />
       <TextAreaField name="description" label="Description (optional)" maxLength={4000} rows={5} defaultValue={event?.description} />
+      </Card>
+      <Card title="Start and reminders">
       {hasStarted ? <p className="mb-4 text-muted">The event has started. Its start, start action and reminders can no longer be changed.</p> : (
         <>
           {starts.length > 1 ? (
             <fieldset className="mb-4">
               <legend className="mb-1 font-medium">What happens at the start?</legend>
-              {starts.map(([value, label]) => (
-                <label key={value} className="flex min-h-11 items-center gap-3">
-                  <input type="radio" name="action" value={value} defaultChecked={value === startOf(event)} className="size-5 shrink-0 accent-accent" />{label}
-                </label>
-              ))}
+              <div className="choices is-stacked">
+                {starts.map(([value, label]) => (
+                  <label key={value} className="choice"><input type="radio" name="action" value={value} defaultChecked={value === startOf(event)} />{label}</label>
+                ))}
+              </div>
             </fieldset>
           ) : <p className="mb-4 text-muted">Everybody in the group is notified at the start.</p>}
           <fieldset id="reminders" tabIndex={-1} className="mb-4" aria-describedby={errors.reminders ? "reminders-hint reminders-error" : "reminders-hint"}>
@@ -175,6 +178,7 @@ export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string
         </>
       )}
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : event ? "Save changes" : "Plan event"}</Button>
+      </Card>
       </fieldset>
     </form>
   );

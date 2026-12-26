@@ -39,6 +39,7 @@ messaging = Messaging(Base.metadata)
 jobs = Jobs(Base.metadata)
 
 NAME_LENGTH = 100
+MESSAGE_LENGTH = 2000
 DESCRIPTION_LENGTH = 1000
 TIMESTAMP = DateTime(timezone=True)
 
@@ -56,6 +57,9 @@ class Group(Base):
     organization_id: Mapped[str | None] = mapped_column(Text)
     #: Number of GroupColour. NULL until the owner chooses one: then it follows from the ID (see policy.py).
     colour: Mapped[int | None] = mapped_column(SmallInteger)
+    #: Photos of the album in Media. Nothing here knows whether they still exist.
+    picture_photo_id: Mapped[uuid.UUID | None]
+    banner_photo_id: Mapped[uuid.UUID | None]
     #: The owner is a membership, so nobody can own a group without being in it.
     owner_membership_id: Mapped[uuid.UUID]
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
@@ -163,6 +167,42 @@ class InvitationAttempt(Base):
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
 
     __table_args__ = (Index(None, "account_id", "create_time"), Index(None, "group_id", "create_time"))
+
+
+class ChatMessage(Base):
+    """A message to the group. Deleting one erases its text and keeps the row, so that open apps learn about it."""
+
+    __tablename__ = "chat_messages"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.group_id"))
+    account_id: Mapped[str] = mapped_column(Text)
+    #: Personal data, never logged. NULL once deleted.
+    text: Mapped[str | None] = mapped_column(Text)
+    #: The value of ``change`` when it was sent. Both come from one sequence per group, taken under the group's lock.
+    sequence: Mapped[int] = mapped_column(BigInteger)
+    change: Mapped[int] = mapped_column(BigInteger)
+    #: The Idempotency-Key. Kept here, because a stored response would keep the text of a deleted message.
+    send_key: Mapped[str] = mapped_column(Text)
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(f"char_length(text) BETWEEN 1 AND {MESSAGE_LENGTH}", name="text_length"),
+        CheckConstraint("sequence > 0 AND change >= sequence", name="change_follows_sequence"),
+        UniqueConstraint("group_id", "sequence"),
+        UniqueConstraint("group_id", "change"),
+        UniqueConstraint("group_id", "account_id", "send_key"),
+        Index(None, "account_id", "create_time"),
+    )
+
+
+class Presence(Base):
+    """When somebody's app was last open. One row per account, overwritten: no history is kept."""
+
+    __tablename__ = "presence"
+
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    last_seen_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
 
 
 _SCOPES = "scope IN ('GLOBAL', 'REGION', 'ORGANIZATION')"

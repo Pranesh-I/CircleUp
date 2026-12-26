@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { useIsReady } from "@/components/button";
 import { ErrorNotice } from "@/components/error-notice";
-import { Button, Field, SelectField } from "@/components/ui";
+import { Button, Card, Field, SelectField } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
-import { absolute, currencyDigits, formatMoney, MAXIMUM_AMOUNT, parseDecimal, sum, toDecimal, WHOLE } from "@/lib/money";
+import { absolute, currencyDigits, formatMoney, MAXIMUM_AMOUNT, parseDecimal, splitByPercentage, splitEqually, sum, toDecimal, WHOLE } from "@/lib/money";
 
 type Method = "SPLIT_METHOD_EQUAL" | "SPLIT_METHOD_EXACT" | "SPLIT_METHOD_PERCENTAGE";
 const METHODS: [Method, string][] = [["SPLIT_METHOD_EQUAL", "Equally"], ["SPLIT_METHOD_EXACT", "By amount"], ["SPLIT_METHOD_PERCENTAGE", "By percentage"]];
@@ -57,6 +57,15 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
   const whole = isExact ? amount : WHOLE;
   const rest = whole === undefined || unreadable ? undefined : whole - sum(typed.map((p) => p.units!));
 
+  /** What each person will owe, exactly as Expense will divide it. Empty until that is certain. */
+  function preview(): Map<string, bigint> {
+    if (!amount || isExact) return new Map();
+    if (method === "SPLIT_METHOD_EQUAL") return included.size ? splitEqually(amount, [...included]) : new Map();
+    return rest === 0n ? splitByPercentage(amount, new Map(typed.map((p) => [p.accountId, p.units!]))) : new Map();
+  }
+  const shares = preview();
+  const shareText = (id: string) => (shares.has(id) ? formatMoney(shares.get(id)!, currency) : "");
+
   function show(units: bigint): string {
     return isExact ? formatMoney(units, currency) : `${toDecimal(units, PERCENT_DIGITS)}%`;
   }
@@ -104,33 +113,36 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
   return (
     // Nothing can be entered, or brought back by the browser, before this code runs. The page would show it, but another currency
     // or split would be saved.
-    <form onSubmit={submit} noValidate autoComplete="off" className="max-w-[35rem]">
+    <form onSubmit={submit} noValidate autoComplete="off" className="form-cards">
       <fieldset disabled={!isReady} className="contents">
-      <ErrorNotice
+      <div className="form-notice"><ErrorNotice
         error={create.error ?? update.error}
         messages={{
           CURRENCY_MISMATCH: "Somebody has just added the first expense in another currency. Reload the page to continue with that one.",
           FAILED_PRECONDITION: "This expense can no longer be changed. It was voided, or somebody in it has left the group.",
         }}
-      />
+      /></div>
+      <Card title="The expense">
       <Field name="description" label="What was it for?" maxLength={200} autoComplete="off" defaultValue={expense?.description} error={errors.description} />
       {!fixedCurrency && (
         <SelectField name="currency" label="Currency" hint="This group will keep all its expenses in this currency. It cannot be changed later." value={currency} onChange={(event) => setCurrency(event.target.value)}>
           {currencies.map(({ code, name }) => <option key={code} value={code}>{code} – {name}</option>)}
         </SelectField>
       )}
-      <Field name="amount" label={`Amount in ${currency}`} inputMode="decimal" autoComplete="off" value={amountText} onChange={(event) => setAmount(event.target.value)} error={errors.amount} />
+      <Field name="amount" label={`Amount in ${currency}`} isLarge inputMode="decimal" autoComplete="off" value={amountText} onChange={(event) => setAmount(event.target.value)} error={errors.amount} />
       <SelectField name="payer" label="Who paid?" defaultValue={expense?.payerAccountId ?? me}>
         {people.map((p) => <option key={p.accountId} value={p.accountId}>{p.name}</option>)}
       </SelectField>
       <Field name="date" type="date" label="Date" hint="Leave it empty for today." min="1970-01-01" defaultValue={expense?.expenseTime?.slice(0, 10)} />
 
+      </Card>
+      <Card title="The split">
       <fieldset className="mb-4">
         <legend className="mb-1 font-medium">How is it divided?</legend>
-        <div className="flex flex-wrap gap-x-5">
+        <div className="choices">
           {METHODS.map(([value, label]) => (
-            <label key={value} className="flex min-h-11 items-center gap-2">
-              <input type="radio" name="method" value={value} checked={method === value} onChange={() => { setMethod(value); setErrors({}); }} className="size-5 accent-accent" />{label}
+            <label key={value} className="choice">
+              <input type="radio" name="method" value={value} checked={method === value} onChange={() => { setMethod(value); setErrors({}); }} />{label}
             </label>
           ))}
         </div>
@@ -141,7 +153,8 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
           {method === "SPLIT_METHOD_EQUAL" ? "What cannot be divided evenly goes to some people, one smallest unit each." : "Leave a person empty who does not take part."}
         </p>
         {people.map(({ accountId, name }) => (method === "SPLIT_METHOD_EQUAL" ? (
-          <label key={accountId} className="flex min-h-11 items-center gap-3">
+          <div key={accountId} className="share-row">
+          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
             <input
               type="checkbox" checked={included.has(accountId)} className="size-5 shrink-0 accent-accent"
               onChange={(event) => {
@@ -153,9 +166,14 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
             />
             <span className="min-w-0 break-words">{name}</span>
           </label>
+          <span className="shrink-0 font-medium">{shareText(accountId)}</span>
+          </div>
         ) : (
-          <div key={accountId} className="mb-2 flex items-center justify-between gap-3">
-            <label htmlFor={`share-${accountId}`} className="min-w-0 break-words">{name}</label>
+          <div key={accountId} className="share-row">
+            <div className="min-w-0 break-words">
+              <label htmlFor={`share-${accountId}`}>{name}</label>
+              {shares.has(accountId) && <p className="text-sm text-muted">{shareText(accountId)}</p>}
+            </div>
             <span className="flex shrink-0 items-center gap-2">
               <input
                 id={`share-${accountId}`} inputMode="decimal" autoComplete="off" value={texts[accountId] ?? ""}
@@ -167,11 +185,12 @@ export function ExpenseForm({ groupId, me, people, currency: fixedCurrency, curr
           </div>
         )))}
         {method !== "SPLIT_METHOD_EQUAL" && rest !== undefined && (
-          <p role="status" className="text-sm text-muted">{rest === 0n ? "Everything is divided." : rest > 0n ? `${show(rest)} left to divide.` : `${show(-rest)} too much.`}</p>
+          <p role="status" className="mt-2 text-sm text-muted">{rest === 0n ? "Everything is divided." : rest > 0n ? `${show(rest)} left to divide.` : `${show(-rest)} too much.`}</p>
         )}
         {errors.shares && <p id="shares-error" role="alert" className="mt-1 text-sm text-danger">{errors.shares}</p>}
       </fieldset>
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : expense ? "Save changes" : "Add expense"}</Button>
+      </Card>
       </fieldset>
     </form>
   );

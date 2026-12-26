@@ -74,7 +74,7 @@ the request reached.
 ## Idempotency keys
 
 Send `Idempotency-Key` in the same format on every write, and the same key when retrying it.
-`CreateExpense` and `ProposeSettlement` refuse a request without one
+`CreateExpense`, `ProposeSettlement` and `SendChatMessage` refuse a request without one
 (`IDEMPOTENCY_KEY_REQUIRED`). The option `idempotency_key_required` in the route marks such
 methods, and the gateway and the service library both enforce it.
 

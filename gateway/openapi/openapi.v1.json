@@ -3234,6 +3234,180 @@
         }
       }
     },
+    "/v1/groups/{groupId}/messages": {
+      "post": {
+        "operationId": "sendChatMessage",
+        "tags": [
+          "group"
+        ],
+        "description": "Any member of an ACTIVE group. A repeated Idempotency-Key returns the first message.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendChatMessageBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/RequiredIdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendChatMessageResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listChatMessages",
+        "tags": [
+          "group"
+        ],
+        "description": "Current members only. An open conversation asks again with after_change.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "afterChange",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "int64",
+              "description": "What changed after this number, first change first: new messages and deletions."
+            }
+          },
+          {
+            "name": "beforeSequence",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "int64",
+              "description": "Older messages than this place in the conversation. Not together with after_change."
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListChatMessagesResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/messages/{messageId}": {
+      "delete": {
+        "operationId": "deleteChatMessage",
+        "tags": [
+          "group"
+        ],
+        "description": "Only the author. The text is erased and the message stays as deleted.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteChatMessageResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/groups/{groupId}/photos": {
       "get": {
         "operationId": "listPhotos",
@@ -4796,6 +4970,43 @@
         }
       }
     },
+    "/v1/me/presence": {
+      "post": {
+        "operationId": "reportPresence",
+        "tags": [
+          "group"
+        ],
+        "description": "The caller has the app open. Repeated every minute while that is so. Members of the same groups see it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPresenceResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/me/sessions/revoke": {
       "post": {
         "operationId": "revokeMySessions",
@@ -6085,6 +6296,46 @@
           }
         }
       },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "string",
+            "format": "int64",
+            "description": "The place in the conversation. Never changes."
+          },
+          "change": {
+            "type": "string",
+            "format": "int64",
+            "description": "From one increasing sequence of the group. Deleting a message gives it a new, higher one."
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Empty once deleted."
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "messageId",
+          "sequence",
+          "change",
+          "accountId",
+          "text",
+          "deleted"
+        ]
+      },
       "CloseGroupResponse": {
         "type": "object",
         "properties": {
@@ -6523,6 +6774,10 @@
         }
       },
       "DeclineOrganizationInvitationResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "DeleteChatMessageResponse": {
         "type": "object",
         "properties": {}
       },
@@ -7001,6 +7256,13 @@
               }
             ],
             "description": "Until the owner chooses one: number FNV-1a (32 bits, of the lower-case text of group_id) modulo 9, plus 1. An app that gets UNSPECIFIED from an older server calculates the same."
+          },
+          "picturePhotoId": {
+            "type": "string",
+            "description": "Photos of the group's album, chosen by the owner. Empty for none. Media decides who may load them, so an app shows the group without a picture when loading fails, for example after the photo was deleted."
+          },
+          "bannerPhotoId": {
+            "type": "string"
           }
         },
         "required": [
@@ -7013,7 +7275,9 @@
           "ownerAccountId",
           "memberCount",
           "version",
-          "colour"
+          "colour",
+          "picturePhotoId",
+          "bannerPhotoId"
         ]
       },
       "GroupColour": {
@@ -7188,6 +7452,32 @@
         "required": [
           "calls",
           "nextPageToken"
+        ]
+      },
+      "ListChatMessagesResponse": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "description": "Without after_change: the newest matching messages, oldest first."
+          },
+          "latestChange": {
+            "type": "string",
+            "format": "int64",
+            "description": "Send this as the next after_change."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more: later changes with after_change, otherwise older messages."
+          }
+        },
+        "required": [
+          "messages",
+          "latestChange",
+          "more"
         ]
       },
       "ListEventsResponse": {
@@ -7553,11 +7843,21 @@
           "joinTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "online": {
+            "type": "boolean",
+            "description": "Whether one of the person's apps is open now. False when it is not known."
+          },
+          "lastSeenTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When one of the person's apps was last open. Absent when it is not known."
           }
         },
         "required": [
           "accountId",
-          "role"
+          "role",
+          "online"
         ]
       },
       "MemberRole": {
@@ -8217,6 +8517,10 @@
           "REPORT_CATEGORY_OTHER"
         ]
       },
+      "ReportPresenceResponse": {
+        "type": "object",
+        "properties": {}
+      },
       "ReportStatus": {
         "type": "string",
         "enum": [
@@ -8455,6 +8759,23 @@
           "maximumCallDurationSeconds": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SendChatMessageBody": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "1 to 2000 characters."
+          }
+        }
+      },
+      "SendChatMessageResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/ChatMessage"
           }
         }
       },
@@ -8936,6 +9257,13 @@
               }
             ],
             "description": "Absent changes nothing. UNSPECIFIED is refused."
+          },
+          "picturePhotoId": {
+            "type": "string",
+            "description": "Absent changes nothing. Empty removes the picture."
+          },
+          "bannerPhotoId": {
+            "type": "string"
           }
         }
       },

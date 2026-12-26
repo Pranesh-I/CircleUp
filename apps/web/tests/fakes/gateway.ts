@@ -822,9 +822,9 @@ export class FakeGateway {
     const group: Group = {
       value: {
         groupId: randomUUID(), name: body.name!.trim(), description: body.description ?? "", status: "GROUP_STATUS_PENDING", region: "",
-        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED",
+        organizationId: body.organizationId ?? "", ownerAccountId: owner.accountId, memberCount: 1, createTime: later(0), version: "1", colour: "GROUP_COLOUR_UNSPECIFIED", picturePhotoId: "", bannerPhotoId: "",
       },
-      members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0) }],
+      members: [{ accountId: owner.accountId, role: "MEMBER_ROLE_OWNER", joinTime: later(0), online: false }],
       former: new Set(),
       invitations: [],
       album: { photos: [], uploads: new Map(), limit: 1_000_000_000, thumbnailsHeld: false },
@@ -842,7 +842,7 @@ export class FakeGateway {
   }
 
   #join(group: Group, account: Schemas["Account"]): void {
-    group.members.push({ accountId: account.accountId, role: "MEMBER_ROLE_MEMBER", joinTime: later(0) });
+    group.members.push({ accountId: account.accountId, role: "MEMBER_ROLE_MEMBER", joinTime: later(0), online: false });
     group.value.memberCount = group.members.length;
     group.value.status = "GROUP_STATUS_ACTIVE";
     group.value.version = String(Number(group.value.version) + 1);

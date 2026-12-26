@@ -44,9 +44,10 @@ TABLE = {
     "EVENT_VIEW":         (A, A, A, A, S, S, N, N),
     "EVENT_UPDATE":       (A, A, A, A, S, S, N, N),
     "EVENT_RSVP":         (A, A, S, S, S, S, N, N),
+    "MESSAGE_SEND":       (A, A, S, S, S, S, N, N),
 }
 AGE_REFUSED = {"LOCATION_SHARE", "LOCATION_VIEW", "PIN_CREATE", "PHOTO_UPLOAD", "EXPENSE_CREATE", "CALL_START", "CALL_JOIN",
-               "EVENT_CREATE", "EVENT_RSVP"}
+               "EVENT_CREATE", "EVENT_RSVP", "MESSAGE_SEND"}
 SWITCHED_OFF = {
     "location_enabled": {"LOCATION_SHARE", "LOCATION_VIEW", "PIN_CREATE"},
     "images_enabled": {"PHOTO_UPLOAD", "PHOTO_VIEW"},

@@ -25,10 +25,8 @@ export default async function NewExpensePage({ params }: PageProps<"/groups/[gro
     <>
       <BackLink href={back}>Back to expenses</BackLink>
       <PageHeader title="Add an expense" />
-      <Card>
-        {isActive ? <ExpenseForm groupId={groupId} me={me} people={people} currency={currency || undefined} currencies={CURRENCIES.map((code) => ({ code, name: nameOf.of(code) ?? code }))} />
-        : <p>Expenses can be added while the group is active.</p>}
-      </Card>
+      {isActive ? <ExpenseForm groupId={groupId} me={me} people={people} currency={currency || undefined} currencies={CURRENCIES.map((code) => ({ code, name: nameOf.of(code) ?? code }))} />
+        : <Card>Expenses can be added while the group is active.</Card>}
     </>
   );
 }

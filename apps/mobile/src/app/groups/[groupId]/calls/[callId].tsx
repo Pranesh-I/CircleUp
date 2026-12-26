@@ -1,14 +1,19 @@
-import { VideoTrack } from "@livekit/react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/auth";
 import { CallConnection, type CallView, type Device, type Ending } from "@/calls/connection";
+import { DeviceButton, LeaveButton, Tiles } from "@/calls/tiles";
 import { config } from "@/config";
+import { useGroupFrame } from "@/groups/frame";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { CLOSED, isOver, isVideo, kindOf, listNames, withStatus } from "@/lib/calls";
 import { loadNames, UNKNOWN } from "@/lib/people";
-import { Button, ErrorNote, Face, Loading, Note, Page, Row, Switch, Text } from "@/ui/parts";
+import { colourOf, groupColours, neutral } from "@/ui/colours";
+import { Button, Card, ErrorNote, Loading, Note, Page, Switch, Text } from "@/ui/parts";
+import { EDGE } from "@/ui/theme";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
@@ -28,6 +33,9 @@ export default function CallScreen() {
   const { groupId, callId, ...arrived } = useLocalSearchParams<{ groupId: string; callId: string; join?: string; microphone?: string; camera?: string }>();
   const path = { groupId, callId };
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const group = useGroupFrame()?.group;
+  const { deep } = groupColours[colourOf(group ?? { groupId })];
   const { data, error, reload } = useData(path.callId, async () => {
     const { call } = await unwrap(api.GET("/v1/groups/{groupId}/calls/{callId}", { params: { path } }));
     return call && { call, names: await loadNames(api, call.participants.map((one) => one.accountId)) };
@@ -85,7 +93,7 @@ export default function CallScreen() {
     connection.current?.close(); // First, so that nobody is heard while the request is under way.
     setView(undefined);
     void leave.run(null); // If it fails, the server notices the absence after some seconds.
-    router.back();
+    back();
   };
   const decline = useAction((_: null, key) => unwrap(api.POST("/v1/groups/{groupId}/calls/{callId}/decline", { params: { path, header: withKey(key) } })));
 
@@ -113,39 +121,37 @@ export default function CallScreen() {
     isExpected.current = false;
     arrive();
   }, [canEnter]);
-  if (!call) return <Page><ErrorNote error={error} messages={CLOSED} />{!error && <Loading />}</Page>;
+  const back = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/groups/[groupId]/calls", params: { groupId } }));
+  if (!call) return <Before onBack={back}><ErrorNote error={error} messages={CLOSED} />{!error && <Loading />}</Before>;
 
   if (view) {
     const missing = withStatus(call, "RINGING").filter((id) => !view.people.some((one) => one.accountId === id));
     return (
-      <Page footer={(
-        <>
-          <Switch label="Microphone" isOn={turning.microphone ?? view.microphone} onChange={(isOn) => void turn("microphone", isOn)} />
-          {hasCamera && <Switch label="Camera" isOn={turning.camera ?? view.camera} onChange={(isOn) => void turn("camera", isOn)} />}
-          <Button kind="danger" label="Leave call" onPress={goAway} />
-        </>
-      )}>
-        <Text kind="heading">You are in the call</Text>
-        {view.isReconnecting && <Note tone="warn">The connection is interrupted. We are trying to bring you back.</Note>}
-        {(["microphone", "camera"] as const).map((device) => problems[device] && <Note key={device} tone="danger">{PROBLEMS[device]}</Note>)}
-        {view.people.map((one) => (
-          <View key={one.accountId} style={{ gap: 8 }}>
-            {one.picture && <VideoTrack trackRef={one.picture} mirror={one.isMe} objectFit="cover" style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 6, overflow: "hidden" }} />}
-            <Row
-              face={<Face accountId={one.accountId} name={nameOf(one.accountId)} size={72} />} title={nameOf(one.accountId) + (one.isMe ? " (you)" : "")}
-              extra={one.isSpeaking ? "Speaking" : one.hasMicrophone ? "Microphone on" : "Microphone off"}
-            />
+      <View style={{ flex: 1, backgroundColor: deep, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        <StatusBar style="light" />
+        <ScrollView contentContainerStyle={{ padding: EDGE, gap: 14 }}>
+          <View style={{ alignItems: "center" }}>
+            <Text kind="heading" style={{ color: neutral.surface }}>{group?.name ?? kindOf(call)}</Text>
+            <Text style={{ color: neutral.surface, textAlign: "center" }}>{missing.length > 0 ? `It rings for ${listNames(missing.map(nameOf))}.` : "You are in the call"}</Text>
           </View>
-        ))}
-        {missing.length > 0 && <Text kind="extra">It rings for {listNames(missing.map(nameOf))}.</Text>}
-      </Page>
+          {view.isReconnecting && <Note tone="warn">The connection is interrupted. We are trying to bring you back.</Note>}
+          {(["microphone", "camera"] as const).map((device) => problems[device] && <Note key={device} tone="danger">{PROBLEMS[device]}</Note>)}
+          <Tiles people={view.people} nameOf={nameOf} />
+        </ScrollView>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, padding: EDGE }}>
+          <DeviceButton icon="microphone" label="Microphone" isOn={turning.microphone ?? view.microphone} onChange={(isOn) => void turn("microphone", isOn)} />
+          {hasCamera && <DeviceButton icon="camera" label="Camera" isOn={turning.camera ?? view.camera} onChange={(isOn) => void turn("camera", isOn)} />}
+          <LeaveButton onPress={goAway} />
+        </View>
+      </View>
     );
   }
 
   const inside = withStatus(call, "JOINED");
-  if (isOver(call)) return <Page><Note>{ENDINGS.over}</Note></Page>;
+  if (isOver(call)) return <Before onBack={back}><Note>{ENDINGS.over}</Note></Before>;
   return (
-    <Page>
+    <Before onBack={back}>
+      <Card>
       <Text kind="title">{kindOf(call)}</Text>
       {ending && <Note tone={ending === "lost" ? "danger" : "info"}>{ENDINGS[ending]}</Note>}
       <ErrorNote error={join.error ?? decline.error} messages={CLOSED} />
@@ -157,7 +163,13 @@ export default function CallScreen() {
         </View>
       )}
       <Button label={ending ? "Join again" : "Join call"} busyLabel="Connecting" isBusy={join.isPending} onPress={enter} />
-      <Button kind="danger" label="Decline" busyLabel="Declining" isBusy={decline.isPending} isDisabled={join.isPending} onPress={() => void decline.run(null, () => router.back())} />
-    </Page>
+      <Button kind="danger" label="Decline" busyLabel="Declining" isBusy={decline.isPending} isDisabled={join.isPending} onPress={() => void decline.run(null, back)} />
+      </Card>
+    </Before>
   );
+}
+
+/** The page has no title bar, because a call has the whole screen. */
+function Before({ onBack, children }: { onBack: () => void; children: React.ReactNode }) {
+  return <SafeAreaView style={{ flex: 1 }}><Page>{children}<Button kind="ordinary" label="Back to the calls" icon="previous" onPress={onBack} /></Page></SafeAreaView>;
 }

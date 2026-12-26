@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { BackLink, Card, PageHeader } from "@/components/ui";
+import { BackLink, PageHeader } from "@/components/ui";
 import { timeZones } from "@/lib/event-time";
 import { EventForm } from "../../event-form";
 import { loadEvent } from "../load";
@@ -17,7 +17,7 @@ export default async function EditEventPage({ params }: PageProps<"/groups/[grou
     <>
       <BackLink href={back}>Back to the event</BackLink>
       <PageHeader title="Change an event">If the time, the place or the start changes, everybody who answered yes or maybe is told.</PageHeader>
-      <Card><EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} event={event} /></Card>
+      <EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} event={event} />
     </>
   );
 }

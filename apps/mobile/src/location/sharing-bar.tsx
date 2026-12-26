@@ -47,7 +47,7 @@ export function SharingFrame({ isIn, children }: { isIn: boolean; children: Reac
       {/* The pages end where the bar begins, so they need no room for the phone's own buttons. */}
       <SafeAreaInsetsContext.Provider value={isShown ? { ...insets, bottom: 0 } : insets}><View style={{ flex: 1 }}>{children}</View></SafeAreaInsetsContext.Provider>
       {isShown && (
-        <View accessibilityLabel="Your location" style={{ backgroundColor: colours.tint, borderTopWidth: 1, borderColor: colours.line, paddingHorizontal: EDGE, paddingTop: 10, paddingBottom: insets.bottom + 10, gap: 10 }}>
+        <View accessibilityLabel="Your location" style={{ backgroundColor: colours.surface, borderTopWidth: 1, borderColor: colours.line, paddingHorizontal: EDGE, paddingTop: 10, paddingBottom: insets.bottom + 10, gap: 10 }}>
           {state.sharing.map((one) => <Bar key={one.sessionId} one={one} isSending={state.sending.has(one.sessionId)} />)}
           {state.problem && <Note tone="warn">{PROBLEMS[state.problem]}</Note>}
         </View>

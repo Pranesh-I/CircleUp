@@ -193,6 +193,37 @@ service GroupService {
       path: "/v1/groups/{group_id}/transfer-ownership"
     };
   }
+  // Any member of an ACTIVE group. A repeated Idempotency-Key returns the first message.
+  rpc SendChatMessage(SendChatMessageRequest) returns (SendChatMessageResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/messages"
+      success_status: 201
+      idempotency_key_required: true
+    };
+  }
+  // Current members only. An open conversation asks again with after_change.
+  rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/messages"
+    };
+  }
+  // Only the author. The text is erased and the message stays as deleted.
+  rpc DeleteChatMessage(DeleteChatMessageRequest) returns (DeleteChatMessageResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/messages/{message_id}"
+    };
+  }
+  // The caller has the app open. Repeated every minute while that is so. Members of the same groups see it.
+  rpc ReportPresence(ReportPresenceRequest) returns (ReportPresenceResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/presence"
+    };
+  }
   rpc GetEffectiveRules(GetEffectiveRulesRequest) returns (GetEffectiveRulesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (circleup.common.v1.http) = {
@@ -394,12 +425,34 @@ message Group {
   // Until the owner chooses one: number FNV-1a (32 bits, of the lower-case text of group_id) modulo 9, plus 1. An app
   // that gets UNSPECIFIED from an older server calculates the same.
   GroupColour colour = 11;
+  // Photos of the group's album, chosen by the owner. Empty for none. Media decides who may load them, so an app
+  // shows the group without a picture when loading fails, for example after the photo was deleted.
+  string picture_photo_id = 12;
+  string banner_photo_id = 13;
 }
 
 message Member {
   string account_id = 1;
   MemberRole role = 2;
   google.protobuf.Timestamp join_time = 3;
+  // Whether one of the person's apps is open now. False when it is not known.
+  bool online = 4;
+  // When one of the person's apps was last open. Absent when it is not known.
+  google.protobuf.Timestamp last_seen_time = 5;
+}
+
+// A text message to the whole group.
+message ChatMessage {
+  string message_id = 1;
+  // The place in the conversation. Never changes.
+  int64 sequence = 2;
+  // From one increasing sequence of the group. Deleting a message gives it a new, higher one.
+  int64 change = 3;
+  string account_id = 4;
+  // Empty once deleted.
+  string text = 5;
+  google.protobuf.Timestamp create_time = 6;
+  bool deleted = 7;
 }
 
 message Invitation {
@@ -553,11 +606,53 @@ message UpdateGroupRequest {
   int64 expected_version = 4;
   // Absent changes nothing. UNSPECIFIED is refused.
   optional GroupColour colour = 5;
+  // Absent changes nothing. Empty removes the picture.
+  optional string picture_photo_id = 6;
+  optional string banner_photo_id = 7;
 }
 
 message UpdateGroupResponse {
   Group group = 1;
 }
+
+message SendChatMessageRequest {
+  string group_id = 1;
+  // 1 to 2000 characters.
+  string text = 2;
+}
+
+message SendChatMessageResponse {
+  ChatMessage message = 1;
+}
+
+message ListChatMessagesRequest {
+  string group_id = 1;
+  int32 page_size = 2;
+  // What changed after this number, first change first: new messages and deletions.
+  optional int64 after_change = 3;
+  // Older messages than this place in the conversation. Not together with after_change.
+  optional int64 before_sequence = 4;
+}
+
+message ListChatMessagesResponse {
+  // Without after_change: the newest matching messages, oldest first.
+  repeated ChatMessage messages = 1;
+  // Send this as the next after_change.
+  int64 latest_change = 2;
+  // There are more: later changes with after_change, otherwise older messages.
+  bool more = 3;
+}
+
+message DeleteChatMessageRequest {
+  string group_id = 1;
+  string message_id = 2;
+}
+
+message DeleteChatMessageResponse {}
+
+message ReportPresenceRequest {}
+
+message ReportPresenceResponse {}
 
 message CloseGroupRequest {
   string group_id = 1;
