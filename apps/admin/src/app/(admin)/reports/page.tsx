@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Filter } from "@/components/filter";
-import Link from "@/components/link";
 import { NotAllowed } from "@/components/not-allowed";
 import { Status } from "@/components/status";
-import { Table } from "@/components/table";
-import { PageHeader, Pagination } from "@/components/ui";
+import { ButtonLink, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { labelOf, optionsOf, REPORT_CATEGORY, REPORT_STATUS, REPORT_SUBJECT, valueIn } from "@/lib/labels";
@@ -47,16 +45,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       />
       {reports.length === 0 && <p>{isAll ? "Nothing has been reported yet." : "There is no report with this status."}</p>}
       {reports.length > 0 && (
-        <Table
-          label="Reports" columns={["Reported", "Why", "Group", "Status", "When"]}
-          rows={reports.map((report) => ({
-            key: report.reportId,
-            cells: [
-              <Link key="subject" href={`/reports/${report.reportId}`} aria-label={`${labelOf(REPORT_SUBJECT, report.subject).text}, in ${groupOf(report.groupId)}: open the report`} className="inline-flex min-h-11 items-center text-accent underline">{labelOf(REPORT_SUBJECT, report.subject).text}</Link>,
-              labelOf(REPORT_CATEGORY, report.category).text, groupOf(report.groupId), <Status key="status" {...labelOf(REPORT_STATUS, report.status)} />, formatTime(report.createTime),
-            ],
-          }))}
-        />
+        <ul aria-label="Reports">
+          {reports.map((report) => (
+            <li key={report.reportId} className="mb-4 rounded-lg border border-line bg-surface p-4 lg:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-lg font-bold">{labelOf(REPORT_CATEGORY, report.category).text}</h2><Status {...labelOf(REPORT_STATUS, report.status)} /></div>
+              <p className="mt-1 line-clamp-3 break-words">{report.details || "Nothing was written."}</p>
+              <p className="mt-1 mb-3 break-words text-sm text-muted">{labelOf(REPORT_SUBJECT, report.subject).text}, in {groupOf(report.groupId)}. {formatTime(report.createTime)}</p>
+              <ButtonLink href={`/reports/${report.reportId}`} variant="secondary" aria-label={`${labelOf(REPORT_SUBJECT, report.subject).text}, in ${groupOf(report.groupId)}: open the report`}>Open the report</ButtonLink>
+            </li>
+          ))}
+        </ul>
       )}
       <Pagination path="/reports" query={filter} current={pageToken || undefined} next={nextPageToken} />
     </>

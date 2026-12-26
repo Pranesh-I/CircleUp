@@ -142,3 +142,28 @@ test("a group that its owner closed meanwhile is explained, and then offers noth
   await page.goto("/groups?status=GROUP_STATUS_ACTIVE");
   await expect(page.getByText("No group fits this search.")).toBeVisible();
 });
+
+test("the overview counts what there is, and somebody can be suspended from the list", async ({ page, username, world }) => {
+  await platformAdmin(world, username);
+  await world("register", `${username}-ravi`, "Ravi Kumar");
+  const groupId = await world("addGroup", "Weekend Hikers", [`${username}-ravi`]);
+  await world("addReport", `${username}-ravi`, groupId, "GROUP", { category: "SPAM" });
+  await signIn(page, username);
+  for (const number of ["1 report to review", "1 active group", "2 active users", "0 users suspended"]) await expect(page.getByRole("link", { name: number })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the report about Weekend Hikers" })).toBeVisible();
+
+  await page.getByRole("link", { name: "2 active users" }).click();
+  await expect(page.getByRole("button", { name: /^Suspend Priya Shah/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Suspend Ravi Kumar" }).click();
+  await reason(page).fill("Threats");
+  await page.getByRole("button", { name: "Suspend now" }).click();
+  await expect(page.getByText("Ravi Kumar was suspended.")).toBeFocused();
+  await expect(row(page, "Ravi Kumar")).toHaveCount(0); // Only active ones are shown.
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("link", { name: "1 user suspended" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Narrow menu" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Narrow menu", pressed: true })).toBeVisible();
+  expect((await page.locator("header").boundingBox())?.width).toBe(72);
+});

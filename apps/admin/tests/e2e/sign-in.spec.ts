@@ -5,7 +5,7 @@ test("signs in, returns to the requested page and hides the tokens", async ({ pa
   await platformAdmin(world, username);
   await signIn(page, username, "/start");
   await expect(page).toHaveURL("/start");
-  await expect(page.getByRole("heading", { name: "Hello, Priya Shah" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
   // Its own name: the member app on another port of localhost gets the same cookies.
   const cookies = await context.cookies("http://localhost:3210");
@@ -31,7 +31,7 @@ test("says what an administrator of an organization administers, and names no ot
   await world("setRole", other, username, "MEMBER");
   await signIn(page, username);
   await expect(page.getByText("You are an administrator of an organization.")).toBeVisible();
-  await expect(page.getByText("Riverside Club")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Riverside Club" })).toBeVisible();
   await expect(page.getByText("Hill School")).toHaveCount(0);
   await expect(page.getByText("CircleUp as a whole")).toHaveCount(0);
 });
@@ -58,7 +58,7 @@ test("somebody without the role is told so, sees no menu and can use another acc
   await expect(page).toHaveURL("/"); // Otherwise the next page and the sign-out would race.
   await platformAdmin(world, `${username}-other`);
   await signIn(page, `${username}-other`);
-  await expect(page.getByRole("heading", { name: "Hello, Priya Shah" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
 
 test("a sign-in without an account, and an account that is not active, do not come in", async ({ page, username, browser, world }) => {
@@ -77,7 +77,7 @@ test("a sign-in without an account, and an account that is not active, do not co
 test("losing the role ends the access with the next page", async ({ page, username, world }) => {
   await platformAdmin(world, username);
   await signIn(page, username);
-  await expect(page.getByRole("heading", { name: "Hello" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await world("setPlatformAdmin", username, false);
   await page.reload();
   await expect(page).toHaveURL("/no-access");
