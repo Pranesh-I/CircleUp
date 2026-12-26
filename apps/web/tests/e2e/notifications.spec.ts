@@ -48,3 +48,17 @@ test("the wallpaper can be chosen when the notifications cannot be loaded", asyn
   await expect(page.getByText("Your notification choices could not be loaded.")).toBeVisible();
   await expect(page.getByRole("radio").first()).toBeEnabled();
 });
+
+test("what a phone changed meanwhile is not undone", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  await signIn(page, username, "/settings");
+  await choice(page, "An event starts").click();
+  await expect(choice(page, "An event starts")).not.toBeChecked();
+  await gateway("setPreferences", username, { pushEnabled: true, emailEnabled: false, smsEnabled: false, mutedKinds: ["NOTIFICATION_KIND_INCOMING_CALL"] });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // Back to this page.
+  await expect(choice(page, "Incoming calls")).not.toBeChecked();
+  await expect(choice(page, "An event starts")).toBeChecked();
+  await choice(page, "Reminders before an event").click();
+  await expect(choice(page, "Reminders before an event")).not.toBeChecked();
+  expect((await gateway("preferencesOf", username)).mutedKinds).toEqual(["NOTIFICATION_KIND_INCOMING_CALL", "NOTIFICATION_KIND_EVENT_REMINDER"]);
+});

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { currentLook } from "@/server/look";
@@ -25,6 +26,8 @@ export default async function SettingsPage() {
       <Card title="Notifications">
         {preferences ? <Notifications preferences={preferences} /> : <Notice tone="danger">Your notification choices could not be loaded. Reload the page to try again.</Notice>}
       </Card>
+      {/* Saving replaces every choice, so what a phone changed meanwhile must be known. */}
+      <RefreshOnReturn />
     </>
   );
 }

@@ -11,6 +11,7 @@ export const ICONS = {
   call: "M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2z",
   video: "M3 7h12v10H3zM15 11l6-3v8l-6-3z",
   mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  bell: "M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
   check: "M5 12l5 5 9-10",
   home: "M4 11l8-7 8 7v9h-6v-6h-4v6H4z",
   menu: "M4 5h16v14H4zM9 5v14",
