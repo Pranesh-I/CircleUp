@@ -27,11 +27,12 @@ export default function Profile() {
                 <Face accountId={account.accountId} name={account.displayName} size={72} />
                 <Text kind="title" style={{ flex: 1, fontSize: 24, lineHeight: 30 }}>{account.displayName}</Text>
               </View>
+              <Button kind="ordinary" label="Change your name" onPress={() => router.push("/account/name")} />
             </Card>
             <Card>
               <Text kind="heading">Email and phone</Text>
-              {account.contacts.map((one) => <Row key={one.address} title={one.address} end={one.verified && <Badge>Verified</Badge>} />)}
-              <Text kind="extra">You can change your name and your addresses in the web app.</Text>
+              {account.contacts.map((one) => <Row key={one.contactId} title={one.address} end={<Badge>{one.verified ? "Verified" : "Not verified"}</Badge>} />)}
+              <Text kind="extra">You can change your addresses in the web app.</Text>
             </Card>
             {account.organizations.length > 0 && (
               <Card>
