@@ -7,7 +7,7 @@ import { CURRENCIES } from "@/lib/money";
 import { Button, ErrorNote, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { CURRENCY_NAMES } from "./currency-names";
-import { describeRest, type Draft, METHODS, type Person, type Problems, readDraft, startDraft } from "./draft";
+import { describeRest, type Draft, METHODS, type Person, previewShares, type Problems, readDraft, startDraft } from "./draft";
 import { Choice, Field, Select, WallField } from "./parts";
 
 const currencyOptions = CURRENCIES.map((code) => ({ value: code, label: `${code} – ${CURRENCY_NAMES[code] ?? code}` }));
@@ -44,6 +44,7 @@ export function ExpenseForm({ groupId, me, people, currency, expense, onStartAga
   const isExact = method === "SPLIT_METHOD_EXACT";
   const texts = isExact ? "amounts" : "percentages";
   const rest = describeRest(draft, people);
+  const shares = previewShares(draft, people);
   const reason = (save.error as { reason?: string } | undefined)?.reason;
   return (
     <>
@@ -69,7 +70,7 @@ export function ExpenseForm({ groupId, me, people, currency, expense, onStartAga
           <Text kind="extra">What cannot be divided evenly goes to some people, one smallest unit each.</Text>
           {people.map(({ accountId, name }) => {
             const isIn = draft.included.includes(accountId);
-            return <Choice key={accountId} label={name} isChosen={isIn} onPress={() => change({ included: isIn ? draft.included.filter((id) => id !== accountId) : [...draft.included, accountId] })} />;
+            return <Choice key={accountId} label={name} end={shares[accountId]} isChosen={isIn} onPress={() => change({ included: isIn ? draft.included.filter((id) => id !== accountId) : [...draft.included, accountId] })} />;
           })}
         </View>
       ) : (
@@ -77,7 +78,7 @@ export function ExpenseForm({ groupId, me, people, currency, expense, onStartAga
           <Text kind="label">{isExact ? `Share of each person in ${draft.currency}` : "Percentage of each person"}</Text>
           <Text kind="extra">Leave a person empty who does not take part.</Text>
           {people.map(({ accountId, name }) => (
-            <Field key={accountId} label={name} keyboardType="decimal-pad" value={draft[texts][accountId] ?? ""} onChangeText={(text) => change({ [texts]: { ...draft[texts], [accountId]: text } })} />
+            <Field key={accountId} label={name} hint={shares[accountId]} keyboardType="decimal-pad" value={draft[texts][accountId] ?? ""} onChangeText={(text) => change({ [texts]: { ...draft[texts], [accountId]: text } })} />
           ))}
           {rest && <Text kind="extra" accessibilityLiveRegion="polite">{rest}</Text>}
         </View>

@@ -1,5 +1,5 @@
 import type { Schemas } from "@/lib/api/client";
-import { absolute, currencyDigits, formatMoney, MAXIMUM_AMOUNT, parseDecimal, sum, toDecimal, WHOLE } from "@/lib/money";
+import { absolute, currencyDigits, formatMoney, MAXIMUM_AMOUNT, parseDecimal, splitByPercentage, splitEqually, sum, toDecimal, WHOLE } from "@/lib/money";
 
 export const METHODS = [["SPLIT_METHOD_EQUAL", "Equally"], ["SPLIT_METHOD_EXACT", "By amount"], ["SPLIT_METHOD_PERCENTAGE", "By percentage"]] as const;
 export type Method = (typeof METHODS)[number][0];
@@ -51,6 +51,23 @@ export function describeRest(draft: Draft, people: Person[]): string | undefined
   const { rest, show } = readShares(draft, people);
   if (rest === undefined) return undefined;
   return rest === 0n ? "Everything is divided." : rest > 0n ? `${show(rest)} left to divide.` : `${show(-rest)} too much.`;
+}
+
+/** What each person will owe, as text, exactly as Expense will divide it. Empty until that is certain, and for amounts that somebody types. */
+export function previewShares(draft: Draft, people: Person[]): Record<string, string> {
+  const amount = parseDecimal(draft.amount, currencyDigits(draft.currency));
+  if (!amount || amount > MAXIMUM_AMOUNT || draft.method === "SPLIT_METHOD_EXACT") return {};
+  let shares: Map<string, bigint>;
+  if (draft.method === "SPLIT_METHOD_EQUAL") {
+    const included = people.map((p) => p.accountId).filter((id) => draft.included.includes(id));
+    if (!included.length) return {};
+    shares = splitEqually(amount, included);
+  } else {
+    const { typed, rest } = readShares(draft, people);
+    if (rest !== 0n) return {};
+    shares = splitByPercentage(amount, new Map(typed.map((p) => [p.accountId, p.units!])));
+  }
+  return Object.fromEntries([...shares].map(([id, units]) => [id, formatMoney(units, draft.currency)]));
 }
 
 function sharesProblem(draft: Draft, people: Person[]): string | undefined {
