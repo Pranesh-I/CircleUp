@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Colour } from "@/lib/colours";
 import { moveStart, ON_OVAL } from "@/lib/look";
+import { useIsReady } from "./button";
 import { GroupCircle } from "./group-circle";
 import { Icon } from "./icon";
 import Link from "./link";
@@ -12,11 +13,12 @@ export interface HomeGroup { groupId: string; name: string; colour: Colour }
 /** The half oval of Home. Up to six groups stand on its line, spread around its middle. */
 export function HomeOval({ groups }: { groups: HomeGroup[] }) {
   const [start, setStart] = useState(0);
+  const isReady = useIsReady();
   const shown = groups.slice(start, start + ON_OVAL);
   const first = Math.floor((ON_OVAL - shown.length) / 2) + 1;
   const arrow = (step: 1 | -1) => (
     <button type="button" aria-label={step === 1 ? "Next group" : "Previous group"} className={`home-arrow home-at-${step === 1 ? 7 : 0}`}
-      disabled={moveStart(start, step, groups.length) === start} onClick={() => setStart(moveStart(start, step, groups.length))}>
+      disabled={!isReady || moveStart(start, step, groups.length) === start} onClick={() => setStart(moveStart(start, step, groups.length))}>
       <Icon name={step === 1 ? "next" : "back"} />
     </button>
   );

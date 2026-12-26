@@ -47,7 +47,7 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
       ) : !config().storageOrigin ? (
         <Card><p>Photos are not set up on this server.</p></Card>
       ) : (
-        <Columns side={(
+        <Columns isSideFirst side={(
           <>
           <Card title="Add a photo">
             {group.status === "GROUP_STATUS_ACTIVE" ? <UploadForm groupId={group.groupId} {...album.limits} />

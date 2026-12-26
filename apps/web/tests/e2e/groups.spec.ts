@@ -144,7 +144,8 @@ test("a group leads to its pages, and Home to the other groups", async ({ page, 
 test("Home shows six groups at a time, in the wallpaper and the menu that were chosen", async ({ page, username }) => {
   await gateway("register", username);
   for (let i = 1; i <= 8; i += 1) await gateway("createGroup", `Circle ${i}`, [username]);
-  await signIn(page, username, "/");
+  await signIn(page, username);
+  await page.goto("/");
   const groups = page.getByRole("region", { name: "Your groups" });
   await expect(groups.getByRole("listitem")).toHaveCount(6);
   await expect(groups.getByRole("button", { name: "Previous group" })).toBeDisabled();

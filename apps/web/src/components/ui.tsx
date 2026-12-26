@@ -42,9 +42,9 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-/** Two columns on a wide screen, the second one narrower. On a small one they follow each other. */
-export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
-  return <div className="columns"><div className="min-w-0">{children}</div><div className="min-w-0">{side}</div></div>;
+/** Two columns on a wide screen, the second one narrower. On a small one they follow each other, or the second one comes first. */
+export function Columns({ children, side, isSideFirst }: { children: ReactNode; side: ReactNode; isSideFirst?: boolean }) {
+  return <div className={`columns ${isSideFirst ? "is-side-first" : ""}`}><div className="min-w-0">{children}</div><div className="min-w-0">{side}</div></div>;
 }
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "danger"; children: ReactNode }) {

@@ -192,8 +192,10 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
           <Switch icon="mic" label="Microphone" checked={turning.microphone ?? view.microphone} disabled={isLeaving} onChange={(on) => void turn("microphone", on)} />
           {hasCamera && <Switch icon="video" label="Camera" checked={turning.camera ?? view.camera} disabled={isLeaving} onChange={(on) => void turn("camera", on)} />}
         </div>
-        {endForAll}
-        <div className="grid lg:min-w-40"><Button className="leave-call" disabled={isLeaving} onClick={() => void goAway()}>{isLeaving ? "Leaving…" : "Leave call"}</Button></div>
+        <div className="call-ends">
+          {endForAll}
+          <div className="grid lg:min-w-40"><Button className="leave-call" disabled={isLeaving} onClick={() => void goAway()}>{isLeaving ? "Leaving…" : "Leave call"}</Button></div>
+        </div>
       </section>
     </div>
   );

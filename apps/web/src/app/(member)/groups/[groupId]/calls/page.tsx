@@ -50,7 +50,7 @@ export default async function CallsPage({ params, searchParams }: PageProps<"/gr
       {typeof calls === "string" ? <Notice>{CLOSED[calls]}</Notice> : (
         <>
           {calls.open && <OpenCall call={calls.open} me={me.accountId} names={names} />}
-          <Columns side={!calls.open && (isActive ? <StartCall groupId={group.groupId} /> : <Notice>Calls can be started while the group is active.</Notice>)}>
+          <Columns isSideFirst side={!calls.open && (isActive ? <StartCall groupId={group.groupId} /> : <Notice>Calls can be started while the group is active.</Notice>)}>
           {!names && <Notice>Names are temporarily unavailable.</Notice>}
           <Card title="Earlier calls">
             {calls.earlier.calls.length === 0 ? <p className="text-muted">{pageToken ? "There are no calls on this page." : "There were no calls yet."}</p> : (

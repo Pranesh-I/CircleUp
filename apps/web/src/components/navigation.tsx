@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { changeLook } from "@/lib/look";
+import { useIsReady } from "./button";
 import { Icon, type IconName } from "./icon";
 import Link from "./link";
 
@@ -29,9 +30,10 @@ export function MainNavigation() {
 /** Only the pictures of the sidebar stay. The width follows `data-menu` of the page, which the server sets from the same cookie. */
 export function MenuSwitch({ isNarrow: before }: { isNarrow: boolean }) {
   const [isNarrow, setIsNarrow] = useState(before);
+  const isReady = useIsReady();
   return (
     <button
-      type="button" aria-label="Narrow menu" aria-pressed={isNarrow} className="menu-switch"
+      type="button" disabled={!isReady} aria-label="Narrow menu" aria-pressed={isNarrow} className="menu-switch"
       onClick={() => {
         document.documentElement.dataset.menu = isNarrow ? "wide" : "narrow";
         changeLook({ isMenuNarrow: !isNarrow });

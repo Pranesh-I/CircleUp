@@ -1,16 +1,20 @@
 # Status: `feat/redesign-web`
 
-The first part of the new design for the web app: the shared parts. The branch starts from `release/v1.0.0` with PR #48 and #49 in it.
+The new design for the web app. The branch starts from `release/v1.0.0` with PR #48 and #49 in it.
 
 | Part | State |
 | --- | --- |
 | Colours, fonts (Baloo 2, Inter), buttons, fields, cards, badges, faces | DONE |
 | A group's pages in its colour, with the half oval instead of the list of pages | DONE |
-| Home with the oval and wallpaper, Settings, All groups, the narrow menu | OPEN, not started. **For the Mac** |
-| Call screen, photos, expenses, events and map in the layout of the design | OPEN, not started. They only have the new colours. **For the Mac** |
+| Home with the oval and wallpaper, Settings, All groups with search, the narrow menu | DONE |
+| Call screen, members, invitations, photos, expenses, events and map in the layout of the design | DONE |
+| Create a group, new expense, new event, sign-up, answering an invitation | Only the new colours, fonts and fields |
+| Position of incoming calls | OPEN. It needs the web app to ring first (CAL-4) |
+| Own photo as wallpaper, group settings, "Add people" in a call, chat | Not built, so not shown |
 
 ## For whoever continues
 
+- The wallpaper and the narrow menu are in the cookie `circleup_look` of this browser (`lib/look.ts`). No server stores them.
 - `globals.css` has all colours. `body:has(.in-group.colour-blue)` gives a whole page the colour of the group, so `bg-fill`, `text-accent`, `bg-page`, `bg-surface`
   and `border-line` are right in a group and outside. `.colour-blue` on one element gives `--main`, `--deep` and the others to that element only.
 - `lib/colours.ts` chooses the colour: what the server sends, or the one that belongs to the ID. The phone app has the same rule and the same test.

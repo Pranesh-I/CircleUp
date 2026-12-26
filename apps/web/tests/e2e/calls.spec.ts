@@ -432,11 +432,12 @@ test("eight people fit a phone, and leaving is always in view", async ({ page, u
     await expect(target).toBeInViewport({ ratio: 1 });
     expect(await target.evaluate((element) => (element.closest("label") ?? element).getBoundingClientRect().height)).toBeGreaterThanOrEqual(56);
   }
-  // Nothing hides behind them: the last thing on the page can be seen above.
-  const end = page.getByRole("button", { name: "End call for everybody" });
-  await end.focus();
+  await expect(page.getByRole("button", { name: "End call for everybody" })).toBeInViewport({ ratio: 1 });
+  // Nothing hides behind them: the last person on the page can be seen above.
+  const last = page.getByRole("list", { name: "In the call" }).getByRole("listitem").last();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const bar = (await page.getByRole("region", { name: "Your microphone and camera" }).boundingBox())!;
-  await expect.poll(async () => { const box = (await end.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(bar.y);
+  await expect.poll(async () => { const box = (await last.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(bar.y);
   for (const path of ["", "/calls", `/calls/${callId}`]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
     await page.goto(`/groups/${groupId}${path}`);

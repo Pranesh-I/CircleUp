@@ -37,7 +37,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
     <>
       <PageHeader title={`Invite people to ${group.name}`} />
       {!isOwner ? <Card><p>Only the owner of the group can invite people.</p></Card> : (
-        <Columns side={(
+        <Columns isSideFirst side={(
           <>
             <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
             <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
