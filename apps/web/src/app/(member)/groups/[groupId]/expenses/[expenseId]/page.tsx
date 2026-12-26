@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Face } from "@/components/face";
 import { BackLink, Badge, ButtonLink, Card, Notice, PageHeader } from "@/components/ui";
+import { Time } from "@/components/time";
 import type { Schemas } from "@/lib/api/client";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { formatMoney, toDecimal } from "@/lib/money";
 import { loadExpense } from "./load";
 import { VoidExpense } from "./void-expense";
@@ -37,7 +38,7 @@ export default async function ExpensePage({ params }: PageProps<"/groups/[groupI
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-sm break-words text-muted">Added by {nameOf(expense.creatorAccountId)}, {formatTime(expense.createTime)}</p>
+        <p className="mt-4 text-sm break-words text-muted">Added by {nameOf(expense.creatorAccountId)}, <Time at={expense.createTime} /></p>
       </Card>
       {canVoid && (
         <>

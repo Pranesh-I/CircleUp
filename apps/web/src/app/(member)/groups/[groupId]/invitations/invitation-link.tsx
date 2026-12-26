@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui";
 import { useAction } from "@/components/use-action";
+import { Time } from "@/components/time";
 import { unwrap, withKey } from "@/lib/api/client";
-import { formatTime } from "@/lib/format";
 
 export function InvitationLink({ groupId }: { groupId: string }) {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function InvitationLink({ groupId }: { groupId: string }) {
         <>
           <label htmlFor="invitation-link" className="mb-1 block font-medium">Send this link to the person you want to invite</label>
           <p id="invitation-link-hint" className="mb-2 text-sm text-muted">
-            Copy it now: it is shown only once. It admits one person, whoever uses it first, until {formatTime(link.expires)}.
+            Copy it now: it is shown only once. It admits one person, whoever uses it first, until <Time at={link.expires} />.
           </p>
           <div className="mb-3 flex flex-wrap gap-3">
             <input

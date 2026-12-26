@@ -5,16 +5,19 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
+import { ReportButton } from "@/components/report-button";
+import { Time } from "@/components/time";
 import { Button, Notice } from "@/components/ui";
 import { useIsReady } from "@/components/button";
+import { useTimeZone } from "@/components/use-time-zone";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatClock, formatDate } from "@/lib/format";
 
 export interface GalleryPhoto {
-  groupId: string; photoId: string; caption: string; uploader: string; added: string;
-  day: string; isMine: boolean;
+  groupId: string; photoId: string; caption: string; uploader: string; added?: string;
+  isMine: boolean;
   contentType: string; byteSize: number; width: number; height: number; thumbnailReady: boolean;
   /** Who added it, and the owner of the group. Media checks that again. */
   canDelete: boolean;
@@ -27,11 +30,11 @@ const REFRESH_MS = 2_000;
 const REFRESHES = 15;
 
 /** Photos of one person on one day that follow each other, like one message in a chat. */
-function runsOf(photos: GalleryPhoto[]): GalleryPhoto[][] {
+function runsOf(photos: GalleryPhoto[], dayOf: (photo: GalleryPhoto) => string): GalleryPhoto[][] {
   const runs: GalleryPhoto[][] = [];
   for (const photo of photos) {
     const last = runs.at(-1);
-    if (last && last[0]!.day === photo.day && last[0]!.uploader === photo.uploader && last[0]!.isMine === photo.isMine) last.push(photo);
+    if (last && dayOf(last[0]!) === dayOf(photo) && last[0]!.uploader === photo.uploader && last[0]!.isMine === photo.isMine) last.push(photo);
     else runs.push([photo]);
   }
   return runs;
@@ -39,6 +42,8 @@ function runsOf(photos: GalleryPhoto[]): GalleryPhoto[][] {
 
 export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
   const router = useRouter();
+  const zone = useTimeZone();
+  const dayOf = (photo: GalleryPhoto) => formatDate(photo.added, zone);
   const [open, setOpen] = useState<GalleryPhoto>();
   const [deleted, setDeleted] = useState(0);
   const notice = useRef<HTMLDivElement>(null);
@@ -59,11 +64,14 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
   return (
     <>
       <div ref={notice} tabIndex={-1}>{deleted > 0 && <Notice>The photo was deleted.</Notice>}</div>
-      {runsOf(photos).map((run, i, runs) => {
-        const [{ day, uploader, isMine, photoId }] = run as [GalleryPhoto];
+      {runsOf(photos, dayOf).map((run, i, runs) => {
+        const [first] = run as [GalleryPhoto];
+        const { uploader, isMine, photoId } = first;
+        const day = dayOf(first);
+        const before = runs[i - 1]?.[0];
         return (
           <div key={photoId}>
-            {runs[i - 1]?.[0]!.day !== day && <p className="photo-day">{day}</p>}
+            {(!before || dayOf(before) !== day) && <p className="photo-day">{day}</p>}
             <div className={`photo-run ${isMine ? "is-mine" : ""}`}>
               {!isMine && <Face name={uploader} />}
               <div className="min-w-0">
@@ -75,7 +83,7 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
                         ? <Thumbnail photo={photo} onOpen={() => setOpen(photo)} />
                         : <OpenButton photo={photo} onOpen={() => setOpen(photo)}>Preview is being prepared</OpenButton>}
                       <p className="mt-1 truncate text-sm">{photo.caption}</p>
-                      <p className="text-sm text-muted">{photo.added.split(", ").at(-1)}</p>
+                      <p className="text-sm text-muted"><time dateTime={photo.added}>{formatClock(photo.added, zone)}</time></p>
                     </li>
                   ))}
                 </ul>
@@ -134,13 +142,13 @@ function Viewer({ photo, onClose, onDeleted }: { photo: GalleryPhoto; onClose: (
   return (
     <dialog
       ref={dialog} aria-labelledby="photo-title"
-      // Not when the question inside it is closed: React passes that on.
+      // Not when a dialog inside it is closed: React passes that on.
       onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}
       className="m-auto w-[min(56rem,calc(100%-1rem))] rounded-md border border-line bg-surface p-4 text-ink backdrop:bg-black/70"
     >
       <h2 id="photo-title" className="text-lg font-bold break-words">{describe(photo)}</h2>
       <p className="mb-3 text-sm break-words text-muted">
-        {photo.uploader}, {photo.added}. {photo.width} × {photo.height} pixels, {formatBytes(photo.byteSize)}
+        {photo.uploader}, <Time at={photo.added} />. {photo.width} × {photo.height} pixels, {formatBytes(photo.byteSize)}
       </p>
       {failed ? (
         <>
@@ -153,6 +161,7 @@ function Viewer({ photo, onClose, onDeleted }: { photo: GalleryPhoto; onClose: (
       )}
       <Download photo={photo} onClose={() => dialog.current?.close()} />
       {photo.canDelete && <div className="mt-3"><DeletePhoto photo={photo} onDeleted={onDeleted} /></div>}
+      {!photo.isMine && <div className="mt-3"><ReportButton title="Report this photo" subject="PHOTO" subjectId={photo.photoId} groupId={photo.groupId} /></div>}
     </dialog>
   );
 }

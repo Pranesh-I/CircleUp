@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Card, Columns, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { formatBytes, formatDate, formatTime } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import { MAXIMUM_PHOTO_BYTES, PHOTO_TYPES } from "@/lib/photo-upload";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
@@ -60,7 +60,7 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
           <Gallery
             photos={album.photos.map((photo) => ({
               groupId: group.groupId, photoId: photo.photoId, caption: photo.caption, contentType: photo.contentType,
-              uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: formatTime(photo.createTime), day: formatDate(photo.createTime), isMine: photo.uploaderAccountId === me.accountId,
+              uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: photo.createTime, isMine: photo.uploaderAccountId === me.accountId,
               byteSize: Number(photo.byteSize), width: photo.width, height: photo.height, thumbnailReady: photo.thumbnailReady,
               canDelete: photo.uploaderAccountId === me.accountId || group.ownerAccountId === me.accountId,
             }))}

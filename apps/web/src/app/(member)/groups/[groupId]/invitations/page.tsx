@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Card, Columns, PageHeader, Pagination } from "@/components/ui";
+import { Time } from "@/components/time";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { formatTime } from "@/lib/format";
 import { asMember } from "@/server/member";
 import { InviteAddress } from "./invite-address";
 import { InvitationLink, WithdrawInvitation } from "./invitation-link";
@@ -53,7 +53,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
                     <li key={invitation.invitationId} className="flex flex-wrap items-center justify-between gap-3 py-3">
                       <div>
                         <p className="break-all">{label}</p>
-                        <p className="text-sm text-muted">Expires {formatTime(invitation.expireTime)}</p>
+                        <p className="text-sm text-muted">Expires <Time at={invitation.expireTime} /></p>
                       </div>
                       <WithdrawInvitation groupId={group.groupId} invitationId={invitation.invitationId} label={label} />
                     </li>

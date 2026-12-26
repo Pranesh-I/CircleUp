@@ -595,3 +595,23 @@ html:has(.call-controls) { scroll-padding-bottom: 11rem; }
   .has-1 .call-tile, .has-2 .call-tile, .has-3 .call-tile { min-height: max(16rem, calc(100dvh - 29rem)); }
   .call-controls { position: sticky; bottom: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; width: fit-content; margin: 0 auto; border: 0; border-radius: 16px; padding: 12px; }
 }
+
+/* A call that rings, above everything else. */
+.incoming {
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 2rem 1.25rem 1.5rem;
+  text-align: center;
+  color: var(--ink);
+  background: var(--surface);
+}
+.incoming::backdrop { background: rgb(0 0 0 / 50%); }
+.incoming:focus { outline: none; }
+.incoming .face {
+  width: min(210px, 30dvh);
+  height: min(210px, 30dvh);
+  border: 8px solid var(--accent);
+  font: 800 min(4.5rem, 10dvh)/1 var(--font-baloo), system-ui, sans-serif;
+}

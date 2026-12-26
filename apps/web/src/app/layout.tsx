@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { connection } from "next/server";
 import { type ReactNode, Suspense } from "react";
+import { IncomingCall } from "@/components/incoming-call";
 import { MySharing } from "@/components/my-sharing";
 import { MainNavigation, MenuSwitch } from "@/components/navigation";
 import { SessionProvider } from "@/components/session";
 import { SharingProvider } from "@/components/sharing";
 import { SignOutButton } from "@/components/sign-out-button";
+import { config } from "@/server/config";
 import { currentLook } from "@/server/look";
 import { currentSession } from "@/server/session";
 import "./globals.css";
@@ -35,6 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <main id="main">{children}</main>
             </div>
             {session && <Suspense fallback={null}><MySharing sessionId={session.id} /></Suspense>}
+            {session && config().livekitOrigin && <IncomingCall />}
           </SharingProvider>
         </SessionProvider>
       </body>

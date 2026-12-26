@@ -4,6 +4,7 @@ import { Face } from "@/components/face";
 import { Icon } from "@/components/icon";
 import { OpenCall } from "@/components/open-call";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
+import { Time } from "@/components/time";
 import { Card, Columns, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -62,7 +63,7 @@ export default async function CallsPage({ params, searchParams }: PageProps<"/gr
                       <Faces names={(came.length ? came : [call.initiatorAccountId]).map((id) => (id === me.accountId ? me.displayName : names?.get(id) ?? ""))} />
                       <div className="min-w-0 flex-1">
                       <p className="font-medium break-words">{kindOf(call)}, started by {call.eventId ? "an event" : nameOf(call.initiatorAccountId)}</p>
-                      <p className="text-sm text-muted">{describeLength(call)}</p>
+                      <p className="text-sm text-muted"><Time at={call.startTime} />{describeLength(call)}</p>
                       <p className="text-sm break-words text-muted">{came.length ? `In the call: ${listNames(came.map(nameOf))}` : "Nobody joined"}</p>
                       </div>
                       <span className="text-accent"><Icon name={isVideo(call) ? "video" : "call"} /></span>
