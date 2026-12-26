@@ -32,7 +32,7 @@ Status: APPROVED scope by Pranesh, 21 December 2026. Rules are defined in [busin
 
 Member web, separate admin web and Android/iOS-capable mobile remain in scope. Claim Android/iOS acceptance only for tested real-device coverage; store publication is not implied by a development build.
 
-Excluded: school/minor onboarding, group-specific rule overrides, text chat, real money movement, call recording, screen sharing, AI/ML and unrestricted location history. One currency per group ledger in V1.
+Excluded: school/minor onboarding, group-specific rule overrides, real money movement, call recording, screen sharing, AI/ML and unrestricted location history. Text chat was excluded too, until Pranesh asked for it on 26 December 2026 (CU-195). One currency per group ledger in V1.
 
 ## Deadline and completion
 
