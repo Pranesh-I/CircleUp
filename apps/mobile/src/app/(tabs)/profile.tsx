@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SignOutEverywhereButton } from "@/account/sign-out-everywhere-button";
 import { api } from "@/auth";
 import { unwrap } from "@/lib/api/client";
 import { Badge } from "@/expenses/parts";
@@ -45,6 +46,7 @@ export default function Profile() {
         <Card>
           <Row title="All your debts" extra="In every group, also in those that you have left" onPress={() => router.push("/debts")} />
         </Card>
+        {account && <SignOutEverywhereButton />}
         {account && <Button kind="danger" label="Delete my account" onPress={() => router.push("/delete-account")} />}
       </Page>
     </SafeAreaView>
