@@ -347,7 +347,8 @@ test("an event's call is joined with microphone and camera off", async ({ page, 
   await expect(page.getByText("The call was requested.")).toBeVisible();
   await page.getByRole("link", { name: "Go to calls" }).click();
   await expect(callOn(page)).toContainText("It was started by an event.");
-  await callOn(page).getByRole("link", { name: "Open call" }).click();
+  // It also rings for who started it, and that may already lie above the link.
+  await page.goto((await callOn(page).getByRole("link", { name: "Open call" }).getAttribute("href"))!);
   await expect(page.getByText("You join with microphone and camera off")).toBeVisible();
   await expect(page.getByRole("main").getByRole("switch")).toHaveCount(0);
   await join(page).click();

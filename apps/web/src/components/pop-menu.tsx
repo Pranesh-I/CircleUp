@@ -8,6 +8,7 @@ import Link from "./link";
 export type PopItem = { label: string; icon: IconName; isDanger?: boolean } & ({ href: string } | { onSelect: () => void });
 
 const GAP_PX = 6;
+const MOVED_PX = 8;
 
 /** A few actions behind one button. The list grows out of that button, to the side with more room. */
 export function PopMenu({ label, items, className, children }: { label: string; items: PopItem[]; className: string; children: ReactNode }) {
@@ -15,19 +16,24 @@ export function PopMenu({ label, items, className, children }: { label: string; 
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(0);
   // A list that stays while its button scrolls away belongs to nothing.
   useEffect(() => {
-    const hide = () => { if (list.current?.matches(":popover-open")) list.current.hidePopover(); };
-    addEventListener("scroll", hide, true);
+    const isOpen = () => list.current?.matches(":popover-open") ?? false;
+    const hide = () => { if (isOpen()) list.current!.hidePopover(); };
+    // The last event of an earlier scroll can come after the list has opened, and something else may scroll.
+    const onScroll = () => { if (isOpen() && Math.abs(button.current!.getBoundingClientRect().top - openedAt.current) > MOVED_PX) hide(); };
+    addEventListener("scroll", onScroll, true);
     addEventListener("resize", hide);
     return () => {
-      removeEventListener("scroll", hide, true);
+      removeEventListener("scroll", onScroll, true);
       removeEventListener("resize", hide);
     };
   }, []);
 
   function open() {
     const [from, box] = [button.current!.getBoundingClientRect(), list.current!];
+    openedAt.current = from.top;
     box.showPopover();
     const [width, height] = [box.offsetWidth, box.offsetHeight];
     const isAbove = from.bottom + GAP_PX + height > innerHeight && from.top > innerHeight - from.bottom;
