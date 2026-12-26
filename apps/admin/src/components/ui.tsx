@@ -1,5 +1,5 @@
 import { Button, type Variant } from "./button";
-import { Icon } from "./icon";
+import { Icon, type IconName } from "./icon";
 import Link from "./link";
 import { VARIANTS } from "./variants";
 import type { ComponentProps, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
@@ -35,7 +35,7 @@ export function PageHeader({ title, children, action }: { title: ReactNode; chil
 /** One part of a page. */
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mb-5 rounded-lg border border-line bg-surface p-4 lg:p-5">
+    <section className="card mb-5 rounded-lg border border-line bg-surface p-4 lg:p-5">
       {title && <h2 className="mb-3 text-lg font-bold">{title}</h2>}
       {children}
     </section>
@@ -50,6 +50,11 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
       {children}
     </div>
   );
+}
+
+/** A list with nothing in it. The words say why. */
+export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return <div className="empty"><span><Icon name={icon} /></span><p>{children}</p></div>;
 }
 
 /** Without a value: something is going on, for an unknown time. Needs a label. */

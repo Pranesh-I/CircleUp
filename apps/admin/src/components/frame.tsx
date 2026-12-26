@@ -8,10 +8,11 @@ import { useIsReady } from "./button";
 import { Icon } from "./icon";
 import Link from "./link";
 import { SignOutButton } from "./sign-out-button";
+import { ThemeButton } from "./theme";
 import { VARIANTS } from "./variants";
 
 /** The sidebar. Below 1024 px it is behind a button, above it can show only its pictures. */
-export function Sidebar({ menu }: { menu: MenuWidth }) {
+export function Sidebar({ menu, isDark }: { menu: MenuWidth; isDark: boolean }) {
   const path = usePathname();
   const isReady = useIsReady();
   const [isNarrow, setIsNarrow] = useState(menu === "narrow");
@@ -31,7 +32,7 @@ export function Sidebar({ menu }: { menu: MenuWidth }) {
             </Link>
           ))}
         </nav>
-        <div className="mt-1.5 lg:mt-auto lg:pt-3"><SignOutButton isInMenu /></div>
+        <div className="mt-1.5 grid gap-1.5 lg:mt-auto lg:pt-3"><ThemeButton isDark={isDark} /><SignOutButton isInMenu /></div>
       </div>
     </header>
   );

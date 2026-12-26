@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gateway, organizationAdmin, platformAdmin, signIn, test } from "./fixtures";
+import { choose, expect, gateway, hold, organizationAdmin, platformAdmin, signIn, test } from "./fixtures";
 
 const row = (page: Page, name: string | RegExp) => page.getByRole("row").filter({ hasText: name });
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -33,8 +33,9 @@ test("a platform administrator creates an organization, invites somebody and app
   await world("setRole", id, `${username}-asha`, "MEMBER");
   await page.getByRole("link", { name: "Riverside Club", exact: true }).click();
   await expect(page.getByText("You are not an administrator of this organization.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove Asha Rao" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Make Asha Rao an administrator" }).click();
+  await page.getByRole("button", { name: "Options for Asha Rao" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Make administrator"]);
+  await page.getByRole("menuitem").click();
   await page.getByRole("textbox", { name: "Reason" }).fill("First administrator");
   await dialog(page).getByRole("button", { name: "Make administrator" }).click();
   await expect(page.getByText("Asha Rao is now an administrator.")).toBeFocused();
@@ -48,24 +49,24 @@ test("its administrator changes roles, removes members and renames it", async ({
   await world("setRole", organizationId, `${username}-ravi`, "MEMBER");
   await signIn(page, username, `/organizations/${organizationId}`);
   // The only administrator cannot step down.
-  await page.getByRole("button", { name: "Stop being an administrator" }).click();
+  await choose(page, "yourself", "Stop being an administrator");
   await dialog(page).getByRole("button", { name: "Stop being an administrator" }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Make somebody else an administrator first.");
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Make Ravi Kumar an administrator" }).click();
+  await choose(page, "Ravi Kumar", "Make administrator");
   await expect(page.getByRole("textbox", { name: "Reason" })).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "Make administrator" }).click();
   await expect(row(page, "Ravi Kumar")).toContainText("Administrator");
-  await page.getByRole("button", { name: "Make Ravi Kumar an ordinary member" }).click();
+  await choose(page, "Ravi Kumar", "Make ordinary member");
   await dialog(page).getByRole("button", { name: "Make member" }).click();
   await expect(page.getByText("Ravi Kumar is now an ordinary member.")).toBeVisible();
-  await page.getByRole("button", { name: "Make Ravi Kumar an administrator" }).click(); // The button works a second time.
+  await choose(page, "Ravi Kumar", "Make administrator"); // The button works a second time.
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Remove Ravi Kumar" }).click();
+  await choose(page, "Ravi Kumar", "Remove");
   await expect(dialog(page)).toContainText("The account and its groups stay.");
-  await dialog(page).getByRole("button", { name: "Remove now" }).click();
+  await hold(dialog(page).getByRole("button", { name: "Remove now" }));
   await expect(page.getByText("Ravi Kumar is no longer a member.")).toBeFocused();
   await expect(row(page, "Ravi Kumar")).toHaveCount(0);
 
@@ -79,9 +80,9 @@ test("an administrator who leaves loses access at once", async ({ page, username
   await world("register", `${username}-ravi`, "Ravi Kumar");
   await world("setRole", organizationId, `${username}-ravi`, "ADMIN");
   await signIn(page, username, `/organizations/${organizationId}`);
-  await page.getByRole("button", { name: "Remove yourself" }).click();
+  await choose(page, "yourself", "Remove yourself");
   await expect(dialog(page)).toContainText("Your membership and your administrator role end at once.");
-  await dialog(page).getByRole("button", { name: "Leave now" }).click();
+  await hold(dialog(page).getByRole("button", { name: "Leave now" }));
   await expect(page).toHaveURL("/no-access");
 });
 
@@ -99,7 +100,7 @@ test("invitations are listed by status and can be withdrawn, and an unsent one s
   await expect(row(page, "+91***10")).toContainText("Waiting for an answer");
 
   await page.getByRole("button", { name: "Withdraw the invitation to +91***10" }).click();
-  await dialog(page).getByRole("button", { name: "Withdraw now" }).click();
+  await hold(dialog(page).getByRole("button", { name: "Withdraw now" }));
   await expect(page.getByText("The invitation to +91***10 was withdrawn.")).toBeFocused();
   await expect(page.getByText("There is no invitation with this status.")).toBeVisible();
   await page.getByLabel("Status").selectOption("Withdrawn");

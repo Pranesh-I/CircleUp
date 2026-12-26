@@ -43,7 +43,7 @@ export function Invite({ organizationId }: { organizationId: string }) {
         autoComplete="off" required maxLength={320} value={address} onChange={(event) => setAddress(event.target.value)} error={isChecked ? problem : undefined}
       />
       <ErrorNotice error={error} messages={{ UNAVAILABLE: NOT_SENT }} />
-      <Button type="submit" disabled={pending}>{pending ? "Sending" : "Send invitation"}</Button>
+      <Button type="submit" disabled={pending} isWorking={pending}>{pending ? "Sending" : "Send invitation"}</Button>
     </form>
   );
 }

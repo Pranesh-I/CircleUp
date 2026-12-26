@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ChangeList } from "@/components/change-list";
 import { NotAllowed } from "@/components/not-allowed";
 import { Table } from "@/components/table";
-import { Badge, BackLink, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, Badge, Empty, PageHeader, Pagination } from "@/components/ui";
 import { type ApiClient, unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { withQuery } from "@/lib/return-to";
@@ -38,7 +38,7 @@ export default async function RuleHistoryPage({ searchParams }: PageProps<"/rule
     <>
       <BackLink href={rulesHref(scope)}>Rules for {name}</BackLink>
       <PageHeader title={`Earlier versions of the rules for ${name}`}>Newest first. All scopes share one series of numbers, so a number can be missing here. A version never changes.</PageHeader>
-      {revisions.length === 0 && <p>No rules have been set here yet.</p>}
+      {revisions.length === 0 && <Empty icon="rules">No rules have been set here yet.</Empty>}
       {revisions.length > 0 && (
         <Table
           label="Versions" columns={["Version", "Published", "By", "Reason", "What changed"]}

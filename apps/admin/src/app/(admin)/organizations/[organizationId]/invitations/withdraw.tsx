@@ -8,6 +8,7 @@ export function Withdraw({ organizationId, invitationId, address }: { organizati
   const say = useOutcome();
   return (
     <ConfirmAction
+      isFinal removes="tr"
       label="Withdraw" accessibleLabel={`Withdraw the invitation to ${address}`} title={`Withdraw the invitation to ${address}?`} confirm="Withdraw now" confirming="Withdrawing"
       messages={{ INVITATION_INVALID: "This invitation was already answered." }}
       perform={(api, key) => unwrap(api.DELETE("/v1/organizations/{organizationId}/invitations/{invitationId}", { params: { path: { organizationId, invitationId }, header: withKey(key) } }))}

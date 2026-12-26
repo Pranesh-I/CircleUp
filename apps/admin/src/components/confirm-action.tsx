@@ -1,17 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type Ref, useId, useImperativeHandle, useRef, useState } from "react";
 import type { ApiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { leave } from "@/lib/motion";
 import { ErrorNotice } from "./error-notice";
+import { HoldButton } from "./hold-button";
 import { Button, Field, type Variant } from "./ui";
 import { useAction } from "./use-action";
 
 const LONGEST_REASON = 500;
 
 /** A button for something that has consequences. It asks first, in a dialog that says what will happen, and for a reason where the API needs one. */
-export function ConfirmAction({ label, accessibleLabel, variant = "danger", confirmVariant = variant === "danger" ? "danger" : "primary", title, children, confirm, confirming, dismiss = "Cancel", reason: reasonLabel, reasonHint, version = "", canOpen, perform, onDone, onFailure, messages }: {
+export function ConfirmAction({ label, accessibleLabel, variant = "danger", confirmVariant = variant === "danger" ? "danger" : "primary", title, children, confirm, confirming, dismiss = "Cancel", reason: reasonLabel, reasonHint, version = "", canOpen, perform, onDone, onFailure, messages, isFinal, removes, opener }: {
   label: string;
   /** When the same label appears more than once on the page. */
   accessibleLabel?: string;
@@ -38,6 +40,12 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", conf
   onFailure?: (error: unknown) => boolean;
   /** Better explanations for this action than the general ones, by reason. */
   messages?: Record<string, string>;
+  /** It cannot be undone, so the button in the dialog must be held. */
+  isFinal?: boolean;
+  /** The row that is gone afterwards. */
+  removes?: string;
+  /** For a menu that opens the dialog. Then there is no button here. */
+  opener?: Ref<() => void>;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -48,8 +56,7 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", conf
   const done = doneFor === version;
   const { run, pending, error, clear } = useAction((api, text: string, key) => perform(api, key, text));
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function submit() {
     const text = reason.trim();
     setIsMissing(!!reasonLabel && !text);
     if (reasonLabel && !text) return document.getElementById(`${id}-reason`)?.focus();
@@ -57,7 +64,8 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", conf
       setDoneFor(version);
       setReason("");
       dialog.current?.close();
-      onDone();
+      if (removes) void leave(dialog.current?.closest(removes)).then(onDone);
+      else onDone();
     }, (failure) => {
       if (onFailure?.(failure)) {
         clear();
@@ -69,19 +77,21 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", conf
   }
 
   function open() {
-    if (canOpen && !canOpen()) return;
+    if (done || (canOpen && !canOpen())) return;
     if (!pending) clear();
     dialog.current?.showModal();
   }
 
+  useImperativeHandle(opener, () => open);
+
   return (
     <>
-      <Button variant={variant} aria-label={accessibleLabel} aria-haspopup="dialog" disabled={done} onClick={open}>{label}</Button>
+      {!opener && <Button variant={variant} aria-label={accessibleLabel} aria-haspopup="dialog" disabled={done} onClick={open}>{label}</Button>}
       <dialog
         ref={dialog} aria-labelledby={`${id}-title`} onCancel={(event) => { if (pending) event.preventDefault(); }}
-        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-md border border-line bg-surface p-5 text-ink backdrop:bg-black/50"
+        className="dialog m-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl border border-line bg-surface p-5 text-left font-normal text-ink backdrop:bg-black/50"
       >
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={(event: FormEvent) => { event.preventDefault(); if (!isFinal) submit(); }} noValidate>
           <h2 id={`${id}-title`} className="mb-3 text-lg font-bold break-words">{title}</h2>
           <div className="mb-5 space-y-2 break-words text-muted">{children}</div>
           {reasonLabel && (
@@ -92,7 +102,9 @@ export function ConfirmAction({ label, accessibleLabel, variant = "danger", conf
           )}
           <ErrorNotice error={error} messages={messages} />
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant={confirmVariant} disabled={pending || done}>{pending ? confirming : confirm}</Button>
+            {isFinal
+              ? <HoldButton disabled={pending || done} isWorking={pending} onHeld={submit}>{pending ? confirming : confirm}</HoldButton>
+              : <Button type="submit" variant={confirmVariant} disabled={pending || done} isWorking={pending}>{pending ? confirming : confirm}</Button>}
             <Button variant="secondary" disabled={pending} onClick={() => dialog.current?.close()}>{dismiss}</Button>
           </div>
         </form>

@@ -46,3 +46,21 @@ Every movement says something. None is there only for show, and none makes anybo
 | Search expand | search here | head of the chat |
 
 Hold to confirm: a keyboard and a screen reader press once, because holding is not possible there. The dialog has asked already.
+
+### In the admin portal
+
+The same rules, in fewer places (`apps/admin/src/app/globals.css`, `apps/admin/src/lib/motion.ts`). It has three more colours in the dark look:
+good `#8fe3b0`, good-tint `#173626`, on `#4cc985`. The menu and the heads of tables are dark in both looks.
+
+| Effect | Where |
+| --- | --- |
+| Dark mode wipe | the menu |
+| Number odometer | the four numbers of the overview |
+| Text decode | the name of a person or an organization, above its page |
+| Toast stack, checkmark draw | what was done, in the corner; published rules |
+| Delete collapse | a member and an invitation leave to the side (a row of a table cannot shrink) |
+| Hold to confirm | remove a member, withdraw an invitation, delete a reported photo. Suspending can be undone, so it only asks |
+| Skeleton handoff, button progress | every page and every action |
+| Origin-aware menu | the members of an organization |
+
+Not there, because nothing in the portal needs it: drag lift, avatar fan-out, swipe actions, carousel depth, search expand (its search is always in view).

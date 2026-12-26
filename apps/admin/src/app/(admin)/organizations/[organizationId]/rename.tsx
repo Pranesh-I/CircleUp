@@ -24,7 +24,7 @@ export function Rename({ organizationId, name: current }: { organizationId: stri
     <form className="max-w-140" onSubmit={submit} noValidate>
       <Field name="name" label="Name of the organization" hint="Members and invited people see it." autoComplete="off" required maxLength={NAME_LENGTH} value={name} onChange={(event) => setName(event.target.value)} error={problem} />
       <ErrorNotice error={error} />
-      <Button type="submit" variant="secondary" disabled={pending || name.trim() === current}>{pending ? "Saving" : "Save name"}</Button>
+      <Button type="submit" variant="secondary" disabled={pending || name.trim() === current} isWorking={pending}>{pending ? "Saving" : "Save name"}</Button>
     </form>
   );
 }

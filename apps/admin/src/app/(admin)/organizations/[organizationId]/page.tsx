@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Facts } from "@/components/facts";
+import { Decode } from "@/components/moving-text";
 import { NotAllowed } from "@/components/not-allowed";
 import { Outcome } from "@/components/outcome";
 import { Person } from "@/components/person";
 import { Table } from "@/components/table";
-import { BackLink, ButtonLink, Card, Notice, PageHeader, Pagination } from "@/components/ui";
+import { BackLink, ButtonLink, Card, Empty, Notice, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { textIn, withQuery } from "@/lib/return-to";
@@ -33,7 +34,7 @@ export default async function OrganizationPage({ params, searchParams }: PagePro
   return (
     <Outcome key={organizationId}>
       <BackLink href="/organizations">Organizations</BackLink>
-      <PageHeader title={organization.name} action={<ButtonLink href={`${path}/invitations`}>Invitations</ButtonLink>} />
+      <PageHeader title={<Decode>{organization.name}</Decode>} action={<ButtonLink href={`${path}/invitations`}>Invitations</ButtonLink>} />
       <Card title="Details">
         <Facts facts={[["Region", regionName(organization.region)], ["Created", formatTime(organization.createTime)], ["Organization ID", organization.organizationId]]} />
         <div className="mt-4 flex flex-wrap gap-3">
@@ -44,7 +45,7 @@ export default async function OrganizationPage({ params, searchParams }: PagePro
       </Card>
       <Card title={organization.memberCount === 1 ? "1 member" : `${organization.memberCount} members`}>
         {!isOwn && <Notice>You are not an administrator of this organization. You can make a member its administrator. Everything else about members is up to its administrators.</Notice>}
-        {members.length === 0 && <p>{pageToken ? "There is nobody on this page." : "Nobody is a member yet. Invite the first ones."}</p>}
+        {members.length === 0 && <Empty icon="people">{pageToken ? "There is nobody on this page." : "Nobody is a member yet. Invite the first ones."}</Empty>}
         {members.length > 0 && (
           <Table
             label="Members" columns={["Name", "Role", "Joined", "Actions"]}

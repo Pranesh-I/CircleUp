@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { SessionProvider } from "@/components/session";
-import { MENU_COOKIE } from "@/lib/menu";
+import { MENU_COOKIE, THEME_COOKIE } from "@/lib/menu";
 import { currentSession } from "@/server/session";
 import "./globals.css";
 
@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   const [session, chosen] = await Promise.all([currentSession(), cookies()]);
   return (
-    <html lang="en" data-menu={chosen.get(MENU_COOKIE)?.value === "narrow" ? "narrow" : "wide"} className={`${inter.variable} ${baloo.variable}`}>
+    <html lang="en" data-menu={chosen.get(MENU_COOKIE)?.value === "narrow" ? "narrow" : "wide"} data-theme={chosen.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light"} className={`${inter.variable} ${baloo.variable}`}>
       <body className="min-h-dvh antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-surface focus:p-3">Skip to content</a>
         <SessionProvider csrfToken={session?.csrfToken ?? ""}>{children}</SessionProvider>

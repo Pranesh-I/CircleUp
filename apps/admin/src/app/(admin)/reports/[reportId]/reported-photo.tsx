@@ -43,7 +43,7 @@ export function ReportedPhoto({ reportId, canShow }: { reportId: string; canShow
         <figure className="mb-4">
           {/* Not next/image: its optimizer would fetch and cache a private photo on the server. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={shown.url} alt="The reported photo" width={shown.photo.width} height={shown.photo.height} referrerPolicy="no-referrer" onError={() => { setShown(undefined); setHasFailed(true); }} className="h-auto max-h-[65dvh] w-auto max-w-full rounded-md border border-line" />
+          <img src={shown.url} alt="The reported photo" width={shown.photo.width} height={shown.photo.height} referrerPolicy="no-referrer" onError={() => { setShown(undefined); setHasFailed(true); }} className="arrives h-auto max-h-[65dvh] w-auto max-w-full rounded-md border border-line" />
           <figcaption className="mt-2 max-w-prose break-words">
             {shown.photo.caption && <span className="block">{shown.photo.caption}</span>}
             <span className="block text-muted">Uploaded on {formatTime(shown.photo.createTime)}</span>
@@ -54,9 +54,9 @@ export function ReportedPhoto({ reportId, canShow }: { reportId: string; canShow
       <div className="flex flex-wrap gap-3">
         {canShow && (shown
           ? <Button key="button" variant="secondary" onClick={() => setShown(undefined)}>Hide the photo</Button>
-          : <Button key="button" variant="secondary" aria-describedby="photo-note" disabled={pending} onClick={show}>{pending ? "Loading" : "Look at the photo"}</Button>)}
+          : <Button key="button" variant="secondary" aria-describedby="photo-note" disabled={pending} isWorking={pending} onClick={show}>{pending ? "Loading" : "Look at the photo"}</Button>)}
         <ConfirmAction
-          label="Delete the photo" title="Delete this photo?" reason="Reason" confirm="Delete now" confirming="Deleting" messages={GONE}
+          isFinal label="Delete the photo" title="Delete this photo?" reason="Reason" confirm="Delete now" confirming="Deleting" messages={GONE}
           perform={(api, key, reason) => unwrap(api.POST("/v1/admin/reports/{reportId}/photo/delete", { params: { path: { reportId }, header: withKey(key) }, body: { reason } }))}
           onDone={() => { setShown(undefined); setIsDeleted(true); say("The photo was deleted. The report is still open: resolve it when you are done."); }}
         >

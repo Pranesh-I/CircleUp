@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Filter } from "@/components/filter";
 import { NotAllowed } from "@/components/not-allowed";
 import { Status } from "@/components/status";
-import { ButtonLink, PageHeader, Pagination } from "@/components/ui";
+import { ButtonLink, Empty, PageHeader, Pagination } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { formatTime } from "@/lib/format";
 import { labelOf, optionsOf, REPORT_CATEGORY, REPORT_STATUS, REPORT_SUBJECT, valueIn } from "@/lib/labels";
@@ -43,11 +43,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           ...(organizations.length > 1 || (admin.isPlatform && organizations.length > 0) ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
         ]}
       />
-      {reports.length === 0 && <p>{isAll ? "Nothing has been reported yet." : "There is no report with this status."}</p>}
+      {reports.length === 0 && <Empty icon="flag">{isAll ? "Nothing has been reported yet." : "There is no report with this status."}</Empty>}
       {reports.length > 0 && (
         <ul aria-label="Reports">
           {reports.map((report) => (
-            <li key={report.reportId} className="mb-4 rounded-lg border border-line bg-surface p-4 lg:p-5">
+            <li key={report.reportId} className="card mb-4 rounded-lg border border-line bg-surface p-4 lg:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-lg font-bold">{labelOf(REPORT_CATEGORY, report.category).text}</h2><Status {...labelOf(REPORT_STATUS, report.status)} /></div>
               <p className="mt-1 line-clamp-3 break-words">{report.details || "Nothing was written."}</p>
               <p className="mt-1 mb-3 break-words text-sm text-muted">{labelOf(REPORT_SUBJECT, report.subject).text}, in {groupOf(report.groupId)}. {formatTime(report.createTime)}</p>
