@@ -51,7 +51,7 @@ The risk is an estimate: how bad it would be, and how easily it could happen, **
 | S-02 | **No limit on requests per person or address** at the gateway. A flood, or many automatic attempts, is not slowed down there | High | Open |
 | S-03 | **No independent review and no penetration test** | High | NOT RUN |
 | S-04 | **Stored data is not encrypted on disk, and there are no regular backups.** One backup of the demo data, photos included, was restored on 26 December in a separate copy | High | Open |
-| S-05 | **Account deletion is not in the release**, so personal data cannot be erased on request. It is built for services and web on `feat/delete-account`. There, the sign-in at Cognito must still be deleted by hand | High | Not merged |
+| S-05 | **Account deletion does not reach Cognito.** It is in the release since 26 December (#61) and erases the data in all eight services, tried twice on a separate stack. The sign-in at Cognito must still be deleted by hand. Not tried there: photos, a running call and the real Cognito | High | Partly closed |
 | S-06 | **Signing out may leave a token valid at Cognito** (WEB-2). The revocation failed once on 23 December. The cause is unknown, and it has not been shown to work since | Medium | Open |
 | S-07 | **No HTTPS-only header (HSTS)** from the web app, admin portal or gateway | Medium | Open |
 | S-08 | **No alarms.** Failed revocations and stuck messages are only written to the logs | Medium | Open |
@@ -83,7 +83,7 @@ One known fault in a Python package is accepted: Pillow, CVE-2026-137940. Circle
 **Before anybody outside can reach CircleUp**, in this order:
 
 1. **S-02 and S-07:** a request limit and HSTS. They are the first things an attacker on the internet would meet.
-2. **S-05:** try out and merge account deletion, and automate the deletion at Cognito.
+2. **S-05:** automate the deletion at Cognito, and try account deletion with photos and the real Cognito.
 3. **S-06:** find out why the revocation failed, and prove it at the real Cognito.
 4. **S-01:** build ADR-016.
 5. **S-04:** encrypt the storage, back up every day, and practise a restore.

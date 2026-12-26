@@ -40,7 +40,7 @@ service, of `apps/web` or of `apps/admin`.
 | Requirement | Services: automated | Web app: automated | Acceptance |
 | --- | --- | --- | --- |
 | **FR-01** Accounts, age, organizations, roles | PASS: Identity `test_tokens`, `test_accounts`, `test_organizations`, `test_access`, `test_rules` | PASS: `sign-in`, `onboarding`, `session` | T-01 NOT RUN |
-| FR-01 Delete account | **NOT RUN**: not built, answers `NOT_IMPLEMENTED` | None | T-01 NOT RUN |
+| FR-01 Delete account | In the release since 26 December (#61). Tried twice with all eight services on a separate stack (`tests/e2e/deletion`), with stand-ins for sign-in and without photos. With the real services: **NOT RUN** | None | T-01 NOT RUN |
 | FR-01 Same account on mobile | **NOT RUN**: the mobile app is not in the release | | T-01 NOT RUN |
 | **FR-02** Create, invite, join, remove, transfer, leave | PASS: Group `test_create`, `test_invitations`, `test_addressed_invitations`, `test_manage_invitations`, `test_leaving`, `test_ownership`, `test_membership_races` | PASS: `groups`, `invitations`, `members` | T-02 NOT RUN |
 | FR-02 Edit name and description | **NOT RUN**: `UpdateGroup` is not built | None | T-02 NOT RUN |
