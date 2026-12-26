@@ -1,4 +1,4 @@
-"""Connects the service to its database, Group and Identity for as long as the server runs."""
+"""Connects the service to its database, the broker, Group and Identity for as long as the server runs."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -10,8 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from circleup.expense.v1 import expense_pb2_grpc
 from circleup_db import DatabaseSettings, create_engine, session_factory
+from circleup_events import BrokerSettings, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from .erasure import EVENT_HANDLERS
+from .models import messaging
 from .peers import GroupClient, IdentityClient
 
 
@@ -33,17 +36,16 @@ class Application:
 
     @asynccontextmanager
     async def lifespan(self) -> AsyncIterator[None]:
-        """Connections are opened on first use, so the service starts while its neighbours are down.
-
-        No event workers: Expense publishes no event, and reading ``AccountDeleted`` is not built yet.
-        """
+        """Connections are opened on first use, so the service starts while its neighbours are down."""
+        broker = BrokerSettings.from_env()
         engine = create_engine(DatabaseSettings.from_env())
         # An unexpected database error is logged. Its parameters can be somebody's description or amount.
         engine.sync_engine.hide_parameters = True
-        tls = TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)
+        sessions, tls = session_factory(engine), TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)
         try:
-            async with secure_channel("group-svc", tls) as group, secure_channel("identity-svc", tls) as identity:
-                self._dependencies = Dependencies(session_factory(engine), GroupClient(group), IdentityClient(identity))
+            async with (secure_channel("group-svc", tls) as group, secure_channel("identity-svc", tls) as identity,
+                        event_workers(broker, messaging, sessions, EVENT_HANDLERS)):
+                self._dependencies = Dependencies(sessions, GroupClient(group), IdentityClient(identity))
                 yield
         finally:
             self._dependencies = None
