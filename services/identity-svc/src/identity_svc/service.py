@@ -1,14 +1,13 @@
 """IdentityService RPC handlers. The contract is proto/circleup/identity/v1/identity.proto.
 
-Each method is a function in the module of its subject. Methods that are not listed
-return UNIMPLEMENTED: ``DeleteMyAccount`` needs the erasure reports of all services.
+Each method is a function in the module of its subject.
 """
 from __future__ import annotations
 
 from circleup.identity.v1 import identity_pb2_grpc
 from circleup_grpc import Unavailable
 
-from . import contact_references, contacts, invitations, organizations, principals, profiles, registration
+from . import contact_references, contacts, deletion, invitations, organizations, principals, profiles, registration
 from .runtime import Runtime
 
 
@@ -40,6 +39,7 @@ class IdentityService(identity_pb2_grpc.IdentityServiceServicer):
     RegisterAccount = registration.register_account
     GetMyAccount = profiles.get_my_account
     UpdateMyProfile = profiles.update_my_profile
+    DeleteMyAccount = deletion.delete_my_account
     RevokeMySessions = profiles.revoke_my_sessions
     BatchGetProfiles = profiles.batch_get_profiles
 

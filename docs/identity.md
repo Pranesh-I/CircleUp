@@ -110,7 +110,11 @@ Group's database it allows guessing, so then replace the key and withdraw open a
 
 ## Not built
 
-- `DeleteMyAccount` returns `NOT_IMPLEMENTED`. It needs the erasure reports of all services.
+- `DeleteMyAccount` erases Identity's own data at once and collects the reports of the other services
+  ([domain events](domain-events.md#account-deletion)). **The sign-in at Cognito is not deleted automatically:**
+  Identity has no right to do that. An operator deletes it and confirms it with
+  `python -m identity_svc.operator confirm-sign-in-deleted --account <ID>`; `deletions` lists what is still open.
+  Until then only the sign-in's ID is kept, so that the person stays locked out.
 - Suspension blocks the account at once and stores requests that end its sharing and calls. Location and Call do not
   answer them yet, so they wait in the `job` table and are repeated.
 

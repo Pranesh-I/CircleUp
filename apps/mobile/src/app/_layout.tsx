@@ -33,6 +33,7 @@ export default function Layout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="register" options={{ title: "Set up your account" }} />
           <Stack.Screen name="invite" options={{ title: "Invitation" }} />
+          <Stack.Screen name="delete-account" options={{ title: "Delete your account" }} />
           <Stack.Screen name="debts" options={{ title: "All your debts" }} />
           <Stack.Screen name="groups/[groupId]" options={{ headerShown: false }} />
           <Stack.Screen name="groups/new" options={{ title: "New group" }} />

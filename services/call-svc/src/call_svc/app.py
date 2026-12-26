@@ -14,6 +14,7 @@ from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, Handler, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from . import erasure
 from .config import LiveKitSettings, ring_time
 from .models import jobs, messaging
 from .outbound import Outbound
@@ -30,7 +31,7 @@ def event_handlers(upkeep: Upkeep) -> Mapping[str, Handler]:
         # Only faster than the regular check, which finds the same within a second.
         upkeep.recheck()
 
-    return {"rules_changed": Handler(apply=rules_changed)}
+    return {"rules_changed": Handler(apply=rules_changed), **erasure.EVENT_HANDLERS}
 
 
 @asynccontextmanager
@@ -66,7 +67,7 @@ class Application:
                         open_rooms(livekit) as rooms):
                 permissions = Permissions(group)
                 upkeep = Upkeep(sessions, rooms, permissions)
-                runner = JobRunner(jobs, sessions, Outbound(notification).handlers())
+                runner = JobRunner(jobs, sessions, {**Outbound(notification).handlers(), **erasure.JOB_HANDLERS})
                 async with event_workers(broker, messaging, sessions, event_handlers(upkeep), jobs=runner), upkeep.running():
                     self._dependencies = Dependencies(sessions, permissions, rooms, upkeep, ring)
                     yield
