@@ -10,7 +10,8 @@ The new design for the web app. The branch starts from `release/v1.0.0` with PR 
 | Call screen, members, invitations, photos, expenses, events and map in the layout of the design | DONE |
 | Create a group, new expense, new event, sign-up, answering an invitation | Only the new colours, fonts and fields |
 | Position of incoming calls | OPEN. It needs the web app to ring first (CAL-4) |
-| Own photo as wallpaper, group settings, "Add people" in a call, chat | Not built, so not shown |
+| Group settings: name, description, colour | DONE on `feat/web-group-settings`. Needs the server part of `feat/group-update`, so it must not run before that stack update |
+| Own photo as wallpaper, picture and banner of a group, "Add people" in a call, chat | Not built, so not shown |
 
 ## For whoever continues
 
@@ -28,3 +29,5 @@ The new design for the web app. The branch starts from `release/v1.0.0` with PR 
 - GitHub, PR #53, commit `2282ff8`: all 16 checks passed, with all unit and browser tests of the web app.
 - On the laptop types, lint, build and the 15 browser tests of calls passed.
 - **NOT RUN:** with the real services, a screen reader, contrast measured in all nine colours.
+- Group settings: types, lint and build passed. 28 browser tests (group settings, groups, invitations, slow start) passed. In the unit tests 270 of 272 passed: one failed
+  because of a class name, which was changed, and one ran out of time on the busy laptop. Both files then passed alone, 51 tests.

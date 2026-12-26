@@ -337,6 +337,7 @@ h2 {
 .oval-pill {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 44px;
   margin-top: 4px;
   border-radius: 22px;
@@ -507,6 +508,13 @@ h2 {
   .switch::before { border: 2px solid ButtonText; }
   .switch::after { background: ButtonText; }
 }
+
+/* The nine colours to choose from. */
+.pick-colour { position: relative; display: grid; justify-items: center; gap: 6px; min-width: 76px; border: 1px solid var(--field); border-radius: 14px; padding: 10px 8px 8px; font-size: 0.875rem; font-weight: 600; color: var(--ink); background: var(--surface); cursor: pointer; }
+.pick-colour input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
+.pick-colour span { width: 44px; height: 44px; border-radius: 50%; background: var(--main); }
+.pick-colour:has(:checked) { box-shadow: 0 0 0 3px var(--ink); }
+.pick-colour:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; }
 
 /* Two columns. The first one is for reading, the second one for doing. */
 .columns { display: grid; gap: 0 1.25rem; }
