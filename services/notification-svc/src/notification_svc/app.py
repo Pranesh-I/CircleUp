@@ -14,6 +14,7 @@ from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from .erasure import EVENT_HANDLERS
 from .live import LiveFeed
 from .models import jobs, messaging
 from .peers import GroupClient, IdentityClient
@@ -58,7 +59,8 @@ class Application:
         try:
             async with secure_channel("group-svc", tls) as group, secure_channel("identity-svc", tls) as identity:
                 work = Work(GroupClient(group), IdentityClient(identity), providers)
-                async with event_workers(broker, messaging, sessions, {}, jobs=JobRunner(jobs, sessions, work.handlers())):
+                runner = JobRunner(jobs, sessions, work.handlers())
+                async with event_workers(broker, messaging, sessions, EVENT_HANDLERS, jobs=runner):
                     self._dependencies = Dependencies(sessions, live, providers)
                     yield
         finally:

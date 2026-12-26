@@ -13,6 +13,7 @@ from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, JobRunner, event_workers
 from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
+from .erasure import EVENT_HANDLERS
 from .group import GroupClient
 from .models import jobs, messaging
 from .outbound import Outbound
@@ -48,7 +49,7 @@ class Application:
                         secure_channel("call-svc", tls) as call):
                 group, outbound = GroupClient(to_group), Outbound(notification, call)
                 runner = JobRunner(jobs, sessions, {**outbound.handlers(), **Schedule(group, outbound).handlers()})
-                async with event_workers(broker, messaging, sessions, {}, jobs=runner):
+                async with event_workers(broker, messaging, sessions, EVENT_HANDLERS, jobs=runner):
                     self._dependencies = Dependencies(sessions, group, outbound)
                     yield
         finally:

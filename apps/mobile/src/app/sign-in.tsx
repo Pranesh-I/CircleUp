@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { session, signIn } from "@/auth";
+import { wasDeleted } from "@/auth/deletion";
 import { OidcError } from "@/auth/oidc";
 import { Button, Card, Note, Text } from "@/ui/parts";
 import { EDGE } from "@/ui/theme";
@@ -38,7 +39,8 @@ export default function SignIn() {
             <Text kind="title" style={{ fontSize: 38, lineHeight: 46 }}>CircleUp</Text>
             <Text>Plan, share and talk with your group in one place.</Text>
           </View>
-          {session.hasExpired && !problem && <Note>Your session ended. Sign in again to continue.</Note>}
+          {wasDeleted() && !problem && <Note>Your account is deleted and you are signed out. We erase the rest of your data within 30 days.</Note>}
+          {session.hasExpired && !wasDeleted() && !problem && <Note>Your session ended. Sign in again to continue.</Note>}
           {problem && <Note tone="danger">{PROBLEMS[problem]}</Note>}
           <Button label="Sign in" busyLabel="Opening the sign-in page" isBusy={isBusy} onPress={() => void start()} />
           <Text kind="extra">The sign-in page opens in your browser. CircleUp never sees your password.</Text>

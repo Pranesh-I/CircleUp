@@ -23,7 +23,8 @@ def environment(database, pki, tmp_path, monkeypatch):
         "CIRCLEUP_TLS_DIR": str(pki["location-svc"]),
         "CIRCLEUP_DB_HOST": database.app.host, "CIRCLEUP_DB_PORT": str(database.app.port), "CIRCLEUP_DB_NAME": database.app.name,
         "CIRCLEUP_DB_USER": database.app.user, "CIRCLEUP_DB_SCHEMA": database.app.schema,
-        "CIRCLEUP_DB_PASSWORD_FILE": str(tmp_path / "db")}.items():
+        "CIRCLEUP_DB_PASSWORD_FILE": str(tmp_path / "db"),
+        "CIRCLEUP_BROKER_HOST": "127.0.0.1", "CIRCLEUP_BROKER_PASSWORD_FILE": str(tmp_path / "db")}.items():
         monkeypatch.setenv(key, value)
 
 

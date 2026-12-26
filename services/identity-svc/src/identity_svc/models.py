@@ -121,3 +121,29 @@ class Invitation(Base):
     accepted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("identity_svc.accounts.id", ondelete="SET NULL"))
     expire_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     create_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=_NOW)
+
+
+class Deletion(Base):
+    """An account that its owner deleted (deletion.py). It holds no personal data and is kept as proof."""
+
+    __tablename__ = "deletions"
+    __table_args__ = (CheckConstraint("erase_due_time > delete_time", name="due_later"),)
+    #: That of the ``AccountDeleted`` event.
+    event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_svc.accounts.id", ondelete="CASCADE"), unique=True)
+    delete_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    erase_due_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    #: When all services had reported and the sign-in was gone.
+    complete_time: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ErasureReport(Base):
+    """A service says that it has erased its part of a deletion."""
+
+    __tablename__ = "erasure_reports"
+    __table_args__ = (_one_of("outcome", "ERASED", "PSEUDONYMIZED"),)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_svc.deletions.event_id", ondelete="CASCADE"),
+                                                primary_key=True)
+    service: Mapped[str] = mapped_column(Text, primary_key=True)
+    outcome: Mapped[str] = mapped_column(Text)
+    erase_time: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))

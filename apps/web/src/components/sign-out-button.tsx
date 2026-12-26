@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CSRF_HEADER } from "@/lib/api/csrf";
+import { endSession } from "./end-session";
 import { useCsrfToken } from "./session";
 import { useSharing } from "./sharing";
 import { Icon } from "./icon";
@@ -17,11 +17,7 @@ export function SignOutButton() {
     // Otherwise the last position would stay visible until its time is up. A second click signs out anyway.
     if (state !== "sharing" && !(await stopAll())) return setState("sharing");
     try {
-      const response = await fetch("/auth/logout", { method: "POST", headers: { [CSRF_HEADER]: csrfToken } });
-      if (!response.ok) throw new Error("not signed out");
-      const { redirectTo } = (await response.json()) as { redirectTo: string };
-      sessionStorage.clear(); // May hold an invitation meant for this person.
-      window.location.assign(redirectTo); // A full load also drops everything cached in memory.
+      window.location.assign(await endSession(csrfToken)); // A full load also drops everything cached in memory.
     } catch {
       setState("failed");
     }

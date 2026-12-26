@@ -91,7 +91,7 @@ describe("write proxy", () => {
   });
 
   it("refuses a method that is not listed for the path", async () => {
-    expect(await reason(await patch({}, { method: "DELETE" }))).toEqual([404, "NOT_FOUND"]);
+    expect(await reason(await patch({}, { method: "PUT" }))).toEqual([404, "NOT_FOUND"]);
   });
 
   it("refuses a large body", async () => {
