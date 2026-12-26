@@ -3,6 +3,7 @@ import { unwrap } from "@/lib/api/client";
 import { colourOf } from "@/lib/colours";
 import { config } from "@/server/config";
 import { gatewayApi } from "@/server/gateway";
+import { picturesOf } from "@/server/pictures";
 import { currentSession } from "@/server/session";
 
 /** The colour and the half oval of the group. If they cannot be loaded, the page says why, and this only leaves them out. */
@@ -18,7 +19,7 @@ export default async function GroupLayout({ children, params }: LayoutProps<"/gr
   const canManage = group.ownerAccountId === me && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
   return (
     <div className={`in-group colour-${colourOf(group)}`}>
-      <GroupOval base={`/groups/${encodeURIComponent(group.groupId)}`} name={group.name} memberCount={group.memberCount} canManage={canManage} hasCalls={!!config().livekitOrigin} />
+      <GroupOval base={`/groups/${encodeURIComponent(group.groupId)}`} name={group.name} picture={picturesOf(group).picture} memberCount={group.memberCount} canManage={canManage} hasCalls={!!config().livekitOrigin} />
       {children}
     </div>
   );

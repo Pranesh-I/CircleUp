@@ -5,7 +5,8 @@ import { ActionKey, type ApiClient, createApiClient } from "@/lib/api/client";
 import { CSRF_HEADER } from "@/lib/api/csrf";
 import { useCsrfToken } from "./session";
 
-function browserApi(csrfToken: string): ApiClient {
+/** This app's own API, for a page of a signed-in person. */
+export function browserApi(csrfToken: string): ApiClient {
   return createApiClient({
     baseUrl: `${window.location.origin}/api`,
     fetch: (request) => {
