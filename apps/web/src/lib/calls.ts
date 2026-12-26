@@ -8,6 +8,21 @@ export const isVideo = (call: Call) => call.kind === "CALL_KIND_VIDEO";
 export const kindOf = (call: Call) => (isVideo(call) ? "Video call" : "Audio call");
 export const withStatus = (call: Call, status: string) => call.participants.filter((p) => p.status === `PARTICIPANT_STATUS_${status}`).map((p) => p.accountId);
 
+/** What a page needs to ring. Names that are not known are empty. */
+export interface IncomingCall { groupId: string; callId: string; kind: Call["kind"]; isFromEvent: boolean; caller: string; group: string }
+
+const ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** The calls that these messages announce, the newest first, without those that have ended. The phone app has the same rule. */
+export function incomingIn(notifications: Pick<Schemas["Notification"], "kind" | "data">[]): { groupId: string; callId: string }[] {
+  const over = new Set(notifications.filter((one) => one.kind === "NOTIFICATION_KIND_CALL_ENDED").map((one) => one.data.call_id));
+  const found = new Map<string, { groupId: string; callId: string }>();
+  for (const { kind, data: { call_id: callId = "", group_id: groupId = "" } } of notifications) {
+    if (kind === "NOTIFICATION_KIND_INCOMING_CALL" && ID.test(callId) && ID.test(groupId) && !over.has(callId) && !found.has(callId)) found.set(callId, { groupId, callId });
+  }
+  return [...found.values()];
+}
+
 /** Why a group has no calls. Not failures: the pages explain them. */
 export const CLOSED: Record<string, string> = {
   FEATURE_DISABLED: "Calls are switched off for this group.",

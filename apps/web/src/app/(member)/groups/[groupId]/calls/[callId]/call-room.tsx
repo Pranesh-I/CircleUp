@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api/errors";
 import { CallConnection, type CallView, type Device, type DeviceProblem, type Ending } from "@/lib/call-connection";
 import { CLOSED, isOver, isVideo, listNames, withStatus } from "@/lib/calls";
 import { loadPage } from "@/lib/load-page";
+import { setInCall, takeAccepted } from "@/lib/ringing";
 import { useOwnDocument } from "./own-document";
 import { PeopleInCall } from "./people";
 
@@ -97,6 +98,18 @@ export function CallRoom({ call, me, canEnd, names, livekitOrigin }: {
       await Promise.all([wanted.microphone && turn("microphone", true), hasCamera && wanted.camera && turn("camera", true)]);
     }, (error) => { if (error instanceof ApiError && !error.isAmbiguous && error.status !== 401) router.refresh(); });
   }
+
+  // Accepted while it rang on another page.
+  const enterAccepted = useEffectEvent(() => { if (takeAccepted(callId) && !isOver(call)) enter(); });
+  useEffect(() => {
+    const timer = setTimeout(enterAccepted);
+    return () => clearTimeout(timer);
+  }, []);
+  const isBusy = view !== undefined || join.pending;
+  useEffect(() => {
+    setInCall(isBusy);
+    return () => setInCall(false);
+  }, [isBusy]);
 
   const leave = useAction((api, _: null, key) => unwrap(api.POST("/v1/groups/{groupId}/calls/{callId}/leave", { params: { path, header: withKey(key) } })));
   async function goAway() {

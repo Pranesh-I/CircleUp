@@ -712,6 +712,17 @@ export class FakeGateway {
       this.#reports.push(report);
       return { report };
     },
+    // Notification keeps the message only while the call rings for this person.
+    listNotifications: ({ account, query }) => {
+      const ringing = [...this.#groups.values()].flatMap(({ value, calls }) => calls.calls
+        .filter((c) => c.status !== "CALL_STATUS_ENDED" && c.participants.some((p) => p.accountId === account!.accountId && p.status === "PARTICIPANT_STATUS_RINGING"))
+        .map((c): Schemas["Notification"] => ({
+          notificationId: c.callId, kind: "NOTIFICATION_KIND_INCOMING_CALL", title: "Incoming call", body: "A group is calling you.",
+          data: { group_id: value.groupId, call_id: c.callId }, read: false, createTime: c.startTime,
+        })));
+      const { items, nextPageToken } = page(ringing, query);
+      return { notifications: items, unreadCount: ringing.length, nextPageToken };
+    },
     startCall: (call) => {
       const group = this.#active(call);
       return { call: group.calls.start(call.account!.accountId, call.body.kind, memberIds(group)) };
