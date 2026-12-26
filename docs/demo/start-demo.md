@@ -77,6 +77,7 @@ docker restart circleup-livekit-net-1; docker restart circleup-livekit-1 circleu
 | The phone joins a call, then says "We could not connect you to the call" | Turn on the phone's **Wi-Fi**. Then check port 7881, section 2 |
 | The phone's map stays empty | The phone has no internet. Everything else goes on working |
 | A locked phone does not ring | The laptop or the phone has no internet |
+| Sign-in says "temporarily unavailable", or a locked phone does not ring, although there is internet | The antivirus AVG re-signs the connections (seen on 26 December). In AVG, Settings, General, Exceptions must hold `https://cognito-idp.ap-south-1.amazonaws.com/*`, `https://fcm.googleapis.com/*` and `https://oauth2.googleapis.com/*` |
 | Sign-in fails everywhere | The laptop has no internet. The services ask Cognito for its keys |
 
 **Never** use `docker compose down -v`, and never remove a volume: that deletes the data. If a service has to be created again, always use the file `.env`, or
@@ -116,7 +117,12 @@ Made on 26 December from the version that Pranesh tried with the phone. The fold
    & $adb install -r "C:\CircleUp-demo-files\fallback-26-dec\circleup-59136a1-photos.apk"
    ```
 
-2. **Web and admin.** The old containers are kept and only stopped at an update. Stop the new one, then `docker start circleup-web-calls circleup-admin`.
+2. **Web and admin.** Since 26 December, about 12:00, the new design runs in `circleup-web-calls` and `circleup-admin`. The old ones are stopped and end in `-old`. To go back:
+
+   ```powershell
+   docker stop circleup-web-calls circleup-admin
+   docker start circleup-web-calls-old circleup-admin-old
+   ```
 3. **One service**, for example the Group service: give the old image its usual name, then create the service again with the command of the [runbook](../runbooks/mvp-local.md), always with `--env-file .env`.
 
    ```powershell
