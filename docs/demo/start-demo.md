@@ -98,5 +98,29 @@ The demo phone with only its own mobile data failed in both calls of 26 December
 
 ## 5. The fallback
 
-**Not made yet.** It follows after the morning demo of 26 December: the tag `demo-fallback-26-dec`, the app's file with its checksum, the images `:demo-fallback`, and a
-tested backup. The exact steps for going back are written here then.
+Made on 26 December from the version that Pranesh tried with the phone. The folder `C:\CircleUp-demo-files\fallback-26-dec` is on the laptop only, because it holds real data.
+
+| Part | Where | Checked |
+| --- | --- | --- |
+| Phone app | `circleup-59136a1-photos.apk`, Git tag `demo-fallback-26-dec` | The same checksum as the installed one |
+| Services, web and admin | 12 images with the tag `:demo-fallback` | They are the images that ran in the demo |
+| 8 databases | One `.dump` each, and `roles.sql` without passwords | Restored into a separate server: every table has the same number of rows |
+| Photos | `photos.tar`, 29 files | The files can be listed. **Not restored yet** |
+| Checksums | `SHA256SUMS` | All right |
+
+**Going back has not been tried yet.** It is tried before the stack update.
+
+1. **Phone app.** `adb install -r` keeps the sign-in, if the new app was signed with the same key. If it refuses, remove the app first and sign in again.
+
+   ```powershell
+   & $adb install -r "C:\CircleUp-demo-files\fallback-26-dec\circleup-59136a1-photos.apk"
+   ```
+
+2. **Web and admin.** The old containers are kept and only stopped at an update. Stop the new one, then `docker start circleup-web-calls circleup-admin`.
+3. **One service**, for example the Group service: give the old image its usual name, then create the service again with the command of the [runbook](../runbooks/mvp-local.md), always with `--env-file .env`.
+
+   ```powershell
+   docker tag circleup/group-svc:demo-fallback circleup/group-svc:dev
+   ```
+
+4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
