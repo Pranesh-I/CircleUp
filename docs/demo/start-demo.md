@@ -169,4 +169,21 @@ this says nothing about the time for a large database.
    The phone app from before is `C:\CircleUp-demo-files\circleup-new-design.apk`. The new one needs the new services, because a group opens on its chat. The backup from just before
    the update is in `C:\CircleUp-demo-files\before-chat-26-dec`. Its files can be read, but it was not restored as a whole.
 
+   **Since 26 December, about 22:50, the running stack has the account functions CU-200 to CU-207 and Delete account:** all eight services, the gateway, web app `circleup-web:all`, and the
+   account database at version `0006`, which only adds two tables. Accounts, groups and memberships were the same before and after. To go back to the version before, in Git Bash in
+   `C:\circleup1`. The databases stay as they are. Going back was not tried for this version. **Do not go back after somebody has deleted an account:** that was not tried either.
+
+   ```sh
+   S="identity-svc group-svc media-svc expense-svc event-svc location-svc call-svc notification-svc api-gateway"
+   for s in $S; do docker tag circleup/$s:before-account circleup/$s:dev; done
+   docker compose --env-file .env -p circleup -f infra/compose/compose.yaml -f infra/compose/storage-browser.yaml -f infra/compose/livekit.yaml \
+     -f infra/compose/livekit-local.yaml -f infra/compose/phone-gateway.yaml -f infra/compose/push.yaml --profile services \
+     up -d --no-build --no-deps --wait $S location-worker
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-all
+   docker rename circleup-web-calls-chat circleup-web-calls && docker start circleup-web-calls
+   ```
+
+   The phone app from before is `C:\CircleUp-demo-files\circleup-chat.apk`, the new one is `circleup-all.apk`. The backup from just before the update is in
+   `C:\CircleUp-demo-files\before-account-26-dec`. Its files can be read, but it was not restored as a whole.
+
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
