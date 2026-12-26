@@ -1,7 +1,7 @@
 # Status: feat/delete-account
 
 Deleting one's own account (OPEN-09, OPEN-18), from `release/v1.0.0` at ba0ef97 (with #56 and #57), built on laptop 2. Status values: OPEN, DONE, BLOCKED. DONE means that the tests
-passed on laptop 2. **Nothing here was run with all real services together, and nothing was deployed.**
+passed on laptop 2. **Nothing here was deployed.**
 
 | Part | Status | What | Evidence |
 | --- | --- | --- | --- |
@@ -9,9 +9,9 @@ passed on laptop 2. **Nothing here was run with all real services together, and 
 | Group | DONE | Reports once every owned group is passed on or closed | `services/group-svc/tests/test_ownership.py` |
 | Expense, Location, Media, Call, Event, Notification | DONE | Erase their part and report it | `tests/test_erasure.py` of each service |
 | Web | DONE against the fakes | "Delete account" in the profile | `apps/web/tests/e2e/delete-account.spec.ts` |
-| Phone | OPEN | Waits for #52, which changes the profile screen | |
+| Phone | DONE against stand-ins | "Delete my account" in the profile, not tried on a phone | `apps/mobile/tests/deletion.test.ts`, `npm run verify` |
 | Sign-in at Cognito | BLOCKED | Needs AWS rights. An operator deletes it by hand | [Identity](../identity.md#not-built) |
-| Try with all services | OPEN | With a **new test account** on a separate stack. It cannot be undone, so never with a demo account | |
+| Try with all services | DONE | On 26 December, twice, with new test accounts on a separate stack | `tests/e2e/deletion` |
 
 No shared file was changed: the contract, both events, the queues, the broker rights and the Compose settings already existed.
 
@@ -41,6 +41,15 @@ No shared file was changed: the contract, both events, the queues, the broker ri
 
 `python -m identity_svc.operator deletions` lists what is not complete. Delete that user at Cognito, then run
 `python -m identity_svc.operator confirm-sign-in-deleted --account <ID>`.
+
+## The try with all services, 26 December 2026
+
+Laptop 1, `tests/e2e/deletion/run.mjs`, two runs, all checks passed. All seven services had reported 7.0 and 10.4 seconds after the deletion. Debts were the
+same before and after. The name, the address, the texts and the push token were in no database any more, and the same search had found them before.
+The account's ID still stands in Group (messages without text, memberships, invitations, finished jobs), Identity and Media (a finished job).
+**Not tried:** photos, a running call, the real Cognito, and the migration on the demo's data.
+
+The release was merged into this branch before. Chat is new there: the texts of the person's messages are erased as well, and both apps say so.
 
 ## Before it is merged
 

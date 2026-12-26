@@ -1,0 +1,44 @@
+# Test only, on top of infra/compose/compose.yaml. Own image names, so that the development images stay as they are.
+# Only the control port of the sign-in stand-in is published, and only to this computer.
+services:
+  identity-svc:
+    image: circleup-deletion/identity-svc:test
+    environment: { SSL_CERT_FILE: /run/e2e/ca.crt }
+    volumes: ["${E2E_CERTS}/ca.crt:/run/e2e/ca.crt:ro"]
+  identity-svc-migrate: { image: circleup-deletion/identity-svc:test }
+  group-svc:
+    image: circleup-deletion/group-svc:test
+  group-svc-migrate: { image: circleup-deletion/group-svc:test }
+  expense-svc:
+    image: circleup-deletion/expense-svc:test
+  expense-svc-migrate: { image: circleup-deletion/expense-svc:test }
+  location-svc:
+    image: circleup-deletion/location-svc:test
+  location-svc-migrate: { image: circleup-deletion/location-svc:test }
+  media-svc:
+    image: circleup-deletion/media-svc:test
+  media-svc-migrate: { image: circleup-deletion/media-svc:test }
+  call-svc:
+    image: circleup-deletion/call-svc:test
+  call-svc-migrate: { image: circleup-deletion/call-svc:test }
+  event-svc:
+    image: circleup-deletion/event-svc:test
+  event-svc-migrate: { image: circleup-deletion/event-svc:test }
+  notification-svc:
+    image: circleup-deletion/notification-svc:test
+  notification-svc-migrate: { image: circleup-deletion/notification-svc:test }
+  location-worker: { image: circleup-deletion/location-svc:test }
+  api-gateway: { image: circleup-deletion/api-gateway:test }
+  # The image of the MVP journey. Its web app is not used here.
+  control:
+    profiles: [services]
+    image: circleup-e2e/web:test
+    environment: { NODE_EXTRA_CA_CERTS: /run/e2e/bundle.crt }
+    volumes: ["${E2E_CERTS}:/run/e2e:ro"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    networks:
+      svc_net: { aliases: [cognito-idp.test-1.amazonaws.com] }
+      edge_net: {}
+    ports: ["127.0.0.1:8091:8090"]

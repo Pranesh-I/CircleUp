@@ -20,6 +20,7 @@ export default async function DeleteAccountPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Your name, date of birth, email addresses and phone numbers</li>
           <li>All photos you shared, in every group</li>
+          <li>The text of all your messages</li>
           <li>Your locations and pins</li>
           <li>Your answers to events, your notifications and your part in past calls</li>
           <li>Your memberships. A group you own goes to its longest-standing member who can own it. If there is none, it closes.</li>
