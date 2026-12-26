@@ -7,6 +7,7 @@ import { type ApiClient, type Schemas, unwrap } from "@/lib/api/client";
 import { colourOf } from "@/lib/colours";
 import { countMembers, describeGroupStatus } from "@/lib/format";
 import { asMember } from "@/server/member";
+import { picturesOf } from "@/server/pictures";
 import { PendingInvitation } from "./pending-invitation";
 
 export const metadata: Metadata = { title: "All groups" };
@@ -55,11 +56,11 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
         <ul className="grid gap-5">
           {groups.map((group) => (
             <li key={group.groupId} className={`group-card colour-${colourOf(group)}`}>
-              <GroupBanner />
-              <GroupCircle name={group.name} colour={colourOf(group)} />
+              <GroupBanner picture={picturesOf(group).banner} />
+              <GroupCircle name={group.name} colour={colourOf(group)} picture={picturesOf(group).picture} />
               <div className="group-card-text">
                 {/* The link covers the whole card. */}
-                <h2><Link href={`/groups/${group.groupId}`} className="after:absolute after:inset-0">{group.name}</Link></h2>
+                <h2><Link href={`/groups/${group.groupId}/chat`} className="after:absolute after:inset-0">{group.name}</Link></h2>
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                   {group.status !== "GROUP_STATUS_ACTIVE" && <Badge>{describeGroupStatus(group.status).label}</Badge>}
                   {countMembers(group.memberCount)}
