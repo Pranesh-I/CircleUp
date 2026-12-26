@@ -222,9 +222,9 @@ def test_region_is_not_shown_to_other_members():
     assert "region" not in message("identity", "Profile") and "region" not in message("group", "Member")
 
 
-def test_money_writes_require_an_idempotency_key():
+def test_writes_that_must_not_happen_twice_require_an_idempotency_key():
     required = {m.name for m in PUBLIC if m.GetOptions().Extensions[options_pb2.http].idempotency_key_required}
-    assert required == {"CreateExpense", "ProposeSettlement"}
+    assert required == {"CreateExpense", "ProposeSettlement", "SendChatMessage"}
     assert {"ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED", "ERROR_REASON_IDEMPOTENCY_KEY_REUSED"} <= set(errors_pb2.ErrorReason.keys())
 
 
