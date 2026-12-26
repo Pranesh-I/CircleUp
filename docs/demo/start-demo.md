@@ -77,7 +77,7 @@ docker restart circleup-livekit-net-1; docker restart circleup-livekit-1 circleu
 | The phone joins a call, then says "We could not connect you to the call" | Turn on the phone's **Wi-Fi**. Then check port 7881, section 2 |
 | The phone's map stays empty | The phone has no internet. Everything else goes on working |
 | A locked phone does not ring | The laptop or the phone has no internet |
-| Sign-in says "temporarily unavailable", or a locked phone does not ring, although there is internet | The antivirus AVG re-signs the connections (seen on 26 December). In AVG, Settings, General, Exceptions must hold `https://cognito-idp.ap-south-1.amazonaws.com/*`, `https://fcm.googleapis.com/*` and `https://oauth2.googleapis.com/*` |
+| Sign-in says "temporarily unavailable", or a locked phone does not ring, although there is internet | The antivirus AVG re-signs the connections (seen on 26 December). In AVG, Settings, General, Exceptions must hold `https://cognito-idp.ap-south-1.amazonaws.com/*`, `https://ap-south-1vpskw3g8p.auth.ap-south-1.amazoncognito.com/*` (the web and admin sign-in fetch their tokens there), `https://fcm.googleapis.com/*` and `https://oauth2.googleapis.com/*` |
 | Sign-in fails everywhere | The laptop has no internet. The services ask Cognito for its keys |
 
 **Never** use `docker compose down -v`, and never remove a volume: that deletes the data. If a service has to be created again, always use the file `.env`, or
