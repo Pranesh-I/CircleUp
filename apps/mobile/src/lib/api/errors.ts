@@ -43,7 +43,7 @@ const MESSAGES: Record<string, string> = {
   ACCOUNT_NOT_REGISTERED: "Finish setting up your account first.",
   ACCOUNT_NOT_ACTIVE: "This account is not active.",
   AGE_NOT_ELIGIBLE: "You do not meet the age requirement.",
-  CONTACT_NOT_VERIFIED: "Verify your email or phone number first.",
+  CONTACT_NOT_VERIFIED: "Verify your email first.",
   INVITATION_INVALID: "This invitation is not valid. It may have been withdrawn, or already used.",
   INVITATION_EXPIRED: "This invitation has expired. Ask for a new one.",
   NOT_A_MEMBER: "You are not a member of this group.",

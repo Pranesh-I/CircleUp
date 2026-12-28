@@ -3,7 +3,7 @@ import { confirmCode, requestCode } from "@/account/profile";
 import { api } from "@/auth";
 import { Badge, Field, Problem, Screen } from "@/expenses/parts";
 import { type Schemas, unwrap } from "@/lib/api/client";
-import { CONTACT_HINT, type ContactAddress, parseContact } from "@/lib/contact";
+import { type ContactAddress, EMAIL_HINT, parseEmail } from "@/lib/contact";
 import { Button, Card, ErrorNote, Loading, Note, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
@@ -62,15 +62,15 @@ function Add({ onAdded }: { onAdded: () => Promise<void> }) {
   const [wasAsked, setAsked] = useState(false);
   const add = useAction((to: ContactAddress, key) => requestCode(api, to, key));
   function submit() {
-    const to = parseContact(text.trim());
+    const to = parseEmail(text.trim());
     setAsked(false);
-    setProblem(to ? undefined : CONTACT_HINT);
+    setProblem(to ? undefined : EMAIL_HINT);
     if (to) void add.run(to, () => { setText(""); setAsked(true); void onAdded(); });
   }
   return (
     <>
       <Field
-        label="Add an email address or phone number" hint="You verify it with a code." keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={text} error={problem}
+        label="Add an email address" hint="You verify it with a code." keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={text} error={problem}
         editable={!add.isPending} onChangeText={setText}
       />
       <ErrorNote error={add.error} messages={REFUSALS} />

@@ -22,7 +22,7 @@ test("anybody signs in, registers without a code and reaches the profile", async
 
   await page.getByRole("link", { name: "Review your profile" }).click();
   await expect(page.getByLabel("Display name")).toHaveValue("Asha");
-  await expect(page.getByText("has not verified it")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Age" })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("1990");
   await expect(page.locator("body")).not.toContainText(/organi[sz]ation/i);
   expect(urls.filter((url) => url.includes("1990"))).toEqual([]);
@@ -63,21 +63,21 @@ test("a lost answer does not break registration", async ({ page, username }) => 
   await expect(page.getByRole("heading", { name: "Welcome, Asha" })).toBeVisible();
 });
 
-test("changes the name and verifies a phone number", async ({ page, username }) => {
+test("changes the name and verifies a further email address, but takes no phone number", async ({ page, username }) => {
   await gateway("register", username, "Asha");
   await signIn(page, username, "/profile");
   await page.getByLabel("Display name").fill("Asha K");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByText("Your name was saved.")).toBeVisible();
 
-  const address = page.getByLabel("Add an email address or phone number");
-  await address.fill("98765");
-  await page.getByRole("button", { name: "Add and ask for a code" }).click();
-  await expect(address).toHaveAccessibleDescription(/country code/);
+  const address = page.getByLabel("Add an email address");
   await address.fill("+91 98765 43210");
   await page.getByRole("button", { name: "Add and ask for a code" }).click();
+  await expect(address).toHaveAccessibleDescription(/Enter an email address/);
+  await address.fill("asha.work@example.com");
+  await page.getByRole("button", { name: "Add and ask for a code" }).click();
 
-  const code = page.getByLabel("Code for +919876543210");
+  const code = page.getByLabel("Code for asha.work@example.com");
   await expect(page.getByText("We asked for a code. If none arrives")).toBeVisible();
   await code.fill("000000");
   await page.getByRole("button", { name: "Verify" }).click();

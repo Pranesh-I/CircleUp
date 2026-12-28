@@ -18,14 +18,14 @@ export default async function ProfilePage() {
   return (
     <>
       <PageHeader title="Your profile" action={<Badge>Account active</Badge>}>
-        {!hasVerifiedContact && "Verify an email address or phone number to join groups."}
+        {!hasVerifiedContact && "Verify an email address to join groups."}
       </PageHeader>
 
       <Card title="Name">
         <NameForm displayName={account.displayName} />
       </Card>
 
-      <Card title="Email and phone">
+      <Card title="Email">
         <ul className="mb-5 divide-y divide-line">
           {account.contacts.map((contact) => (
             <li key={contact.contactId} className="py-3">
@@ -43,10 +43,6 @@ export default async function ProfilePage() {
       <Card title="Debts">
         <p className="mb-3 text-muted">What you and others owe each other, in all groups together.</p>
         <ButtonLink href="/debts" variant="secondary">See your debts</ButtonLink>
-      </Card>
-
-      <Card title="Age">
-        <p className="text-muted">You declared your own date of birth when you registered. CircleUp has not verified it.</p>
       </Card>
 
       <Card title="Devices">

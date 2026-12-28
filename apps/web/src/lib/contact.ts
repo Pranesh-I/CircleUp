@@ -9,6 +9,14 @@ export function parseContact(text: string): ContactAddress | undefined {
   return /^\+[1-9]\d{6,14}$/.test(digits) ? { kind: "phone", address: digits } : undefined;
 }
 
+export const EMAIL_HINT = "Enter an email address, such as asha@example.com.";
+
+/** Only an email address: CircleUp sends no text messages, so nobody could verify a phone number (CU-225). */
+export function parseEmail(text: string): ContactAddress | undefined {
+  const contact = parseContact(text);
+  return contact?.kind === "email" ? contact : undefined;
+}
+
 /** What a phone number gets. The link stands in the message itself, because the person may have no account yet. */
 export const invitationText = (groupName: string, url: string) => `Join ${groupName} on CircleUp: ${url}`;
 

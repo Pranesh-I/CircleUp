@@ -28,7 +28,7 @@ export default function Profile() {
               <Button kind="ordinary" label="Change your name" onPress={() => router.push("/account/name")} />
             </Card>
             <Card>
-              <Text kind="heading">Email and phone</Text>
+              <Text kind="heading">Email</Text>
               {account.contacts.map((one) => <Row key={one.contactId} title={one.address} end={<Badge>{one.verified ? "Verified" : "Not verified"}</Badge>} />)}
               <Button kind="ordinary" label="Add or verify an address" onPress={() => router.push("/account/contacts")} />
             </Card>
