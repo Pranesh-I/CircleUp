@@ -11,6 +11,8 @@ const KEPT = { entries: 400, bytes: 32_000_000, ms: 3_600_000 };
 /** Quick movement needs about 40 a second for a moment. Copying a region needs far more. */
 const PER_SESSION = { requests: 600, ms: 60_000 };
 const MAXIMUM_AT_ONCE = 32;
+/** A connection that fails at once often works a moment later. */
+const RETRY_AFTER_MS = [300, 1_000];
 
 type Bytes = Uint8Array<ArrayBuffer>;
 interface Kept { bytes: Bytes; until: number }
@@ -39,16 +41,28 @@ export function countRequest(sessionId: string): void {
   if ((mine.requests += 1) > PER_SESSION.requests) throw new ApiError(429, "RESOURCE_EXHAUSTED", "Too many map requests");
 }
 
+const codeOf = (error: unknown) => ((error as Error).cause as { code?: string } | undefined)?.code;
+
+/** Again only if no connection came about. An answer counts, also a bad one, and all attempts share the time. */
+async function connect(url: string, signal: AbortSignal): Promise<Response> {
+  for (const delay of [...RETRY_AFTER_MS, undefined]) {
+    try {
+      return await fetch(url, { headers: { "User-Agent": "CircleUp-Web" }, credentials: "omit", redirect: "error", cache: "no-store", signal });
+    } catch (error) {
+      if (delay === undefined || signal.aborted || !codeOf(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  throw new Error("unreachable");
+}
+
 /** One request to the configured provider. It learns which part of the map, and nothing about who looks at it. */
 async function fetchPart(path: string): Promise<Bytes> {
   const { mapOrigin } = config();
   if (!mapOrigin) throw notFound();
   if (source.loading.size >= MAXIMUM_AT_ONCE * 4) throw unavailable();
-  let response: Response;
   try {
-    response = await fetch(mapOrigin + path, {
-      headers: { "User-Agent": "CircleUp-Web" }, credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const response = await connect(mapOrigin + path, AbortSignal.timeout(TIMEOUT_MS));
     if (response.status === 404 || response.status === 204) {
       await response.body?.cancel();
       throw notFound();
@@ -65,7 +79,7 @@ async function fetchPart(path: string): Promise<Bytes> {
   } catch (error) {
     if (error instanceof ApiError) throw error;
     // Without the path: it says where somebody is looking.
-    logFailure("map_unavailable", { name: (error as Error).name });
+    logFailure("map_unavailable", { name: (error as Error).name, code: codeOf(error) });
     throw unavailable();
   }
 }
@@ -82,6 +96,10 @@ async function part(path: string): Promise<Bytes> {
     loading = fetchPart(path).then((bytes) => {
       keep(path, bytes);
       return bytes;
+    }).catch((error: unknown) => {
+      // An old part of the map is better than none.
+      if (found && error instanceof ApiError && error.status === 503) return found.bytes;
+      throw error;
     }).finally(() => source.loading.delete(path));
     source.loading.set(path, loading);
   }

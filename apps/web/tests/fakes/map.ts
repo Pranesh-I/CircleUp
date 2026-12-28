@@ -5,7 +5,9 @@ import type { AddressInfo } from "node:net";
 export class FakeMap {
   origin = "";
   readonly requests: { path: string; headers: http.IncomingHttpHeaders }[] = [];
-  mode: "ok" | "down" | "slow" | "huge" | "redirect" | "elsewhere" = "ok";
+  mode: "ok" | "down" | "slow" | "huge" | "redirect" | "elsewhere" | "cut" = "ok";
+  /** With "cut": so many connections end without an answer. */
+  cuts = 0;
   #server?: http.Server;
 
   async start(port = 0): Promise<this> {
@@ -13,6 +15,7 @@ export class FakeMap {
       const path = request.url!;
       this.requests.push({ path, headers: request.headers });
       const send = (status: number, type: string, body: string | Buffer) => { response.writeHead(status, { "content-type": type }).end(body); };
+      if (this.mode === "cut" && this.cuts > 0) { this.cuts -= 1; request.socket.destroy(); return; }
       if (this.mode === "slow") return;
       if (this.mode === "down") return send(503, "text/plain", "");
       if (this.mode === "redirect") { response.writeHead(302, { location: "http://127.0.0.1:9/secret" }).end(); return; }
