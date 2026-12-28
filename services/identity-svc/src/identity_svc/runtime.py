@@ -52,7 +52,8 @@ class GrpcGroup:
         self._stub = group_pb2_grpc.GroupServiceStub(channel)
 
     async def registration_rules(self, region: str, organization_id: str | None) -> group_pb2.RuleSet:
-        request = group_pb2.GetRegistrationRulesRequest(region=region, organization_ids=[organization_id] if organization_id else [])
+        organizations = [organization_id] if organization_id else []
+        request = group_pb2.GetRegistrationRulesRequest(region=region, organization_ids=organizations)
         try:
             return (await self._stub.GetRegistrationRules(request)).rules
         except grpc.aio.AioRpcError:

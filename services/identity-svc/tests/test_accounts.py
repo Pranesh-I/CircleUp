@@ -102,7 +102,8 @@ async def test_registration_needs_the_invited_verified_address(world):
 async def test_anybody_with_a_verified_address_registers_without_an_organization(world):
     fields = {"display_name": "Ann", "date_of_birth": "1990-01-01"}
     assert await world.refused("RegisterAccount", signed_actor(world.pki, "", "x"), **fields) == "CONTACT_NOT_VERIFIED"
-    created = (await world.call("RegisterAccount", newcomer(world, "phone:+919876543210", "email:Ann@Example.com"), **fields)).account
+    ann = newcomer(world, "phone:+919876543210", "email:Ann@Example.com")
+    created = (await world.call("RegisterAccount", ann, **fields)).account
     assert sorted((c.address, c.verified) for c in created.contacts) == [("+919876543210", True), ("ann@example.com", True)]
     assert created.status == pb.ACCOUNT_STATUS_ACTIVE and not created.organizations
     assert world.group.asked == [("IN", None)]
