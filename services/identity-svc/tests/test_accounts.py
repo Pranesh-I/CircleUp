@@ -89,15 +89,38 @@ async def test_registration_needs_the_invited_verified_address(world):
     fields = {"display_name": "Ann", "date_of_birth": "1990-01-01", "organization_invitation_token": token}
     assert await world.refused("RegisterAccount", newcomer(world, "email:eve@example.com"), **fields) == "CONTACT_NOT_VERIFIED"
     assert await world.refused("RegisterAccount", signed_actor(world.pki, "", "x"), **fields) == "CONTACT_NOT_VERIFIED"
-    for wrong in ("", "nope"):
-        assert await world.refused("RegisterAccount", newcomer(world), **{**fields, "organization_invitation_token": wrong}
-                                   ) == "INVITATION_INVALID"
+    assert await world.refused("RegisterAccount", newcomer(world), **{**fields, "organization_invitation_token": "nope"}
+                               ) == "INVITATION_INVALID"
     assert await world.refused("RegisterAccount", newcomer(world), **{**fields, "display_name": " "}) == "INVALID_ARGUMENT"
     world.group.down = True
     assert await world.refused("RegisterAccount", newcomer(world), **fields) == "UNAVAILABLE"
     world.group.down = False
     world.now += world.settings.invitation_lifetime
     assert await world.refused("RegisterAccount", newcomer(world), **fields) == "INVITATION_EXPIRED"
+
+
+async def test_anybody_with_a_verified_address_registers_without_an_organization(world):
+    fields = {"display_name": "Ann", "date_of_birth": "1990-01-01"}
+    assert await world.refused("RegisterAccount", signed_actor(world.pki, "", "x"), **fields) == "CONTACT_NOT_VERIFIED"
+    created = (await world.call("RegisterAccount", newcomer(world, "phone:+919876543210", "email:Ann@Example.com"), **fields)).account
+    assert sorted((c.address, c.verified) for c in created.contacts) == [("+919876543210", True), ("ann@example.com", True)]
+    assert created.status == pb.ACCOUNT_STATUS_ACTIVE and not created.organizations
+    assert world.group.asked == [("IN", None)]
+    async with world.sessions() as session:
+        assert await session.scalar(select(Account.region).where(Account.id == uuid.UUID(created.account_id))) == "IN"
+
+
+async def test_an_open_registration_checks_the_age_and_a_taken_address(world):
+    fields = {"display_name": "Ann", "date_of_birth": "1990-01-01"}
+    young = {**fields, "date_of_birth": years_ago(world.now.date(), 18, 1)}
+    assert await world.refused("RegisterAccount", newcomer(world), **young) == "AGE_NOT_ELIGIBLE"
+    world.group.down = True
+    assert await world.refused("RegisterAccount", newcomer(world), **fields) == "UNAVAILABLE"
+    world.group.down = False
+    results = await asyncio.gather(*(world.call("RegisterAccount", newcomer(world, subject=s), **fields) for s in "ab"),
+                                   return_exceptions=True)
+    assert sum(isinstance(r, pb.RegisterAccountResponse) for r in results) == 1, results
+    assert await world.refused("RegisterAccount", newcomer(world, subject="c"), **fields) == "ALREADY_EXISTS"
 
 
 async def test_an_invitation_registers_one_account_even_at_the_same_moment(world):

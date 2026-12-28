@@ -37,7 +37,7 @@ class Tokens(Protocol):
 
 
 class Group(Protocol):
-    async def registration_rules(self, region: str, organization_id: str) -> group_pb2.RuleSet: ...
+    async def registration_rules(self, region: str, organization_id: str | None) -> group_pb2.RuleSet: ...
 
     async def visible_profiles(self, account_id: str, targets: Sequence[str]) -> set[str]: ...
 
@@ -51,8 +51,8 @@ class GrpcGroup:
     def __init__(self, channel: grpc.aio.Channel) -> None:
         self._stub = group_pb2_grpc.GroupServiceStub(channel)
 
-    async def registration_rules(self, region: str, organization_id: str) -> group_pb2.RuleSet:
-        request = group_pb2.GetRegistrationRulesRequest(region=region, organization_ids=[organization_id])
+    async def registration_rules(self, region: str, organization_id: str | None) -> group_pb2.RuleSet:
+        request = group_pb2.GetRegistrationRulesRequest(region=region, organization_ids=[organization_id] if organization_id else [])
         try:
             return (await self._stub.GetRegistrationRules(request)).rules
         except grpc.aio.AioRpcError:

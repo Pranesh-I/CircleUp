@@ -45,7 +45,7 @@ class Account(Base):
     age_assurance: Mapped[str] = mapped_column(Text, server_default="SELF_DECLARED")
     status: Mapped[str] = mapped_column(Text, server_default="ACTIVE")
     platform_admin: Mapped[bool] = mapped_column(server_default=text("false"))
-    #: Region of the organization that first invited the account.
+    #: Region of the organization that first invited the account, or the one for people who came without one.
     region: Mapped[str] = mapped_column(Text)
     #: Sign-ins from before this time are refused.
     sessions_valid_after: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))

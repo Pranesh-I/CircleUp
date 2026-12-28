@@ -11,6 +11,8 @@ from pathlib import Path
 from circleup_grpc import ConfigurationError
 
 _ISSUER = re.compile(r"https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[A-Za-z0-9_-]+")
+#: As in rules.region: a country, or a part of one.
+_REGION = re.compile(r"[A-Z]{2}(-[A-Z0-9]{1,3})?")
 _CLIENT_ID = re.compile(r"[A-Za-z0-9_+]{1,128}")
 
 
@@ -23,6 +25,8 @@ class IdentitySettings:
     #: Approved on 23 December 2026: 7 days and 10 minutes.
     invitation_lifetime: dt.timedelta = dt.timedelta(days=7)
     code_lifetime: dt.timedelta = dt.timedelta(minutes=10)
+    #: Whose rules count for people who register without an organization (CU-219).
+    public_region: str = "IN"
     #: Makes contact references (contact_references.py). Without it, asking for one fails.
     contact_reference_key: bytes = field(default=b"", repr=False)
 
@@ -35,6 +39,8 @@ class IdentitySettings:
             raise ConfigurationError("COGNITO_ISSUER needs COGNITO_MOBILE_CLIENT_ID or COGNITO_WEB_CLIENT_ID")
         if self.invitation_lifetime <= dt.timedelta(0) or self.code_lifetime <= dt.timedelta(0):
             raise ConfigurationError("lifetimes must be positive")
+        if not _REGION.fullmatch(self.public_region):
+            raise ConfigurationError("CIRCLEUP_PUBLIC_REGION must be a code such as IN or IN-KA")
         if self.contact_reference_key and len(self.contact_reference_key) < 32:
             raise ConfigurationError("the contact reference key needs at least 32 bytes")
 
@@ -56,4 +62,5 @@ class IdentitySettings:
             if not key:
                 raise ConfigurationError(f"contact reference key file is empty: {file}")
         return cls(env.get("COGNITO_ISSUER", "").strip().rstrip("/"), frozenset(c for c in clients if c),
-                   dt.timedelta(days=days), dt.timedelta(minutes=minutes), key)
+                   dt.timedelta(days=days), dt.timedelta(minutes=minutes),
+                   env.get("CIRCLEUP_PUBLIC_REGION", "").strip() or "IN", key)
