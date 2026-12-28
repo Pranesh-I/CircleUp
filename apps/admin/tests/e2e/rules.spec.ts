@@ -132,7 +132,7 @@ test("an unclear outcome keeps the entries, and a repeat finds the own version",
 
 test("a region can only be stricter, and shows the wider limit", async ({ page, username, world }) => {
   await platformAdmin(world, username);
-  await world("addOrganization", "Riverside Club", "IN");
+  const club = await world("addOrganization", "Riverside Club", "IN");
   await world("addOrganization", "Hill School", "DE");
   await signIn(page, username, "/rules");
   await page.getByLabel("Show the rules for").selectOption("India (IN)");
@@ -154,9 +154,9 @@ test("a region can only be stricter, and shows the wider limit", async ({ page, 
   expect(await world("rulesOf", "REGION", "IN")).toMatchObject({ revision: "2", rules: { groupMaximumSize: 12, callsEnabled: false } });
   expect((await world("rulesOf", "REGION", "IN"))!.rules).not.toHaveProperty("locationEnabled");
 
-  // Seen from an organization there, which has no rules of its own.
-  await page.getByLabel("Show the rules for").selectOption("Riverside Club");
-  await page.getByRole("button", { name: "Show", exact: true }).click();
+  // An organization is not offered. Its page leads to its rules, and it has none of its own.
+  await expect(page.getByLabel("Show the rules for").getByRole("option")).toHaveText(["Everybody", /^Germany/, "India (IN)"]);
+  await page.goto(`/rules?organization=${club}`);
   await expect(page.getByRole("heading", { name: "Rules for Riverside Club" })).toBeVisible();
   await expect(row(page, "Most members")).toContainText("12 members");
   await expect(feature(page, "Calls")).toContainText("Switched off in the wider rules");

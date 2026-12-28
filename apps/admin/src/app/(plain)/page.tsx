@@ -8,7 +8,7 @@ export default async function HomePage() {
   return (
     <>
       <PageHeader title="CircleUp administration">
-        For administrators of CircleUp and of its organizations. Your groups, photos and expenses are in the member app.
+        For the administrator of CircleUp. Your groups, photos and expenses are in the member app.
       </PageHeader>
       <HardLink href={loginHref("/start")}>Sign in</HardLink>
     </>

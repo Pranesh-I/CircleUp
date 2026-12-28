@@ -50,9 +50,9 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
   return (
     <>
       <PageHeader title="Audit log">
-        Who did what, when and why. Newest first. Nobody can change or delete an entry. Actions on accounts and organizations can take a moment to appear.
+        Who did what, when and why. Newest first. Nobody can change or delete an entry. Actions on accounts can take a moment to appear.
       </PageHeader>
-      {(organizations.length > 1 || isPlatform) && organizations.length > 0 && (
+      {organizations.length > 1 && !isPlatform && (
         <Filter key={organizationId} path="/audit" keep={targetId ? { about: targetId } : {}} fields={[{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }]} />
       )}
       {targetId && <Notice>Only entries about one person, group or thing. <Link href={withQuery("/audit", organizationId ? { organization: organizationId } : {})} className="font-medium underline">Show all entries</Link></Notice>}

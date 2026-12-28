@@ -92,14 +92,14 @@ test("the audit log has pages, and a filter for one organization that they keep"
   await world("addAudit", username, "RULES_PUBLISHED", "r", { reason: "Not of the club" });
   await signIn(page, username, "/audit");
   await expect(row(page, "Not of the club")).toBeVisible();
-  await page.getByLabel("Organization").selectOption("Riverside Club");
-  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page.getByLabel("Organization")).toHaveCount(0);
+  await page.goto(`/audit?organization=${club}`); // From the page of the organization.
   await expect(row(page, "Not of the club")).toHaveCount(0);
   await expect(row(page, "Report 26 is settled")).toBeVisible();
   await page.getByRole("link", { name: /^(Next|Older)/ }).click();
   await expect(row(page, "Report 1 is settled")).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(2);
-  await expect(page.getByLabel("Organization")).toHaveValue(club);
+  await expect(page).toHaveURL(new RegExp(`organization=${club}`));
 });
 
 test("an organization's administrator sees only its entries, and a failure can be tried again", async ({ page, username, world }) => {

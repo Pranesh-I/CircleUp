@@ -14,7 +14,7 @@ export default async function OrganizationsPage() {
   return (
     <>
       <PageHeader title="Organizations" action={isPlatform && <ButtonLink href="/organizations/new">New organization</ButtonLink>}>
-        Nobody can register without an invitation from an organization.
+        Members do not see organizations at the moment. Nobody needs one to register.
       </PageHeader>
       {organizations.length === 0 && <Empty icon="building">There is no organization yet.</Empty>}
       {organizations.length > 0 && (

@@ -39,7 +39,8 @@ export async function loadRules(api: ApiClient, admin: Admin, scope: Scope): Pro
   const wideScope: Scope | undefined = !admin.isPlatform || scope.kind === "GLOBAL" ? undefined
     : scope.kind === "ORGANIZATION" && organization ? { kind: "REGION", id: organization.region } : { kind: "GLOBAL", id: "" };
   const wider = wideScope && (await read(api, wideScope)).effective;
-  const regions = admin.isPlatform ? [...new Set([...organizations.map((o) => o.region), ...(scope.kind === "REGION" ? [scope.id] : [])])].sort() : [];
+  // India: where everybody registers who came without an organization (CIRCLEUP_PUBLIC_REGION of Identity).
+  const regions = admin.isPlatform ? [...new Set(["IN", ...organizations.map((o) => o.region), ...(scope.kind === "REGION" ? [scope.id] : [])])].sort() : [];
   return {
     scope,
     name: scope.kind === "GLOBAL" ? "everybody" : scope.kind === "REGION" ? regionName(scope.id) : organization?.name ?? "an organization",
@@ -51,7 +52,8 @@ export async function loadRules(api: ApiClient, admin: Admin, scope: Scope): Pro
     choices: [
       ...(admin.isPlatform ? [{ scope: { kind: "GLOBAL", id: "" } as const, name: "Everybody" }] : []),
       ...regions.map((id) => ({ scope: { kind: "REGION", id } as const, name: regionName(id) })),
-      ...organizations.map((o) => ({ scope: { kind: "ORGANIZATION", id: o.organizationId } as const, name: o.name })),
+      // Not offered to the administrator of CircleUp, unless their page is open already.
+      ...organizations.filter((o) => !admin.isPlatform || o.organizationId === scope.id).map((o) => ({ scope: { kind: "ORGANIZATION", id: o.organizationId } as const, name: o.name })),
     ],
   };
 }

@@ -8,7 +8,7 @@ import { accountState } from "@/server/admin";
 export const metadata: Metadata = { title: "No access" };
 
 const TEXTS = {
-  "no-role": ["You are no administrator", "This account administers neither CircleUp nor one of its organizations. If it should, ask an administrator of your organization."],
+  "no-role": ["You are no administrator", "This account does not administer CircleUp. Your groups, photos and expenses are in the member app."],
   unregistered: ["You are no administrator", "This sign-in has no CircleUp account. Register in the member app first. Then an administrator can give you the role."],
   inactive: ["This account is not active", "It was suspended or deleted, so it cannot administer anything. If you think this is a mistake, contact another administrator."],
 } as const;

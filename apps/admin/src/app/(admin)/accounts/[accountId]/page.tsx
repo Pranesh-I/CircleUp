@@ -37,12 +37,12 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[acco
           ["Status", <Status key="status" {...labelOf(ACCOUNT_STATUS, account.status)} />],
           ["Registered", formatTime(account.createTime)],
           ["Contacts", admin.isPlatform && (account.contacts.length > 0 ? <ul>{account.contacts.map((c) => <li key={c.contactId}>{c.address}{!c.verified && " (not verified)"}</li>)}</ul> : "None")],
-          ["Role", account.platformRole === "PLATFORM_ROLE_ADMIN" && "Platform administrator"],
-          ["Organizations", account.organizations.length > 0 ? (
+          ["Role", account.platformRole === "PLATFORM_ROLE_ADMIN" && "Administrator of CircleUp"],
+          ["Organizations", !admin.isPlatform && (account.organizations.length > 0 ? (
             <ul>{account.organizations.map((o) => (
               <li key={o.organizationId}><Link href={`/organizations/${o.organizationId}`} className="inline-flex min-h-11 items-center text-accent underline">{names.get(o.organizationId) ?? "Unknown"}</Link>{o.role === "ORGANIZATION_ROLE_ADMIN" && " (administrator)"}</li>
             ))}</ul>
-          ) : "None"],
+          ) : "None")],
           ["Account ID", account.accountId],
         ]} />
       </Card>

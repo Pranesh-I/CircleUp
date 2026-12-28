@@ -20,7 +20,8 @@ test("finds an account by name and by address, suspends it with a reason and rei
   await page.getByLabel("Name, or a whole email address").fill(`${username}-RAVI@example.com`);
   await page.getByRole("button", { name: "Search" }).click();
   await expect(row(page, "Asha Rao")).toHaveCount(0);
-  await expect(row(page, "Ravi Kumar")).toContainText(/Active.*Riverside Club/);
+  await expect(row(page, "Ravi Kumar")).toContainText("Active");
+  await expect(page.getByRole("main")).not.toContainText(/organi[sz]ation|Riverside/i);
 
   await page.getByRole("link", { name: "Ravi Kumar" }).click();
   await expect(page.getByRole("heading", { name: "Ravi Kumar" })).toBeVisible();
