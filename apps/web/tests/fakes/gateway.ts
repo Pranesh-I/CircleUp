@@ -325,6 +325,10 @@ export class FakeGateway {
     return photo.photoId;
   }
 
+  setGroupPicture(groupId: string, photoId: string): void {
+    this.#groups.get(groupId)!.value.picturePhotoId = photoId;
+  }
+
   deletePhoto(groupId: string, photoId: string): void {
     const { album } = this.#groups.get(groupId)!;
     album.photos = album.photos.filter((p) => p.photoId !== photoId);
@@ -702,6 +706,11 @@ export class FakeGateway {
       const { album } = this.#viewed(call);
       const { items, nextPageToken } = page(album.photos, call.query);
       return { photos: items.map((p) => ({ ...p, thumbnailReady: !album.thumbnailsHeld })), nextPageToken };
+    },
+    getPhoto: (call) => {
+      const photo = this.#viewed(call).album.photos.find((p) => p.photoId === call.path.photoId);
+      if (!photo) throw new Refusal(404, "NOT_FOUND", "No such photo");
+      return { photo };
     },
     getStorageUsage: (call) => {
       const { album } = this.#viewed(call);
