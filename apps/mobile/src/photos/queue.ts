@@ -4,12 +4,14 @@ import { isStorage, type Limits, photoProblem } from "./rules";
 import { type Announcement, PhotoUpload, type Stage, UploadCancelled } from "./upload";
 
 export interface Item {
-  id: number; uri: string; caption: string;
+  id: number; uri: string;
   /** "unusable" never gets into the album: `problem` says why. "failed" can be tried again. */
   state: "waiting" | "unusable" | "reading" | Stage | "failed" | "added";
   /** Of the transfer, 0 to 1. */
   progress: number;
   problem?: string; error?: unknown;
+  /** Once it is added. */
+  photoId?: string;
 }
 
 /** What the phone does with files. */
@@ -37,6 +39,7 @@ export class PhotoQueue {
   readonly #groupId: string;
   readonly #origin: string;
   readonly #limits: Limits;
+  readonly #caption: string;
   readonly #listeners = new Set<() => void>();
   readonly #uploads = new Map<number, PhotoUpload>();
   /** What the person asked to send. A photo that was chosen later waits until they ask again. */
@@ -46,12 +49,13 @@ export class PhotoQueue {
   #lastId = 0;
   #isOpen = true;
 
-  constructor(options: { api: ApiClient; files: Files; groupId: string; origin: string; limits: Limits }) {
+  constructor(options: { api: ApiClient; files: Files; groupId: string; origin: string; limits: Limits; /** Only for pictures that are not for the album. */ caption?: string }) {
     this.#api = options.api;
     this.#files = options.files;
     this.#groupId = options.groupId;
     this.#origin = options.origin;
     this.#limits = options.limits;
+    this.#caption = options.caption ?? "";
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -76,13 +80,8 @@ export class PhotoQueue {
     for (const uri of uris) {
       const problem = await this.#files.inspect(uri).then((file) => photoProblem(file, this.#limits), () => UNREADABLE);
       if (!this.#isOpen) this.#files.remove(uri);
-      else this.#set({ items: [...this.#state.items, { id: ++this.#lastId, uri, caption: "", state: problem ? "unusable" : "waiting", progress: 0, problem }] });
+      else this.#set({ items: [...this.#state.items, { id: ++this.#lastId, uri, state: problem ? "unusable" : "waiting", progress: 0, problem }] });
     }
-  }
-
-  /** Only before the first attempt: after it, the caption may have been announced. */
-  setCaption(id: number, caption: string): void {
-    if (this.#find(id)?.state === "waiting" && !this.#uploads.has(id)) this.#change(id, { caption });
   }
 
   remove(id: number): void {
@@ -118,21 +117,21 @@ export class PhotoQueue {
   #find = (id: number) => this.#state.items.find((item) => item.id === id);
 
   /** False if there is no point in going on with the others. */
-  async #send({ id, uri, caption }: Item): Promise<boolean> {
+  async #send({ id, uri }: Item): Promise<boolean> {
     const stop = new AbortController();
     this.#current = { id, stop };
     this.#change(id, { state: "reading", progress: 0 });
     try {
       let upload = this.#uploads.get(id);
       if (!upload) {
-        const input = await this.#announce(uri, caption);
+        const input = await this.#announce(uri);
         if (!input || !this.#find(id)) return true; // Unusable, or removed in the meantime.
         upload = new PhotoUpload(this.#steps(id, uri), input);
         this.#uploads.set(id, upload);
       }
-      await upload.run((stage) => this.#change(id, { state: stage }));
+      const photoId = await upload.run((stage) => this.#change(id, { state: stage }));
       this.#uploads.delete(id);
-      this.#change(id, { state: "added" });
+      this.#change(id, { state: "added", photoId });
       return true;
     } catch (error) {
       if (error instanceof UploadCancelled) return true;
@@ -144,12 +143,12 @@ export class PhotoQueue {
   }
 
   /** Reads the file again: what is announced must be what is sent. */
-  async #announce(uri: string, caption: string): Promise<Announcement | undefined> {
+  async #announce(uri: string): Promise<Announcement | undefined> {
     const id = this.#current!.id;
     try {
       const file = await this.#files.inspect(uri);
       const problem = photoProblem(file, this.#limits);
-      if (!problem) return { contentType: file.type!, byteSize: String(file.size), sha256: await this.#files.sha256(uri), caption: caption.trim() };
+      if (!problem) return { contentType: file.type!, byteSize: String(file.size), sha256: await this.#files.sha256(uri), caption: this.#caption };
       this.#change(id, { state: "unusable", problem });
     } catch {
       this.#change(id, { state: "unusable", problem: UNREADABLE });

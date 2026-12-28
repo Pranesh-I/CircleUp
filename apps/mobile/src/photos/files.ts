@@ -45,6 +45,9 @@ const uris = (result: ImagePicker.ImagePickerResult) => (result.assets ?? []).ma
 /** The system's own picker: it needs no permission, and the app sees only what was chosen. */
 export const choosePhotos = async () => uris(await ImagePicker.launchImageLibraryAsync({ ...OPTIONS, allowsMultipleSelection: true, orderedSelection: true }));
 
+/** One picture, or none if the person went back. */
+export const choosePhoto = async () => uris(await ImagePicker.launchImageLibraryAsync(OPTIONS));
+
 /** Undefined if the camera may not be used. */
 export async function takePhoto(): Promise<string[] | undefined> {
   if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) return undefined;

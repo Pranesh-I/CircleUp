@@ -11,8 +11,7 @@ import { choosePhotos, files, recoverPhotos, takePhoto } from "@/photos/files";
 import { loadLimits } from "@/photos/load";
 import { ProgressBar } from "@/photos/parts";
 import { canRemove, isRunning, type Item, PhotoQueue } from "@/photos/queue";
-import { CAPTION_LENGTH, type Limits, MESSAGES } from "@/photos/rules";
-import { Field } from "@/ui/forms";
+import { type Limits, MESSAGES } from "@/photos/rules";
 import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 
@@ -91,7 +90,6 @@ function ChosenPhoto({ item, name, queue }: { item: Item; name: string; queue: P
       {isRunning(item) && <ProgressBar label={`${name}: ${STATES[item.state]}`} value={item.state === "checking" ? 1 : item.progress} />}
       {item.problem && <Note tone="danger">{item.problem}</Note>}
       <ErrorNote error={item.error} messages={MESSAGES} />
-      {item.state === "waiting" && <Field label={`Caption of ${name.toLowerCase()} (optional)`} maxLength={CAPTION_LENGTH} value={item.caption} onChangeText={(caption) => queue.setCaption(item.id, caption)} />}
       {item.state === "failed" && <Button kind="ordinary" label={`Try again: ${name.toLowerCase()}`} onPress={() => void queue.retry(item.id)} />}
       {canRemove(item) && <Button kind="ordinary" label={`${isRunning(item) ? "Cancel" : "Remove"} ${name.toLowerCase()}`} onPress={() => queue.remove(item.id)} />}
     </View>

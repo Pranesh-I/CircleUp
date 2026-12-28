@@ -39,14 +39,13 @@ beforeEach(() => {
 });
 
 describe("several photos", () => {
-  it("go one after the other, each with its caption and checksum", async () => {
+  it("go one after the other, each with its checksum and without a caption", async () => {
     await queue.add(["a", "b"]);
-    queue.setCaption(1, " Lake ");
     expect(requests).toEqual([]);
     await queue.start();
     expect(states()).toEqual(["added", "added"]);
     expect(calls()).toEqual(["reserve", "complete u1", "reserve", "complete u2"]);
-    expect(requests[0]!.body).toEqual({ contentType: "image/jpeg", byteSize: "100", sha256: "sum of a", caption: "Lake" });
+    expect(requests[0]!.body).toEqual({ contentType: "image/jpeg", byteSize: "100", sha256: "sum of a", caption: "" });
     expect(new Set(requests.map((one) => one.key)).size).toBe(4);
   });
 
@@ -109,7 +108,6 @@ it("tries again where it stopped, without a second photo", async () => {
   await queue.add(["a"]);
   await queue.start();
   expect(states()).toEqual(["failed"]);
-  queue.setCaption(1, "Too late");
   await queue.retry(1);
   expect(states()).toEqual(["added"]);
   expect(calls()).toEqual(["reserve", "complete u1"]);
