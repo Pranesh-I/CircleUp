@@ -66,7 +66,7 @@ test("a photo of the album that was the group's photo before stays in the album"
   await gateway("register", `${username}-ravi`, "Ravi");
   const groupId = await gateway("createGroup", "Weekend hikers", [username, `${username}-ravi`]);
   const photoId = await gateway("addPhoto", groupId, `${username}-ravi`, "Lake view", 0);
-  await gateway("setGroupPicture", groupId, photoId);
+  await gateway("setGroupPictures", groupId, photoId);
   await signIn(page, username, `/groups/${groupId}/settings`);
   await page.getByRole("button", { name: "Remove photo" }).click();
   await expect(page.getByText("The group’s photo is removed.")).toBeVisible();

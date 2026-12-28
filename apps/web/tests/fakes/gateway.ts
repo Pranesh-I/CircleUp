@@ -325,8 +325,8 @@ export class FakeGateway {
     return photo.photoId;
   }
 
-  setGroupPicture(groupId: string, photoId: string): void {
-    this.#groups.get(groupId)!.value.picturePhotoId = photoId;
+  setGroupPictures(groupId: string, photoId: string): void {
+    Object.assign(this.#groups.get(groupId)!.value, { picturePhotoId: photoId, bannerPhotoId: photoId });
   }
 
   deletePhoto(groupId: string, photoId: string): void {

@@ -9,7 +9,7 @@ import { toast } from "@/components/toasts";
 import { Button, Notice, ProgressBar } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { STAGES, UnreadableFile, UPLOAD_MESSAGES, usePhotoUpload } from "@/components/use-photo-upload";
-import { ActionKey, type ApiClient, unwrap, withKey } from "@/lib/api/client";
+import { ActionKey, type ApiClient, type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import type { Colour } from "@/lib/colours";
 import { GROUP_PICTURE, photoProblem, UploadCancelled } from "@/lib/photo-upload";
@@ -50,6 +50,9 @@ export function GroupPictures({ groupId, name, colour, version, picture, banner,
   const [invalid, setInvalid] = useState<string>();
   const { send, cancel, stage, progress } = usePhotoUpload(groupId);
   const old = { picturePhotoId: picture?.photoId, bannerPhotoId: banner?.photoId };
+  /** What the last change here answered. The next one can come before the page has been read again. */
+  const changed = useRef<Schemas["Group"]>(undefined);
+  const mine = useRef(new Set<string>());
   /** Without a file it removes the picture. False if it was cancelled. */
   const change = useAction(async (api, { which, file }: { which: Part; file?: File }) => {
     let photoId = "";
@@ -62,14 +65,16 @@ export function GroupPictures({ groupId, name, colour, version, picture, banner,
       }
       await untilReady(api, groupId, photoId);
     }
+    const now = changed.current && Number(changed.current.version) > Number(version) ? changed.current : { version, ...old };
     try {
-      await unwrap(api.PATCH("/v1/groups/{groupId}", { params: { path: { groupId }, header: newKey() }, body: { expectedVersion: version, [which]: photoId } }));
+      changed.current = (await unwrap(api.PATCH("/v1/groups/{groupId}", { params: { path: { groupId }, header: newKey() }, body: { expectedVersion: now.version, [which]: photoId } }))).group;
     } catch (error) {
       if (photoId && error instanceof ApiError && !error.isAmbiguous) await discard(api, groupId, photoId);
       throw error;
     }
-    const before = old[which];
-    if (before && added.includes(before)) await discard(api, groupId, before);
+    if (photoId) mine.current.add(photoId);
+    const before = now[which];
+    if (before && (added.includes(before) || mine.current.has(before))) await discard(api, groupId, before);
     return true;
   });
 
