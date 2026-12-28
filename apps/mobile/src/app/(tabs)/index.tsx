@@ -41,7 +41,7 @@ export default function Home() {
   }
   // Also after it worked a moment ago: nothing from before may stay on the screen.
   if (reason === "ACCOUNT_NOT_ACTIVE") {
-    return <Plain title="This account is not active" text="It was suspended or deleted, so you cannot use CircleUp with it. If you think this is a mistake, contact the organization that invited you." />;
+    return <Plain title="This account is not active" text="It was suspended or deleted, so you cannot use CircleUp with it. If you think this is a mistake, contact the CircleUp administrator." />;
   }
   const waiting = data?.invitations.length ?? 0;
   return (

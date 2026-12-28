@@ -10,11 +10,8 @@ import { useData } from "@/ui/use-data";
 
 export default function Profile() {
   const router = useRouter();
-  const { data, error } = useData("me", async () => {
-    const [{ account }, list] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/organizations")).catch(() => undefined)]);
-    return { account, names: Object.fromEntries((list?.organizations ?? []).map((one) => [one.organizationId, one.name])) as Record<string, string> };
-  });
-  const { account, names = {} } = data ?? {};
+  const { data, error } = useData("me", () => unwrap(api.GET("/v1/me")));
+  const account = data?.account;
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
       <Page>
@@ -34,12 +31,6 @@ export default function Profile() {
               <Text kind="heading">Email and phone</Text>
               {account.contacts.map((one) => <Row key={one.contactId} title={one.address} end={<Badge>{one.verified ? "Verified" : "Not verified"}</Badge>} />)}
               <Button kind="ordinary" label="Add or verify an address" onPress={() => router.push("/account/contacts")} />
-            </Card>
-            <Card>
-              <Text kind="heading">Organizations</Text>
-              {account.organizations.length === 0 && <Text>You do not belong to an organization.</Text>}
-              {account.organizations.map((one) => <Row key={one.organizationId} title={names[one.organizationId] ?? "Organization"} extra={one.role === "ORGANIZATION_ROLE_ADMIN" ? "Administrator" : "Member"} />)}
-              <Button kind="ordinary" label="Invitations, or leave" onPress={() => router.push("/account/organizations")} />
             </Card>
           </>
         )}
