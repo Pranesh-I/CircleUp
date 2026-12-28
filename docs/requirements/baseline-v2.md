@@ -60,7 +60,7 @@ Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user 
 | ID | Status | Approved decision | Traceability |
 | --- | --- | --- | --- |
 | OPEN-01 | APPROVED | Registration/join 18+, inclusive, no upper global bound; UTC completed age, March 1 for leap-day birthdays in non-leap years | FR-01/02/08; NFR-04; T-01/02/09 |
-| OPEN-02 | APPROVED | Verified email/phone, declared DOB and approved-organization invitation; age remains self-declared; no school/minor onboarding | FR-01/08; T-01/09; OPEN-13 |
+| OPEN-02 | APPROVED, changed by Pranesh on 28 December 2026 | Anybody with a verified email address and a declared DOB may register. No organization is needed. Age remains self-declared; no school/minor onboarding | FR-01/08; T-01/09; OPEN-13 |
 | OPEN-03 | APPROVED | Strictest applicable scoped bounds/features; inherit missing values, reject contradictory ranges | FR-08; T-09; ADR-006 |
 | OPEN-04 | APPROVED | Groups min 2/max 20 including owner; PENDING/ACTIVE/RESTRICTED; safe exits and authorized records/settlement remain available | FR-02/05/08; T-02/06/09 |
 | OPEN-05 | APPROVED | All five features enabled for eligible active groups; JPEG/PNG/WebP, 10,000,000-byte image, 1 GB/group, 8 call seats, 60 minutes; no automatic member/photo deletion | FR-04/06/08; T-05/07/09; OPEN-17/20 |
@@ -73,7 +73,7 @@ Approver: Pranesh. Approval recorded: 21 December 2026. Evidence: explicit user 
 | OPEN-12 | APPROVED | First-release RPO 15 min/RTO 2 h; encrypted backups retained 7 days; isolated restore and deletion/expiry replay before exposure | NFR-05; T-11; ADR-003/008; OPEN-16 |
 | OPEN-17 | APPROVED | Lifecycle edge cases: calls and sharing end within 5 s below minimum or on age-out; tie-break by higher account ID | OPEN-04/05/06, T-02/03/07/09 |
 | OPEN-18 | APPROVED | Retained financial fields, ownership transfer with closing as fallback, unfinished settlements, moderation roles, 24-hour first look. Legal retention periods stay under OPEN-13 | OPEN-09, T-06/09 |
-| OPEN-19 | APPROVED | Region of the first inviting organization, never chosen by the client; unknown region is refused | OPEN-01/03/07, T-01/09 |
+| OPEN-19 | APPROVED, extended on 28 December 2026 | Region of the first inviting organization, or India (setting `CIRCLEUP_PUBLIC_REGION`) for people who register without one. Never chosen by the client; unknown region is refused | OPEN-01/03/07, T-01/09 |
 | OPEN-20 | APPROVED | 1 GB is 1,000,000,000 bytes; thumbnails do not count and may appear later | OPEN-05/10, T-05 |
 
 All values above are product choices, not values inferred as approved from PDF examples. The [business rules](business-rules-v1.md) are the detailed behavioral authority; the [MVP scope](mvp-v1.md) records release constraints. Existing FR/NFR/T/CU/ADR IDs retain their meanings.

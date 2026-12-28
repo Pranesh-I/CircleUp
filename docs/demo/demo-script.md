@@ -38,7 +38,7 @@ what happens inside a call. The group's page and **Calls** also update when you 
 | 1.1 | Web | Opens `http://localhost:3000`, clicks **Sign in** and signs in at Cognito | **Your groups** |
 | 1.2 | Phone | **TO CONFIRM** (M1): signs in with their own account | Their list of groups |
 | 1.3 | Web | Clicks **Create a group**. **Name**: "Weekend trip". Clicks **Create group** | The page **Invite people to Weekend trip** |
-| 1.4 | Web | Enters Phone's verified address in **Email address or phone number**, clicks **Send invitation** | "We are sending an invitation to …", and an entry under **Open invitations**. No email arrives: there is no provider yet |
+| 1.4 | Web | Enters Phone's verified address in **Email address or phone number**, clicks **Invite** | "We are sending an invitation to …", and an entry under **Open invitations**. An email arrives if email is set up |
 | 1.5 | Phone | **TO CONFIRM** (M5): opens their invitations and joins. Web: **Groups**, then **Join group** under **Invitations for you** | The invitation names the group and Web. After joining, the group opens |
 | 1.6 | Web | Clicks **Back to Weekend trip** | **Active**, "2 members", and Phone's name under **Members** |
 
