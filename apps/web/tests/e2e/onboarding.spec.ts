@@ -22,7 +22,7 @@ test("anybody signs in, registers without a code and reaches the profile", async
 
   await page.getByRole("link", { name: "Review your profile" }).click();
   await expect(page.getByLabel("Display name")).toHaveValue("Asha");
-  await expect(page.getByText("has not verified it")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Age" })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("1990");
   await expect(page.locator("body")).not.toContainText(/organi[sz]ation/i);
   expect(urls.filter((url) => url.includes("1990"))).toEqual([]);

@@ -14,6 +14,7 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | The minimum age is 18. An administrator cannot set it lower | An approved rule |
 | Signing up and signing in work with an email address, not with a phone number | The Cognito user pool accepts only email addresses, and AWS cannot change that in an existing pool. Codes by SMS cost money |
 | At most 50 emails a day for new sign-ups and forgotten passwords | The limit of Cognito's own mail sender, for the whole AWS account. More needs Amazon SES |
+| The date of birth is what the person typed. No document is checked | Checking an identity document is planned for later (Pranesh, 28 December). The server refuses everybody whose date says under 18 |
 | Organizations are not shown in the apps | Decided on 28 December. The server still has them, and the admin portal keeps their pages under `/organizations`, outside the menu |
 | "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
 | Chat has text only: no unread count, no notification for a message, no editing, no reporting of a single message | Not built |

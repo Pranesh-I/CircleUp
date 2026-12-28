@@ -45,10 +45,6 @@ export default async function ProfilePage() {
         <ButtonLink href="/debts" variant="secondary">See your debts</ButtonLink>
       </Card>
 
-      <Card title="Age">
-        <p className="text-muted">You declared your own date of birth when you registered. CircleUp has not verified it.</p>
-      </Card>
-
       <Card title="Devices">
         <p className="mb-3 text-muted">Did you lose a phone, or forget to sign out somewhere? End every session at once.</p>
         <SignOutEverywhere />
