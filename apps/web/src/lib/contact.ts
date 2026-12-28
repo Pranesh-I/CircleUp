@@ -8,3 +8,9 @@ export function parseContact(text: string): ContactAddress | undefined {
   const digits = text.replace(/[\s()-]/g, "");
   return /^\+[1-9]\d{6,14}$/.test(digits) ? { kind: "phone", address: digits } : undefined;
 }
+
+/** What a phone number gets. The link stands in the message itself, because the person may have no account yet. */
+export const invitationText = (groupName: string, url: string) => `Join ${groupName} on CircleUp: ${url}`;
+
+/** Opens WhatsApp with the message ready. The owner presses send there. */
+export const whatsAppHref = (phone: string, text: string) => `https://wa.me/${phone.replace("+", "")}?text=${encodeURIComponent(text)}`;

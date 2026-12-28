@@ -1,13 +1,13 @@
 import { useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { Share, View } from "react-native";
+import { Linking, Share, View } from "react-native";
 import { api } from "@/auth";
 import { config } from "@/config";
 import { Screen } from "@/expenses/parts";
 import { GroupStatus } from "@/groups/frame";
 import { linkFor } from "@/groups/links";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
-import { CONTACT_HINT, type ContactAddress, parseContact } from "@/lib/contact";
+import { CONTACT_HINT, type ContactAddress, invitationText, parseContact, smsHref, whatsAppHref } from "@/lib/contact";
 import { formatTime } from "@/lib/format";
 import { ConfirmButton, Field } from "@/ui/forms";
 import { Button, Card, ErrorNote, Loading, Note, Row, Text } from "@/ui/parts";
@@ -38,7 +38,7 @@ export default function Invite() {
       <ErrorNote error={error} />
       <GroupStatus />
       <InvitationLink groupId={groupId} groupName={data.group!.name} onCreated={() => void reload()} />
-      <InviteAddress groupId={groupId} onSent={() => void reload()} />
+      <InviteAddress groupId={groupId} groupName={data.group!.name} onSent={() => void reload()} />
       <Card>
         <Text kind="heading">Open invitations</Text>
         {data.open.length === 0 && <Text kind="extra">There are no open invitations.</Text>}
@@ -67,7 +67,7 @@ function InvitationLink({ groupId, groupName, onCreated }: { groupId: string; gr
   const create = useAction((_: null, key) => unwrap(api.POST("/v1/groups/{groupId}/invitations", { params: { path: { groupId }, header: withKey(key) }, body: { channel: "INVITATION_CHANNEL_LINK" } })));
   const share = (url: string) => {
     setFailed(false);
-    void Share.share({ message: `Join ${groupName} on CircleUp: ${url}` }, { dialogTitle: "Send the invitation" }).catch(() => setFailed(true));
+    void Share.share({ message: invitationText(groupName, url) }, { dialogTitle: "Send the invitation" }).catch(() => setFailed(true));
   };
   const start = () => void create.run(null, ({ invitation, token }) => {
     const url = linkFor(config.webOrigin, "invite", token);
@@ -92,28 +92,50 @@ function InvitationLink({ groupId, groupName, onCreated }: { groupId: string; gr
   );
 }
 
-function InviteAddress({ groupId, onSent }: { groupId: string; onSent: () => void }) {
+/**
+ * An email address gets its invitation from CircleUp. A phone number gets a link that the owner sends from this phone:
+ * CircleUp has no provider for text messages, and a new person could not verify the number either.
+ */
+function InviteAddress({ groupId, groupName, onSent }: { groupId: string; groupName: string; onSent: () => void }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
+  const [ready, setReady] = useState<{ phone: string; message: string }>();
+  const [hasFailed, setFailed] = useState(false);
+  const openApp = (href: string) => { setFailed(false); Linking.openURL(href).catch(() => setFailed(true)); };
   const send = useAction(({ kind, address }: ContactAddress, key) => unwrap(api.POST("/v1/groups/{groupId}/invitations", {
-    params: { path: { groupId }, header: withKey(key) }, body: { channel: kind === "email" ? "INVITATION_CHANNEL_EMAIL" : "INVITATION_CHANNEL_PHONE", address },
+    params: { path: { groupId }, header: withKey(key) }, body: kind === "email" ? { channel: "INVITATION_CHANNEL_EMAIL", address } : { channel: "INVITATION_CHANNEL_LINK" },
   })));
   function submit() {
     const contact = parseContact(text.trim());
     setSentTo(undefined);
+    setReady(undefined);
+    setFailed(false);
     setProblem(contact ? undefined : CONTACT_HINT);
-    if (contact) void send.run(contact, () => { setText(""); setSentTo(contact.address); onSent(); });
+    if (contact) void send.run(contact, ({ token }) => {
+      setText("");
+      if (contact.kind === "email") setSentTo(contact.address);
+      else setReady({ phone: contact.address, message: invitationText(groupName, linkFor(config.webOrigin, "invite", token)) });
+      onSent();
+    });
   }
   return (
     <Card>
       <Text kind="heading">Invite by email or phone</Text>
       <ErrorNote error={send.error} messages={{ RESOURCE_EXHAUSTED: "Too many invitations were sent in the last 24 hours. Try again later, or create an invitation link instead." }} />
       {/* Whether the address belongs to an account is not known here, and must not be. */}
-      {sentTo && <Note>{`${sentTo} is invited. Whoever has verified this address sees the invitation in CircleUp.`}</Note>}
+      {sentTo && <Note>{`We are sending an invitation to ${sentTo}. It also waits in CircleUp for whoever signs in with this address.`}</Note>}
+      {ready && (
+        <>
+          <Note>{`The invitation for ${ready.phone} is ready. Send it now: the link is shown only once, and admits one person.`}</Note>
+          {hasFailed && <Note tone="warn">The phone could not open that app. Try the other one.</Note>}
+          <Button label="Send as a text message" onPress={() => openApp(smsHref(ready.phone, ready.message))} />
+          <Button kind="ordinary" label="Send with WhatsApp" onPress={() => openApp(whatsAppHref(ready.phone, ready.message))} />
+        </>
+      )}
       <Field
         label="Email address or phone number" value={text} onChangeText={setText} error={problem} maxLength={320} autoCapitalize="none" autoCorrect={false} autoComplete="off" keyboardType="email-address"
-        hint="Only a person who has verified this address in CircleUp can use the invitation. Inviting the same address again replaces the earlier invitation."
+        hint="They do not need an account yet. An email address gets an email. For a phone number, you send the invitation yourself."
       />
       <Button kind="ordinary" label="Invite" busyLabel="Inviting" isBusy={send.isPending} onPress={submit} />
     </Card>
