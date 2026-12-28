@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
@@ -9,7 +9,7 @@ import { Icon } from "@/components/icon";
 import { ReportButton } from "@/components/report-button";
 import { Time } from "@/components/time";
 import { toast } from "@/components/toasts";
-import { Button, Notice } from "@/components/ui";
+import { Button, ButtonLink, Empty, Notice } from "@/components/ui";
 import { useIsReady } from "@/components/button";
 import { useTimeZone } from "@/components/use-time-zone";
 import { useDownloadLink, useSignedImage } from "@/components/use-signed-image";
@@ -43,12 +43,15 @@ function runsOf(photos: GalleryPhoto[], dayOf: (photo: GalleryPhoto) => string):
   return runs;
 }
 
-export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
+/** The oldest first, in a frame that starts at its end, like a chat. `older` and `newest` are addresses of other parts of the album. */
+export function Gallery({ photos, older, newest }: { photos: GalleryPhoto[]; older?: string; newest?: string }) {
   const router = useRouter();
   const zone = useTimeZone();
   const dayOf = (photo: GalleryPhoto) => formatDate(photo.added, zone);
   const [open, setOpen] = useState<GalleryPhoto>();
-  const top = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const last = photos.at(-1)?.photoId;
+  useLayoutEffect(() => { box.current!.scrollTop = box.current!.scrollHeight; }, [last]);
   const [refreshes, setRefreshes] = useState(0);
   const waiting = photos.some((photo) => !photo.thumbnailReady);
   // Previews are made after the upload. Look a few times, then stop.
@@ -63,7 +66,9 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
 
   return (
     <>
-      <div ref={top} tabIndex={-1} />
+      <div ref={box} role="region" aria-label="Album" tabIndex={0} className="album">
+      {older && <div className="mb-4 text-center"><ButtonLink href={older} variant="secondary">Older photos</ButtonLink></div>}
+      {photos.length === 0 && <Empty icon="photo">There are no photos {newest ? "on this page" : "yet"}.</Empty>}
       {runsOf(photos, dayOf).map((run, i, runs) => {
         const [first] = run as [GalleryPhoto];
         const { uploader, isMine, photoId } = first;
@@ -82,7 +87,7 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
                       {photo.thumbnailReady
                         ? <Thumbnail photo={photo} onOpen={() => setOpen(photo)} />
                         : <OpenButton photo={photo} onOpen={() => setOpen(photo)}>Preview is being prepared</OpenButton>}
-                      <p className="mt-1 truncate text-sm">{photo.caption}</p>
+                      {photo.caption && <p className="mt-1 truncate text-sm">{photo.caption}</p>}
                       <p className="text-sm text-muted"><time dateTime={photo.added}>{formatClock(photo.added, zone)}</time></p>
                     </li>
                   ))}
@@ -92,6 +97,8 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
           </div>
         );
       })}
+      {newest && <div className="text-center"><ButtonLink href={newest} variant="secondary">Newest photos</ButtonLink></div>}
+      </div>
       {open && (
         <Viewer
           photo={open} photos={photos} onShow={setOpen} onClose={() => setOpen(undefined)}
@@ -99,9 +106,9 @@ export function Gallery({ photos }: { photos: GalleryPhoto[] }) {
             const { photoId } = open;
             setOpen(undefined);
             toast("The photo was deleted.");
-            // The photo that was open is gone, so the keyboard continues at the top of the album.
-            top.current?.focus();
-            void collapse(top.current?.parentElement?.querySelector<HTMLElement>(`[data-photo="${CSS.escape(photoId)}"]`)).then(() => router.refresh());
+            // The photo that was open is gone, so the keyboard continues at the album.
+            box.current?.focus({ preventScroll: true });
+            void collapse(box.current?.querySelector<HTMLElement>(`[data-photo="${CSS.escape(photoId)}"]`)).then(() => router.refresh());
           }}
         />
       )}

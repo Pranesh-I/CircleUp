@@ -1,146 +1,105 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
-import { sendFile } from "@/components/send-file";
 import { toast } from "@/components/toasts";
 import { Button, Field, Notice, ProgressBar } from "@/components/ui";
-import { useAction } from "@/components/use-action";
-import { unwrap, withKey } from "@/lib/api/client";
-import { type Announcement, CAPTION_LENGTH, PhotoUpload, photoProblem, sha256Hex, type Stage, UploadCancelled } from "@/lib/photo-upload";
+import { STAGES, UnreadableFile, UPLOAD_MESSAGES, usePhotoUpload } from "@/components/use-photo-upload";
+import { ApiError } from "@/lib/api/errors";
 import { formatBytes } from "@/lib/format";
+import { photoProblem, UploadCancelled } from "@/lib/photo-upload";
 
-const STAGES: Record<Stage | "reading", string> = {
-  reading: "Preparing the photo…", reserving: "Preparing the photo…", sending: "Uploading…", checking: "Checking the photo…",
-};
-const MESSAGES = {
-  STORAGE_QUOTA_EXCEEDED: "There is not enough space left in this group for this photo.",
-  FILE_TOO_LARGE: "This photo is larger than the group allows.",
-  UNSUPPORTED_IMAGE_TYPE: "This file is not a complete JPEG, PNG or WebP picture, is animated, or has too many pixels. Choose another one.",
-  UPLOAD_MISMATCH: "The photo did not arrive as it was sent. Try again.",
-  FAILED_PRECONDITION: "This upload took too long and has ended. Try again.",
-  NOT_FOUND: "This upload took too long and has ended. Try again.",
-  UPLOAD_REFUSED: "The photo storage refused this photo. Try again later.",
-};
+/** These are about one photo. The others can still be added. */
+const ONLY_THIS = new Set(["UNSUPPORTED_IMAGE_TYPE", "FILE_TOO_LARGE", "UPLOAD_MISMATCH"]);
+const count = (photos: number) => (photos === 1 ? "1 photo" : `${photos} photos`);
 
-/** A useAction call as a promise, for steps that follow each other. */
-function step<Input, Output>(run: (input: Input, onSuccess: (output: Output) => void, onFailure: (error: unknown) => void) => Promise<void>, input: Input) {
-  return new Promise<Output>((resolve, reject) => { void run(input, resolve, reject); });
-}
-
+/** One or several photos, sent one after the other. */
 export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; types: string[]; maximumBytes: number }) {
   const router = useRouter();
-  const inGroup = { groupId };
-  const reserve = useAction((api, body: Announcement, key) => unwrap(
-    api.POST("/v1/groups/{groupId}/uploads", { params: { path: inGroup, header: withKey(key) }, body }),
-  ));
-  const complete = useAction((api, uploadId: string, key) => unwrap(
-    api.POST("/v1/groups/{groupId}/uploads/{uploadId}/complete", { params: { path: { ...inGroup, uploadId }, header: withKey(key) } }),
-  ));
-  const abort = useAction((api, uploadId: string, key) => unwrap(
-    api.DELETE("/v1/groups/{groupId}/uploads/{uploadId}", { params: { path: { ...inGroup, uploadId }, header: withKey(key) } }),
-  ));
-
+  const { send, cancel, stage, progress } = usePhotoUpload(groupId);
   const form = useRef<HTMLFormElement>(null);
-  const running = useRef<{ upload?: PhotoUpload; stop: AbortController }>(undefined);
-  /** Kept after a failure, so that another attempt with the same photo continues it. */
-  const previous = useRef<{ file: File; caption: string; upload: PhotoUpload }>(undefined);
-  const [stage, setStage] = useState<Stage | "reading">();
-  const [progress, setProgress] = useState(0);
+  const isRunning = useRef(false);
+  /** In the album already. Another attempt with the same choice leaves them out. */
+  const added = useRef(new WeakSet<File>());
+  const [at, setAt] = useState<{ number: number; of: number }>();
   const [invalid, setInvalid] = useState<string>();
   const [error, setError] = useState<unknown>();
-  const [result, setResult] = useState<"cancelled">();
-  // Leaving the page stops the transfer.
-  useEffect(() => () => running.current?.stop.abort(), []);
+  const [note, setNote] = useState<string>();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (running.current) return;
-    const elements = event.currentTarget.elements;
-    const input = elements.namedItem("photo") as HTMLInputElement;
-    const caption = (elements.namedItem("caption") as HTMLInputElement).value.trim();
-    const file = input.files?.[0];
-    const problem = file ? photoProblem(file, { types, bytes: maximumBytes }) : "Choose a photo.";
-    setInvalid(problem);
+    if (isRunning.current) return;
+    const input = event.currentTarget.elements.namedItem("photo") as HTMLInputElement;
+    const files = [...input.files ?? []];
+    const problems = files.flatMap((file) => {
+      const problem = photoProblem(file, { types, bytes: maximumBytes });
+      return problem ? [files.length > 1 ? `${file.name}: ${problem}` : problem] : [];
+    });
+    const problem = files.length ? problems.join(" ") : "Choose a photo.";
+    setInvalid(problem || undefined);
     setError(undefined);
-    setResult(undefined);
-    if (!file || problem) {
-      input.focus();
-      return;
-    }
+    setNote(undefined);
+    if (problem) return input.focus();
 
-    const attempt: { upload?: PhotoUpload; stop: AbortController } = { stop: new AbortController() };
-    running.current = attempt;
-    setProgress(0);
-    setStage("reading");
-    try {
-      const last = previous.current;
-      const upload = last?.file === file && last.caption === caption ? last.upload : await prepare(file, caption);
-      previous.current = { file, caption, upload };
-      attempt.upload = upload;
-      if (attempt.stop.signal.aborted) upload.cancel();
-      await upload.run(setStage);
-      previous.current = undefined;
-      form.current?.reset();
-      toast("Your photo was added.");
-      router.refresh();
-    } catch (failure) {
-      if (failure instanceof UploadCancelled) {
-        previous.current = undefined;
-        setResult("cancelled");
-      } else {
-        setError(failure);
+    isRunning.current = true;
+    const waiting = files.filter((file) => !added.current.has(file));
+    const refused: string[] = [];
+    let sent = 0;
+    let isStopped = false;
+    for (const [i, file] of waiting.entries()) {
+      setAt({ number: i + 1, of: waiting.length });
+      try {
+        await send(file);
+        added.current.add(file);
+        sent += 1;
+        router.refresh();
+      } catch (failure) {
+        if (failure instanceof UploadCancelled) {
+          setNote(sent ? `The upload was cancelled. ${count(sent)} of ${waiting.length} ${sent === 1 ? "was" : "were"} added.` : "The upload was cancelled.");
+          isStopped = true;
+          break;
+        }
+        if (failure instanceof UnreadableFile) setInvalid("This file could not be read. Choose it again.");
+        else setError(failure);
+        refused.push(file.name);
+        if (!(failure instanceof UnreadableFile || (failure instanceof ApiError && ONLY_THIS.has(failure.reason)))) {
+          isStopped = true;
+          break;
+        }
       }
-    } finally {
-      running.current = undefined;
-      setStage(undefined);
     }
-  }
-
-  async function prepare(file: File, caption: string): Promise<PhotoUpload> {
-    let bytes: ArrayBuffer;
-    try {
-      bytes = await file.arrayBuffer();
-    } catch {
-      setInvalid("This file could not be read. Choose it again.");
-      throw undefined; // Shown at the field.
+    if (refused.length && waiting.length > 1) {
+      setNote(`${sent} of ${count(waiting.length)} ${sent === 1 ? "was" : "were"} added. ${isStopped ? "“Try again” goes on with the rest." : `Not added: ${refused.join(", ")}.`}`);
     }
-    return new PhotoUpload({
-      reserve: (body) => step(reserve.run, body),
-      send: (request, body) => sendFile(request, body, running.current!.stop.signal, setProgress),
-      complete: (id) => step(complete.run, id),
-      abort: (id) => step(abort.run, id),
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      now: () => performance.now(),
-    }, { contentType: file.type, byteSize: String(file.size), sha256: await sha256Hex(bytes), caption }, bytes);
+    if (sent && !refused.length && !isStopped) {
+      form.current?.reset();
+      toast(sent === 1 ? "Your photo was added." : `Your ${sent} photos were added.`);
+    }
+    isRunning.current = false;
+    setAt(undefined);
   }
 
-  function cancel() {
-    running.current?.upload?.cancel();
-    running.current?.stop.abort();
-  }
-
+  const isBusy = at !== undefined;
   return (
     <form ref={form} onSubmit={submit} noValidate className="max-w-[35rem]">
-      <ErrorNotice error={error} messages={MESSAGES} />
-      {result && <Notice>The upload was cancelled.</Notice>}
-      <fieldset disabled={Boolean(stage)}>
+      <ErrorNotice error={error} messages={UPLOAD_MESSAGES} />
+      {note && <Notice>{note}</Notice>}
+      <fieldset disabled={isBusy}>
         <Field
-          name="photo" type="file" label="Photo" accept={types.join(",")} error={invalid}
-          hint={`At most ${formatBytes(maximumBytes)}. The place where it was taken is removed before others can see it.`}
+          name="photo" type="file" multiple label="Photos" accept={types.join(",")} error={invalid}
+          hint={`Choose one or several, at most ${formatBytes(maximumBytes)} each. The place where a photo was taken is removed before others can see it.`}
         />
-        <Field name="caption" label="Caption (optional)" maxLength={CAPTION_LENGTH} autoComplete="off" />
       </fieldset>
-      {stage && (
+      {at && stage && (
         <div className="mb-4">
-          <p id="upload-stage" role="status" className="mb-1">{STAGES[stage]}</p>
+          <p id="upload-stage" role="status" className="mb-1">{at.of > 1 && `Photo ${at.number} of ${at.of}. `}{STAGES[stage]}</p>
           <ProgressBar aria-labelledby="upload-stage" {...(stage === "sending" && { value: progress, max: 1 })} />
         </div>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={Boolean(stage)}>{stage ? "Adding…" : error ? "Try again" : "Add photo"}</Button>
-        {stage && stage !== "checking" && <Button variant="secondary" onClick={cancel}>Cancel</Button>}
+        <Button type="submit" disabled={isBusy}>{isBusy ? "Adding…" : error ? "Try again" : "Add photos"}</Button>
+        {isBusy && stage !== "checking" && <Button variant="secondary" onClick={cancel}>Cancel</Button>}
       </div>
     </form>
   );
