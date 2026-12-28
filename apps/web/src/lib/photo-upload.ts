@@ -5,10 +5,13 @@ import { ApiError } from "./api/errors";
 export const MAXIMUM_PHOTO_BYTES = 10_000_000;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 /**
- * The caption of a picture that was added as the photo or banner of a group. Nobody writes captions any more, so this one says that the
- * picture does not belong into the album. The same text as in apps/mobile/src/photos/rules.ts.
+ * The caption of a picture that was added as the photo or banner of a group. It says that the picture does not belong into the album. The same text as in apps/mobile/src/photos/rules.ts.
  */
 export const GROUP_PICTURE = "circleup:group-picture";
+/** The server's limit. */
+export const CAPTION_LENGTH = 500;
+/** What somebody wrote. It can never be the mark above, which would hide the photo. */
+export const captionOf = (text: string) => (text.trim() === GROUP_PICTURE ? "" : text.trim());
 
 /** Upload links last 15 minutes. After this long, ask for a new one instead of trying the old one. */
 const LINK_MS = 14 * 60_000;

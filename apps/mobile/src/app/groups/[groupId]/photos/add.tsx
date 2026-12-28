@@ -11,7 +11,8 @@ import { choosePhotos, files, recoverPhotos, takePhoto } from "@/photos/files";
 import { loadLimits } from "@/photos/load";
 import { ProgressBar } from "@/photos/parts";
 import { canRemove, isRunning, type Item, PhotoQueue } from "@/photos/queue";
-import { type Limits, MESSAGES } from "@/photos/rules";
+import { CAPTION_LENGTH, type Limits, MESSAGES } from "@/photos/rules";
+import { Field } from "@/ui/forms";
 import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 
@@ -87,6 +88,12 @@ function ChosenPhoto({ item, name, queue }: { item: Item; name: string; queue: P
           <Text kind="extra" accessibilityLiveRegion="polite">{item.state === "sending" ? `Uploading, ${Math.floor(item.progress * 100)}%` : STATES[item.state]}</Text>
         </View>
       </View>
+      {item.state === "waiting" ? (
+        <Field
+          label={`Caption for ${name.toLowerCase()} (optional)`} placeholder="Add a caption" value={item.caption} maxLength={CAPTION_LENGTH}
+          onChangeText={(text) => queue.describe(item.id, text)}
+        />
+      ) : item.caption.trim() !== "" && <Text>{item.caption.trim()}</Text>}
       {isRunning(item) && <ProgressBar label={`${name}: ${STATES[item.state]}`} value={item.state === "checking" ? 1 : item.progress} />}
       {item.problem && <Note tone="danger">{item.problem}</Note>}
       <ErrorNote error={item.error} messages={MESSAGES} />

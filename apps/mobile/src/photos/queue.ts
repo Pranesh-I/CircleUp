@@ -1,10 +1,12 @@
 import { ActionKey, type ApiClient, type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { isStorage, type Limits, photoProblem } from "./rules";
+import { captionOf, isStorage, type Limits, photoProblem } from "./rules";
 import { type Announcement, PhotoUpload, type Stage, UploadCancelled } from "./upload";
 
 export interface Item {
   id: number; uri: string;
+  /** Optional, as it was typed. */
+  caption: string;
   /** "unusable" never gets into the album: `problem` says why. "failed" can be tried again. */
   state: "waiting" | "unusable" | "reading" | Stage | "failed" | "added";
   /** Of the transfer, 0 to 1. */
@@ -80,8 +82,13 @@ export class PhotoQueue {
     for (const uri of uris) {
       const problem = await this.#files.inspect(uri).then((file) => photoProblem(file, this.#limits), () => UNREADABLE);
       if (!this.#isOpen) this.#files.remove(uri);
-      else this.#set({ items: [...this.#state.items, { id: ++this.#lastId, uri, state: problem ? "unusable" : "waiting", progress: 0, problem }] });
+      else this.#set({ items: [...this.#state.items, { id: ++this.#lastId, uri, caption: "", state: problem ? "unusable" : "waiting", progress: 0, problem }] });
     }
+  }
+
+  /** Until the photo is announced. After that, another attempt sends the same caption. */
+  describe(id: number, caption: string): void {
+    if (this.#find(id)?.state === "waiting" && !this.#uploads.has(id)) this.#change(id, { caption });
   }
 
   remove(id: number): void {
@@ -148,7 +155,7 @@ export class PhotoQueue {
     try {
       const file = await this.#files.inspect(uri);
       const problem = photoProblem(file, this.#limits);
-      if (!problem) return { contentType: file.type!, byteSize: String(file.size), sha256: await this.#files.sha256(uri), caption: this.#caption };
+      if (!problem) return { contentType: file.type!, byteSize: String(file.size), sha256: await this.#files.sha256(uri), caption: this.#caption || captionOf(this.#find(id)?.caption ?? "") };
       this.#change(id, { state: "unusable", problem });
     } catch {
       this.#change(id, { state: "unusable", problem: UNREADABLE });

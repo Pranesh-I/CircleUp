@@ -49,6 +49,19 @@ describe("several photos", () => {
     expect(new Set(requests.map((one) => one.key)).size).toBe(4);
   });
 
+  it("take an optional caption each, until they are announced", async () => {
+    refusals.reserve = [[409, "FEATURE_DISABLED"]];
+    await queue.add(["a", "b", "c"]);
+    queue.describe(1, "  At the lake ");
+    queue.describe(3, "circleup:group-picture"); // The mark of a group's own picture would hide it.
+    await queue.start();
+    queue.describe(1, "Too late");
+    queue.describe(2, "Still possible");
+    await queue.retry(1);
+    expect(states()).toEqual(["added", "added", "added"]);
+    expect(requests.filter((one) => one.call === "reserve").map((one) => one.body!.caption)).toEqual(["At the lake", "At the lake", "Still possible", ""]);
+  });
+
   it("are refused before anything is sent if the type is wrong or a file cannot be read", async () => {
     files.inspect.mockRejectedValueOnce(new Error("gone"));
     await queue.add(["lost", "x.heic", "ok"]);
