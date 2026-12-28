@@ -186,4 +186,20 @@ this says nothing about the time for a large database.
    The phone app from before is `C:\CircleUp-demo-files\circleup-chat.apk`, the new one is `circleup-all.apk`. The backup from just before the update is in
    `C:\CircleUp-demo-files\before-account-26-dec`. Its files can be read, but it was not restored as a whole.
 
+   **Since 28 December, about 08:43, the running stack has the dark look and the moving design:** web app `circleup-web:motion` and admin portal `circleup-admin:motion`. The services, the
+   gateway and the databases did not change. To go back to the version before. Going back was not tried for this version:
+
+   ```sh
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-motion
+   docker rename circleup-web-calls-all circleup-web-calls && docker start circleup-web-calls
+   docker stop circleup-admin && docker rename circleup-admin circleup-admin-motion
+   docker rename circleup-admin-redesign circleup-admin && docker start circleup-admin
+   ```
+
+   The phone app from before is `C:\CircleUp-demo-files\circleup-all.apk`, the new one is `circleup-motion.apk`. The backup from just before the update is in
+   `C:\CircleUp-demo-files\before-motion-28-dec`. Its files can be read, but it was not restored as a whole.
+
+   Checked after the update: the five addresses of section 2, port 7881, that web and admin reach the gateway and Cognito, that both sign-in pages open, and that the phone app starts.
+   **Not checked yet:** signing in, groups and a call with the new versions.
+
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
