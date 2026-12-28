@@ -202,4 +202,22 @@ this says nothing about the time for a large database.
    Checked after the update: the five addresses of section 2, port 7881, that web and admin reach the gateway and Cognito, that both sign-in pages open, and that the phone app starts.
    **Not checked yet:** signing in, groups and a call with the new versions.
 
+   **Since 28 December, about 20:15, anybody can sign up:** Identity and Notification from `:sign-up` (tagged `:dev`), web app `circleup-web:sign-up`, admin portal `circleup-admin:sign-up`.
+   The databases did not change. Emails are on, so every Compose command also needs `-f infra/compose/email.yaml`. To go back. Going back was not tried for this version:
+
+   ```sh
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-sign-up
+   docker rename circleup-web-calls-motion circleup-web-calls && docker start circleup-web-calls
+   docker stop circleup-admin && docker rename circleup-admin circleup-admin-sign-up
+   docker rename circleup-admin-motion circleup-admin && docker start circleup-admin
+   ```
+
+   The old web app also works with the new services. To put them back too, tag `circleup/identity-svc:all` and `circleup/notification-svc:all` as `:dev` and recreate the two services.
+
+   The phone app from before is `C:\CircleUp-demo-files\circleup-motion.apk`, the new one is `circleup-sign-up.apk`. The backup from just before the update is in
+   `C:\CircleUp-demo-files\before-sign-up-28-dec`. Its databases were restored into an empty server and had the same number of rows.
+
+   Checked after the update: the five addresses of section 2, port 7881, that web and admin reach Cognito, that both sign-in pages open, and 16 healthy services.
+   **Not checked yet:** a complete sign-up of a new person, groups and a call with the new versions.
+
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
