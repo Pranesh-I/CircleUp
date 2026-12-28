@@ -9,6 +9,8 @@ Decided by Pranesh on 28 December: anybody may sign up, there is one administrat
 | CU-221 | Phone: the same | Built. Not tried on a phone yet |
 | CU-222 | Admin portal: no organizations in the menu, lists and rules | Built. The pages stay under `/organizations` |
 | CU-223 | Inviting a phone number: a link that the owner sends with WhatsApp, or on the phone also as a text message | Built. Not tried on a phone yet |
+| CU-224 | Web: the note about the age is hidden | Built |
+| CU-225 | Web and phone: the profile takes only email addresses, because no code could reach a phone number | Built. Not tried on a phone yet |
 
 **Not built: signing up with a phone number.** The user pool accepts only email addresses, and AWS cannot change that in an existing pool. It needs a new pool, in which everybody has to
 register again, and a paid SMS provider. Identity already accepts a verified phone number.

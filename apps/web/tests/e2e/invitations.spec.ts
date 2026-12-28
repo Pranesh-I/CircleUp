@@ -71,7 +71,7 @@ test("explains invitations that cannot be used", async ({ page, username }) => {
 for (const { reason, text } of [
   { reason: "GROUP_FULL", text: "This group is full." },
   { reason: "AGE_NOT_ELIGIBLE", text: "You do not meet the age requirement." },
-  { reason: "CONTACT_NOT_VERIFIED", text: "Verify your email or phone number first." },
+  { reason: "CONTACT_NOT_VERIFIED", text: "Verify your email first." },
   { reason: "GROUP_NOT_ACTIVE", text: "This group is not accepting changes right now." },
 ]) {
   test(`explains a refusal to join: ${reason}`, async ({ page, username }) => {

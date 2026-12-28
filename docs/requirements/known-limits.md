@@ -12,7 +12,7 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | Only five kinds of notification have a switch: incoming call, group invitation, event changed, event reminder, event started | The services send no other kinds to phones, so a switch for them would do nothing |
 | An invitation link leads to the web app on this laptop | CircleUp runs only here. On the phone, copy the link and use "Open an invitation link" |
 | The minimum age is 18. An administrator cannot set it lower | An approved rule |
-| Signing up and signing in work with an email address, not with a phone number | The Cognito user pool accepts only email addresses, and AWS cannot change that in an existing pool. Codes by SMS cost money |
+| Signing up, signing in and the profile take an email address, not a phone number | The Cognito user pool accepts only email addresses, and AWS cannot change that in an existing pool. Codes by SMS cost money |
 | At most 50 emails a day for new sign-ups and forgotten passwords | The limit of Cognito's own mail sender, for the whole AWS account. More needs Amazon SES |
 | The date of birth is what the person typed. No document is checked | Checking an identity document is planned for later (Pranesh, 28 December). The server refuses everybody whose date says under 18 |
 | Organizations are not shown in the apps | Decided on 28 December. The server still has them, and the admin portal keeps their pages under `/organizations`, outside the menu |

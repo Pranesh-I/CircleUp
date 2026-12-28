@@ -6,7 +6,7 @@ import { ErrorNotice } from "@/components/error-notice";
 import { Button, Field, Notice } from "@/components/ui";
 import { useAction } from "@/components/use-action";
 import { unwrap, withKey } from "@/lib/api/client";
-import { CONTACT_HINT, type ContactAddress, parseContact } from "@/lib/contact";
+import { type ContactAddress, EMAIL_HINT, parseEmail } from "@/lib/contact";
 
 /** Nobody knows here whether a code arrives: that depends on a mail or SMS provider. The phone app says the same. */
 const REQUESTED = "We asked for a code. If none arrives, CircleUp cannot send messages to this address at the moment. It then stays unverified.";
@@ -50,9 +50,9 @@ export function ContactForm() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const contact = parseContact(valueOf(event, "address"));
+    const contact = parseEmail(valueOf(event, "address"));
     setAsked(false);
-    setInvalid(contact ? undefined : CONTACT_HINT);
+    setInvalid(contact ? undefined : EMAIL_HINT);
     if (contact) void run(contact, () => { form.reset(); setAsked(true); router.refresh(); });
   }
 
@@ -60,7 +60,7 @@ export function ContactForm() {
     <form onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} messages={{ RESOURCE_EXHAUSTED: "Wait a minute before you ask for another code. At most 5 addresses can wait for one." }} />
       {wasAsked && <Notice>{REQUESTED}</Notice>}
-      <Field name="address" label="Add an email address or phone number" hint="You verify it with a code." autoComplete="off" error={invalid} />
+      <Field name="address" type="email" label="Add an email address" hint="You verify it with a code." autoComplete="off" error={invalid} />
       <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Adding…" : "Add and ask for a code"}</Button>
     </form>
   );

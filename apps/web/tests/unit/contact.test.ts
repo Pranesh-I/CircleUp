@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { invitationText, parseContact, whatsAppHref } from "@/lib/contact";
+import { invitationText, parseContact, parseEmail, whatsAppHref } from "@/lib/contact";
 
 it.each([
   ["asha@example.com", { kind: "email", address: "asha@example.com" }],
@@ -15,4 +15,8 @@ it("prepares a message that keeps the whole link", () => {
   const text = invitationText("Tea & talk", "https://circleup.example/invite#a%2Bb");
   const url = new URL(whatsAppHref("+919876543210", text));
   expect([url.origin + url.pathname, url.searchParams.get("text"), url.hash]).toEqual(["https://wa.me/919876543210", "Join Tea & talk on CircleUp: https://circleup.example/invite#a%2Bb", ""]);
+});
+
+it.each([["asha@example.com", { kind: "email", address: "asha@example.com" }], ["+91 98765 43210", undefined], ["asha", undefined]])("takes only an email address: %s", (text, expected) => {
+  expect(parseEmail(text)).toEqual(expected);
 });

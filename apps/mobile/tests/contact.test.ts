@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { invitationText, parseContact, smsHref, whatsAppHref } from "@/lib/contact";
+import { invitationText, parseContact, parseEmail, smsHref, whatsAppHref } from "@/lib/contact";
 
 it.each([
   ["asha@example.com", { kind: "email", address: "asha@example.com" }],
@@ -18,4 +18,8 @@ it("prepares a message that keeps the whole link", () => {
   const sms = smsHref("+919876543210", text);
   expect(sms.startsWith("sms:+919876543210?body=")).toBe(true);
   expect(decodeURIComponent(sms.split("body=")[1]!)).toBe(text);
+});
+
+it.each([["asha@example.com", { kind: "email", address: "asha@example.com" }], ["+91 98765 43210", undefined], ["asha", undefined]])("takes only an email address: %s", (text, expected) => {
+  expect(parseEmail(text)).toEqual(expected);
 });
