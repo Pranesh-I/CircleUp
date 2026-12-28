@@ -12,7 +12,7 @@ export default async function AccountUnavailablePage() {
   if (state !== "inactive") redirect("/");
   return (
     <PageHeader title="This account is not active">
-      It was suspended or deleted, so you cannot use CircleUp with it. If you think this is a mistake, contact the organization that invited you.
+      It was suspended or deleted, so you cannot use CircleUp with it. If you think this is a mistake, contact the CircleUp administrator.
     </PageHeader>
   );
 }

@@ -30,7 +30,6 @@ if (mode === "dev") {
   gateway.pinAs(hikers, "ravi", "Meeting point", 12.9716, 77.5946);
   gateway.shareAs(hikers, "ravi", 12.975, 77.6);
   console.log(`Sign in as "asha" or "ravi", who have accounts, or as anybody else to register.
-Registration link: ${appOrigin}/onboarding#${gateway.inviteToOrganization()}
 Contact verification code: 123456`);
 }
 

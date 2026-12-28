@@ -11,7 +11,7 @@ test("creates a group and an invitation link, then withdraws it", async ({ page,
   await expect(page.getByLabel("Name")).toBeFocused();
   await expect(page.getByLabel("Name")).toHaveAccessibleDescription(/Enter a name/);
   await page.getByLabel("Name").fill("Weekend hikers");
-  await page.getByLabel("Organization").selectOption("Riverside Club");
+  await expect(page.getByLabel("Organization")).toHaveCount(0);
   await page.getByRole("button", { name: "Create group" }).click();
 
   await expect(page.getByRole("heading", { name: "Invite people to Weekend hikers" })).toBeVisible();

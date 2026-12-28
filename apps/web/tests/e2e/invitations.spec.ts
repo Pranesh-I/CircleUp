@@ -22,7 +22,6 @@ test("someone new opens a link, signs in, registers and joins", async ({ page, u
 
   await page.getByLabel("Display name").fill("Asha");
   await page.getByLabel("Date of birth").fill("1990-02-28");
-  await page.getByLabel("Invitation code").fill(await gateway("inviteToOrganization"));
   await page.getByRole("button", { name: "Activate my account" }).click();
   await page.getByRole("link", { name: "Continue to your group invitation" }).click();
 
