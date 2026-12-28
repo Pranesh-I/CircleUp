@@ -15,7 +15,7 @@ export interface UploadSteps {
   reserve(input: Announcement): Promise<Schemas["CreateUploadResponse"]>;
   /** Send the file to storage. Answers with the HTTP status, or throws an ApiError without one. */
   send(request: Schemas["SignedRequest"]): Promise<number>;
-  complete(uploadId: string): Promise<unknown>;
+  complete(uploadId: string): Promise<Schemas["CompleteUploadResponse"]>;
   abort(uploadId: string): Promise<unknown>;
   wait(milliseconds: number): Promise<void>;
   now(): number;
@@ -41,13 +41,15 @@ export class PhotoUpload {
     this.#input = input;
   }
 
-  async run(onStage: (stage: Stage) => void): Promise<void> {
+  /** Answers with the ID of the photo. */
+  async run(onStage: (stage: Stage) => void): Promise<string> {
     this.#isRunning = true;
     try {
       await this.#send(onStage);
       onStage("checking");
-      await this.#complete();
+      const photoId = await this.#complete();
       this.#reserved = undefined;
+      return photoId;
     } catch (error) {
       if (this.#isCancelled) {
         await this.#release();
@@ -91,17 +93,18 @@ export class PhotoUpload {
     }
   }
 
-  async #complete(): Promise<void> {
+  async #complete(): Promise<string> {
     for (const delay of [...BUSY_DELAYS_MS, undefined]) {
       try {
-        await this.#steps.complete(this.#reserved!.uploadId);
-        return;
+        const { uploadId } = this.#reserved!;
+        return (await this.#steps.complete(uploadId)).photo?.photoId ?? uploadId;
       } catch (error) {
         const isBusy = error instanceof ApiError && (error.status === 503 || error.status === 504);
         if (!isBusy || delay === undefined || this.#isCancelled) throw error;
         await this.#steps.wait(delay);
       }
     }
+    throw new Error("unreachable");
   }
 
   #stopIfCancelled(): void {

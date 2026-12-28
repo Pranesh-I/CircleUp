@@ -592,6 +592,8 @@ h2 {
 
 /* Photos, one's own on the right. */
 .photo-day { width: fit-content; margin: 0 auto 0.75rem; border-radius: 13px; padding: 2px 14px; font-size: 0.8125rem; font-weight: 600; background: var(--tint); }
+/* In a frame of its own that scrolls, like the conversation. */
+.album { overflow-y: auto; max-height: calc(100dvh - 11rem); min-height: 16rem; border: 1px solid var(--line); border-radius: 20px; padding: 16px; background: var(--page-tint); box-shadow: var(--shadow); overscroll-behavior: contain; scrollbar-width: thin; }
 .photo-run { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 1.25rem; }
 .photo-run.is-mine { justify-content: flex-end; text-align: right; }
 .photo-run ul { display: flex; flex-wrap: wrap; gap: 10px; }

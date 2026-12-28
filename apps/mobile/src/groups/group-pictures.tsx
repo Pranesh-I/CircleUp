@@ -1,79 +1,91 @@
-import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { api } from "@/auth";
-import { type Schemas, unwrap, withKey } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import type { Schemas } from "@/lib/api/client";
 import { storageOrigin } from "@/photos/config";
+import { choosePhoto, files, takePhoto } from "@/photos/files";
+import { ProgressBar } from "@/photos/parts";
+import type { Item } from "@/photos/queue";
+import { MESSAGES } from "@/photos/rules";
 import { Dialog } from "@/ui/forms";
-import { Button, Card, ErrorNote, Loading, Text } from "@/ui/parts";
-import { useColours } from "@/ui/theme";
+import { Button, Card, ErrorNote, Note, Text } from "@/ui/parts";
 import { toast } from "@/ui/toasts";
 import { useAction } from "@/ui/use-action";
-import { useData } from "@/ui/use-data";
+import { changePicture, type Part, setPicture, UnusablePicture } from "./change-picture";
 import { GroupCard } from "./group-card";
-import { GroupPicture } from "./group-picture";
 
-type Part = "picturePhotoId" | "bannerPhotoId";
-const TEXTS: Record<Part, { change: string; remove: string; title: string; saved: string }> = {
-  picturePhotoId: { change: "Change photo", remove: "Remove photo", title: "Choose the group's photo", saved: "The group's photo is changed." },
-  bannerPhotoId: { change: "Change banner", remove: "Remove banner", title: "Choose the banner", saved: "The banner is changed." },
+const TEXTS: Record<Part, { change: string; remove: string; title: string; saved: string; removed: string }> = {
+  picturePhotoId: { change: "Change photo", remove: "Remove photo", title: "The group's photo", saved: "The group's photo is changed.", removed: "The group's photo is removed." },
+  bannerPhotoId: { change: "Change banner", remove: "Remove banner", title: "The banner", saved: "The banner is changed.", removed: "The banner is removed." },
 };
 
-/** Both are photos of the group's album. A choice counts at once. */
+/** The group's photo and banner: chosen on this phone or taken now, and used at once. They do not appear in the album. */
 export function GroupPictures({ group, reload }: { group: Schemas["Group"]; reload: () => Promise<void> }) {
   const { groupId } = group;
-  const router = useRouter();
-  const colours = useColours();
-  const [part, setPart] = useState<Part>();
-  const album = useData(groupId, async () => (await unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { path: { groupId }, query: { pageSize: 24 } } }))).photos.filter((photo) => photo.thumbnailReady));
-  const save = useAction((body: Schemas["UpdateGroupBody"], key) => unwrap(api.PATCH("/v1/groups/{groupId}", { params: { path: { groupId }, header: withKey(key) }, body })).catch(async (failure: unknown) => {
-    if (failure instanceof ApiError && failure.reason === "STALE_VERSION") await reload();
-    throw failure;
-  }));
-  const choose = (which: Part, photoId: string) => {
-    void save.run({ expectedVersion: group.version, [which]: photoId }, () => {
-      setPart(undefined);
-      toast(TEXTS[which].saved);
-      void reload();
-    });
+  /** For which of the two the question "choose or take" is open. */
+  const [asked, setAsked] = useState<Part>();
+  const [sending, setSending] = useState<Item>();
+  const [isRefused, setRefused] = useState(false);
+  const change = useAction(async ({ part, from }: { part: Part; from: "phone" | "camera" }) => {
+    setRefused(false);
+    const uris = from === "phone" ? await choosePhoto() : await takePhoto();
+    if (!uris) setRefused(true);
+    const uri = uris?.[0];
+    if (!uri) return undefined;
+    try {
+      await changePicture(uri, { api, files, origin: storageOrigin, groupId, part, onChange: setSending });
+    } finally {
+      setSending(undefined);
+    }
+    return TEXTS[part].saved;
+  });
+  const remove = useAction(async (part: Part) => {
+    await setPicture("", { api, groupId, part });
+    return TEXTS[part].removed;
+  });
+  const isBusy = change.isPending || remove.isPending;
+  const done = (text: string | undefined) => {
+    if (!text) return;
+    toast(text);
+    void reload();
+  };
+  const start = (from: "phone" | "camera") => {
+    const part = asked!;
+    setAsked(undefined);
+    void change.run({ part, from }, done);
   };
   if (!storageOrigin) return null; // Photos are not set up here.
-  const problem = <ErrorNote error={save.error} messages={{ STALE_VERSION: "The group changed in the meantime. Choose again." }} />;
+  const error = isBusy ? undefined : change.error ?? remove.error;
   return (
     <Card>
       <View><Text kind="heading">Photo and banner</Text><Text kind="extra">Everybody in the group sees them.</Text></View>
       <View pointerEvents="none"><GroupCard group={group} onPress={() => undefined} /></View>
-      {!part && problem}
-      {(["picturePhotoId", "bannerPhotoId"] as const).map((which) => (
-        <View key={which} style={styles.buttons}>
-          <Button kind="ordinary" label={TEXTS[which].change} isDisabled={save.isPending} onPress={() => setPart(which)} />
-          {group[which] ? <Button kind="ordinary" label={TEXTS[which].remove} isDisabled={save.isPending} onPress={() => choose(which, "")} /> : null}
+      {error instanceof UnusablePicture ? <Note tone="danger">{error.message}</Note>
+      : <ErrorNote error={error} messages={{ ...MESSAGES, STALE_VERSION: "The group changed in the meantime. Try again.", GROUP_NOT_ACTIVE: "Pictures can be changed while the group is active." }} />}
+      {isRefused && (
+        <>
+          <Note tone="warn">CircleUp may not use the camera. Allow it in the phone’s settings, or choose a picture that you have already.</Note>
+          <Button kind="ordinary" label="Open the phone's settings" onPress={() => void Linking.openSettings()} />
+        </>
+      )}
+      {change.isPending && sending && (
+        <View style={styles.progress}>
+          <Text kind="extra" accessibilityLiveRegion="polite">{sending.state === "sending" ? `Uploading, ${Math.floor(sending.progress * 100)}%` : sending.state === "added" ? "Saving" : "Preparing"}</Text>
+          <ProgressBar label="New picture" value={sending.state === "added" || sending.state === "checking" ? 1 : sending.progress} />
+        </View>
+      )}
+      {(["picturePhotoId", "bannerPhotoId"] as const).map((part) => (
+        <View key={part} style={styles.buttons}>
+          <Button kind="ordinary" label={TEXTS[part].change} isDisabled={isBusy} onPress={() => setAsked(part)} />
+          {group[part] ? <Button kind="ordinary" label={TEXTS[part].remove} isDisabled={isBusy} onPress={() => void remove.run(part, done)} /> : null}
         </View>
       ))}
-      <Dialog title={part ? TEXTS[part].title : ""} isOpen={part !== undefined} isBusy={save.isPending} onClose={() => setPart(undefined)}>
-        {problem}
-        <ErrorNote error={album.error} messages={{ FEATURE_DISABLED: "Photos are switched off for this group.", GROUP_NOT_ACTIVE: "Photos can be chosen when the group is active." }} />
-        {!album.data && album.error === undefined && <Loading />}
-        {album.data && <Text>{album.data.length ? "These are the newest photos of this group. To use another picture, add it to Photos first." : "This group has no photos yet. Add one to Photos first."}</Text>}
-        <View style={styles.grid}>
-          {part && album.data?.map(({ photoId, caption }, i) => (
-            <Pressable
-              key={photoId} accessibilityRole="button" accessibilityLabel={`Use: ${caption || `Photo ${i + 1}`}`} disabled={save.isPending} onPress={() => choose(part, photoId)}
-              style={({ pressed }) => [styles.photo, { borderColor: colours.field, backgroundColor: colours.tint }, pressed && { opacity: 0.7 }]}
-            >
-              <GroupPicture groupId={groupId} photoId={photoId} />
-            </Pressable>
-          ))}
-        </View>
-        {album.data && <Button kind="ordinary" label="Add photos" isDisabled={save.isPending} onPress={() => { setPart(undefined); router.push({ pathname: "/groups/[groupId]/photos/add", params: { groupId } }); }} />}
+      <Dialog title={asked ? TEXTS[asked].title : ""} isOpen={asked !== undefined} onClose={() => setAsked(undefined)}>
+        <Button label="Choose from this phone" icon="photos" onPress={() => start("phone")} />
+        <Button kind="ordinary" label="Take a picture" onPress={() => start("camera")} />
       </Dialog>
     </Card>
   );
 }
 
-const styles = StyleSheet.create({
-  buttons: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  photo: { width: "30%", flexGrow: 1, maxWidth: "32%", aspectRatio: 1, borderWidth: 1, borderRadius: 10, overflow: "hidden" },
-});
+const styles = StyleSheet.create({ buttons: { flexDirection: "row", flexWrap: "wrap", gap: 10 }, progress: { gap: 6 } });

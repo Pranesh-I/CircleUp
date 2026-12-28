@@ -4,7 +4,11 @@ import { ApiError } from "./api/errors";
 /** Approved maximum for one photo. A group's own rules can only be stricter. */
 export const MAXIMUM_PHOTO_BYTES = 10_000_000;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-export const CAPTION_LENGTH = 500;
+/**
+ * The caption of a picture that was added as the photo or banner of a group. Nobody writes captions any more, so this one says that the
+ * picture does not belong into the album. The same text as in apps/mobile/src/photos/rules.ts.
+ */
+export const GROUP_PICTURE = "circleup:group-picture";
 
 /** Upload links last 15 minutes. After this long, ask for a new one instead of trying the old one. */
 const LINK_MS = 14 * 60_000;
@@ -18,7 +22,7 @@ export interface UploadSteps {
   reserve(input: Announcement): Promise<Schemas["CreateUploadResponse"]>;
   /** Send the bytes to storage. Answers with the HTTP status, or throws an ApiError without one. */
   send(request: Schemas["SignedRequest"], bytes: ArrayBuffer): Promise<number>;
-  complete(uploadId: string): Promise<unknown>;
+  complete(uploadId: string): Promise<Schemas["CompleteUploadResponse"]>;
   abort(uploadId: string): Promise<unknown>;
   wait(milliseconds: number): Promise<void>;
   now(): number;
@@ -61,12 +65,14 @@ export class PhotoUpload {
     this.#bytes = bytes;
   }
 
-  async run(onStage: (stage: Stage) => void): Promise<void> {
+  /** Answers with the ID of the photo. */
+  async run(onStage: (stage: Stage) => void): Promise<string> {
     try {
       await this.#send(onStage);
       onStage("checking");
-      await this.#complete();
+      const photoId = await this.#complete();
       this.#reserved = undefined;
+      return photoId;
     } catch (error) {
       if (this.#cancelled) {
         await this.#release();
@@ -107,17 +113,18 @@ export class PhotoUpload {
     }
   }
 
-  async #complete(): Promise<void> {
+  async #complete(): Promise<string> {
     for (const delay of [...BUSY_DELAYS_MS, undefined]) {
       try {
-        await this.#steps.complete(this.#reserved!.uploadId);
-        return;
+        const { uploadId } = this.#reserved!;
+        return (await this.#steps.complete(uploadId)).photo?.photoId ?? uploadId;
       } catch (error) {
         const busy = error instanceof ApiError && (error.status === 503 || error.status === 504);
         if (!busy || delay === undefined) throw error;
         await this.#steps.wait(delay);
       }
     }
+    throw new Error("unreachable");
   }
 
   #stopIfCancelled(): void {

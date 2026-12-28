@@ -12,6 +12,8 @@ type Position = Schemas["Position"];
 export interface MapPlace { id: string; accountId: string; kind: "pin" | "person"; text: string; position: Position }
 export interface MapHandle { show: (position: Position) => void; middle: () => Position | undefined }
 
+/** After a failure the map is loaded again by itself, a few times. */
+const AGAIN = { afterMs: 8_000, times: 4 };
 /** Faces closer than this cover each other. */
 const FACE = 80;
 const at = ({ latitude = 0, longitude = 0 }: Position): [number, number] => [longitude, latitude];
@@ -27,6 +29,8 @@ export function MapView({ ref, places, onShown, onCrowd }: {
   const library = useRef<typeof import("maplibre-gl")>(undefined);
   const markers = useRef(new Map<string, Marker>());
   const hasView = useRef(false);
+  /** What was shown before the map was loaded again. */
+  const view = useRef<{ center: [number, number]; zoom: number }>({ center: [0, 20], zoom: 1 });
   const [map, setMap] = useState<LibreMap>();
   const [problem, setProblem] = useState<"none" | "parts" | "all">("none");
   const [zoom, setZoom] = useState(0);
@@ -42,7 +46,7 @@ export function MapView({ ref, places, onShown, onCrowd }: {
       library.current = maplibre;
       maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
       created = new maplibre.Map({
-        container: container.current!, style: mapStyle(window.location.origin), center: [0, 20], zoom: 1, maxZoom: 18,
+        container: container.current!, style: mapStyle(window.location.origin), ...view.current, maxZoom: 18,
         attributionControl: false, // Always written out below the map instead.
         cooperativeGestures: true, // One finger scrolls the page.
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
@@ -56,6 +60,7 @@ export function MapView({ ref, places, onShown, onCrowd }: {
     return () => {
       isGone = true;
       shown.clear();
+      if (created) view.current = { center: created.getCenter().toArray(), zoom: created.getZoom() };
       created?.remove();
       setMap(undefined);
       onShown(false);
@@ -110,9 +115,17 @@ export function MapView({ ref, places, onShown, onCrowd }: {
     },
   }), [map]);
 
+  useEffect(() => {
+    if (problem !== "parts" || attempt >= AGAIN.times) return;
+    const timer = setTimeout(() => {
+      setProblem("none");
+      setAttempt(attempt + 1);
+    }, AGAIN.afterMs);
+    return () => clearTimeout(timer);
+  }, [problem, attempt]);
+
   function again() {
     setProblem("none");
-    hasView.current = false;
     setAttempt((count) => count + 1);
   }
 

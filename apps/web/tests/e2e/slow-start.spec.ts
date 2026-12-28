@@ -36,10 +36,10 @@ test("a photo that is chosen before the page is ready can be added", async ({ pa
   const path = `/groups/${await gateway("createGroup", "Weekend hikers", [username, `${username}-other`])}/photos`;
   await signIn(page, username, path);
   const arrive = await openWithoutScripts(page, path);
-  await page.getByLabel("Photo", { exact: true }).setInputFiles({ name: "lake.png", mimeType: "image/png", buffer: landscape(1) });
-  await page.getByRole("button", { name: "Add photo" }).click({ force: true });
+  await page.getByLabel("Photos", { exact: true }).setInputFiles({ name: "lake.png", mimeType: "image/png", buffer: landscape(1) });
+  await page.getByRole("button", { name: "Add photos" }).click({ force: true });
   arrive();
-  await page.getByRole("button", { name: "Add photo" }).click();
+  await page.getByRole("button", { name: "Add photos" }).click();
   await expect(page.getByText("Your photo was added.")).toBeVisible();
   await expect(page).toHaveURL(path);
 });

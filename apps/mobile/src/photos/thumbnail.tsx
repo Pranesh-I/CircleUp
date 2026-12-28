@@ -9,7 +9,7 @@ import { describePhoto } from "./load";
 import { useSignedImage } from "./use-signed-image";
 
 /** A small picture with who added it and when. */
-export function Thumbnail({ photo, place, uploader, onOpen }: { photo: Schemas["Photo"]; /** In the album: the first ones arrive one after the other. */ place: number; uploader: string; onOpen: () => void }) {
+export function Thumbnail({ photo, place, uploader, onOpen }: { photo: Schemas["Photo"]; /** Counted from the newest: the first ones arrive one after the other. */ place: number; uploader: string; onOpen: () => void }) {
   const colours = useColours();
   return (
     <Rise delay={Math.min(place, 7) * 45} style={styles.cell}>

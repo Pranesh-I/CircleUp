@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { Card, Columns, Empty, Notice, PageHeader, Pagination, ProgressBar } from "@/components/ui";
-import { type Schemas, unwrap } from "@/lib/api/client";
+import { Card, Columns, Notice, PageHeader, ProgressBar } from "@/components/ui";
+import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatBytes } from "@/lib/format";
-import { MAXIMUM_PHOTO_BYTES, PHOTO_TYPES } from "@/lib/photo-upload";
+import { GROUP_PICTURE } from "@/lib/photo-upload";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
+import { uploadLimits } from "@/server/upload-limits";
 import { Gallery } from "./gallery";
 import { UploadForm } from "./upload-form";
 
@@ -46,9 +47,9 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
       ) : !config().storageOrigin ? (
         <Card><p>Photos are not set up on this server.</p></Card>
       ) : (
-        <Columns isSideFirst side={(
+        <Columns side={(
           <>
-          <Card title="Add a photo">
+          <Card title="Add photos">
             {group.status === "GROUP_STATUS_ACTIVE" ? <UploadForm groupId={group.groupId} {...album.limits} />
             : <p className="text-muted">Photos can be added while the group is active. The ones that are here stay visible.</p>}
           </Card>
@@ -56,31 +57,20 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
           </>
         )}>
           {!album.names && <Notice>Names are temporarily unavailable.</Notice>}
-          {/* Also without photos: it says that the last one was deleted. */}
+          {/* Like a chat: the newest at the bottom. Also without photos: it says that the last one was deleted. */}
           <Gallery
-            photos={album.photos.map((photo) => ({
+            older={album.nextPageToken && `${path}?${new URLSearchParams({ page: album.nextPageToken })}`} newest={pageToken && path}
+            photos={album.photos.filter((photo) => photo.caption !== GROUP_PICTURE).reverse().map((photo) => ({
               groupId: group.groupId, photoId: photo.photoId, caption: photo.caption, contentType: photo.contentType,
               uploader: album.names?.get(photo.uploaderAccountId) || "Unknown member", added: photo.createTime, isMine: photo.uploaderAccountId === me.accountId,
               byteSize: Number(photo.byteSize), width: photo.width, height: photo.height, thumbnailReady: photo.thumbnailReady,
               canDelete: photo.uploaderAccountId === me.accountId || group.ownerAccountId === me.accountId,
             }))}
           />
-          {album.photos.length === 0 && <Card><Empty icon="photo">There are no photos {pageToken ? "on this page" : "yet"}.</Empty></Card>}
-          <Pagination path={path} current={pageToken} next={album.nextPageToken} />
         </Columns>
       )}
     </>
   );
-}
-
-const TYPES: Partial<Record<Schemas["ImageType"], string>> = { IMAGE_TYPE_JPEG: "image/jpeg", IMAGE_TYPE_PNG: "image/png", IMAGE_TYPE_WEBP: "image/webp" };
-
-function uploadLimits(rules: Schemas["RuleSet"] | undefined): { types: string[]; maximumBytes: number } {
-  const accepted = (rules?.acceptedImageTypes ?? []).flatMap((type) => TYPES[type] ?? []);
-  return {
-    types: accepted.length ? accepted : [...PHOTO_TYPES],
-    maximumBytes: Math.min(Number(rules?.maximumImageBytes ?? MAXIMUM_PHOTO_BYTES), MAXIMUM_PHOTO_BYTES),
-  };
 }
 
 /** Space that running uploads hold counts as used, as it does for the next upload. */

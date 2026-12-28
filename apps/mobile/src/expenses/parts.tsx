@@ -15,7 +15,7 @@ import { isRefusal } from "./pages";
 /** What expenses and events need and src/ui/parts does not have yet. */
 
 /** A page with its title, except in a tab, which has its own. Pulling it down reads it again. The keyboard never covers a field. */
-export function Screen({ title, section, reload, children }: { title?: string; section?: Section; reload?: () => Promise<void>; children: ReactNode }) {
+export function Screen({ title, section, reload, footer, endKey, children }: { title?: string; section?: Section; reload?: () => Promise<void>; footer?: ReactNode; /** See Page. */ endKey?: string; children: ReactNode }) {
   const colours = useColours();
   const headerHeight = useHeaderHeight();
   const [isPulled, setPulled] = useState(false);
@@ -26,7 +26,7 @@ export function Screen({ title, section, reload, children }: { title?: string; s
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1, backgroundColor: colours.page }}>
       {title !== undefined && !section && <Stack.Screen options={{ title }} />}
-      <Page section={section} refreshControl={reload && <RefreshControl refreshing={isPulled} onRefresh={pull} colors={[colours.accent]} tintColor={colours.accent} progressBackgroundColor={colours.surface} />}>{children}</Page>
+      <Page section={section} footer={footer} endKey={endKey} refreshControl={reload && <RefreshControl refreshing={isPulled} onRefresh={pull} colors={[colours.accent]} tintColor={colours.accent} progressBackgroundColor={colours.surface} />}>{children}</Page>
     </KeyboardAvoidingView>
   );
 }

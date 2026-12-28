@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text as NativeText, type TextProps, View } from "react-native";
 import { GroupHeader, GroupStatus, type Section } from "@/groups/frame";
 import { describeError } from "@/lib/api/errors";
@@ -25,14 +25,35 @@ export function Text({ kind = "body", tone, style, ...rest }: TextProps & { kind
   );
 }
 
-/** `section` puts the half oval of the group on top. It scrolls away with the page. */
-export function Page({ children, footer, refreshControl, section, ref }: {
-  children: ReactNode; footer?: ReactNode; refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"]; section?: Section; ref?: Ref<React.ComponentRef<typeof ScrollView>>;
+/**
+ * `section` puts the half oval of the group on top. It scrolls away with the page. With `endKey` the page starts at its end, like a chat, and
+ * goes there again when the key changes. What is added above does not move what somebody looks at.
+ */
+export function Page({ children, footer, refreshControl, section, endKey, ref }: {
+  children: ReactNode; footer?: ReactNode; refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"]; section?: Section; endKey?: string; ref?: Ref<React.ComponentRef<typeof ScrollView>>;
 }) {
   const colours = useColours();
+  const own = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const place = useRef({ isAtEnd: false, y: 0, height: 0 });
+  useEffect(() => {
+    if (endKey === undefined) return;
+    place.current.isAtEnd = true;
+    own.current?.scrollToEnd({ animated: false });
+  }, [endKey]);
+  const atEnd: Partial<React.ComponentProps<typeof ScrollView>> = endKey === undefined ? { ref } : {
+    ref: own, scrollEventThrottle: 32,
+    onScroll: ({ nativeEvent }) => { place.current.y = nativeEvent.contentOffset.y; },
+    onScrollBeginDrag: () => { place.current.isAtEnd = false; },
+    onContentSizeChange: (_, height) => {
+      const grown = height - place.current.height;
+      place.current.height = height;
+      if (place.current.isAtEnd) own.current?.scrollToEnd({ animated: false });
+      else if (grown > 0) own.current?.scrollTo({ y: place.current.y + grown, animated: false });
+    },
+  };
   return (
     <View style={{ flex: 1, backgroundColor: colours.page }}>
-      <ScrollView ref={ref} contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
+      <ScrollView {...atEnd} contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
         {section && <GroupHeader current={section} />}
         <View style={{ padding: EDGE, paddingTop: section ? 8 : EDGE, gap: 16 }}>{section && <GroupStatus />}{children}</View>
       </ScrollView>

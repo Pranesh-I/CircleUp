@@ -121,17 +121,12 @@ test("a group that is too small can be read, and whoever was removed sees nothin
   await expect(page.getByText("Hello Asha")).toHaveCount(0);
 });
 
-test("the owner chooses a photo and a banner from the album", async ({ page, username, browser }) => {
+test("members see the photo and the banner of a group, and the initials when it is gone", async ({ page, username, browser }) => {
   const { ravi, groupId } = await hikers(username);
   const photoId = await gateway("addPhoto", groupId, ravi, "Lake view", 1);
+  await gateway("setGroupPictures", groupId, photoId);
   await signIn(page, username, `/groups/${groupId}/settings`);
-  await page.getByRole("button", { name: "Change photo" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Use: Lake view" }).click();
-  await expect(page.getByText("The group’s photo is changed.")).toBeVisible();
   await expect(page.locator(".oval-group .group-picture")).toBeVisible();
-  await page.getByRole("button", { name: "Change banner" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Use: Lake view" }).click();
-  await expect(page.getByText("The banner is changed.")).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();
   await signIn(other, ravi, "/groups");

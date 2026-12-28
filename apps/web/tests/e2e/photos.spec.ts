@@ -128,7 +128,7 @@ test("pages through a large album on a phone", async ({ page, username }) => {
   await signIn(page, username, path);
   await shown(page, "Photo 25");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await page.getByRole("link", { name: "Next page" }).click();
+  await page.getByRole("link", { name: "Older photos" }).click();
   await shown(page, "Photo 1");
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
 });

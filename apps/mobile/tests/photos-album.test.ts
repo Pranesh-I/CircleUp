@@ -37,7 +37,12 @@ beforeEach(() => {
 describe("the album", () => {
   it("has the photos, who added them, and the space with running uploads", async () => {
     expect(await loadAlbum(api, "g", 1)).toMatchObject({ isActive: true, album: { photos: [{ photoId: photo.photoId }], hasMore: true, names: { r: "Ravi" }, used: 1000, limit: 1000 } });
-    expect((await loadAlbum(api, "g", 2)).album).toMatchObject({ photos: [{}, { photoId: "second" }], hasMore: false });
+    expect((await loadAlbum(api, "g", 2)).album).toMatchObject({ photos: [{ photoId: "second" }, { photoId: photo.photoId }], hasMore: false });
+  });
+
+  it("leaves out the pictures of the group itself", async () => {
+    answers["/v1/groups/g/photos"] = { photos: [{ ...photo, photoId: "banner", caption: "circleup:group-picture" }, photo], nextPageToken: "" };
+    expect((await loadAlbum(api, "g", 1)).album).toMatchObject({ photos: [{ photoId: photo.photoId }] });
   });
 
   it.each(["FEATURE_DISABLED", "GROUP_NOT_ACTIVE"])("explains %s", async (reason) => {

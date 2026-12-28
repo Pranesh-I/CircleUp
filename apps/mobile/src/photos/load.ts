@@ -2,7 +2,7 @@ import { closedReason, somePages } from "@/expenses/pages";
 import { type ApiClient, type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { loadNames, UNKNOWN } from "@/lib/people";
-import { isStorage, type Limits, limitsOf } from "./rules";
+import { GROUP_PICTURE, isStorage, type Limits, limitsOf } from "./rules";
 
 /** Whether photos can be added now, and which. */
 export async function loadLimits(api: ApiClient, groupId: string): Promise<{ isActive: boolean; limits: Limits }> {
@@ -24,7 +24,7 @@ export const VIEWING: Record<string, string> = {
   STORAGE_UNKNOWN: "Photos are not set up correctly here, so nothing was loaded. Contact support.",
 };
 
-/** The newest photos and the space they use. */
+/** The newest photos, the newest at the end as in a chat, and the space they use. Without the pictures of the group itself. */
 export async function loadAlbum(api: ApiClient, groupId: string, pages: number) {
   const inGroup = { path: { groupId } };
   const [{ group }, album] = await Promise.all([
@@ -36,7 +36,7 @@ export async function loadAlbum(api: ApiClient, groupId: string, pages: number) 
       }),
       unwrap(api.GET("/v1/groups/{groupId}/storage", { params: inGroup })),
     ]).then(async ([{ items: photos, next }, storage]) => ({
-      photos, hasMore: !!next, names: await loadNames(api, photos.map((photo) => photo.uploaderAccountId)),
+      photos: photos.filter((photo) => photo.caption !== GROUP_PICTURE).reverse(), hasMore: !!next, names: await loadNames(api, photos.map((photo) => photo.uploaderAccountId)),
       // Space that running uploads hold counts as used, as it does for the next upload.
       used: Number(storage.usedBytes) + Number(storage.reservedBytes), limit: Number(storage.limitBytes),
     })).catch((error: unknown) => {

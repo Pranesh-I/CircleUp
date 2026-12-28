@@ -3,7 +3,11 @@ import type { Schemas } from "@/lib/api/client";
 /** Approved maximum for one photo. A group's own rules can only be stricter. */
 export const MAXIMUM_PHOTO_BYTES = 10_000_000;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-export const CAPTION_LENGTH = 500;
+/**
+ * The caption of a picture that was added as the photo or banner of a group. Nobody writes captions any more, so this one says that the
+ * picture does not belong into the album. The same text as in apps/web/src/lib/photo-upload.ts.
+ */
+export const GROUP_PICTURE = "circleup:group-picture";
 export interface Limits { types: string[]; bytes: number }
 
 const TYPES: Partial<Record<Schemas["ImageType"], string>> = { IMAGE_TYPE_JPEG: "image/jpeg", IMAGE_TYPE_PNG: "image/png", IMAGE_TYPE_WEBP: "image/webp" };

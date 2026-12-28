@@ -80,6 +80,18 @@ describe("map through our server", () => {
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/11720|7599/);
   });
 
+  it("tries again when a connection fails, and shows an old part when all fail", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    map.mode = "cut";
+    map.cuts = 2;
+    expect((await tile("1", "0", "0")).status).toBe(200);
+    const kept = (globalThis as unknown as { circleupMap: { kept: Map<string, { until: number }> } }).circleupMap.kept;
+    for (const one of kept.values()) one.until = 0;
+    map.cuts = 99;
+    expect((await tile("1", "0", "0")).status).toBe(200);
+    expect((await tile("1", "1", "0")).status).toBe(503);
+  }, 10_000);
+
   it("gives up on a slow provider after five seconds", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     map.mode = "slow";
