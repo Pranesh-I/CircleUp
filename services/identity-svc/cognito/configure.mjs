@@ -53,7 +53,8 @@ export function configure({ aws, pool, origins, apply, log = () => {} }) {
   const region = pool.split('_')[0];
   const { UserPool: found } = aws(['describe-user-pool'], { UserPoolId: pool });
   const problems = [];
-  if (!found.AdminCreateUserConfig?.AllowAdminCreateUserOnly) problems.push('the pool allows public sign-up; V1 is invitation-only');
+  // Anybody may register (CU-219), so the address must be verified by Cognito: Identity accepts no other.
+  if (!found.AdminCreateUserConfig?.AllowAdminCreateUserOnly && !found.AutoVerifiedAttributes?.length) problems.push('the pool allows public sign-up without verifying the address');
   if ((found.Policies?.PasswordPolicy?.MinimumLength ?? 0) < 12) problems.push('the minimum password length is below 12');
   const domain = found.CustomDomain ?? found.Domain;
   if (!domain) problems.push('the pool has no managed-login domain, so there is no hosted sign-in page');

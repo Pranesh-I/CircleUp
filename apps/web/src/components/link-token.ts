@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
  * Browsers do not send the fragment to any server, so it stays out of logs. It moves to
  * sessionStorage at once, which clears the address bar and survives signing in.
  */
-export type LinkKind = "organization-invitation" | "group-invitation";
+export type LinkKind = "group-invitation";
 
 const storageKey = (kind: LinkKind) => `circleup:${kind}`;
 const CHANGED = "circleup:link-token";

@@ -41,7 +41,6 @@ export class FakeGateway {
   /** Seconds that signed links of this person work. */
   readonly #linkSeconds = new Map<string, number>();
   readonly #accounts = new Map<string, Schemas["Account"]>();
-  readonly #organizationInvitations = new Map<string, "valid" | "expired">();
   readonly #groups = new Map<string, Group>();
   readonly #reports: Schemas["Report"][] = [];
   readonly #hiddenProfiles = new Set<string>();
@@ -49,14 +48,10 @@ export class FakeGateway {
   readonly #unbuilt = new Set<string>();
   readonly #results = new Map<string, { request: string; status: number; body: unknown }>();
   readonly #lastToken = new Map<string, string>();
-  readonly #organization: Schemas["Organization"] = { organizationId: "org-riverside", name: "Riverside Club", region: "IN", memberCount: 12, createTime: later(-HOUR) };
   #server?: http.Server;
   readonly #sockets = new WebSocketServer({ noServer: true, autoPong: false });
   readonly #watching = new Map<WebSocket, string>();
   readonly #silent = new Set<string>();
-  /** Invitations to organizations of people who have an account, by username. */
-  readonly #furtherInvitations = new Map<string, Schemas["OrganizationInvitation"][]>();
-  readonly #furtherOrganizations: Schemas["Organization"][] = [];
   readonly #preferences = new Map<string, Schemas["Preferences"]>();
 
   constructor(oidc: FakeOidc, storage?: FakeStorage, livekit?: FakeLiveKit) {
@@ -76,36 +71,15 @@ export class FakeGateway {
       accountId, displayName, avatarUrl: "", status: "ACCOUNT_STATUS_ACTIVE", platformRole: "PLATFORM_ROLE_NONE",
       ageAssurance: "AGE_ASSURANCE_SELF_DECLARED",
       contacts: [{ contactId: randomUUID(), kind: "CONTACT_KIND_EMAIL", address: `${username}@example.com`, verified: true }],
-      organizations: [{ organizationId: this.#organization.organizationId, role: "ORGANIZATION_ROLE_MEMBER", region: "IN" }],
+      organizations: [],
       createTime: later(0),
     });
     return accountId;
   }
 
-  inviteToOrganization(state: "valid" | "expired" = "valid"): string {
-    const token = randomUUID();
-    this.#organizationInvitations.set(token, state);
-    return token;
-  }
-
   /** How often this person's client has called an operation. */
   sent(username: string, operation: string): number {
     return this.requests.filter((one) => one.username === username && one.operation === operation).length;
-  }
-
-  /** Invite somebody who has an account to another organization. */
-  inviteToFurtherOrganization(username: string, name: string): void {
-    const organization = { organizationId: randomUUID(), name, region: "IN", memberCount: 3, createTime: later(-HOUR) };
-    this.#furtherOrganizations.push(organization);
-    this.#furtherInvitations.set(username, [...(this.#furtherInvitations.get(username) ?? []), {
-      invitationId: randomUUID(), organizationId: organization.organizationId, organizationName: name, status: "ORGANIZATION_INVITATION_STATUS_PENDING",
-      addressHint: `${username[0]}***@example.com`, expireTime: later(48 * HOUR),
-    }]);
-  }
-
-  /** The only administrator, as far as leaving is concerned. */
-  makeOrganizationAdmin(username: string): void {
-    this.#accounts.get(username)!.organizations[0]!.role = "ORGANIZATION_ROLE_ADMIN";
   }
 
   setAccountStatus(username: string, status: Schemas["AccountStatus"]): void {
@@ -522,13 +496,9 @@ export class FakeGateway {
     registerAccount: ({ account, username, body }) => {
       if (account) throw new Refusal(409, "ALREADY_EXISTS", "This sign-in already has an account");
       if (!body.displayName?.trim()) throw invalid("Display name is required");
-      const state = this.#organizationInvitations.get(body.organizationInvitationToken ?? "");
-      if (!state) throw new Refusal(422, "INVITATION_INVALID");
-      if (state === "expired") throw new Refusal(422, "INVITATION_EXPIRED");
       const adultSince = new Date();
       adultSince.setUTCFullYear(adultSince.getUTCFullYear() - 18);
       if (new Date(body.dateOfBirth!) > adultSince) throw new Refusal(422, "AGE_NOT_ELIGIBLE");
-      this.#organizationInvitations.delete(body.organizationInvitationToken!);
       this.register(username, body.displayName.trim());
       return { account: this.#accounts.get(username) };
     },
@@ -575,27 +545,6 @@ export class FakeGateway {
         .filter((a) => query.getAll("accountIds").includes(a.accountId) && visible.has(a.accountId) && !this.#hiddenProfiles.has(a.accountId))
         .map(({ accountId, displayName, avatarUrl }) => ({ accountId, displayName, avatarUrl }));
       return { profiles };
-    },
-    listOrganizations: ({ account }) => ({
-      organizations: [this.#organization, ...this.#furtherOrganizations].filter((one) => account!.organizations.some((o) => o.organizationId === one.organizationId)), nextPageToken: "",
-    }),
-    listMyOrganizationInvitations: ({ username }) => ({ invitations: this.#furtherInvitations.get(username) ?? [], nextPageToken: "" }),
-    acceptOrganizationInvitation: ({ username, account, body }) => {
-      const { organizationId } = this.#answerOrganization(username, body);
-      const membership: Schemas["OrganizationMembership"] = { organizationId, role: "ORGANIZATION_ROLE_MEMBER", region: "IN" };
-      account!.organizations.push(membership);
-      return { membership };
-    },
-    declineOrganizationInvitation: ({ username, body }) => {
-      this.#answerOrganization(username, body);
-      return {};
-    },
-    leaveOrganization: ({ account, path }) => {
-      const mine = account!.organizations.find((o) => o.organizationId === path.organizationId);
-      if (!mine) throw new Refusal(404, "NOT_FOUND", "Organization not found");
-      if (mine.role === "ORGANIZATION_ROLE_ADMIN") throw new Refusal(422, "LAST_ORGANIZATION_ADMIN", "Appoint another administrator first");
-      account!.organizations = account!.organizations.filter((o) => o !== mine);
-      return {};
     },
     createGroup: ({ account, body }) => {
       if (!body.name?.trim()) throw invalid("Name is required");
@@ -1071,14 +1020,6 @@ export class FakeGateway {
     if (group.value.status === "GROUP_STATUS_SUSPENDED") throw new Refusal(422, "GROUP_NOT_ACTIVE");
     if (group.value.ownerAccountId !== call.account!.accountId) throw new Refusal(403, "PERMISSION_DENIED");
     return group;
-  }
-
-  #answerOrganization(username: string, { invitationId }: Body): Schemas["OrganizationInvitation"] {
-    const all = this.#furtherInvitations.get(username) ?? [];
-    const found = all.find((one) => one.invitationId === invitationId);
-    if (!found) throw new Refusal(422, "INVITATION_INVALID");
-    this.#furtherInvitations.set(username, all.filter((one) => one !== found));
-    return found;
   }
 
   #usableInvitation({ token, invitationId }: Body): { group: Group; invitation: Invitation } {

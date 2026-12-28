@@ -30,7 +30,8 @@ DIRECT = {
         ("organization_name", "token")),
     "GROUP_INVITATION": (
         "Invitation to a group",
-        "You are invited to the group {group_name} on CircleUp. Sign in with this address to answer.", ("group_name",)),
+        "You are invited to the group {group_name} on CircleUp. Open CircleUp and sign in with this address to answer. "
+        "If you are new, choose Create an account and use this address.", ("group_name",)),
 }
 
 

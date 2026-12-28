@@ -6,17 +6,18 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 
 | Limit | Why |
 | --- | --- |
-| Invitations by email and SMS are not delivered | Email can be sent since 26 December, but no mail account is set up. SMS providers cost money. The person sees the invitation in CircleUp, or gets a link |
+| CircleUp sends no text messages | Every provider costs money in real use. For a phone number, the owner sends a ready invitation link from their own phone or with WhatsApp. Invitations by email are delivered where a mail account is set up (`infra/compose/email.yaml`) |
 | No code is delivered for a new email address or phone number, so it stays unverified | The same: no mail account is set up, and there is no SMS provider. The pages do not promise a code |
 | After "Sign out on all devices" another phone may still ring for calls until CircleUp is opened on it | The sessions end, but the server keeps the phone's address for notifications. Both apps say so |
 | Only five kinds of notification have a switch: incoming call, group invitation, event changed, event reminder, event started | The services send no other kinds to phones, so a switch for them would do nothing |
 | An invitation link leads to the web app on this laptop | CircleUp runs only here. On the phone, copy the link and use "Open an invitation link" |
 | The minimum age is 18. An administrator cannot set it lower | An approved rule |
-| Signing up needs the invitation of an organization | An approved rule |
+| Signing up and signing in work with an email address, not with a phone number | The Cognito user pool accepts only email addresses, and AWS cannot change that in an existing pool. Codes by SMS cost money |
+| At most 50 emails a day for new sign-ups and forgotten passwords | The limit of Cognito's own mail sender, for the whole AWS account. More needs Amazon SES |
+| Organizations are not shown in the apps | Decided on 28 December. The server still has them, and the admin portal keeps their pages under `/organizations`, outside the menu |
 | "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
 | Chat has text only: no unread count, no notification for a message, no editing, no reporting of a single message | Not built |
 | An open chat asks the server every 2 seconds | Simple and reliable for a demo. It was not tested with many people |
-| The photo and banner of a group must be in its Photos first | They are photos of the album |
 | "Online now" can stay for about two minutes after somebody has left | The apps report once a minute |
 
 ## Where it runs

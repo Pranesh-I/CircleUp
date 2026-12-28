@@ -78,3 +78,9 @@ test('origins must be safe', () => {
   assert.equal(checkOrigin('https://app.example.com'), 'https://app.example.com');
   for (const bad of ['http://app.example.com', 'https://app.example.com/', 'https://a.example/x', 'x', 'javascript:alert(1)']) assert.throws(() => checkOrigin(bad));
 });
+
+test('accepts public sign-up when Cognito verifies the address', () => {
+  const { state, aws } = cognito({ pool: { AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }, AutoVerifiedAttributes: ['email'] } });
+  configure({ aws, pool, origins, apply: true });
+  assert.equal(state.clients.length, 1);
+});

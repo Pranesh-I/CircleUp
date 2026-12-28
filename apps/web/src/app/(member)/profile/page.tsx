@@ -3,23 +3,16 @@ import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { unwrap } from "@/lib/api/client";
 import { asMember } from "@/server/member";
 import { ContactForm, NameForm, VerifyContact } from "./forms";
-import { Organizations } from "./organizations";
 import { SignOutEverywhere } from "./sign-out-everywhere";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  const { account, organizations, invitations } = await asMember("/profile", async (api) => {
-    const [me, list, waiting] = await Promise.all([
-      unwrap(api.GET("/v1/me")),
-      // Names only. The profile stays usable without them.
-      unwrap(api.GET("/v1/organizations", { params: { query: { pageSize: 100 } } })).catch(() => undefined),
-      unwrap(api.GET("/v1/organization-invitations", { params: { query: { pageSize: 50 } } })).catch(() => undefined),
-    ]);
-    if (!me.account) throw new Error("the API returned no account");
-    return { account: me.account, organizations: list?.organizations ?? [], invitations: waiting?.invitations };
+  const account = await asMember("/profile", async (api) => {
+    const { account } = await unwrap(api.GET("/v1/me"));
+    if (!account) throw new Error("the API returned no account");
+    return account;
   });
-  const nameOf = (id: string) => organizations.find((o) => o.organizationId === id)?.name ?? "Unknown organization";
   const hasVerifiedContact = account.contacts.some((c) => c.verified);
 
   return (
@@ -45,10 +38,6 @@ export default async function ProfilePage() {
           ))}
         </ul>
         <ContactForm />
-      </Card>
-
-      <Card title="Organizations">
-        <Organizations invitations={invitations} mine={account.organizations.map(({ organizationId, role }) => ({ organizationId, name: nameOf(organizationId), isAdmin: role === "ORGANIZATION_ROLE_ADMIN" }))} />
       </Card>
 
       <Card title="Debts">

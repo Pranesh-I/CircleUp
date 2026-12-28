@@ -40,7 +40,7 @@ Requirements: FR-01, T-01
 
 As an invited person, I want to register and sign in, so that I can use CircleUp.
 
-- Registration needs an organization's invitation and a declared age of 18 or more, checked on the server.
+- Registration needs a verified email address and a declared age of 18 or more, checked on the server. No invitation is needed.
 - The same account works on the web and the phone.
 
 **Built.** Available on: W, P. The age is declared, not verified.\
@@ -119,7 +119,7 @@ As a group owner, I want to invite people by link, email or phone number, so tha
 - A link works once, for 7 days, and can be withdrawn.
 - The answer does not reveal whether an address has an account.
 
-**Partly built.** Available on: W, P. Links work. Email and SMS are not sent: the person sees the invitation in CircleUp.\
+**Partly built.** Available on: W, P. Links and email work. For a phone number the owner sends a ready link from their phone or with WhatsApp (CU-223): CircleUp sends no SMS.\
 Tests: Group `test_invitations.py`, `test_addressed_invitations.py`, `test_manage_invitations.py`; web `invitations.spec.ts`
 
 ### US-09
@@ -432,7 +432,7 @@ As an organization administrator, I want to invite people and manage roles, so t
 - I manage only my own organization.
 - The last administrator cannot step down.
 
-**Partly built.** Available on: A. Invitations are not delivered, there is no email or SMS provider.\
+**Built, but out of the menu since 28 December 2026** (CU-222). Available on: A, under `/organizations`.\
 Tests: Identity `test_organizations.py`; admin `organizations.spec.ts`
 
 ### US-37
@@ -453,12 +453,8 @@ As a person who already has an account, I want to join or leave a further organi
 - The rules of that organization apply.
 - When I leave, my account and my groups stay. The only administrator cannot leave.
 
-**Built.** Available on: W, P. An invitation appears only if the invited address is verified on the account. CU-207. **By hand: NOT RUN.**\
-Tests: Identity [`test_organizations.py`](../../services/identity-svc/tests/test_organizations.py); web [`organizations.spec.ts`](../../apps/web/tests/e2e/organizations.spec.ts); mobile [`organizations.test.ts`](../../apps/mobile/tests/organizations.test.ts)
-
-## Chat, pictures and online status
-
-CU-195
+**Hidden since 28 December 2026.** Organizations are not shown to members (CU-220, CU-221). The server still supports them. The pages are in Git, up to CU-218.\
+Tests: Identity [`test_organizations.py`](../../services/identity-svc/tests/test_organizations.py)
 
 ### US-39
 

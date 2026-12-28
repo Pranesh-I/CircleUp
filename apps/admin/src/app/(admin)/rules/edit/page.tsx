@@ -26,7 +26,7 @@ export default async function EditRulesPage({ searchParams }: PageProps<"/rules/
       <BackLink href={rulesHref(scope)}>Rules for {name}</BackLink>
       <PageHeader title={`Change the rules for ${name}`}>
         {scope.kind === "GLOBAL"
-          ? "They count for all groups. Regions and organizations can only be stricter."
+          ? "They count for all groups. Regions can only be stricter."
           : "They count together with the wider rules, and the stricter value wins. Leave a field empty to set nothing here."}
       </PageHeader>
       <RuleEditor

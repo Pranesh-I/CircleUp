@@ -38,20 +38,20 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
         key={JSON.stringify(filter)} path="/accounts" action="Search"
         fields={[
           { name: "q", label: admin.isPlatform ? "Name, or a whole email address or phone number" : "Name", value: text },
-          ...(organizations.length > 1 || admin.isPlatform ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
+          ...(organizations.length > 1 && !admin.isPlatform ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
           { name: "status", label: "Status", value: status ?? "", options: [{ value: "", label: "All" }, ...optionsOf(ACCOUNT_STATUS)] },
         ]}
       />
       {accounts.length === 0 && <Empty icon="person">{Object.keys(filter).length > 0 || pageToken ? "Nobody fits this search." : "There is no account yet."}</Empty>}
       {accounts.length > 0 && (
         <Table
-          label="Users" columns={["User", "Status", "Organizations", "Registered", ...(admin.isPlatform ? ["Action"] : [])]}
+          label="Users" columns={["User", "Status", ...(admin.isPlatform ? [] : ["Organizations"]), "Registered", ...(admin.isPlatform ? ["Action"] : [])]}
           rows={accounts.map((account) => ({
             key: account.accountId,
             cells: [
               <Person key="name" accountId={account.accountId} name={account.accountId === admin.accountId ? `${account.displayName} (you)` : account.displayName || "No name"} note={admin.isPlatform ? account.contacts.map((c) => c.address).join(", ") || "No contacts" : undefined} />,
               <Status key="status" {...labelOf(ACCOUNT_STATUS, account.status)} />,
-              account.organizations.map((o) => names.get(o.organizationId) ?? "Unknown").join(", ") || "None", formatTime(account.createTime),
+              ...(admin.isPlatform ? [] : [account.organizations.map((o) => names.get(o.organizationId) ?? "Unknown").join(", ") || "None"]), formatTime(account.createTime),
               ...(admin.isPlatform ? [account.accountId === admin.accountId || account.status === "ACCOUNT_STATUS_DELETED" ? "None" : <Suspension key="action" what="account" id={account.accountId} name={account.displayName || "No name"} isSuspended={account.status === "ACCOUNT_STATUS_SUSPENDED"} isInList />] : []),
             ],
           }))}

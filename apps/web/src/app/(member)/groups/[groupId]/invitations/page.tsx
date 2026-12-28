@@ -40,7 +40,7 @@ export default async function InvitationsPage({ params, searchParams }: PageProp
         <Columns isSideFirst side={(
           <>
             <Card title="Invitation link"><InvitationLink groupId={group.groupId} /></Card>
-            <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} /></Card>
+            <Card title="Invite by email or phone"><InviteAddress groupId={group.groupId} groupName={group.name} /></Card>
           </>
         )}>
           <Card title="Open invitations">

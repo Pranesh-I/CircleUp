@@ -52,7 +52,7 @@ export function Features({ scope, name, active, author, inForce, wider, mayEdit 
                   }}
                 >
                   <p>{isOn ? feature.off : feature.on}</p>
-                  <p>This counts at once.{!isOn && scope.kind === "GLOBAL" && " It stays off where a region or an organization has switched it off."}</p>
+                  <p>This counts at once.{!isOn && scope.kind === "GLOBAL" && " It stays off where a region has switched it off."}</p>
                 </ConfirmAction>
               )}
             </li>

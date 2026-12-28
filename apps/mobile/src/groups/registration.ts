@@ -1,4 +1,4 @@
-export interface Registration { displayName: string; dateOfBirth: string; organizationInvitationToken: string }
+export interface Registration { displayName: string; dateOfBirth: string }
 export type Problems = Partial<Record<keyof Registration, string>>;
 
 /** "14 8 1999", "14/08/1999" or "14.8.1999" to 1999-08-14. Undefined if there is no such day. */
@@ -11,20 +11,18 @@ export function parseDay(text: string): string | undefined {
 }
 
 /** Only what the form itself can know. Whether somebody is old enough is the server's decision. */
-export function check(input: { displayName: string; birthday: string; code: string }, today = new Date().toISOString().slice(0, 10)): { registration?: Registration; problems: Problems } {
+export function check(input: { displayName: string; birthday: string }, today = new Date().toISOString().slice(0, 10)): { registration?: Registration; problems: Problems } {
   const problems: Problems = {};
   const displayName = input.displayName.trim();
   const dateOfBirth = parseDay(input.birthday);
-  const organizationInvitationToken = input.code.trim();
   if (!displayName) problems.displayName = "Enter the name other members will see.";
   if (!dateOfBirth) problems.dateOfBirth = "Enter the day, the month and the year, for example 14 8 1999.";
   else if (dateOfBirth > today) problems.dateOfBirth = "Your date of birth cannot be in the future.";
-  if (!organizationInvitationToken) problems.organizationInvitationToken = "Enter the code from your invitation.";
-  return Object.keys(problems).length || !dateOfBirth ? { problems } : { registration: { displayName, dateOfBirth, organizationInvitationToken }, problems };
+  return Object.keys(problems).length || !dateOfBirth ? { problems } : { registration: { displayName, dateOfBirth }, problems };
 }
 
-/** Refusals that belong to one field are shown at that field. */
-export function fieldOf(reason: string | undefined): keyof Registration | undefined {
-  if (reason === "AGE_NOT_ELIGIBLE") return "dateOfBirth";
-  return ["INVITATION_INVALID", "INVITATION_EXPIRED", "CONTACT_NOT_VERIFIED"].includes(reason ?? "") ? "organizationInvitationToken" : undefined;
-}
+/** The profile, where an address is usually verified, does not exist yet. */
+export const REFUSALS = {
+  CONTACT_NOT_VERIFIED: "Your email address is not verified yet. Sign out, sign in again and enter the code that was sent to it.",
+  ALREADY_EXISTS: "There is already an account with this email address. Sign out and sign in the way you did before.",
+};

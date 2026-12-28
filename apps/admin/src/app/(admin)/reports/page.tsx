@@ -34,13 +34,13 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   return (
     <>
       <PageHeader title="Reports">
-        {admin.isPlatform ? `Reports from groups without an organization${organizations.length > 0 ? ", and from the organizations that you administer" : ""}. Other organizations handle their own.` : "Reports from the groups of your organization."} Newest first.
+        {admin.isPlatform ? "What members have reported." : "Reports from the groups of your organization."} Newest first.
       </PageHeader>
       <Filter
         key={JSON.stringify(filter)} path="/reports"
         fields={[
           { name: "status", label: "Status", value: filter.status, options: [...optionsOf(REPORT_STATUS), { value: ALL, label: "All" }] },
-          ...(organizations.length > 1 || (admin.isPlatform && organizations.length > 0) ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
+          ...(organizations.length > 1 && !admin.isPlatform ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
         ]}
       />
       {reports.length === 0 && <Empty icon="flag">{isAll ? "Nothing has been reported yet." : "There is no report with this status."}</Empty>}

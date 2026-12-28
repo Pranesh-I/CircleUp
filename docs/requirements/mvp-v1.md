@@ -7,7 +7,7 @@ Status: APPROVED scope by Pranesh, 21 December 2026. Rules are defined in [busin
 | Item | Approved position |
 | --- | --- |
 | Developer | Pranesh, solo |
-| Audience | Invitation-only, adults 18+, approved-organization controlled pilot |
+| Audience | Everybody aged 18+ with a verified email address (changed on 28 December 2026; before, only by invitation of an organization) |
 | Country | India proposed for controlled pilot; confirm before public launch |
 | Development deadline | 27 December 2026, IST |
 | Review date | 28 December 2026, IST |

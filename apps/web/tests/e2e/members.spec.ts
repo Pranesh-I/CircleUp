@@ -18,22 +18,26 @@ test("invites by email and by phone, and the invited person joins", async ({ pag
   const address = page.getByLabel("Email address or phone number");
 
   await address.fill("98765 43210");
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(address).toBeFocused();
   await expect(address).toHaveAccessibleDescription(/with its country code/);
 
   await address.fill("+91 98765 43210");
   await address.press("Enter");
-  await expect(page.getByText("We are sending an invitation to +919876543210.")).toBeVisible();
+  // Nobody can be reached by CircleUp at a phone number, so the owner gets a link and sends it.
+  await expect(page.getByText("The invitation for +919876543210 is ready.")).toBeVisible();
+  const href = await page.getByRole("link", { name: "Send with WhatsApp" }).getAttribute("href");
+  expect(decodeURIComponent(href!)).toMatch(/^https:\/\/wa\.me\/919876543210\?text=Join Weekend hikers on CircleUp: http:\/\/localhost:3100\/invite#[\w-]+$/);
   await expect(address).toHaveValue("");
   await address.fill(`${username}-guest@example.com`);
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByText(`We are sending an invitation to ${username}-guest@example.com.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Send with WhatsApp" })).toHaveCount(0);
   await expect(members(page)).toHaveCount(2);
-  await expect(page.getByText("+91***10")).toBeVisible();
   // Sent again, it replaces the first.
-  await address.fill("+919876543210");
-  await page.getByRole("button", { name: "Send invitation" }).click();
-  await expect(page.getByText("We are sending an invitation to +919876543210.")).toBeVisible();
+  await address.fill(`${username}-guest@example.com`);
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(address).toHaveValue("");
   await expect(members(page)).toHaveCount(2);
 
   const guest = await browser.newPage();
@@ -49,7 +53,7 @@ test("explains the limit for invitations and keeps the address", async ({ page, 
   await signIn(page, username, `/groups/${groupId}/invitations`);
   await gateway("failNext", username, "createInvitation", { status: 429, reason: "RESOURCE_EXHAUSTED" });
   await page.getByLabel("Email address or phone number").fill("meera@example.com");
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "create an invitation link instead" })).toBeVisible();
   await expect(page.getByLabel("Email address or phone number")).toHaveValue("meera@example.com");
 });

@@ -16,9 +16,10 @@ export default async function HomePage() {
       <Welcome>
         <AccountDeletedNotice />
         <PageHeader title="Keep your circle in one place">
-          Plan, share and settle up with a small private group. CircleUp is open by invitation to people aged 18 and over.
+          Plan, share and settle up with a small private group. CircleUp is open to everybody aged 18 and over.
         </PageHeader>
         <HardLink href={loginHref("/")}>Sign in</HardLink>
+        <p className="mt-3 text-muted">New here? Choose “Create an account” on the next page.</p>
       </Welcome>
     );
   }

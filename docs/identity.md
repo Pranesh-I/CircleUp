@@ -32,7 +32,7 @@ It never shows or stores a token.
 
 ## First organization and administrator
 
-Registration needs an invitation, and an invitation needs an organization. An operator starts:
+Anybody with a verified address can register (CU-219). An invitation to an organization is optional. An operator can still make one:
 
 ```sh
 alias operator='docker compose --env-file .env -f infra/compose/compose.yaml --profile services run --rm --entrypoint python identity-svc -m identity_svc.operator'
@@ -50,8 +50,9 @@ A platform administrator then appoints organization administrators through the A
 
 ## Rules worth knowing
 
-- **Registration** needs a sign-in whose verified email or phone is the invited one, and an age
-  that meets the global, regional and organization rules. A forwarded link does not work.
+- **Registration** needs a sign-in with a verified email or phone, and an age that meets the global and
+  regional rules. With an organization's invitation, the verified address must be the invited one, and the
+  rules of the organization count too. A forwarded invitation does not work.
 - **Access tokens:** signature, issuer, expiry, `token_use` and `client_id` are checked. Signing
   out everywhere refuses all sign-ins from before that moment, also after a token refresh.
 - **Roles** are read from the database on every request. A removed administrator has no rights
@@ -105,6 +106,7 @@ Group's database it allows guessing, so then replace the key and withdraw open a
 | --- | --- |
 | `COGNITO_ISSUER`, `COGNITO_MOBILE_CLIENT_ID`, `COGNITO_WEB_CLIENT_ID` | Empty |
 | `CIRCLEUP_ORGANIZATION_INVITATION_DAYS` | `7`, approved |
+| `CIRCLEUP_PUBLIC_REGION` | `IN`: whose rules count for people who register without an organization |
 | `CIRCLEUP_CONTACT_CODE_MINUTES` | `10`, approved |
 | `CIRCLEUP_CONTACT_REFERENCE_KEY_FILE` | Empty: contact references are refused. Compose sets it |
 

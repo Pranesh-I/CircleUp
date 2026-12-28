@@ -49,7 +49,7 @@ export default async function StartPage() {
   ];
   return (
     <>
-      <PageHeader title="Overview">Hello, {admin.name}. {admin.isPlatform ? "You are a platform administrator." : "You are an administrator of an organization."}</PageHeader>
+      <PageHeader title="Overview">Hello, {admin.name}. {admin.isPlatform ? "You are the administrator of CircleUp." : "You are an administrator of an organization."}</PageHeader>
       <ul className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {numbers.map(({ href, value, text, look }) => <li key={href}><Link href={href} className={`number ${look}`}><b><Odometer>{value}</Odometer></b> {text}</Link></li>)}
       </ul>
@@ -68,13 +68,13 @@ export default async function StartPage() {
           </Card>
           <Card title="What you administer">
             <ul className="list-disc space-y-1 pl-5">
-              {admin.isPlatform && <li>CircleUp as a whole: the rules for everybody and for regions, all users, groups and organizations, and reports from groups without an organization</li>}
-              {organizations.map((o) => <li key={o.organizationId}><strong className="font-medium">{o.name}</strong>: its rules, members, groups and reports</li>)}
+              {admin.isPlatform && <li>CircleUp as a whole: the rules for everybody and for regions, all users, groups and reports</li>}
+              {!admin.isPlatform && organizations.map((o) => <li key={o.organizationId}><strong className="font-medium">{o.name}</strong>: its rules, members, groups and reports</li>)}
             </ul>
           </Card>
         </div>
         <Card title="Rules in force">
-          <p className="mb-2 text-sm text-muted">For {rules.name}.{rules.scope.kind === "GLOBAL" && " A region or an organization can be stricter."}</p>
+          <p className="mb-2 text-sm text-muted">For {rules.name}.{rules.scope.kind === "GLOBAL" && " A region can be stricter."}</p>
           <dl className="mb-4">
             {[...NUMBERS.map((rule) => [rule.label, describeNumber(rule, rules.inForce)] as const), ["Features off", off.join(", ") || "None"] as const].map(([name, value]) => (
               <div key={name} className="flex justify-between gap-4 py-1"><dt>{name}</dt><dd className="text-right font-medium">{value}</dd></div>

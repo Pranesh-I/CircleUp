@@ -10,7 +10,7 @@ All acceptance tests T-01 through T-11 remain NOT RUN. Documentation approval do
 
 - Registration and group joining require completed age >=18, inclusive, with no global upper bound. Organizations may tighten the range but cannot lower the global minimum. Keep separate registration/join min/max fields; an absent maximum means unbounded before scope composition.
 - Compute completed years using the server UTC calendar date. February 29 birthdays advance on March 1 in non-leap years. Recheck age on relevant protected actions; do not trust client-calculated age.
-- The controlled pilot is invitation-only, with verified email or phone, self-declared DOB and invitation by an approved organization. These factors do not verify age. Record age assurance as SELF_DECLARED; no verified-age badge or claim. Identity protects DOB; Group receives derived eligibility facts.
+- Since 28 December 2026 anybody may register with a verified email or phone and a self-declared DOB. An invitation by an organization is optional, and the apps do not offer it. These factors do not verify age. Record age assurance as SELF_DECLARED; no verified-age badge or claim. Identity protects DOB; Group receives derived eligibility facts.
 - School/minor onboarding is excluded from V1. Any future change needs a scope/rule revision and appropriate assurance/safety design.
 - India is the proposed controlled-pilot country. Confirm country and appropriate public-launch age assurance/privacy requirements before public launch (OPEN-13). No public legal-compliance claim follows from this approval; do not collect identity documents ourselves under this pilot design.
 
@@ -78,7 +78,7 @@ Approved by Pranesh as decisions D2 to D10 and D12 (22 December 2026) and D1 and
 
 **Region and organization membership (OPEN-19)**
 
-- An account's region is that of the organization that first invited it. It is never chosen by the client, derived from the device or shown to other members.
+- An account's region is that of the organization that first invited it, or India for somebody who registers without one. It is never chosen by the client, derived from the device or shown to other members.
 - Registration applies the global rules, the region's rules and the inviting organization's rules. Joining a further organization also requires meeting that organization's current rules.
 - A group takes its organization's region. A group without an organization takes its creator's. If the region is unknown, the action is refused.
 - Organization administrators may invite people to, and remove them from, their own organization. They cannot suspend a platform account. Only platform administrators can.

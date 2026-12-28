@@ -24,10 +24,10 @@ export default async function GroupPage({ params }: PageProps<"/groups/[groupId]
     const loaded = await unlessRefused(Promise.all([unwrap(api.GET("/v1/admin/groups/{groupId}", { params: { path: { groupId } } })), administeredOrganizations(api, admin)]));
     if (!loaded?.[0].group) return undefined;
     const [{ group, members }, organizations] = loaded;
-    return { group, members, organizations, nameOf: await loadNames(api, admin, members.map((m) => m.accountId)) };
+    return { group, members, organizations, admin, nameOf: await loadNames(api, admin, members.map((m) => m.accountId)) };
   });
   if (!found) return <NotAllowed />;
-  const { group, members, organizations, nameOf } = found;
+  const { group, members, organizations, admin, nameOf } = found;
   const label = labelOf(GROUP_STATUS, group.status);
   const isClosed = group.status === "GROUP_STATUS_CLOSED";
   return (
@@ -37,7 +37,7 @@ export default async function GroupPage({ params }: PageProps<"/groups/[groupId]
       <Card title="Details">
         <Facts facts={[
           ["Status", <><Status key="status" {...label} />{label.about && <span className="mt-1 block">{label.about}</span>}</>],
-          ["Organization", group.organizationId ? <Link href={`/organizations/${group.organizationId}`} className="inline-flex min-h-11 items-center text-accent underline">{organizations.find((o) => o.organizationId === group.organizationId)?.name ?? "Unknown"}</Link> : "None"],
+          ["Organization", !admin.isPlatform && (group.organizationId ? <Link href={`/organizations/${group.organizationId}`} className="inline-flex min-h-11 items-center text-accent underline">{organizations.find((o) => o.organizationId === group.organizationId)?.name ?? "Unknown"}</Link> : "None")],
           ["Region", regionName(group.region)],
           ["Created", formatTime(group.createTime)],
           ["Group ID", group.groupId],

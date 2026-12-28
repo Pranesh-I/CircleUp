@@ -40,7 +40,7 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
         key={JSON.stringify(filter)} path="/groups" action="Search"
         fields={[
           { name: "q", label: "Name", value: text },
-          ...(organizations.length > 1 || admin.isPlatform ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
+          ...(organizations.length > 1 && !admin.isPlatform ? [{ name: "organization", label: "Organization", value: organizationId, options: [{ value: "", label: "All" }, ...organizations.map((o) => ({ value: o.organizationId, label: o.name }))] }] : []),
           { name: "status", label: "Status", value: status ?? "", options: [{ value: "", label: "All" }, ...optionsOf(GROUP_STATUS)] },
         ]}
       />
@@ -48,12 +48,12 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
       {groups.length === 0 && <Empty icon="people">{nextPageToken ? "No group on this page fits. There is more to search: go to the next page." : isFiltered || pageToken ? "No group fits this search." : "There is no group yet."}</Empty>}
       {groups.length > 0 && (
         <Table
-          label="Groups" columns={["Group", "Status", "Organization", "Members", "Created", "Action"]}
+          label="Groups" columns={["Group", "Status", ...(admin.isPlatform ? [] : ["Organization"]), "Members", "Created", "Action"]}
           rows={groups.map((group) => ({
             key: group.groupId,
             cells: [
               <Link key="name" href={`/groups/${group.groupId}`} className="flex min-h-11 items-center gap-3 text-accent underline"><span className={`group-dot colour-${colourOf(group)}`} /><span className="min-w-0 break-words">{group.name}</span></Link>,
-              <Status key="status" {...labelOf(GROUP_STATUS, group.status)} />, group.organizationId ? names.get(group.organizationId) ?? "Unknown" : "None", group.memberCount, formatTime(group.createTime),
+              <Status key="status" {...labelOf(GROUP_STATUS, group.status)} />, ...(admin.isPlatform ? [] : [group.organizationId ? names.get(group.organizationId) ?? "Unknown" : "None"]), group.memberCount, formatTime(group.createTime),
               group.status === "GROUP_STATUS_CLOSED" ? "None" : <Suspension key="action" what="group" id={group.groupId} name={group.name} isSuspended={group.status === "GROUP_STATUS_SUSPENDED"} isInList />,
             ],
           }))}
