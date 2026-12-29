@@ -25,7 +25,7 @@ function actionOf(start: Start): Pick<Schemas["CreateEventBody"], "startAction" 
 }
 
 /** Plan an event, or change this one. A change sends only what is different, because Event keeps what is left out. */
-export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string; zones: string[]; hasCalls: boolean; event?: Schemas["Event"] }) {
+export function EventForm({ groupId, zones, event, hasCalls, from }: { groupId: string; zones: string[]; hasCalls: boolean; event?: Schemas["Event"]; /** The poll that this new event comes from. */ from?: { pollId: string; title: string; description: string } }) {
   const router = useRouter();
   const isReady = useIsReady();
   const deviceZone = useTimeZone();
@@ -96,7 +96,7 @@ export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string
     if (!event) {
       void create.run({
         title, description, startTime: times.start, timeZone: zone, reminderMinutesBefore: minutes, ...actionOf(chosen),
-        ...(times.end && { endTime: times.end }), ...((place.name || place.address) && { place }),
+        ...(times.end && { endTime: times.end }), ...((place.name || place.address) && { place }), ...(from && { pollId: from.pollId }),
       }, (result) => done(result.event?.eventId));
       return;
     }
@@ -122,9 +122,9 @@ export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string
     // or other reminders would be saved.
     <form onSubmit={submit} noValidate autoComplete="off" className="form-cards">
       <fieldset disabled={!isReady} className="contents">
-      <div className="form-notice"><ErrorNotice error={create.error ?? update.error} /></div>
+      <div className="form-notice"><ErrorNotice error={create.error ?? update.error} messages={from && { FAILED_PRECONDITION: "There is already an event from this poll." }} /></div>
       <Card title="The event">
-      <Field name="title" label="Title" maxLength={200} autoComplete="off" defaultValue={event?.title} error={errors.title} />
+      <Field name="title" label="Title" maxLength={200} autoComplete="off" defaultValue={event?.title ?? from?.title} error={errors.title} />
       {hasStarted
         ? <p className="mb-4">Started: {formatEventTime(event.startTime, undefined, zone)}</p>
         : <Field name="start" type="datetime-local" label="Start" defaultValue={initial.start} error={errors.start} />}
@@ -141,7 +141,7 @@ export function EventForm({ groupId, zones, event, hasCalls }: { groupId: string
         hint={event?.place?.latitude === undefined ? undefined : "This place has a map position. Changing the place or its address removes it."}
       />
       <Field name="placeAddress" label="Address (optional)" maxLength={500} autoComplete="off" defaultValue={event?.place?.address} />
-      <TextAreaField name="description" label="Description (optional)" maxLength={4000} rows={5} defaultValue={event?.description} />
+      <TextAreaField name="description" label="Description (optional)" maxLength={4000} rows={5} defaultValue={event?.description ?? from?.description} />
       </Card>
       <Card title="Start and reminders">
       {hasStarted ? <p className="mb-4 text-muted">The event has started. Its start, start action and reminders can no longer be changed.</p> : (

@@ -14,6 +14,7 @@ const KINDS: [Kind, string, IconName][] = [
   ["NOTIFICATION_KIND_INCOMING_CALL", "Incoming calls", "call"], ["NOTIFICATION_KIND_GROUP_INVITATION", "Invitations to a group", "people"],
   ["NOTIFICATION_KIND_EVENT_CHANGED", "Changed or cancelled events", "event"], ["NOTIFICATION_KIND_EVENT_REMINDER", "Reminders before an event", "event"],
   ["NOTIFICATION_KIND_EVENT_STARTED", "An event starts", "event"],
+  ["NOTIFICATION_KIND_CHAT_MESSAGE", "New messages", "chat"],
 ];
 
 /** Counts at once, for this account on every phone. */
@@ -42,7 +43,7 @@ export function Notifications({ preferences: loaded }: { preferences: Schemas["P
           onChange={(on) => save({ mutedKinds: on ? muted.filter((one) => one !== kind) : [...muted, kind] })}
         />
       ))}
-      <p className="mt-3 text-sm text-muted">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations and events still appear in CircleUp.</p>
+      <p className="mt-3 text-sm text-muted">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. New messages come once for each group, until you open its chat.</p>
     </>
   );
 }

@@ -10,6 +10,7 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const GROUP_PICTURE = "circleup:group-picture";
 /** The server's limit. */
 export const CAPTION_LENGTH = 500;
+export const FOLDER_LENGTH = 60;
 /** What somebody wrote. It can never be the mark above, which would hide the photo. */
 export const captionOf = (text: string) => (text.trim() === GROUP_PICTURE ? "" : text.trim());
 
@@ -18,7 +19,7 @@ const LINK_MS = 14 * 60_000;
 /** Media checks two photos at a time and asks the app to try again when it is busy. */
 const BUSY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 
-export interface Announcement { contentType: string; byteSize: string; sha256: string; caption: string }
+export interface Announcement { contentType: string; byteSize: string; sha256: string; caption: string; folderId?: string }
 export type Stage = "reserving" | "sending" | "checking";
 
 export interface UploadSteps {

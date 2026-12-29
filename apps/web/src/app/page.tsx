@@ -1,5 +1,6 @@
 import { AccountDeletedNotice } from "@/components/account-deleted";
 import { HomeOval } from "@/components/home-oval";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { ButtonLink, HardLink, PageHeader } from "@/components/ui";
 import { Welcome } from "@/components/welcome";
 import { unwrap } from "@/lib/api/client";
@@ -9,6 +10,7 @@ import { currentLook, inMyOrder } from "@/server/look";
 import { asMember } from "@/server/member";
 import { picturesOf } from "@/server/pictures";
 import { currentSession } from "@/server/session";
+import { loadUnread } from "@/server/unread";
 
 export default async function HomePage() {
   if (!await currentSession()) {
@@ -23,15 +25,17 @@ export default async function HomePage() {
       </Welcome>
     );
   }
-  const [{ groups }, waiting] = await asMember("/", (api) => Promise.all([
+  const [{ groups }, waiting, unread] = await asMember("/", (api) => Promise.all([
     unwrap(api.GET("/v1/groups", { params: { query: { pageSize: 50 } } })),
     // Home is worth showing without them.
     unwrap(api.GET("/v1/invitations", { params: { query: { pageSize: 20 } } })).then(({ invitations }) => invitations.length, () => 0),
+    loadUnread(api),
   ]));
   const { wallpaper } = await currentLook();
   return (
     <div className={`home wallpaper-${wallpaper}`}>
-      <HomeOval groups={(await inMyOrder(groups)).map((group) => ({ groupId: group.groupId, name: group.name, colour: colourOf(group), picture: picturesOf(group).picture }))} />
+      <HomeOval groups={(await inMyOrder(groups)).map((group) => ({ groupId: group.groupId, name: group.name, colour: colourOf(group), picture: picturesOf(group).picture, unread: unread.get(group.groupId) }))} />
+      <RefreshOnReturn />
       {waiting > 0 && (
         <div className="home-invitations">
           <p className="font-medium">{waiting === 1 ? "Somebody invited you to a group." : "You have several invitations to groups."}</p>

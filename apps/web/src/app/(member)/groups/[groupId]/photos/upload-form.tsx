@@ -33,7 +33,7 @@ async function previewOf(file: File): Promise<string | undefined> {
 }
 
 /** One or several photos, sent one after the other. Each can have a caption. */
-export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; types: string[]; maximumBytes: number }) {
+export function UploadForm({ groupId, types, maximumBytes, folderId }: { groupId: string; /** The open folder. */ folderId?: string; types: string[]; maximumBytes: number }) {
   const router = useRouter();
   const { send, cancel, stage, progress } = usePhotoUpload(groupId);
   const form = useRef<HTMLFormElement>(null);
@@ -87,7 +87,7 @@ export function UploadForm({ groupId, types, maximumBytes }: { groupId: string; 
     for (const [i, file] of waiting.entries()) {
       setAt({ number: i + 1, of: waiting.length });
       try {
-        await send(file, captionOf(chosen.find((one) => one.file === file)?.caption ?? ""));
+        await send(file, captionOf(chosen.find((one) => one.file === file)?.caption ?? ""), folderId);
         setAdded((all) => [...all, file]);
         setStarted(undefined);
         sent += 1;

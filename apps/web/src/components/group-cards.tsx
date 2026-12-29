@@ -11,8 +11,9 @@ import type { PictureRef } from "./group-picture";
 import { Icon } from "./icon";
 import Link from "./link";
 import { Badge } from "./ui";
+import { Unread } from "./unread";
 
-export interface GroupCard { groupId: string; name: string; description: string; colour: Colour; members: string; /** Only when it is not a usual one. */ status?: string; picture?: PictureRef; banner?: PictureRef }
+export interface GroupCard { groupId: string; name: string; description: string; colour: Colour; members: string; /** Only when it is not a usual one. */ status?: string; picture?: PictureRef; banner?: PictureRef; unread?: number }
 
 /** Close to the edge of the window, the page follows. */
 const EDGE_PX = 90;
@@ -97,13 +98,13 @@ export function GroupCards({ groups, canMove }: { groups: GroupCard[]; canMove: 
       <p role="status" className="sr-only">{said}</p>
       {/* Otherwise the browser sometimes drags the link of the card instead, and ends ours. */}
       <ul ref={list} className="relative grid gap-5" onDragStart={(event) => event.preventDefault()}>
-        {shown.map(({ groupId, name, description, colour, members, status, picture, banner }, i) => (
+        {shown.map(({ groupId, name, description, colour, members, status, picture, banner, unread }, i) => (
           <li key={groupId} className={`group-card colour-${colour}`}>
             <GroupBanner picture={banner} />
             <GroupCircle name={name} colour={colour} picture={picture} />
             <div className="group-card-text">
               {/* The link covers the whole card. */}
-              <h2><Link href={`/groups/${groupId}/chat`} className="after:absolute after:inset-0">{name}</Link></h2>
+              <h2><Link href={`/groups/${groupId}/chat`} className="after:absolute after:inset-0">{name}<Unread count={unread} /></Link></h2>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">{status && <Badge>{status}</Badge>}{members}</p>
               {description && <p className="line-clamp-2 basis-full break-words">{description}</p>}
             </div>

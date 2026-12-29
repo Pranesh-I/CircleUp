@@ -121,5 +121,7 @@ export function useChat(groupId: string, me: string, start: ChatPage) {
     discard: (key: string) => setChat((before) => ({ ...before, outgoing: before.outgoing.filter((one) => one.key !== key) })),
     /** The next look brings the final state from the server. */
     forget: (id: string) => setChat((before) => ({ ...before, messages: before.messages.map((one) => (one.id === id ? { ...one, text: "", isDeleted: true } : one)) })),
+    /** Somebody was blocked just now. What they wrote earlier does not change on the server. */
+    hide: (accountId: string) => setChat((before) => ({ ...before, messages: before.messages.map((one) => (one.accountId === accountId ? { ...one, text: "", isHidden: true } : one)) })),
   };
 }
