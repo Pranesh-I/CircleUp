@@ -6,7 +6,7 @@ import enum
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary, Text, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary, Text, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from circleup_db import service_base
@@ -23,6 +23,7 @@ messaging = Messaging(Base.metadata)
 jobs = Jobs(Base.metadata)
 
 CAPTION_LENGTH = 500
+FOLDER_NAME_LENGTH = 60
 TIMESTAMP = DateTime(timezone=True)
 
 
@@ -52,6 +53,26 @@ class Album(Base):
     )
 
 
+class Folder(Base):
+    """Photos of an album that belong together (CU-231). Changed only with the album locked."""
+
+    __tablename__ = "folder"
+
+    folder_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("album.group_id"))
+    #: NULL after the creator deleted their account.
+    creator_account_id: Mapped[str | None] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("creator_account_id <> ''", name="creator_not_empty"),
+        CheckConstraint(f"char_length(name) BETWEEN 1 AND {FOLDER_NAME_LENGTH}", name="name_length"),
+        Index("uq_folder_group_id_name", "group_id", text("lower(name)"), unique=True),
+        Index(None, "creator_account_id"),
+    )
+
+
 class Upload(Base):
     """A reservation: what a member announced, and what became of it."""
 
@@ -68,6 +89,8 @@ class Upload(Base):
     byte_size: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[bytes] = mapped_column(LargeBinary)
     caption: Mapped[str] = mapped_column(Text, server_default="")
+    #: Where the photo goes. NULL for no folder, or once the folder is deleted.
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("folder.folder_id", ondelete="SET NULL"))
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
     #: From here on the reservation is void. A little after the signed link ends.
     expire_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP)
@@ -80,6 +103,7 @@ class Upload(Base):
         CheckConstraint("octet_length(sha256) = 32", name="sha256_length"),
         CheckConstraint(f"char_length(caption) <= {CAPTION_LENGTH}", name="caption_length"),
         Index(None, "group_id"),
+        Index(None, "folder_id"),
     )
 
 
@@ -97,6 +121,7 @@ class Photo(Base):
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     caption: Mapped[str] = mapped_column(Text, server_default="")
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("folder.folder_id", ondelete="SET NULL"))
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
     #: When the thumbnail was stored. NULL until then.
     thumbnail_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
@@ -110,4 +135,5 @@ class Photo(Base):
         # An album page, newest first; read backwards.
         Index(None, "group_id", "create_time", "photo_id"),
         Index(None, "uploader_account_id"),
+        Index(None, "folder_id", "create_time", "photo_id"),
     )

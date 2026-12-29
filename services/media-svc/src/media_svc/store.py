@@ -13,9 +13,9 @@ from sqlalchemy import delete, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from circleup_grpc import FailedPrecondition, ResourceExhausted
+from circleup_grpc import FailedPrecondition, NotFound, ResourceExhausted
 
-from .models import Album, Photo, Upload, UploadState, jobs
+from .models import Album, Folder, Photo, Upload, UploadState, jobs
 
 Position = tuple[dt.datetime, uuid.UUID]
 #: Approved maxima (docs/requirements/business-rules-v1.md). Group's rules can only tighten them.
@@ -59,11 +59,28 @@ async def lock_album(session: AsyncSession, group_id: uuid.UUID) -> Album | None
                                 .execution_options(populate_existing=True))
 
 
+async def open_album(session: AsyncSession, group_id: uuid.UUID) -> Album:
+    """The group's album, locked. It is created if this is the first time."""
+    await session.execute(insert(Album).values(group_id=group_id).on_conflict_do_nothing())
+    album = await lock_album(session, group_id)
+    assert album is not None  # noqa: S101 - albums are never deleted
+    return album
+
+
+async def folder_in(session: AsyncSession, group_id: uuid.UUID, folder_id: uuid.UUID | None) -> Folder | None:
+    return await session.scalar(select(Folder).where(Folder.folder_id == folder_id, Folder.group_id == group_id)
+                                .execution_options(populate_existing=True)) if folder_id else None
+
+
+def no_folder() -> NotFound:
+    return NotFound("No such folder")
+
+
 async def reserve(session: AsyncSession, upload: Upload, limits: Limits) -> None:
     """Hold ``upload.byte_size`` of the quota until the upload completes, ends or expires."""
-    await session.execute(insert(Album).values(group_id=upload.group_id).on_conflict_do_nothing())
-    album = await lock_album(session, upload.group_id)
-    assert album is not None  # noqa: S101 - albums are never deleted
+    album = await open_album(session, upload.group_id)
+    if upload.folder_id and await folder_in(session, album.group_id, upload.folder_id) is None:
+        raise no_folder()
     if album.used_bytes + album.reserved_bytes + upload.byte_size > limits.group_bytes:
         raise quota_exceeded()
     album.reserved_bytes += upload.byte_size
@@ -112,7 +129,7 @@ async def publish(session: AsyncSession, album: Album, upload: Upload, limits: L
     album.used_bytes += byte_size
     photo = Photo(photo_id=upload.upload_id, group_id=upload.group_id, uploader_account_id=upload.account_id,
                   content_type=content_type, byte_size=byte_size, width=width, height=height,
-                  caption=upload.caption, create_time=now())
+                  caption=upload.caption, folder_id=upload.folder_id, create_time=now())
     session.add(photo)
     upload.state, upload.caption = UploadState.COMPLETED.value, ""
     await jobs.schedule(session, MAKE_THUMBNAIL, str(photo.photo_id), now(), {"photo_id": str(photo.photo_id)})
@@ -135,9 +152,12 @@ async def photo_in(session: AsyncSession, group_id: uuid.UUID | None, photo_id: 
                                 .execution_options(populate_existing=True))
 
 
-async def page(session: AsyncSession, group_id: uuid.UUID, after: Position | None, limit: int) -> list[Photo]:
+async def page(session: AsyncSession, group_id: uuid.UUID, after: Position | None, limit: int,
+               folder_id: uuid.UUID | None = None) -> list[Photo]:
     """Newest first."""
     query = select(Photo).where(Photo.group_id == group_id)
+    if folder_id:
+        query = query.where(Photo.folder_id == folder_id)
     if after:
         query = query.where(tuple_(Photo.create_time, Photo.photo_id) < after)
     return list(await session.scalars(query.order_by(Photo.create_time.desc(), Photo.photo_id.desc()).limit(limit)))
