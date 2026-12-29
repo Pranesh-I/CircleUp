@@ -1,0 +1,16 @@
+{
+  "Rules": [
+    {
+      "ID": "ForgottenUploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "incoming/" },
+      "Expiration": { "Days": 1 }
+    },
+    {
+      "ID": "UnfinishedMultipartUploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}

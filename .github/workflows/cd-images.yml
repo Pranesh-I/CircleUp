@@ -1,0 +1,144 @@
+# CU-256: the images of the online version. A pull request only builds and checks them. A merge into main
+# also publishes them, publicly like the code, as ghcr.io/pranesh-i/circleup:<name>-<commit>.
+name: CircleUp images
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: image (${{ matrix.name }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: &names [identity-svc, group-svc, expense-svc, location-svc, media-svc, call-svc, event-svc, notification-svc, gateway, livekit, web, admin]
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check
+        run: bash scripts/ci/image.sh ${{ matrix.name }} circleup-try:${{ matrix.name }}
+
+  server-code:
+    # Checks the files for the server. It has no access to AWS and changes nothing there.
+    name: server-code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the template and the scripts
+        run: |
+          pipx run cfn-lint==1.64.0 --regions ap-south-1 -- infra/online/server.yaml
+          shellcheck --severity=warning infra/online/deploy.sh scripts/ci/image.sh
+
+  rehearsal:
+    # An empty server for some minutes: the first start, then an update that keeps the data. With the settings and scripts
+    # of this pull request and the published images of the release branch.
+    name: server-rehearsal
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 100
+      - name: Start CircleUp as on the server, twice
+        run: |
+          # The newest commit whose images are published; those of the last merge may still be in the making.
+          for images in $(git rev-list HEAD); do
+            for name in $NAMES; do docker manifest inspect "ghcr.io/pranesh-i/circleup:$name-$images" > /dev/null 2>&1 || continue 2; done
+            exec bash scripts/ci/rehearse-server.sh "$images"
+          done
+          echo "no commit with published images"; exit 1
+        env:
+          NAMES: identity-svc group-svc expense-svc location-svc media-svc call-svc event-svc notification-svc gateway livekit web admin
+
+  publish:
+    name: publish (${{ matrix.name }})
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The only job in this repository that may write anything, and only packages.
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: *names
+    env:
+      IMAGE: ghcr.io/pranesh-i/circleup:${{ matrix.name }}-${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check
+        run: bash scripts/ci/image.sh ${{ matrix.name }} "$IMAGE"
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          # Several jobs push at once, and the registry sometimes refuses one of them.
+          for try in 1 2 3; do docker push --quiet "$IMAGE" && break; [ $try -lt 3 ]; sleep 15; done
+          docker logout ghcr.io
+
+  deploy:
+    # CU-257: updates the server. Skipped until the server exists and its three names are variables of the repository.
+    name: deploy
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE != ''
+    needs: [publish, server-code]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # AWS gives this job a short pass for one command on one server. No key is stored anywhere.
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy
+    env:
+      AWS_REGION: ap-south-1
+      AWS_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE }}
+      INSTANCE: ${{ vars.AWS_INSTANCE }}
+      DOCUMENT: ${{ vars.AWS_DOCUMENT }}
+    steps:
+      - name: Update the server and wait for the result
+        env:
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/pass
+        run: |
+          (umask 077; curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value > "$AWS_WEB_IDENTITY_TOKEN_FILE")
+          id=$(aws ssm send-command --document-name "$DOCUMENT" --instance-ids "$INSTANCE" \
+            --parameters "Commit=$GITHUB_SHA" --query Command.CommandId --output text)
+          status=Pending
+          for _ in $(seq 160); do
+            sleep 10
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query Status --output text || echo Pending)
+            case $status in Pending | InProgress | Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query StandardOutputContent --output text
+          [ "$status" = Success ]

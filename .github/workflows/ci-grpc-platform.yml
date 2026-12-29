@@ -1,0 +1,33 @@
+# CU-013: domain service images. Python tests run in ci-pull-request.yml.
+name: CircleUp gRPC platform
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+  push:
+    branches: [main, 'release/*']
+
+permissions:
+  contents: read
+
+jobs:
+  service-images:
+    # CU-013: build all eight domain service images and verify them running.
+    name: service-images-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Generate isolated development secrets and PKI (offline)
+        run: node scripts/infra/bootstrap-secrets.mjs
+
+      - name: Pull pinned Python base image
+        run: docker pull python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+
+      - name: Build images and verify health, mTLS, isolation and graceful stop
+        run: node scripts/platform/verify-service-images.mjs

@@ -1,0 +1,786 @@
+
+# Give local resources a predictable project prefix.
+# Use `-p circleup-other` for a second checkout.
+name: circleup
+
+# CU-053: how a workload reaches its database. TLS only; the server must prove the name `postgres`.
+x-database-env: &database-env
+  CIRCLEUP_DB_HOST: postgres
+  CIRCLEUP_DB_PORT: "5432"
+  CIRCLEUP_DB_PASSWORD_FILE: /run/secrets/db_password
+  CIRCLEUP_DB_SSLMODE: verify-full
+  CIRCLEUP_DB_CA_FILE: /run/secrets/ca.crt
+
+# CU-053: how a workload reaches Redis. TLS only; each workload is its own Redis user.
+x-redis-env: &redis-env
+  CIRCLEUP_REDIS_HOST: redis
+  CIRCLEUP_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+  CIRCLEUP_REDIS_CA_FILE: /run/secrets/ca.crt
+
+# How often the services are checked. Each check starts Python, which takes a second of CPU time or more, and all services
+# start together. Every 10 seconds that slowed down permission checks so much that people fell out of calls.
+# While a service starts it is still checked every 10 seconds, so waiting for "healthy" does not take longer.
+x-calm-healthcheck: &calm-healthcheck
+  interval: 60s
+  start_interval: 10s
+  start_period: 30s
+
+# CU-013 domain services. Opt-in: `docker compose --profile services up -d --build`.
+# Default `up` and the CU-008 verifiers are unaffected. Each container mounts
+# only its own CU-011 key/certificate and the public CA, read-only.
+x-domain-service: &domain-service
+  profiles: [services]
+  # Image user is 10001. On Linux, file-backed secrets keep the host owner, so
+  # set CIRCLEUP_SERVICE_UID/GID to the owner of infra/compose/secrets/pki.
+  user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  mem_limit: 256m
+  # Longer than CIRCLEUP_GRPC_SHUTDOWN_GRACE_SECONDS (10s) so in-flight RPCs drain.
+  stop_grace_period: 15s
+  environment: &domain-service-env
+    # CU-014: each service reaches only its own database, as its runtime (DML) role.
+    <<: *database-env
+    CIRCLEUP_LOG_LEVEL: INFO
+    # CU-016: domain events over AMQPS. The broker user is the service name and may
+    # only publish its own event types and read its own queues.
+    CIRCLEUP_BROKER_HOST: rabbitmq
+    CIRCLEUP_BROKER_PASSWORD_FILE: /run/secrets/broker_password
+  # Private gRPC on svc_net; own database on data_net. No ports mapping.
+  networks:
+    - svc_net
+    - data_net
+  healthcheck: *calm-healthcheck
+  restart: unless-stopped
+
+# CU-015 one-shot migration jobs: `docker compose --profile migrate up`. Each uses
+# its service's image but is the only container given the migrator password.
+x-migration-job: &migration-job
+  profiles: [migrate]
+  user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 256m
+  entrypoint: ["python", "-m", "circleup_db.migrate"]
+  command: ["upgrade"]
+  healthcheck:
+    disable: true
+  networks:
+    - data_net
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: "no"
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    # Turns TLS on and applies runtime/pg_hba.conf, also on an existing volume.
+    entrypoint: ["/bin/sh", "/etc/circleup/postgres-entrypoint.sh"]
+
+    environment:
+      POSTGRES_USER: circleup_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+
+    secrets:
+      - postgres_password
+      - postgres_server_cert
+      - postgres_server_key
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./runtime:/etc/circleup:ro
+    # The private key copy stays in memory rather than the container layer.
+    tmpfs:
+      - /tmp/circleup-postgres:rw,noexec,nosuid,size=1m,mode=0700
+
+    networks:
+      - data_net
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U circleup_admin -d postgres
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+
+  redis:
+    # Verified Redis 7.4.12 Alpine, pinned to the pulled official-image digest.
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    entrypoint: ["/bin/sh", "/etc/circleup/redis-entrypoint.sh"]
+    # Above maxmemory (redis.conf), so that rewriting the AOF file has room.
+    mem_limit: 512m
+    secrets:
+      - redis_password
+      - redis_health_password
+      - location_svc_redis_password
+      - location_worker_redis_password
+      - redis_server_cert
+      - redis_server_key
+      - redis_ca_cert
+    volumes:
+      - redis_data:/data
+      - ./runtime:/etc/circleup:ro
+    # Generated ACL material and the private key stay in memory rather than the container layer.
+    tmpfs:
+      - /tmp/circleup-redis:rw,noexec,nosuid,size=1m,mode=0700
+    # No ports mapping: cache/Streams access stays on the private data network.
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/etc/circleup/redis-healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  rabbitmq:
+    # Non-management image; AMQPS is enabled and plaintext AMQP is disabled.
+    image: rabbitmq:4.4.2-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
+    hostname: rabbitmq
+    entrypoint: ["/bin/sh", "/etc/circleup/rabbitmq-entrypoint.sh"]
+    environment:
+      # Stable single-node identity preserves the broker database on recreation.
+      # Local CLI distribution uses loopback; no clustering is configured here.
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +A 4"
+      RABBITMQ_CTL_ERL_ARGS: "+S 1:1 +A 2"
+    secrets:
+      - rabbitmq_password
+      - rabbitmq_server_cert
+      - rabbitmq_server_key
+      - rabbitmq_ca_cert
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./runtime:/etc/circleup:ro
+    # Runtime configuration includes the bootstrap password and private key.
+    tmpfs:
+      - /tmp/circleup-rabbitmq:rw,noexec,nosuid,size=1m,mode=0700
+    networks:
+      - data_net
+    healthcheck:
+      # Cookie-authenticated local diagnostics verifies the application/listener.
+      # Client trust, hostname and password checks are covered by the verifier.
+      # Wait for the broker's own cookie: this check runs as root, and a cookie it
+      # created first would stop the broker from starting.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      <<: *calm-healthcheck
+      # Starts two CLI tools, which alone can take 10 seconds on a busy machine.
+      timeout: 30s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  # S3-compatible storage for photos, local and CI only; production uses Amazon S3.
+  # Chainguard's maintained build of MinIO (AGPLv3), see docs/local-object-storage.md.
+  object-storage:
+    profiles: [services, storage]
+    # RELEASE.2026-12-21T00-09-29Z
+    image: cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
+    entrypoint: ["sh", "/etc/circleup/object-storage-entrypoint.sh"]
+    # Starts as root only to read its secrets, then runs as 65532 without capabilities.
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID, SYS_CHROOT]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
+    environment:
+      MINIO_REGION: ap-south-1
+      # The web app's address. Browsers may not use signed links from other sites' pages.
+      MINIO_API_CORS_ALLOW_ORIGIN: "${CIRCLEUP_WEB_ORIGIN:-http://localhost:3000}"
+    secrets:
+      - object_storage_password
+      - object_storage_server_cert
+      - object_storage_server_key
+    volumes:
+      - object_storage_data:/data
+      - ./runtime:/etc/circleup:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    networks:
+      - storage_net
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  identity-svc:
+    <<: *domain-service
+    image: circleup/identity-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/identity-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: identity-svc_tls_cert
+        target: tls.crt
+      - source: identity-svc_tls_key
+        target: tls.key
+      - source: identity_svc_app_password
+        target: db_password
+      - source: identity_svc_broker_password
+        target: broker_password
+      - source: identity_svc_contact_reference_key
+        target: contact_reference_key
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,expense-svc,group-svc,notification-svc
+      CIRCLEUP_DB_NAME: identity_db
+      CIRCLEUP_DB_USER: identity_svc_app
+      CIRCLEUP_DB_SCHEMA: identity_svc
+      # Lets Group match invitations to verified contacts without seeing them. Only Identity has the key.
+      CIRCLEUP_CONTACT_REFERENCE_KEY_FILE: /run/secrets/contact_reference_key
+      # CU-023: whose access tokens are accepted. Not secret. Empty means nobody can sign in.
+      COGNITO_ISSUER: "${COGNITO_ISSUER:-}"
+      COGNITO_MOBILE_CLIENT_ID: "${COGNITO_MOBILE_CLIENT_ID:-}"
+      COGNITO_WEB_CLIENT_ID: "${COGNITO_WEB_CLIENT_ID:-}"
+
+  group-svc:
+    <<: *domain-service
+    image: circleup/group-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/group-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: group-svc_tls_cert
+        target: tls.crt
+      - source: group-svc_tls_key
+        target: tls.key
+      - source: group_svc_app_password
+        target: db_password
+      - source: group_svc_broker_password
+        target: broker_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,call-svc,event-svc,expense-svc,identity-svc,location-svc,location-worker,media-svc,notification-svc
+      CIRCLEUP_DB_NAME: group_db
+      CIRCLEUP_DB_USER: group_svc_app
+      CIRCLEUP_DB_SCHEMA: group_svc
+
+  expense-svc:
+    <<: *domain-service
+    image: circleup/expense-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/expense-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: expense-svc_tls_cert
+        target: tls.crt
+      - source: expense-svc_tls_key
+        target: tls.key
+      - source: expense_svc_app_password
+        target: db_password
+      - source: expense_svc_broker_password
+        target: broker_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway
+      CIRCLEUP_DB_NAME: expense_db
+      CIRCLEUP_DB_USER: expense_svc_app
+      CIRCLEUP_DB_SCHEMA: expense_svc
+
+  location-svc:
+    <<: *domain-service
+    image: circleup/location-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/location-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: location-svc_tls_cert
+        target: tls.crt
+      - source: location-svc_tls_key
+        target: tls.key
+      - source: location_svc_app_password
+        target: db_password
+      - source: location_svc_broker_password
+        target: broker_password
+      - source: location_svc_redis_password
+        target: redis_password
+    environment:
+      <<: [*domain-service-env, *redis-env]
+      CIRCLEUP_REDIS_USER: location-svc
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,group-svc,identity-svc
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_app
+      CIRCLEUP_DB_SCHEMA: location_svc
+
+  # Writes accepted locations from the Redis stream to location_db (ADR-004, CU-070). It runs from
+  # Location's image and starts with the other services.
+  # It has its own certificate and Redis user, shares Location's database role,
+  # listens on no port and has no RabbitMQ access.
+  location-worker:
+    <<: *domain-service
+    profiles: [services]
+    image: circleup/location-svc:dev
+    entrypoint: ["python", "-m", "location_svc.worker"]
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: location-worker_tls_cert
+        target: tls.crt
+      - source: location-worker_tls_key
+        target: tls.key
+      - source: location_svc_app_password
+        target: db_password
+      - source: location_worker_redis_password
+        target: redis_password
+    environment:
+      <<: [*database-env, *redis-env]
+      CIRCLEUP_LOG_LEVEL: INFO
+      CIRCLEUP_SERVICE_NAME: location-worker
+      CIRCLEUP_REDIS_USER: location-worker
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_app
+      CIRCLEUP_DB_SCHEMA: location_svc
+    # The image's own check asks a gRPC server, which the worker does not have.
+    healthcheck:
+      <<: *calm-healthcheck
+      test: ["CMD", "python", "-m", "location_svc.redis_client"]
+      timeout: 15s
+      retries: 3
+
+  media-svc:
+    <<: *domain-service
+    image: circleup/media-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/media-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: media-svc_tls_cert
+        target: tls.crt
+      - source: media-svc_tls_key
+        target: tls.key
+      - source: media_svc_app_password
+        target: db_password
+      - source: media_svc_broker_password
+        target: broker_password
+      - source: media_svc_storage_password
+        target: storage_password
+    networks:
+      - svc_net
+      - data_net
+      - storage_net
+    environment:
+      <<: *domain-service-env
+      # In production: the AWS region and bucket, no endpoints, and the service's role instead of a key.
+      CIRCLEUP_S3_REGION: ap-south-1
+      CIRCLEUP_S3_BUCKET: circleup-media
+      CIRCLEUP_S3_ENDPOINT: https://object-storage:9000
+      CIRCLEUP_S3_CA_FILE: /run/secrets/ca.crt
+      CIRCLEUP_S3_ACCESS_KEY: media-svc
+      CIRCLEUP_S3_SECRET_KEY_FILE: /run/secrets/storage_password
+      # Longest life of an upload link. Download links are fixed at 60 seconds.
+      CIRCLEUP_UPLOAD_URL_SECONDS: "${CIRCLEUP_UPLOAD_URL_SECONDS:-900}"
+      # Signed links must name the address that the browser uses.
+      CIRCLEUP_S3_PUBLIC_ENDPOINT: "http://localhost:${CIRCLEUP_STORAGE_PORT:-9480}"
+      CIRCLEUP_ALLOWED_PEERS: api-gateway
+      CIRCLEUP_DB_NAME: media_db
+      CIRCLEUP_DB_USER: media_svc_app
+      CIRCLEUP_DB_SCHEMA: media_svc
+
+  call-svc:
+    <<: *domain-service
+    image: circleup/call-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/call-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: call-svc_tls_cert
+        target: tls.crt
+      - source: call-svc_tls_key
+        target: tls.key
+      - source: call_svc_app_password
+        target: db_password
+      - source: call_svc_broker_password
+        target: broker_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,event-svc,group-svc,identity-svc
+      CIRCLEUP_DB_NAME: call_db
+      CIRCLEUP_DB_USER: call_svc_app
+      CIRCLEUP_DB_SCHEMA: call_svc
+
+  event-svc:
+    <<: *domain-service
+    image: circleup/event-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/event-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: event-svc_tls_cert
+        target: tls.crt
+      - source: event-svc_tls_key
+        target: tls.key
+      - source: event_svc_app_password
+        target: db_password
+      - source: event_svc_broker_password
+        target: broker_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway
+      CIRCLEUP_DB_NAME: event_db
+      CIRCLEUP_DB_USER: event_svc_app
+      CIRCLEUP_DB_SCHEMA: event_svc
+
+  notification-svc:
+    <<: *domain-service
+    image: circleup/notification-svc:dev
+    build:
+      context: ../..
+      dockerfile: services/notification-svc/Dockerfile
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: notification-svc_tls_cert
+        target: tls.crt
+      - source: notification-svc_tls_key
+        target: tls.key
+      - source: notification_svc_app_password
+        target: db_password
+      - source: notification_svc_broker_password
+        target: broker_password
+    environment:
+      <<: *domain-service-env
+      CIRCLEUP_ALLOWED_PEERS: api-gateway,call-svc,event-svc,expense-svc,group-svc,identity-svc
+      CIRCLEUP_DB_NAME: notification_db
+      CIRCLEUP_DB_USER: notification_svc_app
+      CIRCLEUP_DB_SCHEMA: notification_svc
+
+  # CU-018: the only entry to the domain services. Reached through the edge proxy;
+  # no host port and no database access.
+  api-gateway:
+    profiles: [services]
+    image: circleup/api-gateway:dev
+    build:
+      context: ../..
+      dockerfile: gateway/Dockerfile
+    user: "${CIRCLEUP_SERVICE_UID:-10001}:${CIRCLEUP_SERVICE_GID:-10001}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    stop_grace_period: 15s
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: api-gateway_tls_cert
+        target: tls.crt
+      - source: api-gateway_tls_key
+        target: tls.key
+    environment:
+      CIRCLEUP_LOG_LEVEL: INFO
+    networks:
+      - edge_net
+      - svc_net
+    healthcheck: *calm-healthcheck
+    restart: unless-stopped
+
+  identity-svc-migrate:
+    <<: *migration-job
+    image: circleup/identity-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: identity_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: identity_db
+      CIRCLEUP_DB_USER: identity_svc_migrator
+      CIRCLEUP_DB_SCHEMA: identity_svc
+
+  group-svc-migrate:
+    <<: *migration-job
+    image: circleup/group-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: group_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: group_db
+      CIRCLEUP_DB_USER: group_svc_migrator
+      CIRCLEUP_DB_SCHEMA: group_svc
+
+  expense-svc-migrate:
+    <<: *migration-job
+    image: circleup/expense-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: expense_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: expense_db
+      CIRCLEUP_DB_USER: expense_svc_migrator
+      CIRCLEUP_DB_SCHEMA: expense_svc
+
+  location-svc-migrate:
+    <<: *migration-job
+    image: circleup/location-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: location_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: location_db
+      CIRCLEUP_DB_USER: location_svc_migrator
+      CIRCLEUP_DB_SCHEMA: location_svc
+
+  media-svc-migrate:
+    <<: *migration-job
+    image: circleup/media-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: media_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: media_db
+      CIRCLEUP_DB_USER: media_svc_migrator
+      CIRCLEUP_DB_SCHEMA: media_svc
+
+  call-svc-migrate:
+    <<: *migration-job
+    image: circleup/call-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: call_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: call_db
+      CIRCLEUP_DB_USER: call_svc_migrator
+      CIRCLEUP_DB_SCHEMA: call_svc
+
+  event-svc-migrate:
+    <<: *migration-job
+    image: circleup/event-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: event_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: event_db
+      CIRCLEUP_DB_USER: event_svc_migrator
+      CIRCLEUP_DB_SCHEMA: event_svc
+
+  notification-svc-migrate:
+    <<: *migration-job
+    image: circleup/notification-svc:dev
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+      - source: notification_svc_migrator_password
+        target: db_password
+    environment:
+      <<: *database-env
+      CIRCLEUP_DB_NAME: notification_db
+      CIRCLEUP_DB_USER: notification_svc_migrator
+      CIRCLEUP_DB_SCHEMA: notification_svc
+
+networks:
+  # Public-facing edge, web applications and API gateway.
+  edge_net:
+    driver: bridge
+    internal: false
+
+  # Private communication between gateway, gRPC services
+  # and authorized workers.
+  svc_net:
+    driver: bridge
+    internal: false
+
+  # Restricted network for databases, caches, message brokers
+  # and authorized data-access workloads.
+  data_net:
+    driver: bridge
+    internal: true
+
+  # Object storage, Media and the browser's proxy. Apart from data_net, so that the
+  # proxy with its published port (storage-browser.yaml) cannot reach a database.
+  storage_net:
+    driver: bridge
+    internal: true
+
+  # Dedicated network for LiveKit, TURN and approved media ingress.
+  media_net:
+    driver: bridge
+    internal: false
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  object_storage_data:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  redis_password:
+    file: ./secrets/redis_password.txt
+  rabbitmq_password:
+    file: ./secrets/rabbitmq_password.txt
+  postgres_server_cert:
+    file: ./secrets/pki/runtime/postgres/tls.crt
+  postgres_server_key:
+    file: ./secrets/pki/runtime/postgres/tls.key
+  # CU-053: one Redis user per workload; see runtime/redis-entrypoint.sh.
+  redis_health_password:
+    file: ./secrets/redis_health_password.txt
+  location_svc_redis_password:
+    file: ./secrets/location_svc_redis_password.txt
+  location_worker_redis_password:
+    file: ./secrets/location_worker_redis_password.txt
+  identity_svc_contact_reference_key:
+    file: ./secrets/identity_svc_contact_reference_key.txt
+  object_storage_password:
+    file: ./secrets/object_storage_password.txt
+  media_svc_storage_password:
+    file: ./secrets/media_svc_storage_password.txt
+  object_storage_server_cert:
+    file: ./secrets/pki/runtime/object-storage/tls.crt
+  object_storage_server_key:
+    file: ./secrets/pki/runtime/object-storage/tls.key
+  redis_server_cert:
+    file: ./secrets/pki/runtime/redis/tls.crt
+  redis_server_key:
+    file: ./secrets/pki/runtime/redis/tls.key
+  redis_ca_cert:
+    file: ./secrets/pki/runtime/ca.crt
+  # CU-016: one broker user per service; see scripts/infra/provision-broker.mjs.
+  identity_svc_broker_password:
+    file: ./secrets/identity_svc_broker_password.txt
+  group_svc_broker_password:
+    file: ./secrets/group_svc_broker_password.txt
+  expense_svc_broker_password:
+    file: ./secrets/expense_svc_broker_password.txt
+  location_svc_broker_password:
+    file: ./secrets/location_svc_broker_password.txt
+  media_svc_broker_password:
+    file: ./secrets/media_svc_broker_password.txt
+  call_svc_broker_password:
+    file: ./secrets/call_svc_broker_password.txt
+  event_svc_broker_password:
+    file: ./secrets/event_svc_broker_password.txt
+  notification_svc_broker_password:
+    file: ./secrets/notification_svc_broker_password.txt
+  rabbitmq_server_cert:
+    file: ./secrets/pki/runtime/rabbitmq/tls.crt
+  rabbitmq_server_key:
+    file: ./secrets/pki/runtime/rabbitmq/tls.key
+  rabbitmq_ca_cert:
+    file: ./secrets/pki/runtime/ca.crt
+  circleup_ca_cert:
+    file: ./secrets/pki/runtime/ca.crt
+  identity-svc_tls_cert:
+    file: ./secrets/pki/runtime/identity-svc/tls.crt
+  identity-svc_tls_key:
+    file: ./secrets/pki/runtime/identity-svc/tls.key
+  group-svc_tls_cert:
+    file: ./secrets/pki/runtime/group-svc/tls.crt
+  group-svc_tls_key:
+    file: ./secrets/pki/runtime/group-svc/tls.key
+  expense-svc_tls_cert:
+    file: ./secrets/pki/runtime/expense-svc/tls.crt
+  expense-svc_tls_key:
+    file: ./secrets/pki/runtime/expense-svc/tls.key
+  location-svc_tls_cert:
+    file: ./secrets/pki/runtime/location-svc/tls.crt
+  location-svc_tls_key:
+    file: ./secrets/pki/runtime/location-svc/tls.key
+  location-worker_tls_cert:
+    file: ./secrets/pki/runtime/location-worker/tls.crt
+  location-worker_tls_key:
+    file: ./secrets/pki/runtime/location-worker/tls.key
+  media-svc_tls_cert:
+    file: ./secrets/pki/runtime/media-svc/tls.crt
+  media-svc_tls_key:
+    file: ./secrets/pki/runtime/media-svc/tls.key
+  call-svc_tls_cert:
+    file: ./secrets/pki/runtime/call-svc/tls.crt
+  call-svc_tls_key:
+    file: ./secrets/pki/runtime/call-svc/tls.key
+  event-svc_tls_cert:
+    file: ./secrets/pki/runtime/event-svc/tls.crt
+  event-svc_tls_key:
+    file: ./secrets/pki/runtime/event-svc/tls.key
+  notification-svc_tls_cert:
+    file: ./secrets/pki/runtime/notification-svc/tls.crt
+  notification-svc_tls_key:
+    file: ./secrets/pki/runtime/notification-svc/tls.key
+  identity_svc_app_password:
+    file: ./secrets/identity_svc_app_password.txt
+  group_svc_app_password:
+    file: ./secrets/group_svc_app_password.txt
+  expense_svc_app_password:
+    file: ./secrets/expense_svc_app_password.txt
+  location_svc_app_password:
+    file: ./secrets/location_svc_app_password.txt
+  media_svc_app_password:
+    file: ./secrets/media_svc_app_password.txt
+  call_svc_app_password:
+    file: ./secrets/call_svc_app_password.txt
+  event_svc_app_password:
+    file: ./secrets/event_svc_app_password.txt
+  notification_svc_app_password:
+    file: ./secrets/notification_svc_app_password.txt
+  identity_svc_migrator_password:
+    file: ./secrets/identity_svc_migrator_password.txt
+  group_svc_migrator_password:
+    file: ./secrets/group_svc_migrator_password.txt
+  expense_svc_migrator_password:
+    file: ./secrets/expense_svc_migrator_password.txt
+  location_svc_migrator_password:
+    file: ./secrets/location_svc_migrator_password.txt
+  media_svc_migrator_password:
+    file: ./secrets/media_svc_migrator_password.txt
+  call_svc_migrator_password:
+    file: ./secrets/call_svc_migrator_password.txt
+  event_svc_migrator_password:
+    file: ./secrets/event_svc_migrator_password.txt
+  notification_svc_migrator_password:
+    file: ./secrets/notification_svc_migrator_password.txt
+  api-gateway_tls_cert:
+    file: ./secrets/pki/runtime/api-gateway/tls.crt
+  api-gateway_tls_key:
+    file: ./secrets/pki/runtime/api-gateway/tls.key

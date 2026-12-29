@@ -1,0 +1,175 @@
+# One server for CircleUp (CU-236), for AWS CloudFormation in Mumbai. Pranesh uploads this file in the console, so no key
+# leaves AWS. Deleting the stack deletes the server with its data. See README.md.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CircleUp - one server, a fixed address, a closed firewall and the way for GitHub to update it
+
+Parameters:
+  Domain:
+    Type: String
+    Default: circleup-app.duckdns.org
+    AllowedPattern: "[a-z0-9.-]{4,100}"
+  AdminAddress:
+    Type: String
+    Description: Your own internet address (search for "what is my ip"). Only it may open the admin portal.
+    AllowedPattern: '\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]{6,39}(/\d{1,3})?'
+  Repository:
+    Type: String
+    Default: Pranesh-I/CircleUp
+  RepositoryIdentity:
+    Type: String
+    Description: How GitHub names the repository to AWS. From gh api repos/OWNER/NAME/actions/oidc/customization/sub, sub_claim_prefix
+    Default: repo:Pranesh-I@222911349/CircleUp@1505200974
+  Branch:
+    Type: String
+    Default: main
+  Ubuntu:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CircleUp - web and calls only. No SSH
+      SecurityGroupIngress:
+        - { CidrIp: 0.0.0.0/0, IpProtocol: tcp, FromPort: 80, ToPort: 80, Description: leads to https }
+        - { CidrIp: 0.0.0.0/0, IpProtocol: tcp, FromPort: 443, ToPort: 443, Description: https }
+        - { CidrIp: 0.0.0.0/0, IpProtocol: udp, FromPort: 443, ToPort: 443, Description: https over QUIC }
+        - { CidrIp: 0.0.0.0/0, IpProtocol: tcp, FromPort: 7881, ToPort: 7881, Description: calls over TCP }
+        - { CidrIp: 0.0.0.0/0, IpProtocol: udp, FromPort: 3478, ToPort: 3478, Description: relay for calls }
+        - { CidrIp: 0.0.0.0/0, IpProtocol: udp, FromPort: 50000, ToPort: 50099, Description: sound and video }
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: "sts:AssumeRole" }]
+      # Session Manager, commands, and reading the parameters below /circleup.
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref ServerRole] }
+
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: circleup }]
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ubuntu
+      InstanceType: m7i-flex.large
+      IamInstanceProfile: !Ref ServerProfile
+      SecurityGroupIds: [!GetAtt Firewall.GroupId]
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1 # containers cannot use the server's role
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeType: gp3, VolumeSize: 40, Encrypted: true, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: circleup }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # Runs once, at the first start.
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ca-certificates curl git nodejs openssl unattended-upgrades unzip
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL --retry 5 https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update
+          apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+          # Without a limit the logs fill the disk.
+          echo '{"log-driver":"local","log-opts":{"max-size":"20m","max-file":"3"}}' > /etc/docker/daemon.json
+          systemctl restart docker
+          curl -fsSL --retry 5 https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/aws.zip
+          unzip -q /tmp/aws.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/aws /tmp/aws.zip
+          # The user of the services in the images, so that they can read their own secret files.
+          groupadd -g 10001 circleup && useradd -u 10001 -g 10001 -G docker -m -d /opt/circleup -s /bin/bash circleup
+          chmod 0700 /opt/circleup
+          cat > /opt/circleup/settings.env <<'END'
+          CIRCLEUP_DOMAIN=${Domain}
+          CIRCLEUP_PUBLIC_ADDRESS=${Address.PublicIp}
+          CIRCLEUP_ADMIN_ADDRESS=${AdminAddress}
+          AWS_DEFAULT_REGION=${AWS::Region}
+          END
+          cat > /usr/local/bin/circleup-deploy <<'END'
+          #!/bin/bash
+          # circleup-deploy [commit]: only commits of the branch above. Without one, the newest.
+          set -euo pipefail
+          cd /opt/circleup/app
+          git fetch -q origin "${Branch}"
+          commit=$(git rev-parse --verify "$(printf %s "${!1:-}" | grep -xE '[0-9a-f]{40}' || echo FETCH_HEAD)^{commit}")
+          git merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "not on this branch"; exit 1; }
+          git show "$commit:infra/online/deploy.sh" > /opt/circleup/deploy.sh
+          exec bash /opt/circleup/deploy.sh "$commit"
+          END
+          chmod 0755 /usr/local/bin/circleup-deploy
+          chown -R circleup:circleup /opt/circleup
+          sudo -iu circleup git clone -q --no-checkout "https://github.com/${Repository}.git" /opt/circleup/app
+          sudo -iu circleup circleup-deploy > /var/log/circleup-first.log 2>&1
+
+  AddressOfServer:
+    Type: AWS::EC2::EIPAssociation
+    Properties: { AllocationId: !GetAtt Address.AllocationId, InstanceId: !Ref Server }
+
+  # The one command that GitHub may run on the server.
+  Deploy:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      Content:
+        schemaVersion: "2.2"
+        description: Update CircleUp to a commit of its branch
+        parameters:
+          Commit: { type: String, allowedPattern: "^[0-9a-f]{40}$" }
+        mainSteps:
+          - action: aws:runShellScript
+            name: deploy
+            inputs:
+              timeoutSeconds: "1500"
+              runCommand: ["sudo -iu circleup circleup-deploy {{ Commit }} 2>&1"]
+
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Lets one branch of the repository, and nobody else, update the server
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "${RepositoryIdentity}:ref:refs/heads/${Branch}"
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${Deploy}"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"
+              - { Effect: Allow, Action: "ssm:GetCommandInvocation", Resource: "*" }
+
+Outputs:
+  ServerAddress: { Value: !GetAtt Address.PublicIp, Description: Goes into DuckDNS }
+  AwsDeployRole: { Value: !GetAtt DeployRole.Arn, Description: The variable AWS_DEPLOY_ROLE in GitHub }
+  AwsInstance: { Value: !Ref Server, Description: The variable AWS_INSTANCE in GitHub }
+  AwsDocument: { Value: !Ref Deploy, Description: The variable AWS_DOCUMENT in GitHub }

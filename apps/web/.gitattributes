@@ -1,0 +1,3 @@
+# Generated and hashed files must be byte-identical on every OS.
+/src/lib/api/schema.ts text eol=lf linguist-generated
+/package-lock.json text eol=lf linguist-generated

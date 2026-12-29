@@ -1,0 +1,44 @@
+/* The colours and sizes of the new design, made from the tokens.json of Pranesh's design handoff of 26 December 2026. README.md and tokens.css describe the
+   design that the apps have now. Each app moves on its own; tokens.css goes when all three have moved. Light only. */
+:root {
+  color-scheme: light;
+  /* Home, Settings, Profile and the admin portal stay neutral, so that the colours of the groups stand out. */
+  --ink: #17161f;
+  --muted-text: #56536a;
+  --control-border: #77748a;
+  --soft-line: #cfccdf;
+  --neutral-tint: #e3e1f0;
+  --page-background: #f4f3fb;
+  --surface: #ffffff;
+  --disabled-arrow: #8a8a8b;
+  /* State. A chip has a background and a text colour. */
+  --answer: #157a3e;
+  --danger: #c81e38;
+  --danger-text: #b3142c;
+  --leave-call: #d3203a;
+  --online: #1b9a4d;
+  --online-text: #0f6b33;
+  --chip-green: #d5f2df; --chip-green-text: #0f5c2e;
+  --chip-red: #fde0e4; --chip-red-text: #96112c;
+  --chip-amber: #ffecbd; --chip-amber-text: #624400;
+  --chip-neutral: #e7e5f0; --chip-neutral-text: #3d3a4d;
+  /* Weights: Baloo 2 has 600, 700 and 800, Inter has 400, 500, 600 and 700. Both are under the SIL Open Font License. */
+  --font-display: "Baloo 2", system-ui, sans-serif; --font-body: Inter, system-ui, sans-serif;
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-group-row: 18px;
+  --radius-pill: 22px;
+  --radius-sheet-top: 28px;
+  --min-touch-target: 44px;
+}
+/* A group has one of nine colours. Set the class once at the top of a page of the group. The order counts: a group that never chose has the colour
+   number FNV-1a (32 bits, of the lower-case text of its ID) modulo 9, counted from 0. */
+.group-blue { --group-main: #2f4bff; --group-on-main: #ffffff; --group-deep: #203eff; --group-page-tint: #eaedff; --group-soft-tint: #c5cdff; --group-line: #acb7ff; }
+.group-orange { --group-main: #ff7a3d; --group-on-main: #17161f; --group-deep: #a83500; --group-page-tint: #fff2ec; --group-soft-tint: #ffdac9; --group-line: #ffcab1; }
+.group-yellow { --group-main: #ffc72e; --group-on-main: #17161f; --group-deep: #755600; --group-page-tint: #fff9ea; --group-soft-tint: #ffefc4; --group-line: #ffe9ab; }
+.group-green { --group-main: #1fb35c; --group-on-main: #17161f; --group-deep: #106b36; --group-page-tint: #e9f7ef; --group-soft-tint: #c0ead1; --group-line: #a5e1be; }
+.group-teal { --group-main: #12bfd0; --group-on-main: #17161f; --group-deep: #076770; --group-page-tint: #e7f9fa; --group-soft-tint: #bdedf2; --group-line: #a0e5ec; }
+.group-pink { --group-main: #ff6594; --group-on-main: #17161f; --group-deep: #bc0039; --group-page-tint: #fff0f4; --group-soft-tint: #ffd4e1; --group-line: #ffc1d4; }
+.group-violet { --group-main: #8245f5; --group-on-main: #ffffff; --group-deep: #6d23f9; --group-page-tint: #f2ecfe; --group-soft-tint: #dccbfc; --group-line: #cdb5fb; }
+.group-red { --group-main: #d92d3a; --group-on-main: #ffffff; --group-deep: #b61d28; --group-page-tint: #fbeaeb; --group-soft-tint: #f4c4c8; --group-line: #f0abb0; }
+.group-lime { --group-main: #a3dc2f; --group-on-main: #17161f; --group-deep: #48640e; --group-page-tint: #f6fcea; --group-soft-tint: #e5f5c5; --group-line: #daf1ac; }

@@ -1,0 +1,62 @@
+# LiveKit v1.14.1 for CircleUp's calls (CU-100). The API secret comes from entrypoint.sh, never from this file.
+#
+# LiveKit has no TLS of its own for signalling. It listens on loopback only, and the edge (edge.cfg), which shares its
+# network namespace, is the only way in. So nothing unencrypted ever leaves that namespace.
+port: 7880
+bind_addresses: [127.0.0.1]
+
+rtc:
+  tcp_port: 7881
+  # The registered range (docs/compose-network-and-ports.md). LIVEKIT_RTC_PORT_RANGE_END makes it smaller locally.
+  port_range_start: 50000
+  port_range_end: 60000
+  # The address that clients are told comes from NODE_IP. No public STUN server is asked.
+  use_external_ip: false
+
+turn:
+  enabled: true
+  # The certificate must be valid for this name. LIVEKIT_TURN_DOMAIN changes it.
+  domain: livekit.localhost
+  cert_file: /run/secrets/tls.crt
+  key_file: /run/secrets/tls.key
+  # LiveKit always tells the apps port 443 for this, so a deployment must forward 443 to 5349.
+  tls_port: 5349
+  udp_port: 3478
+  # Used between the relay and LiveKit inside the container. Never published.
+  relay_range_start: 30000
+  relay_range_end: 30999
+  # LiveKit announces NODE_IP, which is loopback in development, and its relay refuses such peers unless they are listed.
+  # On its own host the relay reaches the ports of the media range only, whatever is listed here. A deployment with a
+  # public NODE_IP needs no entry.
+  allow_restricted_peer_cidrs: [127.0.0.1/32]
+
+room:
+  # Call opens every room, after its admission check. Without this, an old token could open an ended call's room again.
+  auto_create: false
+  max_participants: 8
+  empty_timeout: 120
+  departure_timeout: 20
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: audio/red
+    - mime: video/vp8
+    - mime: video/h264
+    - mime: video/rtx
+  enable_remote_unmute: false
+
+# Off by default. It makes LiveKit refuse the tokens of somebody whom Call removed, also those that LiveKit renewed itself.
+token_revocation:
+  enabled: true
+  # Longer than any token lives: 30 seconds from Call, 10 minutes from LiveKit's own renewal.
+  ttl: 15m
+
+webhook:
+  api_key: circleup-call
+  urls:
+    # The edge passes this one path on to the gateway over verified TLS.
+    - http://127.0.0.1:7890/v1/webhooks/livekit
+
+logging:
+  # At "info" LiveKit writes account IDs and the IP addresses of the members' devices.
+  level: warn
+  json: true

@@ -1,0 +1,3 @@
+GET /v1/me/notification-preferences added the new `NOTIFICATION_KIND_CHAT_MESSAGE` enum value to the `preferences/mutedKinds/items` response property for the response status `200`
+PUT /v1/me/notification-preferences added the new `NOTIFICATION_KIND_CHAT_MESSAGE` enum value to the `preferences/mutedKinds/items` response property for the response status `200`
+GET /v1/me/notifications added the new `NOTIFICATION_KIND_CHAT_MESSAGE` enum value to the `notifications/items/kind` response property for the response status `200`

@@ -1,0 +1,56 @@
+# CU-014: provision and verify the eight service databases and least-privilege roles.
+# CU-053: TLS and access rules of PostgreSQL and Redis.
+name: CircleUp databases
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+  push:
+    branches: [main, 'release/*']
+
+permissions:
+  contents: read
+
+jobs:
+  database-provisioning:
+    name: database-provisioning
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Generate isolated development secrets (offline)
+        run: node scripts/infra/bootstrap-secrets.mjs
+
+      - name: Allow the postgres image user to read the CI-only admin password
+        # The official entrypoint reads POSTGRES_PASSWORD_FILE as UID 70 after
+        # dropping root; file-backed secrets keep the runner's 0600 ownership.
+        # This file is generated above for this ephemeral runner only.
+        run: chmod 0644 infra/compose/secrets/postgres_password.txt
+
+      - name: Start PostgreSQL only
+        run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 120 postgres
+
+      - name: Provision and verify databases, roles and isolation
+        run: node scripts/infra/verify-databases.mjs
+
+      - name: Verify TLS, permissions, full memory and upgrade of PostgreSQL and Redis (CU-053)
+        run: node scripts/infra/verify-private-data.mjs
+
+      - name: Verify the private bucket, Media's account, TLS and signed links of the local object storage
+        run: node scripts/infra/verify-object-storage.mjs
+
+      - name: Run the tests that need the disposable Redis and object storage
+        run: node scripts/test/run.mjs --with redis,storage services/location-svc services/media-svc
+
+      - name: PostgreSQL diagnostics on failure
+        if: failure()
+        run: docker compose -f infra/compose/compose.yaml logs --no-color --tail 80 postgres
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose -f infra/compose/compose.yaml down --timeout 10

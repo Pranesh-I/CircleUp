@@ -1,0 +1,11 @@
+# Allowlist, like the .dockerignore of the repository: secrets and local files can never enter the build.
+*
+!gateway/openapi/
+!apps/web/
+!apps/admin/
+**/node_modules
+**/.next
+**/.env*
+**/tests
+**/test-results
+**/playwright-report

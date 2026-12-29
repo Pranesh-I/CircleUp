@@ -1,0 +1,49 @@
+# The only way in from the internet (CU-237). Caddy gets and renews the certificates by itself.
+# Requests are not logged: they hold access tokens and signed links.
+{
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+(safe) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+{$CIRCLEUP_DOMAIN} {
+	import safe
+	reverse_proxy web:3000
+}
+
+api.{$CIRCLEUP_DOMAIN} {
+	import safe
+	# The edge's port for the internet: with limits, and without the webhooks.
+	reverse_proxy phone-gateway-edge:8081
+}
+
+photos.{$CIRCLEUP_DOMAIN} {
+	import safe
+	reverse_proxy object-storage-edge:8080
+}
+
+calls.{$CIRCLEUP_DOMAIN} {
+	import safe
+	reverse_proxy https://livekit-net:7443 {
+		transport http {
+			tls_trust_pool file /run/secrets/ca.crt
+			tls_server_name livekit
+			versions 1.1
+		}
+	}
+}
+
+admin.{$CIRCLEUP_DOMAIN} {
+	import safe
+	# Only from Pranesh's own internet address. Everybody else learns nothing.
+	@others not remote_ip {$CIRCLEUP_ADMIN_ADDRESS}
+	abort @others
+	reverse_proxy admin:3200
+}

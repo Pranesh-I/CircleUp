@@ -1,0 +1,307 @@
+{
+  "groupColours": {
+    "blue": {
+      "main": "#2f4bff",
+      "onMain": "#ffffff",
+      "deep": "#203eff",
+      "pageTint": "#eaedff",
+      "softTint": "#c5cdff",
+      "line": "#acb7ff"
+    },
+    "orange": {
+      "main": "#ff7a3d",
+      "onMain": "#17161f",
+      "deep": "#a83500",
+      "pageTint": "#fff2ec",
+      "softTint": "#ffdac9",
+      "line": "#ffcab1"
+    },
+    "yellow": {
+      "main": "#ffc72e",
+      "onMain": "#17161f",
+      "deep": "#755600",
+      "pageTint": "#fff9ea",
+      "softTint": "#ffefc4",
+      "line": "#ffe9ab"
+    },
+    "green": {
+      "main": "#1fb35c",
+      "onMain": "#17161f",
+      "deep": "#106b36",
+      "pageTint": "#e9f7ef",
+      "softTint": "#c0ead1",
+      "line": "#a5e1be"
+    },
+    "teal": {
+      "main": "#12bfd0",
+      "onMain": "#17161f",
+      "deep": "#076770",
+      "pageTint": "#e7f9fa",
+      "softTint": "#bdedf2",
+      "line": "#a0e5ec"
+    },
+    "pink": {
+      "main": "#ff6594",
+      "onMain": "#17161f",
+      "deep": "#bc0039",
+      "pageTint": "#fff0f4",
+      "softTint": "#ffd4e1",
+      "line": "#ffc1d4"
+    },
+    "violet": {
+      "main": "#8245f5",
+      "onMain": "#ffffff",
+      "deep": "#6d23f9",
+      "pageTint": "#f2ecfe",
+      "softTint": "#dccbfc",
+      "line": "#cdb5fb"
+    },
+    "red": {
+      "main": "#d92d3a",
+      "onMain": "#ffffff",
+      "deep": "#b61d28",
+      "pageTint": "#fbeaeb",
+      "softTint": "#f4c4c8",
+      "line": "#f0abb0"
+    },
+    "lime": {
+      "main": "#a3dc2f",
+      "onMain": "#17161f",
+      "deep": "#48640e",
+      "pageTint": "#f6fcea",
+      "softTint": "#e5f5c5",
+      "line": "#daf1ac"
+    }
+  },
+  "neutral": {
+    "ink": "#17161f",
+    "mutedText": "#56536a",
+    "controlBorder": "#77748a",
+    "softLine": "#cfccdf",
+    "neutralTint": "#e3e1f0",
+    "pageBackground": "#f4f3fb",
+    "surface": "#ffffff",
+    "disabledArrow": "#8a8a8b"
+  },
+  "status": {
+    "answer": "#157a3e",
+    "danger": "#c81e38",
+    "dangerText": "#b3142c",
+    "leaveCall": "#d3203a",
+    "online": "#1b9a4d",
+    "onlineText": "#0f6b33",
+    "chipGreen": [
+      "#d5f2df",
+      "#0f5c2e"
+    ],
+    "chipRed": [
+      "#fde0e4",
+      "#96112c"
+    ],
+    "chipAmber": [
+      "#ffecbd",
+      "#624400"
+    ],
+    "chipNeutral": [
+      "#e7e5f0",
+      "#3d3a4d"
+    ]
+  },
+  "fonts": {
+    "display": "Baloo 2 (600, 700, 800)",
+    "body": "Inter (400, 500, 600, 700)"
+  },
+  "radius": {
+    "control": 10,
+    "card": 14,
+    "groupRow": 18,
+    "pill": 22,
+    "sheetTop": 28
+  },
+  "minTouchTarget": 44,
+  "oval": {
+    "note": "x is % of the oval's width, y is px from its top. Points are evenly spaced along the lower half of an ellipse.",
+    "webHome": {
+      "maxWidth": 980,
+      "height": 215,
+      "order": [
+        "previous arrow",
+        "group 1",
+        "group 2",
+        "group 3",
+        "group 4",
+        "group 5",
+        "group 6",
+        "next arrow"
+      ],
+      "points": [
+        [
+          0.43,
+          28.0
+        ],
+        [
+          11.35,
+          136.4
+        ],
+        [
+          26.29,
+          189.3
+        ],
+        [
+          42.04,
+          212.3
+        ],
+        [
+          57.96,
+          212.3
+        ],
+        [
+          73.71,
+          189.3
+        ],
+        [
+          88.65,
+          136.4
+        ],
+        [
+          99.57,
+          28.0
+        ]
+      ]
+    },
+    "webGroup": {
+      "maxWidth": 980,
+      "height": 180,
+      "order": [
+        "Chat",
+        "Photos",
+        "Expenses",
+        "Group photo",
+        "Events",
+        "Map",
+        "Calls"
+      ],
+      "points": [
+        [
+          1.01,
+          36.0
+        ],
+        [
+          15.35,
+          129.8
+        ],
+        [
+          32.47,
+          168.6
+        ],
+        [
+          50.0,
+          180.0
+        ],
+        [
+          67.53,
+          168.6
+        ],
+        [
+          84.65,
+          129.8
+        ],
+        [
+          98.99,
+          36.0
+        ]
+      ]
+    },
+    "mobileHome": {
+      "width": 326,
+      "height": 330,
+      "order": [
+        "previous arrow",
+        "group 1",
+        "group 2",
+        "group 3",
+        "group 4",
+        "group 5",
+        "group 6",
+        "next arrow"
+      ],
+      "points": [
+        [
+          1.01,
+          66.0
+        ],
+        [
+          6.18,
+          159.0
+        ],
+        [
+          16.84,
+          247.0
+        ],
+        [
+          36.08,
+          317.0
+        ],
+        [
+          63.92,
+          317.0
+        ],
+        [
+          83.16,
+          247.0
+        ],
+        [
+          93.82,
+          159.0
+        ],
+        [
+          98.99,
+          66.0
+        ]
+      ]
+    },
+    "mobileGroup": {
+      "width": 334,
+      "height": 206,
+      "order": [
+        "Chat",
+        "Photos",
+        "Expenses",
+        "Group photo",
+        "Events",
+        "Map",
+        "Calls"
+      ],
+      "points": [
+        [
+          3.53,
+          76.0
+        ],
+        [
+          13.26,
+          139.7
+        ],
+        [
+          29.26,
+          187.4
+        ],
+        [
+          50.0,
+          206.0
+        ],
+        [
+          70.74,
+          187.4
+        ],
+        [
+          86.74,
+          139.7
+        ],
+        [
+          96.47,
+          76.0
+        ]
+      ]
+    }
+  }
+}

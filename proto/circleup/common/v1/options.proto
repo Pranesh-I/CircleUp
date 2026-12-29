@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package circleup.common.v1;
+
+import "google/protobuf/descriptor.proto";
+
+enum HttpMethod {
+  HTTP_METHOD_UNSPECIFIED = 0;
+  HTTP_METHOD_GET = 1;
+  HTTP_METHOD_POST = 2;
+  HTTP_METHOD_PUT = 3;
+  HTTP_METHOD_PATCH = 4;
+  HTTP_METHOD_DELETE = 5;
+}
+
+enum AuthPolicy {
+  // An active registered account is required. This is the default.
+  AUTH_POLICY_UNSPECIFIED = 0;
+  // A valid sign-in is enough; the account may not exist yet.
+  AUTH_POLICY_SUBJECT = 1;
+}
+
+// Public REST mapping of an RPC. Path parameters name string request fields.
+// GET and DELETE take the remaining fields from the query; other methods take
+// them from a JSON body.
+message HttpRoute {
+  HttpMethod method = 1;
+  string path = 2;
+  // Defaults to 200.
+  int32 success_status = 3;
+  AuthPolicy auth = 4;
+  // The gateway and the service refuse a call without an Idempotency-Key. docs/api-contracts.md
+  // defines how the key is scoped and stored.
+  bool idempotency_key_required = 5;
+}
+
+extend google.protobuf.MethodOptions {
+  // An RPC without this option is internal and has no public route.
+  HttpRoute http = 50001;
+  // Workloads that may call an internal RPC. The server refuses all others. A public
+  // RPC has none, because only the gateway may call it.
+  repeated string callers = 50002;
+}
+
+// How a DomainEvent payload is routed.
+message EventRoute {
+  string routing_key = 1;
+  repeated string producers = 2;
+  // Each consumer has its own durable queue.
+  repeated string consumers = 3;
+}
+
+extend google.protobuf.MessageOptions {
+  EventRoute event = 50001;
+}

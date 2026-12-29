@@ -1,0 +1,94 @@
+# Name displayed in the GitHub Actions tab
+name: CircleUp CI
+
+# Events that trigger this workflow
+on:
+
+  # Run CI when a pull request is opened,
+  # reopened, or updated against these target branches
+  pull_request:
+    branches:
+      - main
+      - 'release/*'
+
+  # Run CI after commits are pushed or merged
+  # into these branches
+  push:
+    branches:
+      - main
+      - 'release/*'
+
+# Apply least-privilege security.
+# This workflow only needs read access to repository contents.
+permissions:
+  contents: read
+
+# Define the jobs executed by this workflow
+jobs:
+
+  # Internal identifier for the smoke-test job
+  smoke:
+
+    # Job name displayed in GitHub status checks
+    name: repository-smoke-checks
+
+    # Execute the job on a GitHub-hosted Ubuntu runner
+    runs-on: ubuntu-latest
+
+    # Stop the job if it exceeds five minutes
+    timeout-minutes: 5
+
+    # Steps are executed sequentially inside this job
+    steps:
+
+      # Download the CircleUp repository into the runner
+      - name: Checkout repository
+
+        # Official GitHub checkout action pinned
+        # to an exact commit SHA (v4.2.2)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+        with:
+
+          # Fetch the complete Git history so that
+          # previous commits are available for comparison
+          fetch-depth: 0
+
+          # Do not persist checkout credentials
+          # for subsequent Git commands
+          persist-credentials: false
+
+      # Check committed changes for whitespace violations
+      - name: Validate whitespace
+
+        env:
+
+          # For PR events, use the base branch commit.
+          # For push events, use the previous branch commit.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+        # The | symbol allows a multiline shell script
+        run: |
+
+          # Verify that the base commit exists
+          # and suppress error output if it does not
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+
+            # Compare the base commit with the current
+            # checked-out commit and detect whitespace errors
+            git diff --check "$BASE_SHA" HEAD
+
+          else
+
+            # Fall back to checking the latest commit
+            # when the previous commit is unavailable
+            git show --check --oneline HEAD
+
+          fi
+
+      # Execute our reusable repository smoke-test script
+      - name: Run repository smoke checks
+
+        # The script returns a nonzero exit code
+        # if any required repository check fails
+        run: bash scripts/ci/smoke.sh

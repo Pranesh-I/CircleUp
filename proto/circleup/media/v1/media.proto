@@ -1,0 +1,318 @@
+syntax = "proto3";
+
+package circleup.media.v1;
+
+import "circleup/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum PhotoStatus {
+  PHOTO_STATUS_UNSPECIFIED = 0;
+  PHOTO_STATUS_PROCESSING = 1;
+  PHOTO_STATUS_READY = 2;
+  PHOTO_STATUS_REJECTED = 3;
+}
+
+enum PhotoVariant {
+  PHOTO_VARIANT_UNSPECIFIED = 0;
+  PHOTO_VARIANT_ORIGINAL = 1;
+  PHOTO_VARIANT_THUMBNAIL = 2;
+}
+
+// Private group album (FR-04). Image bytes go directly between the client and object storage.
+service MediaService {
+  // Reserve quota and return a short-lived signed upload.
+  rpc CreateUpload(CreateUploadRequest) returns (CreateUploadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/uploads"
+      success_status: 201
+    };
+  }
+  // Verify actual type, size, checksum and current limits, then publish.
+  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/uploads/{upload_id}/complete"
+    };
+  }
+  // Release the reserved quota.
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/uploads/{upload_id}"
+    };
+  }
+  rpc ListPhotos(ListPhotosRequest) returns (ListPhotosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/photos"
+    };
+  }
+  rpc GetPhoto(GetPhotoRequest) returns (GetPhotoResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/photos/{photo_id}"
+    };
+  }
+  // Any member of an ACTIVE group. At most 100 in a group, each with a name of its own.
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/folders"
+      success_status: 201
+    };
+  }
+
+  // All of them, by name.
+  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/folders"
+    };
+  }
+
+  // The folder's creator or the group owner.
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PATCH
+      path: "/v1/groups/{group_id}/folders/{folder_id}"
+    };
+  }
+
+  // The folder's creator or the group owner. Its photos stay in the album.
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/folders/{folder_id}"
+    };
+  }
+
+  // Into a folder, or out of any. Each photo by its uploader or the group owner. All of them or none.
+  rpc MovePhotos(MovePhotosRequest) returns (MovePhotosResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/photos/move"
+    };
+  }
+
+  // Signed for at most 60 seconds. Do not cache.
+  rpc CreateDownloadUrl(CreateDownloadUrlRequest) returns (CreateDownloadUrlResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/photos/{photo_id}/download-url"
+    };
+  }
+  // The uploader or the group owner. An owner who deletes another member's photo is audited in the same transaction.
+  rpc DeletePhoto(DeletePhotoRequest) returns (DeletePhotoResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/groups/{group_id}/photos/{photo_id}"
+    };
+  }
+  // For the administrators who handle the report, while the report is open. Reaches only the
+  // reported photo, through its report. The audit event is committed before the link is returned. Without it there is no link.
+  // No link is issued once the report is closed. A link expires at most 60 seconds after the access check, so one
+  // issued just before the report closed can outlive it by that long.
+  rpc ViewReportedPhoto(ViewReportedPhotoRequest) returns (ViewReportedPhotoResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/reports/{report_id}/photo/view"
+    };
+  }
+  // Same access rule. Deletes the photo and records the audit event in one transaction. Does not resolve the report.
+  rpc DeleteReportedPhoto(DeleteReportedPhotoRequest) returns (DeleteReportedPhotoResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/admin/reports/{report_id}/photo/delete"
+    };
+  }
+  rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/storage"
+    };
+  }
+}
+
+message Photo {
+  string photo_id = 1;
+  string group_id = 2;
+  string uploader_account_id = 3;
+  PhotoStatus status = 4;
+  string content_type = 5;
+  int64 byte_size = 6;
+  int32 width = 7;
+  int32 height = 8;
+  bool thumbnail_ready = 9;
+  string caption = 10;
+  google.protobuf.Timestamp create_time = 11;
+  // Empty when the photo is in no folder.
+  string folder_id = 12;
+}
+
+// Photos of the album that belong together.
+message Folder {
+  string folder_id = 1;
+  string group_id = 2;
+  string name = 3;
+  // Empty after the creator deleted their account.
+  string creator_account_id = 4;
+  int32 photo_count = 5;
+  google.protobuf.Timestamp create_time = 6;
+}
+
+message CreateFolderRequest {
+  string group_id = 1;
+  // 1 to 60 characters.
+  string name = 2;
+}
+
+message CreateFolderResponse {
+  Folder folder = 1;
+}
+
+message ListFoldersRequest {
+  string group_id = 1;
+}
+
+message ListFoldersResponse {
+  repeated Folder folders = 1;
+}
+
+message RenameFolderRequest {
+  string group_id = 1;
+  string folder_id = 2;
+  string name = 3;
+}
+
+message RenameFolderResponse {
+  Folder folder = 1;
+}
+
+message DeleteFolderRequest {
+  string group_id = 1;
+  string folder_id = 2;
+}
+
+message DeleteFolderResponse {}
+
+message MovePhotosRequest {
+  string group_id = 1;
+  // 1 to 100.
+  repeated string photo_ids = 2;
+  // Empty takes the photos out of their folders.
+  string folder_id = 3;
+}
+
+message MovePhotosResponse {}
+
+message SignedRequest {
+  string method = 1;
+  string url = 2;
+  map<string, string> headers = 3;
+  google.protobuf.Timestamp expire_time = 4;
+}
+
+message CreateUploadRequest {
+  string group_id = 1;
+  string content_type = 2;
+  int64 byte_size = 3;
+  // Lowercase hexadecimal.
+  string sha256 = 4;
+  string caption = 5;
+  // The photo's folder. It is left out if the folder is gone when the upload completes.
+  string folder_id = 6;
+}
+
+message CreateUploadResponse {
+  string upload_id = 1;
+  SignedRequest upload = 2;
+}
+
+message CompleteUploadRequest {
+  string group_id = 1;
+  string upload_id = 2;
+}
+
+message CompleteUploadResponse {
+  Photo photo = 1;
+}
+
+message AbortUploadRequest {
+  string group_id = 1;
+  string upload_id = 2;
+}
+
+message AbortUploadResponse {}
+
+message ListPhotosRequest {
+  string group_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  // Only the photos of this folder. Empty for the whole album.
+  string folder_id = 4;
+}
+
+message ListPhotosResponse {
+  repeated Photo photos = 1;
+  string next_page_token = 2;
+}
+
+message GetPhotoRequest {
+  string group_id = 1;
+  string photo_id = 2;
+}
+
+message GetPhotoResponse {
+  Photo photo = 1;
+}
+
+message CreateDownloadUrlRequest {
+  string group_id = 1;
+  string photo_id = 2;
+  PhotoVariant variant = 3;
+}
+
+message CreateDownloadUrlResponse {
+  SignedRequest download = 1;
+}
+
+message DeletePhotoRequest {
+  string group_id = 1;
+  string photo_id = 2;
+}
+
+message DeletePhotoResponse {}
+
+message ViewReportedPhotoRequest {
+  string report_id = 1;
+}
+
+message ViewReportedPhotoResponse {
+  Photo photo = 1;
+  // Signed for at most 60 seconds. Do not cache.
+  SignedRequest download = 2;
+}
+
+message DeleteReportedPhotoRequest {
+  string report_id = 1;
+  // Required. Written to the audit log.
+  string reason = 2;
+}
+
+message DeleteReportedPhotoResponse {}
+
+message GetStorageUsageRequest {
+  string group_id = 1;
+}
+
+message GetStorageUsageResponse {
+  // Validated originals. Thumbnails do not count.
+  int64 used_bytes = 1;
+  int64 reserved_bytes = 2;
+  int64 limit_bytes = 3;
+}

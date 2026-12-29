@@ -1,0 +1,8 @@
+# Test only, on top of infra/compose/compose.yaml. Own image names, so that the development images stay as they are.
+x-image: &identity { image: circleup-e2e/identity-svc:test }
+x-group: &group { image: circleup-e2e/group-svc:test }
+services:
+  identity-svc: *identity
+  identity-svc-migrate: *identity
+  group-svc: *group
+  group-svc-migrate: *group

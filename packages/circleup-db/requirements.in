@@ -1,0 +1,5 @@
+# Database runtime shared by the eight domain services (CU-015).
+-c ../circleup-grpc/requirements.lock.txt
+alembic
+psycopg[binary]
+sqlalchemy[asyncio]
