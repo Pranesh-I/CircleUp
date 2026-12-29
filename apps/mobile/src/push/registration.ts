@@ -20,11 +20,14 @@ export class Registration {
     this.#ports = ports;
   }
 
-  /** `renewed` is the address that Firebase has just reported. Asking for it again would report it again, without end. */
+  /**
+   * Registers also an address that is already registered: the server forgets one that Google refused, and nothing tells the app.
+   * `renewed` is the address that Firebase has just reported. Asking for it again would report it again, without end.
+   */
   start(renewed?: string): Promise<void> {
     return this.#next(async () => {
       const token = renewed ?? await this.#ports.token();
-      if (token === this.#token) return;
+      if (renewed !== undefined && token === this.#token) return;
       this.#deviceId = await this.#ports.register(token);
       this.#token = token;
     });

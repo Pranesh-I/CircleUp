@@ -9,12 +9,12 @@ const ports = (over: Partial<Ports> = {}) => ({
 });
 
 describe("registration for push messages", () => {
-  it("registers an address once, and a new one again", async () => {
+  it("registers the same address again each time, because the server may have forgotten it", async () => {
     const phone = ports();
     const registration = new Registration(phone);
     await registration.start();
     await registration.start();
-    expect(phone.register.mock.calls).toEqual([["token-1"]]);
+    expect(phone.register.mock.calls).toEqual([["token-1"], ["token-1"]]);
     phone.token.mockResolvedValue("token-2");
     await registration.start();
     expect(phone.register).toHaveBeenLastCalledWith("token-2");
