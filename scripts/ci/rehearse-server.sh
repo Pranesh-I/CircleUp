@@ -17,7 +17,13 @@ deploy() { sudo -u circleup -H env "PATH=$PATH" "CIRCLEUP_IMAGES=$1" bash /opt/c
 sql() { docker exec circleup-postgres-1 sh -c 'export PGPASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"; exec psql -U "$POSTGRES_USER" -d group_db -Atc "$1"' x "$1"; }
 page() { curl -sk -m 15 -o /dev/null -w '%{http_code}' --resolve "$1:443:127.0.0.1" "https://$1$2" || true; }
 
-trap 'status=$?; [ $status = 0 ] || for c in $(docker ps -aq); do docker inspect "$c" --format "== {{.Name}} {{.State.Status}}"; docker logs --tail 15 "$c" 2>&1; done; exit $status' EXIT
+# A new server has nothing on the two ports of the website. A runner may, and then its program has to go.
+listeners() { echo "programs on the ports 80 and 443:"; sudo ss -Hltnup '( sport = :80 or sport = :443 )'; }
+listeners
+for port in 80/tcp 443/tcp 443/udp; do sudo fuser -k "$port" || true; done
+sleep 2; listeners
+
+trap 'status=$?; [ $status = 0 ] || listeners; [ $status = 0 ] || for c in $(docker ps -aq); do docker inspect "$c" --format "== {{.Name}} {{.State.Status}}"; docker logs --tail 15 "$c" 2>&1; done; exit $status' EXIT
 deploy "$1"
 sql 'create table public.rehearsal (n int)' > /dev/null
 deploy "$1"

@@ -82,8 +82,7 @@ start() {
 }
 
 works() {
-  local try
-  for try in $(seq 20); do
+  for _ in $(seq 20); do
     if docker compose exec -T caddy wget -q -O /dev/null http://web:3000/ \
       && docker compose exec -T caddy wget -q -O /dev/null http://admin:3200/ \
       && docker compose exec -T caddy sh -c 'wget -S -O /dev/null http://phone-gateway-edge:8081/v1/me 2>&1 | grep -q " 401 "' \
