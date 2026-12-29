@@ -11,6 +11,7 @@ from circleup_grpc.context import Actor, actor_var
 
 from .backends import Backends
 from .errors import ApiError
+from .limits import RequestLimits
 
 _BEARER = re.compile(r"[Bb]earer ([A-Za-z0-9._~+/=-]{1,8192})")
 
@@ -52,6 +53,8 @@ async def authenticate(connection: HTTPConnection, *, allows_unregistered: bool 
     principal = reply.principal
     if not principal.subject:
         raise _unauthenticated()
+    limits: RequestLimits = connection.app.state.limits
+    limits.count(principal.subject)
     if principal.account_id:
         if principal.status != identity_pb2.ACCOUNT_STATUS_ACTIVE:
             raise ApiError(403, "PERMISSION_DENIED", "ACCOUNT_NOT_ACTIVE", "This account is not active")
