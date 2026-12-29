@@ -19,9 +19,10 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
 | Chat has text only: no editing, no reporting of a single message | Not built |
 | Every new message brings a notification, but the phone keeps only the newest one of each group. Never as email or SMS | So that a busy group does not fill the phone |
-| With "Show names and messages", the group's name, the author's name and up to 200 letters of a message pass through Google's notification service. The switch is on until somebody turns it off | Decided by Pranesh on 29 December. CircleUp itself erases them as soon as they have been sent |
+| With "Show names and messages", the group's name, the author's name and up to 200 letters of a message, and the group's and the caller's name of a call, pass through Google's notification service. The switch is on until somebody turns it off | Decided by Pranesh on 29 December. CircleUp itself erases them as soon as they have been sent |
 | A message that is deleted later stays in a notification that is already on a phone | Not built |
-| The notification of a call names no group and no person | Not built |
+| The names on a ringing call also show on the locked screen, whatever the phone's own setting for private notifications says. "Show names and messages" hides them. A call that an event starts names the group only | Like other calling apps. The caller is not a person there |
+| If the names are not known within a second, the phone rings without them | Ringing must not wait |
 | Blocking somebody hides their chat messages and their invitations inside CircleUp. It does not stop an invitation by email or link, and calls, photos, events and expenses of shared groups work as before | Both people stay members, and a group has to stay complete for everybody |
 | A poll cannot be changed or opened again, and has no closing time | Not built |
 | A photo is in one folder at most, and a folder has no folders inside | Kept simple |

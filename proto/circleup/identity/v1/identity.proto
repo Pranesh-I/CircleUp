@@ -65,10 +65,12 @@ service IdentityService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Internal. Names for a purpose the calling service has already authorized. Expense: the other participant of
-  // the caller's own debt or settlement. Group: the inviter in an invitation preview. Nothing else. Never calls Group.
+  // the caller's own debt or settlement. Group: the inviter in an invitation preview. Notification: who started a call,
+  // in the push message to the members that it rings. Nothing else. Never calls Group.
   rpc GetProfilesForService(GetProfilesForServiceRequest) returns (GetProfilesForServiceResponse) {
     option (circleup.common.v1.callers) = "expense-svc";
     option (circleup.common.v1.callers) = "group-svc";
+    option (circleup.common.v1.callers) = "notification-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Internal. Verified addresses for message delivery. Active accounts only.

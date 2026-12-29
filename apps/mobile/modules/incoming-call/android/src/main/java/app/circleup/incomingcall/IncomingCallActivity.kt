@@ -54,8 +54,8 @@ class IncomingCallActivity : Activity() {
     gravity = Gravity.CENTER_HORIZONTAL
     setBackgroundColor(Ringing.COLOUR)
     setPadding(dp(24), dp(140), dp(24), dp(72))
-    addView(text("Incoming call", 34f, Typeface.BOLD).also { it.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE })
-    addView(text(if (call.isVideo) "A group is calling you with video." else "A group is calling you.", 20f, Typeface.NORMAL))
+    addView(text(call.title, 34f, Typeface.BOLD).also { it.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE })
+    addView(text(call.text, 20f, Typeface.NORMAL))
     addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
     addView(LinearLayout(context).apply {
       addView(button("Decline", 0xFFB3261E.toInt()) { decline(applicationContext, call); finish() }, half())

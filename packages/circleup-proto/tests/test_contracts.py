@@ -231,7 +231,9 @@ def test_writes_that_must_not_happen_twice_require_an_idempotency_key():
 def test_profiles_need_a_relationship_or_a_named_service():
     assert callers(rpc("group", "AuthorizeProfiles")) == {"identity-svc"}
     assert "account_id" in message("group", "AuthorizeProfilesRequest"), "the decision depends on who asks"
-    assert callers(rpc("identity", "GetProfilesForService")) == {"expense-svc", "group-svc"}
+    assert callers(rpc("identity", "GetProfilesForService")) == {"expense-svc", "group-svc", "notification-svc"}
+    assert callers(rpc("group", "GetGroupName")) == {"notification-svc"}
+    assert set(message("group", "GetGroupNameResponse")) == {"name"}
     assert set(message("identity", "Profile")) == {"account_id", "display_name", "avatar_url"}
     for name in ("Obligation", "Settlement"):
         assert "counterparty_display_name" in message("expense", name), "a former member can see whom they owe"

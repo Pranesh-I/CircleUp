@@ -32,4 +32,4 @@ at 12:27:54 with the app closed.
 
 **Contract, approved by Pranesh on 29 December:** `Preferences.hide_previews`. Migration `0004` of Notification only adds two columns.
 **Privacy:** the words are kept apart from the notification, are never listed or logged, and are erased when the last push message has ended. Somebody who hides them: they are not sent to Google.
-**Not built:** names in the notification of a call. That needs two more additions to the contract between the services.
+**Names in the notification of a call:** CU-255, in `feat-call-names.md`.

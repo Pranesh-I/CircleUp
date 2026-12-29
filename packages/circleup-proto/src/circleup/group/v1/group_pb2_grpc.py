@@ -55,6 +55,11 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesResponse.FromString,
                 _registered_method=True)
+        self.GetGroupName = channel.unary_unary(
+                '/circleup.group.v1.GroupService/GetGroupName',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetGroupNameRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetGroupNameResponse.FromString,
+                _registered_method=True)
         self.AuthorizeReportedPhoto = channel.unary_unary(
                 '/circleup.group.v1.GroupService/AuthorizeReportedPhoto',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.AuthorizeReportedPhotoRequest.SerializeToString,
@@ -286,6 +291,14 @@ class GroupServiceServicer:
 
     def GetRegistrationRules(self, request, context):
         """Internal. Effective age rules for registration and for joining another organization. Never calls Identity.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetGroupName(self, request, context):
+        """Internal. The name of a group, for the push message about its call. Notification asks Authorize first whether the
+        person who gets the message may see the group. Empty for an unknown group. Nothing else about the group.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -580,6 +593,11 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.GetRegistrationRules,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesResponse.SerializeToString,
+            ),
+            'GetGroupName': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetGroupName,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.GetGroupNameRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.GetGroupNameResponse.SerializeToString,
             ),
             'AuthorizeReportedPhoto': grpc.unary_unary_rpc_method_handler(
                     servicer.AuthorizeReportedPhoto,
@@ -891,6 +909,33 @@ class GroupService:
             '/circleup.group.v1.GroupService/GetRegistrationRules',
             circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.GetRegistrationRulesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetGroupName(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/GetGroupName',
+            circleup_dot_group_dot_v1_dot_group__pb2.GetGroupNameRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.GetGroupNameResponse.FromString,
             options,
             channel_credentials,
             insecure,

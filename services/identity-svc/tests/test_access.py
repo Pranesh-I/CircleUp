@@ -23,7 +23,8 @@ EMAIL = pb.CONTACT_KIND_EMAIL
 def test_the_internal_methods_and_their_callers():
     assert {m: set(method_callers(f"/{SERVICE.full_name}/{m}")) for m in INTERNAL} == {
         "ResolvePrincipal": {"api-gateway"}, "CheckEligibility": {"group-svc", "notification-svc"},
-        "CheckEligibilityBatch": {"api-gateway", "group-svc"}, "GetProfilesForService": {"expense-svc", "group-svc"},
+        "CheckEligibilityBatch": {"api-gateway", "group-svc"},
+        "GetProfilesForService": {"expense-svc", "group-svc", "notification-svc"},
         "GetDeliveryContacts": {"notification-svc"}, "GetContactReference": {"group-svc"},
         "GetMyContactReferences": {"group-svc"}}
 

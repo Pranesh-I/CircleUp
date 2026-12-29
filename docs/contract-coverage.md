@@ -167,7 +167,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | --- | --- | --- | --- |
 | FR-01, OPEN-02: register with a verified contact, birth date and organization invitation | `RegisterAccount`, `GetRegistrationRules` | Covered |  |
 | FR-01: sign in, current account state, sign out everywhere | `ResolvePrincipal`, `RevokeMySessions` | Covered |  |
-| FR-01: profile; names only for people in a shared group or for a named purpose | `GetMyAccount`, `UpdateMyProfile`, `BatchGetProfiles`, `AuthorizeProfiles`, `GetProfilesForService` | Covered |  |
+| FR-01: profile; names only for people in a shared group or for a named purpose | `GetMyAccount`, `UpdateMyProfile`, `BatchGetProfiles`, `AuthorizeProfiles`, `GetProfilesForService`, `GetGroupName` | Covered |  |
 | OPEN-02: verify email or phone | `StartContactVerification`, `ConfirmContactVerification`, `GetDeliveryContacts` | Covered |  |
 | FR-02: match a group invitation to the caller's verified contacts, without giving Group an address | `GetContactReference`, `GetMyContactReferences` | Covered |  |
 | OPEN-01: 18+, without revealing age | `CheckEligibility` | Covered |  |
@@ -343,3 +343,11 @@ These only add. An app from before still works.
 The compatibility check counts the last one as breaking, because an older client can now receive a kind that it does not know. Clients have to ignore
 those, and the web and phone apps from before do. Pranesh approved the exception on 29 December 2026. It names only this value, in
 `scripts/contracts/accepted-changes.txt`.
+
+**Added on 29 December 2026, approved by Pranesh**
+
+These only add.
+
+1. Notification: `hide_previews` in the preferences.
+2. Group: the internal `GetGroupName`, for Notification only, so that a ringing call can name the group.
+3. Identity: Notification may call `GetProfilesForService`, for the name of the person who started a call, and nothing else.

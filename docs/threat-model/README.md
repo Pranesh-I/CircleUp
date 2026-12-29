@@ -127,7 +127,8 @@ compare it with the signed principal:
 | Group `AuthorizeReportedPhoto` | Media | Little more: Media holds the photos already |
 | Call `StartEventCall` | Event | Ring a group in the name of a member |
 | Location `RevokeSharing`, Call `RevokeParticipants` | Group, Identity | End sharing and calls. Nothing can be read |
-| Identity `GetProfilesForService` | Expense, Group | Read the name of any account whose ID it knows |
+| Group `GetGroupName` | Notification | Read the name of any group whose ID it knows |
+| Identity `GetProfilesForService` | Expense, Group, Notification | Read the name of any account whose ID it knows |
 | Identity `GetDeliveryContacts` | Notification | Read verified addresses of any account whose ID it knows |
 | Notification `SendNotification`, `SendDirectMessage` | Up to five services; Group and Identity | Send notices to any account, or a message to any address |
 

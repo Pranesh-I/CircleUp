@@ -230,7 +230,8 @@ class IdentityServiceServicer:
 
     def GetProfilesForService(self, request, context):
         """Internal. Names for a purpose the calling service has already authorized. Expense: the other participant of
-        the caller's own debt or settlement. Group: the inviter in an invitation preview. Nothing else. Never calls Group.
+        the caller's own debt or settlement. Group: the inviter in an invitation preview. Notification: who started a call,
+        in the push message to the members that it rings. Nothing else. Never calls Group.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

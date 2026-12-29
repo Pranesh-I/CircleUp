@@ -259,7 +259,7 @@ async def test_names_for_services_have_no_avatar(world):
     account = await world.account("Ann")
     await world.call("UpdateMyProfile", account, avatar_url="https://cdn.example.com/a.png")
     gone = await world.account("Gone", status="DELETED")
-    for workload in ("expense-svc", "group-svc"):
+    for workload in ("expense-svc", "group-svc", "notification-svc"):
         reply = await world.call("GetProfilesForService", workload=workload, account_ids=[account, gone, "x"])
         assert [(p.account_id, p.display_name, p.avatar_url) for p in reply.profiles] == [(account, "Ann", "")]
 

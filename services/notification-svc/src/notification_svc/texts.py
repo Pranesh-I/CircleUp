@@ -26,7 +26,8 @@ LIVE_KINDS = frozenset({"INCOMING_CALL", "CALL_ENDED"})
 APP_ONLY = LIVE_KINDS | {"CHAT_MESSAGE"}
 
 #: What a sender may add for the push message. It is kept apart from the notification's data.
-PREVIEWS = {"CHAT_MESSAGE": ("group_name", "author_name", "text")}
+#: ``caller_id`` is the account that started a call. Only its name is sent, and only to people who want to see names.
+PREVIEWS = {"CHAT_MESSAGE": ("group_name", "author_name", "text"), "INCOMING_CALL": ("caller_id",)}
 
 #: Messages to an address, with the data that each one needs.
 DIRECT = {

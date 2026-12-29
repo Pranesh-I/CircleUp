@@ -72,6 +72,10 @@ class FakeGroup(group_pb2_grpc.GroupServiceServicer):
         if self.down:
             raise Unavailable("down")
 
+    async def GetGroupName(self, request, context):
+        await self._answer()
+        return g.GetGroupNameResponse(name="Weekend trip" if request.group_id in self.groups else "")
+
     async def Authorize(self, request, context):
         reason, circle = self.decide(request), self.groups.get(request.group_id)
         reply = g.AuthorizeResponse(allowed=not reason, denial_reason=reason)

@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 
 from circleup.identity.v1 import identity_pb2 as i
 from circleup.notification.v1 import notification_pb2 as m
-from notification_svc import texts, work
+from notification_svc import peers, texts, work
 from notification_svc.models import Delivery, Device, DirectMessage, Notification
 from notification_svc.providers import DeliveryFailure, PermanentFailure, TemporaryFailure, UnknownAddress
 
@@ -144,6 +144,48 @@ async def test_a_ringing_call_is_not_sent_by_email_or_sms(world):
     await world.notify(account, kind=m.NOTIFICATION_KIND_INCOMING_CALL, expire_time=soon(30))
     await world.run_jobs()
     assert set(await world.deliveries(account)) == {"PUSH"}
+
+
+async def ring(world) -> tuple[str, str, str]:
+    """A call that waits to be sent: who is rung, their push token, and the group."""
+    group_id, caller = str(uuid.uuid4()), str(uuid.uuid4())
+    account = world.new_account(group_id)
+    _, token = await world.register(account)
+    world.group.names[group_id], world.identity.names[caller] = "Weekend\n trip", "Asha"
+    await world.notify(account, kind=m.NOTIFICATION_KIND_INCOMING_CALL, group_id=group_id,
+                       data={"call_id": "c1", "caller_id": caller}, expire_time=soon(30))
+    return account, token, group_id
+
+
+async def test_a_ringing_call_names_the_group_and_the_caller(world, caplog):
+    with caplog.at_level(logging.DEBUG):
+        account, token, _ = await ring(world)
+        await world.run_jobs()
+    (sent,) = world.push.to(token)
+    (listed,) = await world.listed(account)
+    assert sent.data == {"call_id": "c1", "notification_id": listed.notification_id, "kind": "INCOMING_CALL",
+                         "group_name": "Weekend trip", "caller_name": "Asha"}
+    assert dict(listed.data) == {"call_id": "c1"} and (listed.title, listed.body) == texts.NOTICES["INCOMING_CALL"]
+    assert (await world.notification(account)).preview is None
+    assert "Asha" not in caplog.text and "Weekend" not in caplog.text
+
+
+async def test_whoever_hides_names_is_rung_without_them(world):
+    account, token, _ = await ring(world)
+    await world.prefer(account, hide=True)
+    await world.run_jobs()
+    (sent,) = world.push.to(token)
+    assert set(sent.data) == {"call_id", "notification_id", "kind"}
+    assert not world.group.asked_names and not world.identity.asked_names
+
+
+async def test_a_phone_rings_without_the_names_that_are_not_known_in_time(world, monkeypatch):
+    monkeypatch.setattr(peers, "NAME_TIMEOUT", 0.3)
+    _, token, _ = await ring(world)
+    world.identity.down, world.group.slow = True, 5
+    await world.run_jobs()
+    (sent,) = world.push.to(token)
+    assert set(sent.data) == {"call_id", "notification_id", "kind"} and len(world.push.attempts) == 1
 
 
 async def test_only_members_of_the_group_receive_it(world):

@@ -1,4 +1,5 @@
-"""What Notification asks its neighbours: Group whether somebody is still a member, Identity for verified addresses."""
+"""What Notification asks its neighbours: Group whether somebody is still a member, Identity for verified addresses,
+and both for the names in the push message about a call."""
 from __future__ import annotations
 
 import logging
@@ -13,6 +14,8 @@ log = logging.getLogger("notification_svc.peers")
 
 #: A job holds a database connection while it waits.
 TIMEOUT = 3.0
+#: Names are only an extra. A phone must not ring later because of them.
+NAME_TIMEOUT = 1.0
 _KINDS = {"EMAIL": identity_pb2.CONTACT_KIND_EMAIL, "SMS": identity_pb2.CONTACT_KIND_PHONE}
 
 
@@ -34,6 +37,15 @@ class GroupClient:
             raise PeerUnavailable("GROUP_UNAVAILABLE") from None
         return reply.allowed
 
+    async def name(self, group_id: str) -> str:
+        """Empty if it is not known in time."""
+        try:
+            reply = await self._stub.GetGroupName(group_pb2.GetGroupNameRequest(group_id=group_id), timeout=NAME_TIMEOUT)
+        except grpc.aio.AioRpcError as error:
+            log.warning("no group name (%s)", error.code().name)
+            return ""
+        return reply.name
+
 
 class IdentityClient:
     def __init__(self, channel: grpc.aio.Channel) -> None:
@@ -48,3 +60,13 @@ class IdentityClient:
             log.warning("identity call failed (%s)", error.code().name)
             raise PeerUnavailable("IDENTITY_UNAVAILABLE") from None
         return next((c.address for c in reply.contacts if c.account_id == account_id and c.kind == _KINDS[channel]), None)
+
+    async def name(self, account_id: str) -> str:
+        """Empty if it is not known in time."""
+        try:
+            reply = await self._stub.GetProfilesForService(
+                identity_pb2.GetProfilesForServiceRequest(account_ids=[account_id]), timeout=NAME_TIMEOUT)
+        except grpc.aio.AioRpcError as error:
+            log.warning("no caller name (%s)", error.code().name)
+            return ""
+        return next((p.display_name for p in reply.profiles if p.account_id == account_id), "")

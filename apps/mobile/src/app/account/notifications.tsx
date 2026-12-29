@@ -35,7 +35,7 @@ function Choices({ loaded }: { loaded: Preferences }) {
         {KINDS.map(([kind, label]) => <Switch key={kind} label={label} isOn={hasAny && isOn(preferences, kind)} isDisabled={save.isPending || !hasAny} onChange={(on) => change({ kind, isOn: on })} />)}
         <Switch label="Show names and messages" isOn={hasAny && showsWords(preferences)} isDisabled={save.isPending || !hasAny} onChange={(on) => change({ showsWords: on })} />
       </View>
-      <Text kind="extra">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words. They then pass through Google’s notification service. Without it, your phone only says that there is a new message.</Text>
+      <Text kind="extra">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words, and a call shows the group and who is calling, also on the locked screen. They then pass through Google’s notification service. Without it, your phone only says that there is a new message or a call.</Text>
     </Card>
   );
 }
