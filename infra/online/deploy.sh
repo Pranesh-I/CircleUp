@@ -76,7 +76,9 @@ databases() {
 }
 
 start() {
-  docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300
+  local up="docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300"
+  # Once in the rehearsal Docker called port 443 taken although nothing else used it. The second try starts only what is missing.
+  $up || { say "not everything started, trying once more"; sleep 10; $up; }
   # Git writes changed settings as new files, and a running container still has the old ones.
   docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 caddy phone-gateway-edge object-storage-edge livekit livekit-edge
 }
