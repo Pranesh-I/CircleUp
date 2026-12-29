@@ -1,0 +1,87 @@
+# CU-256: the images of the online version. A pull request only builds and checks them. A merge into the release branch
+# also publishes them, publicly like the code, as ghcr.io/pranesh-i/circleup:<name>-<commit>.
+name: CircleUp images
+
+on:
+  pull_request:
+    branches: ['release/*']
+  push:
+    branches: ['release/*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: image (${{ matrix.name }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: &names [identity-svc, group-svc, expense-svc, location-svc, media-svc, call-svc, event-svc, notification-svc, gateway, livekit, web, admin]
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check
+        run: bash scripts/ci/image.sh ${{ matrix.name }} circleup-try:${{ matrix.name }}
+
+  server-code:
+    # Checks infra/terraform. It has no access to AWS and changes nothing there.
+    name: server-code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TERRAFORM: hashicorp/terraform:1.14@sha256:1d10ec4073f4ddbdf34a28540a3b9250852ab500cb1c53f68c8bd17d82f474d8
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Format and validate
+        run: |
+          run() { docker run --rm -v "$PWD/infra/terraform:/work" -w /work "$TERRAFORM" "$@"; }
+          run fmt -check -diff
+          run init -backend=false -input=false -no-color
+          run validate -no-color
+          cat infra/terraform/.terraform.lock.hcl
+
+  publish:
+    name: publish (${{ matrix.name }})
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The only job in this repository that may write anything, and only packages.
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: *names
+    env:
+      IMAGE: ghcr.io/pranesh-i/circleup:${{ matrix.name }}-${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check
+        run: bash scripts/ci/image.sh ${{ matrix.name }} "$IMAGE"
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push --quiet "$IMAGE"
+          docker logout ghcr.io
