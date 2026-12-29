@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "@/auth";
+import { BlockDialog, unblock } from "@/groups/block";
 import { ReportButton } from "@/groups/report-button";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -23,13 +24,15 @@ export default function Members() {
   const path = { groupId };
   const router = useRouter();
   const { data, error, reload } = useData(groupId, async () => {
-    const [{ group }, { account }, members] = await Promise.all([
+    const [{ group }, { account }, members, blocked] = await Promise.all([
       unwrap(api.GET("/v1/groups/{groupId}", { params: { path } })), unwrap(api.GET("/v1/me")), allMembers(api, groupId),
+      // The members are shown even if this fails.
+      unwrap(api.GET("/v1/me/blocks")).then(({ accounts }) => accounts.map(({ accountId }) => accountId), (): string[] => []),
     ]);
-    return group && { group, me: account?.accountId, members, names: await loadNames(api, members.map((one) => one.accountId)), now: Date.now() };
+    return group && { group, me: account?.accountId, members, blocked, names: await loadNames(api, members.map((one) => one.accountId)), now: Date.now() };
   }, 30_000);
   if (!data) return <Page section="members"><ErrorNote error={error} />{!error && <Loading />}</Page>;
-  const { group, me, members, names, now } = data;
+  const { group, me, members, blocked, names, now } = data;
   const isOwner = group.ownerAccountId === me;
   const isAlone = members.length <= 1;
   const canManage = isOwner && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
@@ -44,7 +47,7 @@ export default function Members() {
           <Member
             key={accountId} accountId={accountId} name={names[accountId] ?? UNKNOWN} isMe={accountId === me} isOwner={accountId === group.ownerAccountId} isOnline={online || accountId === me}
             extra={[online || accountId === me ? "Online now" : describeLastSeen(lastSeenTime, now), `Joined ${localDay(joinTime)}`].filter(Boolean).join("\n")}
-            groupId={groupId} groupName={group.name} canManage={canManage} canReport={me !== undefined} onDone={finish}
+            groupId={groupId} groupName={group.name} canManage={canManage} canReport={me !== undefined} isBlocked={blocked.includes(accountId)} onDone={finish}
           />
         ))}
       </Card>
@@ -78,17 +81,17 @@ export default function Members() {
 }
 
 /** What can be done with somebody is in the menu. Pulling the row to the left asks about removing them, too. */
-function Member({ accountId, name, extra, isMe, isOwner, isOnline, groupId, groupName, canManage, canReport, onDone }: {
-  accountId: string; name: string; extra: string; isMe: boolean; isOwner: boolean; isOnline: boolean; groupId: string; groupName: string; canManage: boolean; canReport: boolean; onDone: (text: string) => void;
+function Member({ accountId, name, extra, isMe, isOwner, isOnline, groupId, groupName, canManage, canReport, isBlocked, onDone }: {
+  accountId: string; name: string; extra: string; isMe: boolean; isOwner: boolean; isOnline: boolean; groupId: string; groupName: string; canManage: boolean; canReport: boolean; isBlocked: boolean; onDone: (text: string) => void;
 }) {
   const colours = useColours();
   const router = useRouter();
-  const [asked, setAsked] = useState<"owner" | "remove">();
+  const [asked, setAsked] = useState<"owner" | "remove" | "block" | "unblock">();
   const close = () => setAsked(undefined);
   const hasMenu = canReport && !isMe;
   const row = (
     <Row
-      title={isMe ? `${name} (you)` : name} extra={extra}
+      title={isMe ? `${name} (you)` : name} extra={isBlocked ? `${extra}\nBlocked by you` : extra}
       face={<View><Face accountId={accountId} name={name === UNKNOWN ? "" : name} isColoured />{isOnline && <View style={[styles.dot, { borderColor: colours.surface }]} />}</View>}
       end={(isOwner || hasMenu) && (
         <View style={styles.end}>
@@ -99,6 +102,7 @@ function Member({ accountId, name, extra, isMe, isOwner, isOnline, groupId, grou
               items={[
                 ...(canManage ? [{ label: "Make owner", icon: "check" as const, onSelect: () => setAsked("owner") }] : []),
                 { label: "Report", icon: "flag", onSelect: () => router.push({ pathname: "/groups/[groupId]/report", params: { subject: "ACCOUNT", subjectId: accountId, groupId, title: `Report ${name}` } }) },
+                { label: isBlocked ? "Unblock" : "Block", icon: "block", onSelect: () => setAsked(isBlocked ? "unblock" : "block") },
                 ...(canManage ? [{ label: "Remove", icon: "trash" as const, isDanger: true, onSelect: () => setAsked("remove") }] : []),
               ]}
             >
@@ -118,6 +122,11 @@ function Member({ accountId, name, extra, isMe, isOwner, isOnline, groupId, grou
         messages={{ NOT_A_MEMBER: "This person is no longer in the group.", FAILED_PRECONDITION: "This person cannot own the group at the moment. Choose somebody else." }}
         perform={(key) => unwrap(api.POST("/v1/groups/{groupId}/transfer-ownership", { params: { path: { groupId }, header: withKey(key) }, body: { newOwnerAccountId: accountId } }))}
         onDone={() => onDone(`${name} is now the owner of this group.`)}
+      />
+      <BlockDialog isOpen={asked === "block"} name={name} target={{ blockedAccountId: accountId }} onClose={close} onDone={() => onDone(`${name} is blocked.`)} />
+      <ConfirmDialog
+        isOpen={asked === "unblock"} onClose={close} kind="ordinary" title={`Unblock ${name}?`} confirm="Unblock" confirming="Unblocking"
+        explanation="You see their chat messages again, and they can invite you to groups again." perform={(key) => unblock(accountId, key)} onDone={() => onDone(`${name} is no longer blocked.`)}
       />
       <ConfirmDialog
         isOpen={asked === "remove"} onClose={close} isHeld title={`Remove ${name} from ${groupName}?`} confirm="Remove" confirming="Removing"

@@ -9,7 +9,7 @@ import datetime as dt
 import uuid
 from collections.abc import Mapping
 
-from sqlalchemy import delete, func, or_, select, union
+from sqlalchemy import delete, func, or_, select, union, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import events_pb2
@@ -17,7 +17,7 @@ from circleup_events import Handler, Job
 from circleup_events.jobs import JobHandler
 
 from . import store
-from .models import Photo, Upload, UploadState, jobs, messaging
+from .models import Folder, Photo, Upload, UploadState, jobs, messaging
 
 REPORT = "report_erasure"
 #: The soonest that it is checked again whether the files are gone.
@@ -54,7 +54,12 @@ async def report_when_gone(session: AsyncSession, job: Job) -> None:
 
 
 async def _remove(session: AsyncSession, account_id: str) -> set[str]:
-    """Delete the account's photos, end its uploads and have their files deleted. Returns the IDs of all of them."""
+    """Delete the account's photos, end its uploads and have their files deleted. Returns the IDs of all of them.
+
+    Its folders stay, because they hold the photos of others.
+    """
+    await session.execute(update(Folder).where(Folder.creator_account_id == account_id).values(creator_account_id=None)
+                          .execution_options(synchronize_session=False))
     albums = union(select(Photo.group_id).where(Photo.uploader_account_id == account_id),
                    select(Upload.group_id).where(Upload.account_id == account_id))
     files: set[str] = set()

@@ -54,6 +54,16 @@ async def test_email_and_sms_go_to_the_oldest_verified_address(world):
     assert not world.push.attempts
 
 
+async def test_new_chat_messages_never_go_out_as_email_or_sms(world):
+    account = world.new_account()
+    _, token = await world.register(account)
+    await world.prefer(account, email=True, sms=True)
+    await world.notify(account, kind=m.NOTIFICATION_KIND_CHAT_MESSAGE, data={"group_id": "g1"})
+    await world.run_jobs()
+    assert [s.title for s in world.push.to(token)] == ["New message"] and len(await world.listed(account)) == 1
+    assert not world.email.attempts and not world.sms.attempts
+
+
 async def test_without_a_verified_address_nothing_is_sent(world):
     account = world.new_account()
     world.identity.contacts[account] = []

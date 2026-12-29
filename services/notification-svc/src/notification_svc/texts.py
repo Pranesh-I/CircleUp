@@ -16,10 +16,13 @@ NOTICES = {
     "EVENT_STARTED": ("Event started", "An event is starting now."),
     "EXPENSE_CHANGED": ("Expense changed", "An expense that includes you was added or changed."),
     "SETTLEMENT_CHANGED": ("Settlement changed", "A settlement that concerns you has changed."),
+    "CHAT_MESSAGE": ("New message", "There are new messages in one of your groups."),
     "ACCOUNT_NOTICE": ("Your account", "There is news about your account."),
 }
 #: Over in seconds, so an email or SMS would only arrive too late.
 LIVE_KINDS = frozenset({"INCOMING_CALL", "CALL_ENDED"})
+#: Only in the app and as push: a conversation would fill a mailbox and cost an SMS each time.
+APP_ONLY = LIVE_KINDS | {"CHAT_MESSAGE"}
 
 #: Messages to an address, with the data that each one needs.
 DIRECT = {

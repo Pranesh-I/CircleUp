@@ -5,7 +5,7 @@ import { FakeGateway } from "../fakes/gateway.ts";
 import type { FakeOidc } from "../fakes/oidc.ts";
 import { Browser, signIn, startOidc } from "./helpers";
 
-const say = (sequence: number, values: Partial<Message> = {}): Message => ({ id: `m${sequence}`, sequence, change: sequence, accountId: "ravi", name: "Ravi", text: `text ${sequence}`, isDeleted: false, ...values });
+const say = (sequence: number, values: Partial<Message> = {}): Message => ({ id: `m${sequence}`, sequence, change: sequence, accountId: "ravi", name: "Ravi", text: `text ${sequence}`, isDeleted: false, isHidden: false, ...values });
 const gone = (sequence: number, change: number) => say(sequence, { change, text: "", isDeleted: true });
 const ids = (messages: Message[]) => messages.map(({ id }) => id);
 

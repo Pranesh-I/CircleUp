@@ -2557,6 +2557,215 @@
         }
       }
     },
+    "/v1/groups/{groupId}/folders": {
+      "post": {
+        "operationId": "createFolder",
+        "tags": [
+          "media"
+        ],
+        "description": "Any member of an ACTIVE group. At most 100 in a group, each with a name of its own.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFolderResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listFolders",
+        "tags": [
+          "media"
+        ],
+        "description": "All of them, by name.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListFoldersResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/folders/{folderId}": {
+      "patch": {
+        "operationId": "renameFolder",
+        "tags": [
+          "media"
+        ],
+        "description": "The folder's creator or the group owner.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameFolderBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenameFolderResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteFolder",
+        "tags": [
+          "media"
+        ],
+        "description": "The folder's creator or the group owner. Its photos stay in the album.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteFolderResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/groups/{groupId}/invitations": {
       "post": {
         "operationId": "createInvitation",
@@ -3355,6 +3564,61 @@
         }
       }
     },
+    "/v1/groups/{groupId}/messages/read": {
+      "post": {
+        "operationId": "markChatRead",
+        "tags": [
+          "group"
+        ],
+        "description": "The caller has seen the conversation up to this place. An earlier place than the known one changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkChatReadBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkChatReadResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/groups/{groupId}/messages/{messageId}": {
       "delete": {
         "operationId": "deleteChatMessage",
@@ -3439,6 +3703,14 @@
             }
           },
           {
+            "name": "folderId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only the photos of this folder. Empty for the whole album."
+            }
+          },
+          {
             "$ref": "#/components/parameters/RequestId"
           }
         ],
@@ -3454,6 +3726,61 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListPhotosResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/photos/move": {
+      "post": {
+        "operationId": "movePhotos",
+        "tags": [
+          "media"
+        ],
+        "description": "Into a folder, or out of any. Each photo by its uploader or the group owner. All of them or none.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovePhotosBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovePhotosResponse"
                 }
               }
             }
@@ -3617,6 +3944,232 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateDownloadUrlResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/polls": {
+      "post": {
+        "operationId": "createPoll",
+        "tags": [
+          "event"
+        ],
+        "description": "Any member of an ACTIVE group.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePollBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatePollResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listPolls",
+        "tags": [
+          "event"
+        ],
+        "description": "The newest first.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPollsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/polls/{pollId}/close": {
+      "post": {
+        "operationId": "closePoll",
+        "tags": [
+          "event"
+        ],
+        "description": "The creator or the group owner. Repeating it changes nothing.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pollId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosePollResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/polls/{pollId}/vote": {
+      "put": {
+        "operationId": "votePoll",
+        "tags": [
+          "event"
+        ],
+        "description": "The caller's own vote. Voting again replaces it. An empty option takes it back.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VotePollBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pollId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VotePollResponse"
                 }
               }
             }
@@ -4499,6 +5052,129 @@
         }
       }
     },
+    "/v1/me/blocks": {
+      "post": {
+        "operationId": "blockAccount",
+        "tags": [
+          "group"
+        ],
+        "description": "Somebody the caller shares or shared a group with, or who invited the caller. The other person is not told. The caller no longer sees that person's invitations and chat messages. Repeating it changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockAccountBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listBlockedAccounts",
+        "tags": [
+          "group"
+        ],
+        "description": "All of them, the latest first.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBlockedAccountsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/me/blocks/{accountId}": {
+      "delete": {
+        "operationId": "unblockAccount",
+        "tags": [
+          "group"
+        ],
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnblockAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/me/contacts": {
       "post": {
         "operationId": "startContactVerification",
@@ -5034,6 +5710,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RevokeMySessionsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/me/unread-chats": {
+      "get": {
+        "operationId": "listUnreadChats",
+        "tags": [
+          "group"
+        ],
+        "description": "The caller's groups with messages that the caller has not seen. Without the caller's own, deleted ones and those of blocked people.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListUnreadChatsResponse"
                 }
               }
             }
@@ -6179,6 +6889,42 @@
           "profiles"
         ]
       },
+      "BlockAccountBody": {
+        "type": "object",
+        "properties": {
+          "blockedAccountId": {
+            "type": "string"
+          },
+          "invitationId": {
+            "type": "string",
+            "description": "An open invitation to the caller's verified contact. Blocks the person who sent it."
+          }
+        }
+      },
+      "BlockAccountResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "BlockedAccount": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Empty if it is not known at the moment."
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "accountId",
+          "displayName"
+        ]
+      },
       "Call": {
         "type": "object",
         "properties": {
@@ -6325,6 +7071,10 @@
           },
           "deleted": {
             "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "The caller has blocked the author. The text is left out and deleted is set, so that an older app shows nothing of it either."
           }
         },
         "required": [
@@ -6333,7 +7083,8 @@
           "change",
           "accountId",
           "text",
-          "deleted"
+          "deleted",
+          "hidden"
         ]
       },
       "CloseGroupResponse": {
@@ -6341,6 +7092,14 @@
         "properties": {
           "group": {
             "$ref": "#/components/schemas/Group"
+          }
+        }
+      },
+      "ClosePollResponse": {
+        "type": "object",
+        "properties": {
+          "poll": {
+            "$ref": "#/components/schemas/Poll"
           }
         }
       },
@@ -6463,6 +7222,10 @@
               }
             ],
             "description": "For CALL only. AUDIO when omitted."
+          },
+          "pollId": {
+            "type": "string",
+            "description": "A closed poll of this group whose result becomes this event. Only the poll's creator or the group owner, and only once."
           }
         }
       },
@@ -6511,6 +7274,23 @@
         "properties": {
           "expense": {
             "$ref": "#/components/schemas/Expense"
+          }
+        }
+      },
+      "CreateFolderBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 60 characters."
+          }
+        }
+      },
+      "CreateFolderResponse": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/Folder"
           }
         }
       },
@@ -6628,6 +7408,30 @@
           }
         }
       },
+      "CreatePollBody": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "1 to 200 characters."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "2 to 10 different ones, each 1 to 100 characters."
+          }
+        }
+      },
+      "CreatePollResponse": {
+        "type": "object",
+        "properties": {
+          "poll": {
+            "$ref": "#/components/schemas/Poll"
+          }
+        }
+      },
       "CreateReportBody": {
         "type": "object",
         "properties": {
@@ -6706,6 +7510,10 @@
           },
           "caption": {
             "type": "string"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "The photo's folder. It is left out if the folder is gone when the upload completes."
           }
         }
       },
@@ -6778,6 +7586,10 @@
         "properties": {}
       },
       "DeleteChatMessageResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "DeleteFolderResponse": {
         "type": "object",
         "properties": {}
       },
@@ -7024,6 +7836,39 @@
           "EXPENSE_STATUS_UNSPECIFIED",
           "EXPENSE_STATUS_ACTIVE",
           "EXPENSE_STATUS_VOIDED"
+        ]
+      },
+      "Folder": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "creatorAccountId": {
+            "type": "string",
+            "description": "Empty after the creator deleted their account."
+          },
+          "photoCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "folderId",
+          "groupId",
+          "name",
+          "creatorAccountId",
+          "photoCount"
         ]
       },
       "GetActiveRulesResponse": {
@@ -7436,6 +8281,20 @@
           "nextPageToken"
         ]
       },
+      "ListBlockedAccountsResponse": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedAccount"
+            }
+          }
+        },
+        "required": [
+          "accounts"
+        ]
+      },
       "ListCallsResponse": {
         "type": "object",
         "properties": {
@@ -7514,6 +8373,20 @@
         "required": [
           "expenses",
           "nextPageToken"
+        ]
+      },
+      "ListFoldersResponse": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Folder"
+            }
+          }
+        },
+        "required": [
+          "folders"
         ]
       },
       "ListGroupInvitationsResponse": {
@@ -7729,6 +8602,24 @@
           "pins"
         ]
       },
+      "ListPollsResponse": {
+        "type": "object",
+        "properties": {
+          "polls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Poll"
+            }
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "polls",
+          "nextPageToken"
+        ]
+      },
       "ListReportsResponse": {
         "type": "object",
         "properties": {
@@ -7801,6 +8692,20 @@
           "nextPageToken"
         ]
       },
+      "ListUnreadChatsResponse": {
+        "type": "object",
+        "properties": {
+          "chats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadChat"
+            }
+          }
+        },
+        "required": [
+          "chats"
+        ]
+      },
       "LiveLocation": {
         "type": "object",
         "properties": {
@@ -7824,6 +8729,20 @@
         ]
       },
       "MarkAllNotificationsReadResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "MarkChatReadBody": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "string",
+            "format": "int64",
+            "description": "The sequence of the last message that was seen."
+          }
+        }
+      },
+      "MarkChatReadResponse": {
         "type": "object",
         "properties": {}
       },
@@ -7867,6 +8786,26 @@
           "MEMBER_ROLE_MEMBER",
           "MEMBER_ROLE_OWNER"
         ]
+      },
+      "MovePhotosBody": {
+        "type": "object",
+        "properties": {
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1 to 100."
+          },
+          "folderId": {
+            "type": "string",
+            "description": "Empty takes the photos out of their folders."
+          }
+        }
+      },
+      "MovePhotosResponse": {
+        "type": "object",
+        "properties": {}
       },
       "Notification": {
         "type": "object",
@@ -7922,7 +8861,8 @@
           "NOTIFICATION_KIND_EVENT_STARTED",
           "NOTIFICATION_KIND_EXPENSE_CHANGED",
           "NOTIFICATION_KIND_SETTLEMENT_CHANGED",
-          "NOTIFICATION_KIND_ACCOUNT_NOTICE"
+          "NOTIFICATION_KIND_ACCOUNT_NOTICE",
+          "NOTIFICATION_KIND_CHAT_MESSAGE"
         ]
       },
       "Obligation": {
@@ -8150,6 +9090,10 @@
           "createTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "Empty when the photo is in no folder."
           }
         },
         "required": [
@@ -8162,7 +9106,8 @@
           "width",
           "height",
           "thumbnailReady",
-          "caption"
+          "caption",
+          "folderId"
         ]
       },
       "PhotoStatus": {
@@ -8238,6 +9183,85 @@
           "PLATFORM_ROLE_UNSPECIFIED",
           "PLATFORM_ROLE_NONE",
           "PLATFORM_ROLE_ADMIN"
+        ]
+      },
+      "Poll": {
+        "type": "object",
+        "properties": {
+          "pollId": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PollOption"
+            },
+            "description": "In the order of the creator."
+          },
+          "creatorAccountId": {
+            "type": "string",
+            "description": "Empty after the creator deleted their account."
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "myOptionId": {
+            "type": "string",
+            "description": "Empty if the caller has not voted."
+          },
+          "leadingOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The options with the most votes. More than one in a tie, none without votes."
+          },
+          "eventId": {
+            "type": "string",
+            "description": "The event that was made from the result. Empty if there is none."
+          }
+        },
+        "required": [
+          "pollId",
+          "groupId",
+          "question",
+          "options",
+          "creatorAccountId",
+          "closed",
+          "myOptionId",
+          "leadingOptionIds",
+          "eventId"
+        ]
+      },
+      "PollOption": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "votes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Votes of current members."
+          }
+        },
+        "required": [
+          "optionId",
+          "text",
+          "votes"
         ]
       },
       "Position": {
@@ -8454,6 +9478,22 @@
       "RemoveOrganizationMemberResponse": {
         "type": "object",
         "properties": {}
+      },
+      "RenameFolderBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameFolderResponse": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/Folder"
+          }
+        }
       },
       "Report": {
         "type": "object",
@@ -9132,6 +10172,27 @@
           }
         }
       },
+      "UnblockAccountResponse": {
+        "type": "object",
+        "properties": {}
+      },
+      "UnreadChat": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "At most 100, which means 100 or more."
+          }
+        },
+        "required": [
+          "groupId",
+          "count"
+        ]
+      },
       "UnregisterDeviceResponse": {
         "type": "object",
         "properties": {}
@@ -9347,6 +10408,22 @@
         "properties": {
           "expense": {
             "$ref": "#/components/schemas/Expense"
+          }
+        }
+      },
+      "VotePollBody": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "string"
+          }
+        }
+      },
+      "VotePollResponse": {
+        "type": "object",
+        "properties": {
+          "poll": {
+            "$ref": "#/components/schemas/Poll"
           }
         }
       }

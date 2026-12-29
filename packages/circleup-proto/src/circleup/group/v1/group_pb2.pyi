@@ -250,7 +250,7 @@ class Member(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., role: _Optional[_Union[MemberRole, str]] = ..., join_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., online: _Optional[bool] = ..., last_seen_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ChatMessage(_message.Message):
-    __slots__ = ("message_id", "sequence", "change", "account_id", "text", "create_time", "deleted")
+    __slots__ = ("message_id", "sequence", "change", "account_id", "text", "create_time", "deleted", "hidden")
     MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     CHANGE_FIELD_NUMBER: _ClassVar[int]
@@ -258,6 +258,7 @@ class ChatMessage(_message.Message):
     TEXT_FIELD_NUMBER: _ClassVar[int]
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     DELETED_FIELD_NUMBER: _ClassVar[int]
+    HIDDEN_FIELD_NUMBER: _ClassVar[int]
     message_id: str
     sequence: int
     change: int
@@ -265,7 +266,26 @@ class ChatMessage(_message.Message):
     text: str
     create_time: _timestamp_pb2.Timestamp
     deleted: bool
-    def __init__(self, message_id: _Optional[str] = ..., sequence: _Optional[int] = ..., change: _Optional[int] = ..., account_id: _Optional[str] = ..., text: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., deleted: _Optional[bool] = ...) -> None: ...
+    hidden: bool
+    def __init__(self, message_id: _Optional[str] = ..., sequence: _Optional[int] = ..., change: _Optional[int] = ..., account_id: _Optional[str] = ..., text: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., deleted: _Optional[bool] = ..., hidden: _Optional[bool] = ...) -> None: ...
+
+class UnreadChat(_message.Message):
+    __slots__ = ("group_id", "count")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    COUNT_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    count: int
+    def __init__(self, group_id: _Optional[str] = ..., count: _Optional[int] = ...) -> None: ...
+
+class BlockedAccount(_message.Message):
+    __slots__ = ("account_id", "display_name", "create_time")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
+    CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    display_name: str
+    create_time: _timestamp_pb2.Timestamp
+    def __init__(self, account_id: _Optional[str] = ..., display_name: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Invitation(_message.Message):
     __slots__ = ("invitation_id", "group_id", "group_name", "inviter_account_id", "channel", "status", "expire_time", "address_hint", "inviter_display_name")
@@ -552,6 +572,60 @@ class DeleteChatMessageRequest(_message.Message):
 class DeleteChatMessageResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
+
+class MarkChatReadRequest(_message.Message):
+    __slots__ = ("group_id", "sequence")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    sequence: int
+    def __init__(self, group_id: _Optional[str] = ..., sequence: _Optional[int] = ...) -> None: ...
+
+class MarkChatReadResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListUnreadChatsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListUnreadChatsResponse(_message.Message):
+    __slots__ = ("chats",)
+    CHATS_FIELD_NUMBER: _ClassVar[int]
+    chats: _containers.RepeatedCompositeFieldContainer[UnreadChat]
+    def __init__(self, chats: _Optional[_Iterable[_Union[UnreadChat, _Mapping]]] = ...) -> None: ...
+
+class BlockAccountRequest(_message.Message):
+    __slots__ = ("blocked_account_id", "invitation_id")
+    BLOCKED_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    INVITATION_ID_FIELD_NUMBER: _ClassVar[int]
+    blocked_account_id: str
+    invitation_id: str
+    def __init__(self, blocked_account_id: _Optional[str] = ..., invitation_id: _Optional[str] = ...) -> None: ...
+
+class BlockAccountResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class UnblockAccountRequest(_message.Message):
+    __slots__ = ("account_id",)
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    def __init__(self, account_id: _Optional[str] = ...) -> None: ...
+
+class UnblockAccountResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListBlockedAccountsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListBlockedAccountsResponse(_message.Message):
+    __slots__ = ("accounts",)
+    ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
+    accounts: _containers.RepeatedCompositeFieldContainer[BlockedAccount]
+    def __init__(self, accounts: _Optional[_Iterable[_Union[BlockedAccount, _Mapping]]] = ...) -> None: ...
 
 class ReportPresenceRequest(_message.Message):
     __slots__ = ()

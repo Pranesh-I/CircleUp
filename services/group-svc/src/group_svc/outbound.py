@@ -5,6 +5,7 @@ repeated until the other service accepts it, also after a restart (docs/domain-e
 """
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Mapping
 
@@ -19,11 +20,14 @@ from circleup_events import Job
 from circleup_events.jobs import JobHandler
 from circleup_grpc.context import idempotency_key_var
 
-from .models import Group, Invitation, jobs
+from . import unread
+from .models import ChatMessage, Group, Invitation, jobs
 
 INVITE = "send_invitation"
 REVOKE_SHARING = "revoke_sharing"
 REVOKE_PARTICIPANTS = "revoke_participants"
+#: A message that nobody could be told about for so long is no news any more.
+NEWS = dt.timedelta(hours=12)
 #: A job holds a database connection while it waits.
 TIMEOUT = 3.0
 
@@ -52,7 +56,8 @@ class Outbound:
         self._call = call_pb2_grpc.CallServiceStub(call)
 
     def handlers(self) -> Mapping[str, JobHandler]:
-        return {INVITE: self._invite, REVOKE_SHARING: self._revoke_sharing, REVOKE_PARTICIPANTS: self._revoke_participants}
+        return {INVITE: self._invite, REVOKE_SHARING: self._revoke_sharing, REVOKE_PARTICIPANTS: self._revoke_participants,
+                unread.ANNOUNCE: self._announce}
 
     async def _revoke_sharing(self, session: AsyncSession, job: Job) -> None:
         idempotency_key_var.set(job.job_id)
@@ -61,6 +66,20 @@ class Outbound:
     async def _revoke_participants(self, session: AsyncSession, job: Job) -> None:
         idempotency_key_var.set(job.job_id)
         await self._call.RevokeParticipants(call_pb2.RevokeParticipantsRequest(**job.payload), timeout=TIMEOUT)
+
+    async def _announce(self, session: AsyncSession, job: Job) -> None:
+        """Tell the members who have not seen a message that there is one. Never what it says, or who wrote it."""
+        message = await session.get(ChatMessage, uuid.UUID(job.payload["message_id"]))
+        if message is None or message.text is None or message.create_time + NEWS <= dt.datetime.now(dt.timezone.utc):
+            return
+        people = await unread.claim(session, message)
+        if not people:
+            return
+        group_id = str(message.group_id)
+        idempotency_key_var.set(job.job_id)
+        await self._notification.SendNotification(notification_pb2.SendNotificationRequest(
+            deduplication_id=job.job_id, account_ids=people, kind=notification_pb2.NOTIFICATION_KIND_CHAT_MESSAGE,
+            data={"group_id": group_id}, expire_time=message.create_time + NEWS, group_id=group_id), timeout=TIMEOUT)
 
     async def _invite(self, session: AsyncSession, job: Job) -> None:
         key = uuid.UUID(job.payload["invitation_id"])

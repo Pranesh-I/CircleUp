@@ -22,6 +22,7 @@ from .auth import Authenticator, IdentityAuthenticator
 from .backends import Backends
 from .config import GatewaySettings
 from .errors import ApiError, error_response, unhandled
+from .limits import RequestLimits
 from .proxy import endpoint, rpc_failure
 from .request_id import RequestIdMiddleware
 from .routes import load_routes
@@ -32,7 +33,10 @@ _HTTP_CODES = {404: ("NOT_FOUND", "No such route"), 405: ("UNIMPLEMENTED", "Meth
 
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)  # noqa: S101 - registered for this type only
-    return error_response(exc.status, exc.code, exc.reason, exc.message)
+    response = error_response(exc.status, exc.code, exc.reason, exc.message)
+    if exc.retry_after is not None:
+        response.headers["Retry-After"] = str(exc.retry_after)
+    return response
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
@@ -92,6 +96,7 @@ def create_app(settings: GatewaySettings, backends: Backends, authenticator: Aut
                   redirect_slashes=False)
     app.state.backends = backends
     app.state.authenticator = authenticator or IdentityAuthenticator(backends)
+    app.state.limits = RequestLimits(settings.requests_per_minute)
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(grpc.aio.AioRpcError, rpc_failure)

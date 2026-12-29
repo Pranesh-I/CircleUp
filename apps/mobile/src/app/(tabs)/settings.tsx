@@ -46,6 +46,7 @@ export default function SettingsPage() {
         </Card>
         <Card>
           <Row title="Notifications" extra="What your phones tell you" onPress={() => router.push("/account/notifications")} />
+          <Row title="Blocked people" extra="See whom you blocked, and unblock them" onPress={() => router.push("/account/blocked")} />
         </Card>
       </Page>
       {isTrying && <View style={StyleSheet.absoluteFill}><RingingCard title="An example" text="This is how a call looks" position={callPosition} onDecline={() => setTrying(false)} onAccept={() => setTrying(false)} /></View>}

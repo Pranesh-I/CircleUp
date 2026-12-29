@@ -2,7 +2,7 @@ import { type ApiClient, type Schemas, unwrap } from "@/lib/api/client";
 import { loadNames, UNKNOWN } from "@/lib/people";
 
 /** One message as the apps show it. `change` grows with everything that happens in the conversation, also when a message is deleted. */
-export interface Message { id: string; sequence: number; change: number; accountId: string; name: string; text: string; time?: string; isDeleted: boolean }
+export interface Message { id: string; sequence: number; change: number; accountId: string; name: string; text: string; time?: string; isDeleted: boolean; /** Of somebody whom this person has blocked. */ isHidden: boolean }
 /** Written here and not yet known to the server. The key stays the same when it is sent again, so it appears once. */
 export interface Outgoing { key: string; text: string; error?: unknown }
 /** `more`: earlier messages exist, or later changes when these were asked for. */
@@ -12,7 +12,7 @@ export const MESSAGE_LENGTH = 2_000;
 
 export const toMessage = (message: Schemas["ChatMessage"], name: string | undefined): Message => ({
   id: message.messageId, sequence: Number(message.sequence), change: Number(message.change), accountId: message.accountId,
-  name: name || UNKNOWN, text: message.text, time: message.createTime, isDeleted: message.deleted,
+  name: name || UNKNOWN, text: message.text, time: message.createTime, isDeleted: message.deleted, isHidden: message.hidden,
 });
 
 /**

@@ -17,6 +17,8 @@ export function countMembers(count: number): string {
   return `${count} ${count === 1 ? "member" : "members"}`;
 }
 
+export const countVotes = (count: number) => `${count} ${count === 1 ? "vote" : "votes"}`;
+
 /** Decimal units, as the limits are defined: 1 GB is 1,000,000,000 bytes. */
 export function formatBytes(bytes: number): string {
   const [unit, size] = bytes >= 1e9 ? ["GB", 1e9] as const : bytes >= 1e6 ? ["MB", 1e6] as const : ["kB", 1e3] as const;

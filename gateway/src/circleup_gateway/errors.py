@@ -36,8 +36,10 @@ _REQUEST_ID_SUFFIX = re.compile(r" \(request_id=[^)]*\)$")
 class ApiError(Exception):
     """A failure the gateway itself detects; the message is shown to the client."""
 
-    def __init__(self, status: int, code: str, reason: str, message: str) -> None:
+    def __init__(self, status: int, code: str, reason: str, message: str, *, retry_after: int | None = None) -> None:
         super().__init__(message)
+        #: Seconds after which it makes sense to ask again.
+        self.retry_after = retry_after
         self.status, self.code, self.reason, self.message = status, code, reason, message
 
 

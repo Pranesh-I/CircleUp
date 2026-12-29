@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const { buf, oasdiff } = JSON.parse(fs.readFileSync(path.join(root, 'scripts/ci/tools.json'), 'utf8'));
 const OPENAPI = 'gateway/openapi/openapi.v1.json';
+// Single changes that somebody approved although they count as breaking, one a line: method, path and the words of the tool.
+// Everything else still fails. See docs/contract-coverage.md.
+const ACCEPTED = 'scripts/contracts/accepted-changes.txt';
 const args = process.argv.slice(2);
 const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'origin/release/v1.0.0';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'circleup-contracts-'));
@@ -38,8 +41,8 @@ async function compare(before, after) {
   const [proto, openapi] = await Promise.all([
     tool(buf, [[path.join(after, 'proto'), '/after'], [path.join(before, 'proto'), '/before']],
       ['breaking', '/after', '--against', '/before']),
-    tool(oasdiff, [[after, '/after'], [before, '/before']],
-      ['breaking', `/before/${OPENAPI}`, `/after/${OPENAPI}`, '--fail-on', 'ERR']),
+    tool(oasdiff, [[after, '/after'], [before, '/before'], [path.join(root, ACCEPTED), '/accepted.txt']],
+      ['breaking', `/before/${OPENAPI}`, `/after/${OPENAPI}`, '--fail-on', 'ERR', '--err-ignore', '/accepted.txt']),
   ]);
   return { protobuf: proto, OpenAPI: openapi };
 }

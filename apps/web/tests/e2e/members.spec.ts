@@ -63,7 +63,7 @@ test("the owner removes a member, who loses access", async ({ page, username, br
   const theirs = await browser.newPage();
   await signIn(theirs, other, `/groups/${groupId}`);
   await theirs.getByRole("button", { name: "Options for Asha" }).click();
-  await expect(theirs.getByRole("menuitem")).toHaveText(["Report"]);
+  await expect(theirs.getByRole("menuitem")).toHaveText(["Report", "Block"]);
 
   await signIn(page, username, `/groups/${groupId}`);
   await choose(page, "Ravi", "Remove from the group");
@@ -108,7 +108,7 @@ test("the owner hands the group over and then leaves", async ({ page, username }
   await expect(page.getByText("Ravi is now the owner of this group.")).toBeVisible();
   await expect(members(page).filter({ hasText: "Ravi" })).toContainText("Owner");
   await page.getByRole("button", { name: "Options for Ravi" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Report"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Report", "Block"]);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Leave group" }).click();
@@ -147,7 +147,7 @@ test("a person who is no longer the owner is refused", async ({ page, username, 
   await hold(page.getByRole("dialog").getByRole("button", { name: "Remove" }));
   await expect(page.getByRole("button", { name: "Leave group" })).toBeVisible();
   await page.getByRole("button", { name: "Options for Ravi" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Report"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Report", "Block"]);
   await page.keyboard.press("Escape");
   expect(other).toBeTruthy();
 });
@@ -168,7 +168,7 @@ test("a suspended group can be left but not managed", async ({ page, username })
   await signIn(page, username, `/groups/${groupId}`);
   await expect(page.getByText("cannot be handed over in its current state")).toBeVisible();
   await page.getByRole("button", { name: "Options for Ravi" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Report"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Report", "Block"]);
   await page.keyboard.press("Escape");
   await page.context().clearCookies();
   await signIn(page, other, `/groups/${groupId}`);

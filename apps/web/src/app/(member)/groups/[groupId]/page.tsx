@@ -21,17 +21,19 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const pageToken = typeof page === "string" ? page : undefined;
   const path = `/groups/${encodeURIComponent(groupId)}`;
   const hasCalls = !!config().livekitOrigin;
-  const { me, group, members, nextPageToken, names, call } = await asMember(path, async (api) => {
+  const { me, group, members, nextPageToken, names, call, blocked } = await asMember(path, async (api) => {
     const inGroup = { params: { path: { groupId } } };
-    const [account, details, list, call] = await Promise.all([
+    const [account, details, list, call, blocked] = await Promise.all([
       unwrap(api.GET("/v1/me")),
       unwrap(api.GET("/v1/groups/{groupId}", inGroup)),
       unwrap(api.GET("/v1/groups/{groupId}/members", { params: { ...inGroup.params, query: { pageSize: 50, pageToken } } })),
       // The open call is the newest one. Without an answer, the group is still worth showing.
       hasCalls ? unwrap(api.GET("/v1/groups/{groupId}/calls", { params: { ...inGroup.params, query: { pageSize: 1 } } })).then(({ calls: [newest] }) => (newest && !isOver(newest) ? newest : undefined), () => undefined) : undefined,
+      // Only marks them in the list.
+      unwrap(api.GET("/v1/me/blocks")).then(({ accounts }) => new Set(accounts.map(({ accountId }) => accountId)), () => new Set<string>()),
     ]);
     if (!account.account || !details.group) throw new Error("the API returned no group or account");
-    return { me: account.account, group: details.group, ...list, call, names: await loadNames(api, [...list.members, ...(call?.participants ?? [])].map((m) => m.accountId).concat(call?.initiatorAccountId || [])) };
+    return { me: account.account, group: details.group, ...list, call, blocked, names: await loadNames(api, [...list.members, ...(call?.participants ?? [])].map((m) => m.accountId).concat(call?.initiatorAccountId || [])) };
   });
   const { label, explanation } = describeGroupStatus(group.status);
   const isOwner = group.ownerAccountId === me.accountId;
@@ -74,6 +76,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             lastSeen: member.lastSeenTime,
             isMe: member.accountId === me.accountId,
             isOwner: member.role === "MEMBER_ROLE_OWNER",
+            isBlocked: blocked.has(member.accountId),
           }))}
         />
         <Pagination path={path} current={pageToken} next={nextPageToken} />

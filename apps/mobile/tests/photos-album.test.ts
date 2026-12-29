@@ -17,7 +17,7 @@ const api = createApiClient({
   },
 });
 const photo: Schemas["Photo"] = {
-  photoId: "0a1b2c3d-4e5f", groupId: "g", uploaderAccountId: "r", status: "PHOTO_STATUS_READY", contentType: "image/jpeg", byteSize: "5", width: 4, height: 3, thumbnailReady: true, caption: "",
+  photoId: "0a1b2c3d-4e5f", groupId: "g", uploaderAccountId: "r", status: "PHOTO_STATUS_READY", contentType: "image/jpeg", byteSize: "5", width: 4, height: 3, thumbnailReady: true, caption: "", folderId: "",
 };
 const LINK = "/v1/groups/g/photos/p/download-url";
 
@@ -27,6 +27,7 @@ beforeEach(() => {
     "/v1/groups/g": { group: { groupId: "g", ownerAccountId: "o", status: "GROUP_STATUS_ACTIVE" } }, "/v1/me": { account: { accountId: "r" } },
     "/v1/groups/g/photos": { photos: [photo], nextPageToken: "2" }, "/v1/groups/g/photos?2": { photos: [{ ...photo, photoId: "second" }], nextPageToken: "" },
     "/v1/groups/g/photos/p": { photo },
+    "/v1/groups/g/folders": { folders: [{ folderId: "f", groupId: "g", name: "Goa", creatorAccountId: "o", photoCount: 1 }] },
     "/v1/groups/g/storage": { usedBytes: "900", reservedBytes: "100", limitBytes: "1000" },
     "/v1/groups/g/rules": { rules: { acceptedImageTypes: ["IMAGE_TYPE_PNG"], maximumImageBytes: "77" } },
     "/v1/profiles": { profiles: [{ accountId: "r", displayName: "Ravi" }] },
@@ -111,4 +112,23 @@ describe("the link to a picture", () => {
   });
 
   it("is refused without a configured storage", async () => expect(link("")).rejects.toMatchObject({ reason: "STORAGE_UNKNOWN" }));
+});
+
+describe("folders", () => {
+  it("can be changed by whoever created them and by the owner, and photos by whoever added them", async () => {
+    const mine = (await loadAlbum(api, "g", 1)).album;
+    expect(mine).toMatchObject({ folders: [{ folderId: "f", name: "Goa", photoCount: 1, canChange: false }], movable: [photo.photoId] });
+    answers["/v1/me"] = { account: { accountId: "o" } };
+    expect((await loadAlbum(api, "g", 1)).album).toMatchObject({ folders: [{ canChange: true }], movable: [photo.photoId] });
+  });
+  it("shows all photos when the open folder was deleted", async () => {
+    const asked: (string | null)[] = [];
+    const gone = createApiClient({ baseUrl: "https://api.test", fetch: async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/photos")) asked.push(url.searchParams.get("folderId"));
+      return url.searchParams.has("folderId") ? Response.json({ error: { reason: "NOT_FOUND", message: "No" } }, { status: 404 }) : Response.json(answers[url.pathname]);
+    } });
+    expect((await loadAlbum(gone, "g", 1, "f")).album).toMatchObject({ photos: [{ photoId: photo.photoId }] });
+    expect(asked).toEqual(["f", null]);
+  });
 });

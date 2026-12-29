@@ -20,10 +20,10 @@ from circleup_events import Handler, Job
 from circleup_events.jobs import JobHandler
 from circleup_grpc import Conflict
 
-from . import chat, lifecycle
+from . import blocks, chat, lifecycle
 from .identity import Check, IdentityClient, is_active
 from .invitations import WITHDRAWN
-from .models import ChatMessage, Invitation, InvitationAttempt, Membership, Presence, jobs, messaging
+from .models import ChatMessage, ChatRead, Invitation, InvitationAttempt, Membership, Presence, jobs, messaging
 from .store import CURRENT, State, Store
 
 SUCCESSION_JOB = "pass_on_group"
@@ -49,6 +49,8 @@ class Succession:
             Invitation.inviter_account_id == account_id, Invitation.status == "PENDING").values(**WITHDRAWN))
         await session.execute(delete(InvitationAttempt).where(InvitationAttempt.account_id == account_id))
         await session.execute(delete(Presence).where(Presence.account_id == account_id))
+        await session.execute(delete(ChatRead).where(ChatRead.account_id == account_id))
+        await blocks.forget(session, account_id)
         # Also groups left long ago, because of the messages there. Always in the same order,
         # so that two deletions cannot block each other.
         group_ids = sorted(set(await session.scalars(select(Membership.group_id).where(

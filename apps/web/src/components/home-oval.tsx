@@ -8,8 +8,9 @@ import { GroupCircle } from "./group-circle";
 import type { PictureRef } from "./group-picture";
 import { Icon } from "./icon";
 import Link from "./link";
+import { Unread } from "./unread";
 
-export interface HomeGroup { groupId: string; name: string; colour: Colour; picture?: PictureRef }
+export interface HomeGroup { groupId: string; name: string; colour: Colour; picture?: PictureRef; unread?: number }
 
 /** The half oval of Home. Up to six groups stand on its line, spread around its middle. */
 export function HomeOval({ groups }: { groups: HomeGroup[] }) {
@@ -34,7 +35,7 @@ export function HomeOval({ groups }: { groups: HomeGroup[] }) {
       <ul>
         {shown.map((group, i) => (
           <li key={group.groupId} className={`home-group home-at-${first + i}`}>
-            <Link href={`/groups/${encodeURIComponent(group.groupId)}/chat`}><GroupCircle name={group.name} colour={group.colour} picture={group.picture} /><span className="home-label">{group.name}</span></Link>
+            <Link href={`/groups/${encodeURIComponent(group.groupId)}/chat`}><GroupCircle name={group.name} colour={group.colour} picture={group.picture} /><span className="home-label">{group.name}</span><Unread count={group.unread} /></Link>
           </li>
         ))}
       </ul>

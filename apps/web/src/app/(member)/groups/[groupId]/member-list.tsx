@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
+import { BlockPerson } from "@/components/block-person";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Face } from "@/components/face";
 import { Icon } from "@/components/icon";
@@ -15,7 +16,7 @@ import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { ownColour } from "@/lib/colours";
 
-export interface MemberRow { accountId: string; name: string; joined?: string; isOnline: boolean; lastSeen?: string; isMe: boolean; isOwner: boolean }
+export interface MemberRow { accountId: string; name: string; joined?: string; isOnline: boolean; lastSeen?: string; isMe: boolean; isOwner: boolean; isBlocked: boolean }
 
 /** Only the owner may remove members or hand the group over. Group checks that again. */
 export function MemberList({ groupId, groupName, members, canManage }: {
@@ -40,13 +41,14 @@ export function MemberList({ groupId, groupName, members, canManage }: {
   );
 }
 
-function Member({ groupId, groupName, member: { accountId, name, joined, isOnline, lastSeen, isMe, isOwner }, canManage, onDone }: {
+function Member({ groupId, groupName, member: { accountId, name, joined, isOnline, lastSeen, isMe, isOwner, isBlocked }, canManage, onDone }: {
   groupId: string; groupName: string; member: MemberRow; canManage: boolean; onDone: (text: string) => void;
 }) {
-  const [handOver, remove, report] = [useRef<() => void>(null), useRef<() => void>(null), useRef<() => void>(null)];
+  const [handOver, remove, report, block] = [useRef<() => void>(null), useRef<() => void>(null), useRef<() => void>(null), useRef<() => void>(null)];
   const items: PopItem[] = [
     ...(canManage ? [{ label: "Make owner", icon: "check" as const, onSelect: () => handOver.current?.() }] : []),
     { label: "Report", icon: "flag", onSelect: () => report.current?.() },
+    isBlocked ? { label: "Unblock in Settings", icon: "block", href: "/settings" } : { label: "Block", icon: "block", onSelect: () => block.current?.() },
     ...(canManage ? [{ label: "Remove from the group", icon: "trash" as const, isDanger: true, onSelect: () => remove.current?.() }] : []),
   ];
   const row = (
@@ -57,6 +59,7 @@ function Member({ groupId, groupName, member: { accountId, name, joined, isOnlin
         {isOnline ? <p className="is-online">Online now</p> : lastSeen && <p className="text-sm text-muted">Last seen <Time at={lastSeen} /></p>}
         <p className="text-sm text-muted">Joined <Time at={joined} /></p>
       </div>
+      {isBlocked && <Badge>Blocked</Badge>}
       {isOwner && <Badge>Owner</Badge>}
       {!isMe && <PopMenu label={`Options for ${name}`} items={items} className="round-button"><Icon name="more" /></PopMenu>}
     </div>
@@ -97,6 +100,7 @@ function Member({ groupId, groupName, member: { accountId, name, joined, isOnlin
         </>
       )}
       {!isMe && <ReportButton title={`Report ${name}`} ask={report} trigger={<></>} subject="ACCOUNT" subjectId={accountId} groupId={groupId} />}
+      {!isMe && !isBlocked && <BlockPerson name={name} target={{ blockedAccountId: accountId }} trigger={<></>} ask={block} onDone={() => onDone(`${name} is blocked.`)} />}
     </li>
   );
 }

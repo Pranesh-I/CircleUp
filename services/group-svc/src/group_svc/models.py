@@ -196,6 +196,37 @@ class ChatMessage(Base):
     )
 
 
+class ChatRead(Base):
+    """How far somebody has seen a conversation, and the newest message that they were told about. No history is kept."""
+
+    __tablename__ = "chat_reads"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.group_id"), primary_key=True)
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    read_sequence: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    notified_sequence: Mapped[int] = mapped_column(BigInteger, server_default="0")
+
+    __table_args__ = (
+        CheckConstraint("read_sequence >= 0 AND notified_sequence >= 0", name="not_negative"),
+        Index(None, "account_id"),
+    )
+
+
+class Block(Base):
+    """``account_id`` does not want to hear from ``blocked_account_id``. See blocks.py."""
+
+    __tablename__ = "blocks"
+
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    blocked_account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("account_id <> '' AND blocked_account_id <> '' AND account_id <> blocked_account_id", name="two_people"),
+        Index(None, "blocked_account_id"),
+    )
+
+
 class Presence(Base):
     """When somebody's app was last open. One row per account, overwritten: no history is kept."""
 

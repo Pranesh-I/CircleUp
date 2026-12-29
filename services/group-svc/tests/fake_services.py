@@ -15,6 +15,7 @@ class FakeNotification(notification_pb2_grpc.NotificationServiceServicer):
         #: Every request that arrived, also a refused one, and its idempotency key.
         self.asked: list[tuple[n.SendDirectMessageRequest, str | None]] = []
         self.accepted: list[n.SendDirectMessageRequest] = []
+        self.notices: list[n.SendNotificationRequest] = []
 
     async def SendDirectMessage(self, request, context):
         assert actor_var.get() is None, "a stored request acts for nobody"
@@ -23,6 +24,14 @@ class FakeNotification(notification_pb2_grpc.NotificationServiceServicer):
             raise Unavailable("down")
         self.accepted.append(request)
         return n.SendDirectMessageResponse()
+
+    async def SendNotification(self, request, context):
+        assert actor_var.get() is None, "a stored request acts for nobody"
+        assert idempotency_key_var.get() == request.deduplication_id
+        if self.down:
+            raise Unavailable("down")
+        self.notices.append(request)
+        return n.SendNotificationResponse(accepted_count=len(request.account_ids))
 
 
 class _Revocations:

@@ -11,14 +11,15 @@ import type { FakeLiveKit } from "./livekit.ts";
 import type { FakeOidc } from "./oidc.ts";
 import { FakePlaces } from "./places.ts";
 import { landscape } from "./png.ts";
+import { FakePolls } from "./polls.ts";
 import { invalid, Refusal } from "./refusal.ts";
 import type { FakeStorage } from "./storage.ts";
 
 type Schemas = components["schemas"];
 type Body = Record<string, string | undefined>;
 interface Invitation { value: Schemas["Invitation"]; token: string; address?: string }
-interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces; calls: FakeCalls; chat: Schemas["ChatMessage"][] }
-interface Upload { accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
+interface Group { value: Schemas["Group"]; members: Schemas["Member"][]; former: Set<string>; invitations: Invitation[]; album: Album; ledger: FakeLedger; calendar: FakeCalendar; places: FakePlaces; calls: FakeCalls; chat: Schemas["ChatMessage"][]; read: Map<string, number>; polls: FakePolls; folders: Schemas["Folder"][] }
+interface Upload { folderId: string; accountId: string; contentType: string; byteSize: number; caption: string; state: "pending" | "completed" | "rejected" | "aborted" }
 interface Album { photos: Schemas["Photo"][]; uploads: Map<string, Upload>; limit: number; thumbnailsHeld: boolean }
 interface Failure { status: number; reason: string; message?: string; afterCommit?: boolean }
 interface Call { key?: string; account?: Schemas["Account"]; username: string; path: Record<string, string>; query: URLSearchParams; body: Body }
@@ -52,6 +53,8 @@ export class FakeGateway {
   readonly #sockets = new WebSocketServer({ noServer: true, autoPong: false });
   readonly #watching = new Map<WebSocket, string>();
   readonly #silent = new Set<string>();
+  /** Whom somebody has blocked, the latest first. */
+  readonly #blocks = new Map<string, string[]>();
   readonly #preferences = new Map<string, Schemas["Preferences"]>();
 
   constructor(oidc: FakeOidc, storage?: FakeStorage, livekit?: FakeLiveKit) {
@@ -277,6 +280,47 @@ export class FakeGateway {
     return this.#say(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId, text).messageId;
   }
 
+  /** How many messages in this group this person has not seen. */
+  unreadBy(groupId: string, username: string): number {
+    return this.#unread(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId);
+  }
+
+  /** Block somebody as this person, from another device. */
+  blockAs(username: string, other: string): void {
+    this.#block(this.#accounts.get(username)!.accountId, this.#accounts.get(other)!.accountId);
+  }
+
+  /** Ask the group as this person, from another device. */
+  askAs(groupId: string, username: string, question: string, options: string[]): string {
+    return this.#groups.get(groupId)!.polls.create(this.#accounts.get(username)!.accountId, { question, options }).value.pollId;
+  }
+
+  voteAs(groupId: string, username: string, pollId: string, option: string): void {
+    const { polls } = this.#groups.get(groupId)!;
+    polls.vote(pollId, this.#accounts.get(username)!.accountId, polls.find(pollId).value.options.find(({ text }) => text === option)!.optionId);
+  }
+
+  pollsIn(groupId: string): { pollId: string }[] {
+    return this.#groups.get(groupId)!.polls.list().map(({ value: { pollId } }) => ({ pollId }));
+  }
+
+  closePollAs(groupId: string, username: string, pollId: string): void {
+    this.#groups.get(groupId)!.polls.close(pollId, this.#accounts.get(username)!.accountId, false);
+  }
+
+  addFolder(groupId: string, username: string, name: string): string {
+    return this.#newFolder(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId, name).folderId;
+  }
+
+  deleteFolderIn(groupId: string, folderId: string): void {
+    this.#dropFolder(this.#groups.get(groupId)!, folderId);
+  }
+
+  /** The captions of the photos in this folder, the newest first. */
+  captionsIn(groupId: string, folderId: string): string[] {
+    return this.#groups.get(groupId)!.album.photos.filter((photo) => photo.folderId === folderId).map(({ caption }) => caption);
+  }
+
   chatIn(groupId: string): Schemas["ChatMessage"][] {
     return this.#groups.get(groupId)!.chat;
   }
@@ -292,7 +336,7 @@ export class FakeGateway {
     const bytes = landscape(seed);
     const photo: Schemas["Photo"] = {
       photoId: randomUUID(), groupId, uploaderAccountId: this.#accounts.get(username)!.accountId, status: "PHOTO_STATUS_READY", contentType: "image/png",
-      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime,
+      byteSize: String(bytes.length), width: 320, height: 240, thumbnailReady: true, caption, createTime, folderId: "",
     };
     this.#storage!.objects.set(`photos/${photo.photoId}`, { bytes, type: "image/png" });
     group.album.photos.unshift(photo);
@@ -523,6 +567,28 @@ export class FakeGateway {
       return {};
     },
     getPreferences: ({ username }) => ({ preferences: this.preferencesOf(username) }),
+    blockAccount: ({ account, body }) => {
+      const { invitationId, blockedAccountId } = body as Schemas["BlockAccountBody"];
+      const target = invitationId ? this.#usableInvitation({ invitationId }).invitation.value.inviterAccountId : blockedAccountId;
+      if (!target) throw invalid("blocked_account_id or invitation_id is required");
+      if (target === account!.accountId) throw invalid("You cannot block yourself");
+      if (!invitationId && !this.#groupsOf(account!).some((g) => memberIds(g).has(target) || g.former.has(target))) throw new Refusal(404, "NOT_FOUND");
+      this.#block(account!.accountId, target);
+      return {};
+    },
+    unblockAccount: ({ account, path }) => {
+      this.#blocks.set(account!.accountId, this.#blockedBy(account!.accountId).filter((id) => id !== path.accountId));
+      return {};
+    },
+    listBlockedAccounts: ({ account }) => ({ accounts: this.#blockedBy(account!.accountId).map((accountId) => ({ accountId, displayName: this.#nameOf(accountId), createTime: later(0) })) }),
+    listUnreadChats: ({ account }) => ({
+      chats: this.#groupsOf(account!).map((group) => ({ groupId: group.value.groupId, count: this.#unread(group, account!.accountId) })).filter(({ count }) => count > 0),
+    }),
+    markChatRead: (call) => {
+      const { read } = this.#viewed(call);
+      read.set(call.account!.accountId, Math.max(read.get(call.account!.accountId) ?? 0, Number(call.body.sequence)));
+      return {};
+    },
     updatePreferences: ({ username, body }) => {
       this.#preferences.set(username, (body as { preferences?: Schemas["Preferences"] }).preferences!);
       return { preferences: this.preferencesOf(username) };
@@ -585,7 +651,8 @@ export class FakeGateway {
       return { message: this.#say(this.#active(call), call.account!.accountId, text) };
     },
     listChatMessages: (call) => {
-      const { chat } = this.#viewed(call);
+      const blocked = this.#blockedBy(call.account!.accountId);
+      const chat = this.#viewed(call).chat.map((m) => (blocked.includes(m.accountId) ? { ...m, text: "", deleted: true, hidden: true } : m));
       const [size, after, before] = [Number(call.query.get("pageSize") ?? 50), call.query.get("afterChange"), call.query.get("beforeSequence")];
       const latestChange = String(Math.max(0, ...chat.map((m) => Number(m.change))));
       if (after !== null) {
@@ -653,7 +720,7 @@ export class FakeGateway {
     },
     listPhotos: (call) => {
       const { album } = this.#viewed(call);
-      const { items, nextPageToken } = page(album.photos, call.query);
+      const { items, nextPageToken } = page(album.photos.filter((p) => !call.query.get("folderId") || p.folderId === this.#folderOf(call, call.query.get("folderId")!).folderId), call.query);
       return { photos: items.map((p) => ({ ...p, thumbnailReady: !album.thumbnailsHeld })), nextPageToken };
     },
     getPhoto: (call) => {
@@ -669,9 +736,35 @@ export class FakeGateway {
       this.#groupOf(call);
       return { rules: { imagesEnabled: true, acceptedImageTypes: ["IMAGE_TYPE_JPEG", "IMAGE_TYPE_PNG", "IMAGE_TYPE_WEBP"], maximumImageBytes: "10000000", groupStorageBytes: "1000000000" }, rulesRevision: "1" };
     },
+    listFolders: (call) => {
+      const group = this.#viewed(call);
+      return { folders: group.folders.map((folder) => this.#counted(group, folder)).sort((a, b) => a.name.localeCompare(b.name)) };
+    },
+    createFolder: (call) => ({ folder: this.#newFolder(this.#active(call), call.account!.accountId, call.body.name ?? "") }),
+    renameFolder: (call) => {
+      const [group, folder] = [this.#viewed(call), this.#ownFolder(call)];
+      folder.name = this.#freeName(group, call.body.name ?? "", folder.folderId);
+      return { folder: this.#counted(group, folder) };
+    },
+    deleteFolder: (call) => {
+      this.#dropFolder(this.#viewed(call), this.#ownFolder(call).folderId);
+      return {};
+    },
+    movePhotos: (call) => {
+      const { photoIds = [], folderId = "" } = call.body as Schemas["MovePhotosBody"];
+      const { album } = this.#viewed(call);
+      if (!photoIds.length || photoIds.length > 100) throw invalid("1 to 100 photos can be moved at once");
+      if (folderId) this.#folderOf(call, folderId);
+      const photos = photoIds.map((id) => album.photos.find((p) => p.photoId === id));
+      if (photos.includes(undefined)) throw new Refusal(404, "NOT_FOUND", "No such photo");
+      if (!this.#owns(call) && photos.some((p) => p!.uploaderAccountId !== call.account!.accountId)) throw new Refusal(403, "PERMISSION_DENIED");
+      for (const photo of photos) photo!.folderId = folderId;
+      return {};
+    },
     createUpload: (call) => {
       const { album } = this.#active(call);
-      const { contentType = "", sha256 = "", caption = "" } = call.body;
+      const { contentType = "", sha256 = "", caption = "", folderId = "" } = call.body;
+      if (folderId) this.#folderOf(call, folderId);
       const byteSize = Number(call.body.byteSize);
       if (!(byteSize > 0)) throw invalid("byte_size must be positive");
       if (!/^[0-9a-f]{64}$/.test(sha256)) throw invalid("sha256 must be 64 lowercase hexadecimal digits");
@@ -680,12 +773,13 @@ export class FakeGateway {
       if (byteSize > 10_000_000) throw new Refusal(400, "FILE_TOO_LARGE");
       if (usedBytes(album) + reservedBytes(album) + byteSize > album.limit) throw new Refusal(429, "STORAGE_QUOTA_EXCEEDED", "The group's photo storage is full");
       const uploadId = randomUUID();
-      album.uploads.set(uploadId, { accountId: call.account!.accountId, contentType, byteSize, caption, state: "pending" });
+      album.uploads.set(uploadId, { accountId: call.account!.accountId, contentType, byteSize, caption, folderId, state: "pending" });
       const headers = { "content-type": contentType, "x-amz-checksum-sha256": Buffer.from(sha256, "hex").toString("base64"), "if-none-match": "*" };
       return { uploadId, upload: this.#storage!.sign("PUT", `incoming/${uploadId}`, this.#linkSeconds.get(call.username) ?? 900, headers, byteSize) };
     },
     completeUpload: (call) => {
-      const { album, upload } = this.#uploadOf(call, this.#active(call));
+      const group = this.#active(call);
+      const { album, upload } = this.#uploadOf(call, group);
       const photoId = call.path.uploadId!;
       const published = album.photos.find((p) => p.photoId === photoId);
       if (upload.state === "completed" && published) return { photo: published };
@@ -702,6 +796,7 @@ export class FakeGateway {
       const photo: Schemas["Photo"] = {
         photoId, groupId: call.path.groupId!, uploaderAccountId: upload.accountId, status: "PHOTO_STATUS_READY", contentType: upload.contentType, byteSize: String(upload.byteSize),
         width: object.bytes.readUInt32BE(16), height: object.bytes.readUInt32BE(20), thumbnailReady: true, caption: upload.caption, createTime: later(0),
+        folderId: group.folders.some((f) => f.folderId === upload.folderId) ? upload.folderId : "",
       };
       album.photos.unshift(photo);
       return { photo };
@@ -776,8 +871,22 @@ export class FakeGateway {
     rejectSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "REJECTED"), call) }),
     cancelSettlement: (call) => ({ settlement: this.#named(this.#settling(call).ledger.decide(call.path.settlementId!, call.account!.accountId, "CANCELLED"), call) }),
     createEvent: (call) => {
-      const { calendar } = this.#active(call);
-      return { event: this.#event(call, calendar.create(call.account!.accountId, call.body as Schemas["CreateEventBody"])) };
+      const { calendar, polls } = this.#active(call);
+      const { pollId, ...body } = call.body as Schemas["CreateEventBody"];
+      const poll = pollId ? polls.forEvent(pollId, call.account!.accountId, this.#owns(call)) : undefined;
+      const event = calendar.create(call.account!.accountId, body);
+      if (poll) poll.value.eventId = event.eventId;
+      return { event: this.#event(call, event) };
+    },
+    createPoll: (call) => ({ poll: this.#poll(call, this.#active(call).polls.create(call.account!.accountId, call.body as Schemas["CreatePollBody"])) }),
+    listPolls: (call) => {
+      const { items, nextPageToken } = page(this.#viewed(call).polls.list(), call.query);
+      return { polls: items.map((poll) => this.#poll(call, poll)), nextPageToken };
+    },
+    votePoll: (call) => ({ poll: this.#poll(call, this.#active(call).polls.vote(call.path.pollId!, call.account!.accountId, call.body.optionId ?? "")) }),
+    closePoll: (call) => {
+      const { polls } = this.#viewed(call);
+      return { poll: this.#poll(call, polls.close(call.path.pollId!, call.account!.accountId, this.#owns(call))) };
     },
     listEvents: (call) => {
       const { items, nextPageToken } = page(this.#viewed(call).calendar.list(call.query.get("startAfter"), call.query.get("startBefore")), call.query);
@@ -865,6 +974,7 @@ export class FakeGateway {
     listMyInvitations: ({ account }) => ({
       invitations: [...this.#groups.values()].flatMap((g) => g.invitations)
         .filter((i) => i.value.status === "INVITATION_STATUS_PENDING" && account!.contacts.some((c) => c.verified && c.address === i.address))
+        .filter((i) => !this.#blockedBy(account!.accountId).includes(i.value.inviterAccountId))
         .map((i) => i.value),
       nextPageToken: "",
     }),
@@ -900,11 +1010,12 @@ export class FakeGateway {
       ledger: new FakeLedger(""),
       calendar: new FakeCalendar(""),
       places: new FakePlaces(""),
-      calls: new FakeCalls(""), chat: [],
+      calls: new FakeCalls(""), chat: [], read: new Map(), polls: new FakePolls(""), folders: [],
     };
     group.ledger = new FakeLedger(group.value.groupId);
     group.calendar = new FakeCalendar(group.value.groupId);
     group.places = new FakePlaces(group.value.groupId);
+    group.polls = new FakePolls(group.value.groupId);
     group.calls = new FakeCalls(group.value.groupId, this.#livekit);
     this.#groups.set(group.value.groupId, group);
     return group;
@@ -948,9 +1059,57 @@ export class FakeGateway {
 
   #say({ chat }: Group, accountId: string, text: string): Schemas["ChatMessage"] {
     const number = this.#nextChange(chat);
-    const message = { messageId: randomUUID(), sequence: number, change: number, accountId, text, createTime: later(0), deleted: false };
+    const message = { messageId: randomUUID(), sequence: number, change: number, accountId, text, createTime: later(0), deleted: false, hidden: false };
     chat.push(message);
     return message;
+  }
+
+  #blockedBy = (accountId: string): string[] => this.#blocks.get(accountId) ?? [];
+
+  #block(accountId: string, other: string): void {
+    this.#blocks.set(accountId, [other, ...this.#blockedBy(accountId).filter((id) => id !== other)]);
+  }
+
+  #unread({ chat, read }: Group, accountId: string): number {
+    return chat.filter((m) => Number(m.sequence) > (read.get(accountId) ?? 0) && m.accountId !== accountId && !m.deleted && !this.#blockedBy(accountId).includes(m.accountId)).length;
+  }
+
+  #poll(call: Call, poll: ReturnType<FakePolls["find"]>): Schemas["Poll"] {
+    const group = this.#groupOf(call);
+    return group.polls.view(poll, call.account!.accountId, memberIds(group));
+  }
+
+  #counted = ({ album }: Group, folder: Schemas["Folder"]): Schemas["Folder"] => ({ ...folder, photoCount: album.photos.filter((p) => p.folderId === folder.folderId).length });
+
+  #freeName({ folders }: Group, wanted: string, but?: string): string {
+    const name = wanted.trim();
+    if (!name || name.length > 60) throw invalid("name must be 1 to 60 printable characters");
+    if (folders.some((f) => f.folderId !== but && f.name.toLowerCase() === name.toLowerCase())) throw new Refusal(409, "ALREADY_EXISTS", "There is already a folder with this name");
+    return name;
+  }
+
+  #newFolder(group: Group, creatorAccountId: string, name: string): Schemas["Folder"] {
+    const folder = { folderId: randomUUID(), groupId: group.value.groupId, name: this.#freeName(group, name), creatorAccountId, photoCount: 0, createTime: later(0) };
+    group.folders.push(folder);
+    return folder;
+  }
+
+  #folderOf(call: Call, folderId: string): Schemas["Folder"] {
+    const folder = this.#groupOf(call).folders.find((f) => f.folderId === folderId);
+    if (!folder) throw new Refusal(404, "NOT_FOUND", "No such folder");
+    return folder;
+  }
+
+  #ownFolder(call: Call): Schemas["Folder"] {
+    const folder = this.#folderOf(call, call.path.folderId!);
+    if (!this.#owns(call) && folder.creatorAccountId !== call.account!.accountId) throw new Refusal(403, "PERMISSION_DENIED");
+    return folder;
+  }
+
+  /** Its photos stay in the album. */
+  #dropFolder(group: Group, folderId: string): void {
+    group.folders = group.folders.filter((f) => f.folderId !== folderId);
+    for (const photo of group.album.photos) if (photo.folderId === folderId) photo.folderId = "";
   }
 
   #groupsOf(account: Schemas["Account"]): Group[] {

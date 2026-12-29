@@ -1,4 +1,4 @@
-"""RPC handlers of the group's conversation, and of who has the app open (CU-195, CU-197). The data is in chat.py."""
+"""RPC handlers of the group's conversation, and of who has the app open (CU-195, CU-197, CU-229). The data is in chat.py."""
 from __future__ import annotations
 
 import datetime as dt
@@ -12,6 +12,7 @@ from circleup.group.v1 import group_pb2
 from circleup_grpc import Conflict, InvalidArgument, NotFound, ResourceExhausted, current_actor
 from circleup_grpc.context import idempotency_key_var
 
+from . import blocks, unread
 from .base import Methods
 from .chat import latest_change, message
 from .models import MESSAGE_LENGTH, ChatMessage, Presence
@@ -52,6 +53,7 @@ class ChatMethods(Methods):
             session.add(row)
             await session.flush()
             await session.refresh(row)
+            await unread.schedule(session, row)
             return group_pb2.SendChatMessageResponse(message=message(row))
 
     async def ListChatMessages(self, request, context):
@@ -61,7 +63,7 @@ class ChatMethods(Methods):
         later, older = request.HasField("after_change"), request.HasField("before_sequence")
         if later and older:
             raise InvalidArgument("after_change and before_sequence cannot be used together")
-        _, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        account_id, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
         query = select(ChatMessage).where(ChatMessage.group_id == state.group.group_id)
         async with self._deps.sessions() as session:
             # Read first: a message that arrives in between is then sent twice, never lost.
@@ -73,12 +75,13 @@ class ChatMethods(Methods):
                     query = query.where(ChatMessage.sequence < request.before_sequence)
                 query = query.order_by(ChatMessage.sequence.desc())
             found = list(await session.scalars(query.limit(size + 1)))
+            blocked = set(await session.scalars(blocks.blocked_by(account_id)))
         page, more = found[:size], len(found) > size
         if later:
             latest = page[-1].change if page else max(latest, request.after_change)
         else:
             page.reverse()
-        return group_pb2.ListChatMessagesResponse(messages=[message(m) for m in page], latest_change=latest, more=more)
+        return group_pb2.ListChatMessagesResponse(messages=[message(m, blocked) for m in page], latest_change=latest, more=more)
 
     async def DeleteChatMessage(self, request, context):
         """Also in a group that is too small to write in. Repeating it changes nothing."""
@@ -94,6 +97,22 @@ class ChatMethods(Methods):
             if row.text is not None:
                 row.text, row.change = None, await latest_change(session, group_id) + 1
         return group_pb2.DeleteChatMessageResponse()
+
+    async def MarkChatRead(self, request, context):
+        if request.sequence < 0:
+            raise InvalidArgument("sequence must not be negative")
+        account_id, state = await self._require(request.group_id, actions_pb2.ACTION_GROUP_VIEW)
+        group_id = state.group.group_id
+        async with self._deps.sessions.begin() as session:
+            # Nobody has seen what does not exist yet.
+            await unread.mark(session, group_id, account_id, min(request.sequence, await latest_change(session, group_id)))
+        return group_pb2.MarkChatReadResponse()
+
+    async def ListUnreadChats(self, request, context):
+        async with self._deps.sessions() as session:
+            found = await unread.counts(session, current_actor().account_id)
+        return group_pb2.ListUnreadChatsResponse(chats=[
+            group_pb2.UnreadChat(group_id=str(group_id), count=count) for group_id, count in sorted(found.items())])
 
     async def ReportPresence(self, request, context):
         async with self._deps.sessions.begin() as session:

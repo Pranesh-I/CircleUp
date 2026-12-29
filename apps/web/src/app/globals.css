@@ -693,6 +693,28 @@ h2 {
   .chat { height: calc(100dvh - 180px - 5.75rem); }
 }
 
+/* New messages. On a circle it stands at its upper right. */
+.unread { display: inline-block; min-width: 22px; border: 2px solid var(--surface); border-radius: 13px; margin-left: 8px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; line-height: 1.25rem; text-align: center; vertical-align: middle; color: #ffffff; background: #c5202e; }
+.home-group .unread, .oval-item .unread { position: absolute; top: -4px; left: 50%; margin: 0 0 0 14px; }
+.home-group .unread { margin-left: 20px; }
+
+/* An answer of a poll. The bar behind the words shows its share, and the number beside them says it. */
+.poll-option { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; border: 1px solid var(--field); border-radius: 10px; padding: 8px 14px 8px 10px; text-align: left; background: var(--surface); }
+.poll-option > * { position: relative; }
+.poll-option:not(:disabled):hover { border-color: var(--accent); }
+.poll-option[aria-pressed="true"] { border: 2px solid var(--accent); }
+.poll-option.is-leading { font-weight: 700; }
+.poll-option > .poll-bar { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; appearance: none; background: transparent; }
+.poll-bar::-webkit-progress-bar { background: transparent; }
+.poll-bar::-webkit-progress-value { background: var(--tint); transition: inline-size 0.35s var(--ease); }
+.poll-bar::-moz-progress-bar { background: var(--tint); }
+.poll-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 2px solid var(--field); border-radius: 50%; background: var(--surface); }
+.poll-mark svg { width: 16px; height: 16px; }
+
+.folder-tab { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; border: 1px solid var(--field); border-radius: 22px; padding: 0 16px; font-weight: 600; background: var(--surface); }
+.folder-tab:hover { background: var(--tint); }
+.folder-tab[aria-current] { border-color: transparent; color: var(--on-fill); background: var(--fill); }
+
 .date-tile { display: grid; flex: none; place-content: center; width: 62px; height: 62px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.8125rem; line-height: 1.125rem; text-align: center; background: var(--tint); }
 .date-tile strong { font-size: 1.375rem; line-height: 1.5rem; }
 .faces { display: flex; flex: none; justify-content: center; width: 92px; }

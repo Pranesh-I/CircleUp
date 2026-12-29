@@ -8,7 +8,7 @@ const LINK_MS = 14 * 60_000;
 /** Media checks two photos at a time and asks the app to try again when it is busy. */
 const BUSY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 
-export interface Announcement { contentType: string; byteSize: string; sha256: string; caption: string }
+export interface Announcement { contentType: string; byteSize: string; sha256: string; caption: string; folderId?: string }
 export type Stage = "reserving" | "sending" | "checking";
 
 export interface UploadSteps {

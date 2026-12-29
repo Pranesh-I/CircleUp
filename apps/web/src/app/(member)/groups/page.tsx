@@ -8,6 +8,7 @@ import { countMembers, describeGroupStatus } from "@/lib/format";
 import { inMyOrder } from "@/server/look";
 import { asMember } from "@/server/member";
 import { picturesOf } from "@/server/pictures";
+import { loadUnread } from "@/server/unread";
 import { PendingInvitation } from "./pending-invitation";
 
 export const metadata: Metadata = { title: "All groups" };
@@ -29,10 +30,11 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
   const { page, q } = await searchParams;
   const text = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const pageToken = typeof page === "string" ? page : undefined;
-  const [{ groups, nextPageToken }, mine] = await asMember("/groups", (api) => Promise.all([
+  const [{ groups, nextPageToken }, mine, unread] = await asMember("/groups", (api) => Promise.all([
     text ? search(api, text) : unwrap(api.GET("/v1/groups", { params: { query: { pageSize: 20, pageToken } } })),
     // Sent to one of this person's verified addresses. The groups are shown even if this fails.
     pageToken || text ? undefined : unwrap(api.GET("/v1/invitations", { params: { query: { pageSize: 20 } } })).catch(() => undefined),
+    loadUnread(api),
   ]));
   return (
     <>
@@ -56,7 +58,7 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
         <GroupCards
           canMove={!text && !pageToken && groups.length > 1}
           groups={(text || pageToken ? groups : await inMyOrder(groups)).map((group) => ({
-            groupId: group.groupId, name: group.name, description: group.description, colour: colourOf(group), members: countMembers(group.memberCount), ...picturesOf(group),
+            groupId: group.groupId, name: group.name, description: group.description, colour: colourOf(group), members: countMembers(group.memberCount), ...picturesOf(group), unread: unread.get(group.groupId),
             status: group.status === "GROUP_STATUS_ACTIVE" ? undefined : describeGroupStatus(group.status).label,
           }))}
         />

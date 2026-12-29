@@ -14,6 +14,8 @@ import { at, Oval, OvalLabel, RoundButton, useOval } from "@/ui/oval";
 import { display, EDGE, font, groupColour, GroupColourContext, radius, useColours, useIsDark, usePlainColours } from "@/ui/theme";
 import { useData } from "@/ui/use-data";
 import { GroupPicture } from "./group-picture";
+import { UnreadBadge } from "./unread-badge";
+import { loadUnread, spokenNew, useUnread } from "./unread";
 import { knownGroup, rememberGroups } from "./known";
 
 /** The members are behind the group itself, in the middle. */
@@ -38,6 +40,7 @@ export function GroupFrame({ children }: { children: ReactNode }) {
     const rules = isSmall ? await unwrap(api.GET("/v1/groups/{groupId}/rules", { params: { path: { groupId } } })).catch(() => undefined) : undefined;
     return { group, me: account?.accountId, minimum: rules?.rules?.groupMinimumSize };
   }, 20_000);
+  useData("unread", () => loadUnread(api), 20_000);
   const group = data?.group ?? knownGroup(groupId);
   const me = data?.me;
   const minimum = data?.minimum;
@@ -67,6 +70,7 @@ export function GroupHeader({ current }: { current: Section }) {
   const { points, ...oval } = useOval("group", SECTIONS.length + 1);
   const middle = SECTIONS.length / 2;
   const go = (name: Section) => { if (name !== current) router.replace({ pathname: `/groups/[groupId]/${name}`, params: { groupId } }); };
+  const unread = useUnread().get(groupId) ?? 0;
   const canManage = group !== undefined && group.ownerAccountId === me && !["GROUP_STATUS_SUSPENDED", "GROUP_STATUS_CLOSED"].includes(group.status);
   return (
     <View style={{ paddingBottom: BELOW }}>
@@ -83,15 +87,17 @@ export function GroupHeader({ current }: { current: Section }) {
         </View>
         {SECTIONS.map(({ name, label, icon, ...rest }, i) => {
           const isCurrent = name === current;
+          const count = name === "chat" && !isCurrent ? unread : 0;
           return (
             <View key={name} style={[at(points[i < middle ? i : i + 1]!, 50), { zIndex: i < middle ? SECTIONS.length - i : i }]}>
               <Pop key={String(isCurrent)} delay={isArriving ? i * 45 : 0}>
                 <RoundButton
-                  label={isCurrent ? `${label}, open now` : label} size={50} onPress={() => go(name)}
+                  label={isCurrent ? `${label}, open now` : `${label}${spokenNew(count)}`} size={50} onPress={() => go(name)}
                   style={{ borderWidth: 3, borderColor: isCurrent ? ink : colour.deep, backgroundColor: isCurrent ? ink : surface }}
                 >
                   <Icon name={icon} color={isCurrent ? surface : colour.deep} />
                 </RoundButton>
+                <UnreadBadge count={count} />
               </Pop>
               <OvalLabel isCurrent={isCurrent} shift={"shift" in rest ? rest.shift : 0}>{label}</OvalLabel>
             </View>

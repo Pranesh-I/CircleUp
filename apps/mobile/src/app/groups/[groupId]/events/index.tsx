@@ -29,6 +29,7 @@ export default function Events() {
   return (
     <Screen section="events" reload={reload}>
       <Halves options={["Coming up", "Plan event"]} current={0} onChoose={() => router.replace({ pathname: "/groups/[groupId]/events/new", params: { groupId } })} />
+      {list && <Button kind="ordinary" icon="poll" label="Polls" onPress={() => router.push({ pathname: "/groups/[groupId]/events/polls", params: { groupId } })} />}
       <Problem error={error} onRetry={reload} />
       {typeof data?.list === "string" && <Note>{CLOSED[data.list]}</Note>}
       {list && !data?.isActive && <Note>Events can be planned and answered while the group is active.</Note>}

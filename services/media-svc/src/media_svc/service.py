@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2, audit_pb2, events_pb2
 from circleup.media.v1 import media_pb2 as m
-from circleup.media.v1 import media_pb2_grpc
 from circleup_grpc import (
     FailedPrecondition,
     InvalidArgument,
@@ -35,6 +34,7 @@ from . import objects as names
 from . import paging, store
 from .app import Dependencies
 from .config import DOWNLOAD_SECONDS
+from .folders import FolderMethods, chosen
 from .images import DecoderFailed, ImageInfo, NoRoom, NotAnImage
 from .models import CAPTION_LENGTH, Album, Photo, Upload, UploadState, messaging
 from .objects import SignedLink
@@ -64,7 +64,7 @@ class _Turn:
     users: int = 0
 
 
-class MediaService(media_pb2_grpc.MediaServiceServicer):
+class MediaService(FolderMethods):
     def __init__(self, dependencies: Dependencies | None) -> None:
         #: None only in a server without a lifespan, which can say what it offers but not do it.
         self._deps: Dependencies = dependencies  # type: ignore[assignment]
@@ -80,6 +80,7 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
             raise InvalidArgument("sha256 must be 64 lowercase hexadecimal digits")
         if len(request.caption) > CAPTION_LENGTH or "\x00" in request.caption:
             raise InvalidArgument(f"caption must have at most {CAPTION_LENGTH} characters")
+        folder_id = chosen(request.folder_id)
         limits = (await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_PHOTO_UPLOAD)).limits
         if request.content_type not in IMAGE_TYPES & limits.content_types:
             raise InvalidArgument("This group does not accept this image type", reason="UNSUPPORTED_IMAGE_TYPE")
@@ -92,7 +93,7 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
             await store.reserve(session, Upload(
                 upload_id=upload_id, group_id=_group_id(request.group_id), account_id=account_id,
                 state=UploadState.PENDING.value, content_type=request.content_type, byte_size=request.byte_size,
-                sha256=sha256, caption=request.caption, expire_time=link.expire_time + GRACE), limits)
+                sha256=sha256, caption=request.caption, folder_id=folder_id, expire_time=link.expire_time + GRACE), limits)
         return m.CreateUploadResponse(upload_id=str(upload_id), upload=_signed(link))
 
     async def CompleteUpload(self, request, context):
@@ -211,9 +212,13 @@ class MediaService(media_pb2_grpc.MediaServiceServicer):
 
     async def ListPhotos(self, request, context):
         size, after = paging.read(request.page_size, request.page_token)
+        folder_id = chosen(request.folder_id)
         await self._deps.group.authorize(current_actor().account_id, request.group_id, actions_pb2.ACTION_PHOTO_VIEW)
         async with self._deps.sessions() as session:
-            photos = await store.page(session, _group_id(request.group_id), after, size + 1)
+            group_id = _group_id(request.group_id)
+            if folder_id and await store.folder_in(session, group_id, folder_id) is None:
+                raise store.no_folder()
+            photos = await store.page(session, group_id, after, size + 1, folder_id)
         more = len(photos) > size
         photos = photos[:size]
         return m.ListPhotosResponse(
@@ -370,4 +375,4 @@ def _photo(photo: Photo) -> m.Photo:
         photo_id=str(photo.photo_id), group_id=str(photo.group_id), uploader_account_id=photo.uploader_account_id,
         status=m.PHOTO_STATUS_READY, content_type=photo.content_type, byte_size=photo.byte_size, width=photo.width,
         height=photo.height, thumbnail_ready=photo.thumbnail_time is not None, caption=photo.caption,
-        create_time=_timestamp(photo.create_time))
+        create_time=_timestamp(photo.create_time), folder_id=str(photo.folder_id or ""))

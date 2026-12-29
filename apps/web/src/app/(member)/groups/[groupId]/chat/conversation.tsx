@@ -1,6 +1,8 @@
 "use client";
 
-import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { BlockPerson } from "@/components/block-person";
 import { useIsReady } from "@/components/button";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
@@ -20,6 +22,7 @@ import { isCalm } from "@/lib/motion";
 import { matches, piecesOf } from "@/lib/search";
 import { ChatSearch } from "./chat-search";
 import { useChat } from "./use-chat";
+import { useSeen } from "./use-seen";
 
 /** This close to the end, somebody reads the newest messages and wants to see the next one too. */
 const NEAR_PX = 120;
@@ -35,7 +38,8 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
   closed?: string;
 }) {
   const chat = useChat(groupId, me, start);
-  const { messages, outgoing } = chat;
+  const { outgoing } = chat;
+  const messages = useMemo(() => chat.messages.filter(({ isHidden }) => !isHidden), [chat.messages]);
   const zone = useTimeZone();
   const today = formatDate(new Date().toISOString(), zone);
   const box = useRef<HTMLDivElement>(null);
@@ -46,6 +50,10 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
   const shown = useRef(first);
   /** Somebody reads further up. The number is the newest message that they had seen. */
   const [away, setAway] = useState<number>();
+  // Also what is hidden: it does not count as new.
+  useSeen(groupId, chat.messages.at(-1)?.sequence ?? 0, away === undefined);
+  const [toBlock, setToBlock] = useState({ accountId: "", name: "" });
+  const askToBlock = useRef<() => void>(null);
   const [search, setSearch] = useState({ text: "", at: 0 });
   const found = search.text ? messages.filter(({ text, isDeleted }) => !isDeleted && matches(text, search.text)) : [];
   // The newest match first, as in the conversation itself.
@@ -105,6 +113,7 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
                       {run.map((message) => (
                         <Bubble
                           key={message.id} groupId={groupId} message={message} isMine={isMine} zone={zone} onDeleted={() => chat.forget(message.id)}
+                          onBlock={() => { flushSync(() => setToBlock({ accountId, name })); askToBlock.current?.(); }}
                           wanted={search.text} isCurrent={message.id === current} isNew={message.change > start.latestChange}
                         />
                       ))}
@@ -142,6 +151,7 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
           </button>
         )}
       </div>
+      <BlockPerson key={toBlock.accountId} name={toBlock.name} target={{ blockedAccountId: toBlock.accountId }} trigger={<></>} ask={askToBlock} onDone={() => { chat.hide(toBlock.accountId); toast(`${toBlock.name} is blocked.`); }} />
       <div className="chat-foot">
         {chat.ended ? <ErrorNotice error={chat.ended} /> : chat.isUnreachable && <Notice>New messages cannot be loaded at the moment. CircleUp keeps trying.</Notice>}
         {closed ? <Notice>{closed}</Notice> : <Composer base={base} groupName={groupName} onSend={(text) => { place.current.isAtEnd = true; chat.send(text); }} />}
@@ -164,8 +174,8 @@ function People({ people }: { people: Person[] }) {
   );
 }
 
-function Bubble({ groupId, message: { id, text, time, isDeleted }, isMine, zone, onDeleted, wanted, isCurrent, isNew }: {
-  groupId: string; message: Message; isMine: boolean; zone?: string; onDeleted: () => void; wanted: string; isCurrent: boolean; isNew: boolean;
+function Bubble({ groupId, message: { id, text, time, isDeleted }, isMine, zone, onDeleted, onBlock, wanted, isCurrent, isNew }: {
+  groupId: string; message: Message; isMine: boolean; zone?: string; onDeleted: () => void; onBlock: () => void; wanted: string; isCurrent: boolean; isNew: boolean;
 }) {
   const ask = useRef<() => void>(null);
   const start = text.slice(0, 60);
@@ -179,7 +189,7 @@ function Bubble({ groupId, message: { id, text, time, isDeleted }, isMine, zone,
   return (
     // What arrives from somebody else pops up. One's own message did that already while it was being sent.
     <li data-message={id} className={isNew ? (isMine ? "is-sent" : "is-new") : undefined}>
-      {isDeleted ? bubble() : !isMine ? bubble(<Options label={`Options for the message: ${start}`} text={text} />) : (
+      {isDeleted ? bubble() : !isMine ? bubble(<Options label={`Options for the message: ${start}`} text={text} onBlock={onBlock} />) : (
         <ConfirmAction
           label="Delete" title="Delete this message?" confirm="Delete" confirming="Deleting…"
           ask={ask} trigger={<SwipeRow icon="trash" onSwipe={() => ask.current?.()}>{bubble(<Options label={`Options for your message: ${start}`} text={text} onDelete={() => ask.current?.()} />)}</SwipeRow>}
@@ -193,10 +203,11 @@ function Bubble({ groupId, message: { id, text, time, isDeleted }, isMine, zone,
   );
 }
 
-function Options({ label, text, onDelete }: { label: string; text: string; onDelete?: () => void }) {
+function Options({ label, text, onDelete, onBlock }: { label: string; text: string; onDelete?: () => void; onBlock?: () => void }) {
   const copy: PopItem = { label: "Copy", icon: "copy", onSelect: () => void navigator.clipboard.writeText(text).then(() => toast("The message was copied."), () => undefined) };
+  const items: PopItem[] = [copy, ...(onDelete ? [{ label: "Delete", icon: "trash" as const, isDanger: true, onSelect: onDelete }] : []), ...(onBlock ? [{ label: "Block this person", icon: "block" as const, onSelect: onBlock }] : [])];
   return (
-    <PopMenu label={label} className="bubble-menu" items={onDelete ? [copy, { label: "Delete", icon: "trash", isDanger: true, onSelect: onDelete }] : [copy]}>
+    <PopMenu label={label} className="bubble-menu" items={items}>
       <Icon name="down" />
     </PopMenu>
   );
@@ -230,7 +241,7 @@ function Composer({ base, groupName, onSend }: { base: string; groupName: string
     <form className="chat-composer" onSubmit={(event) => { event.preventDefault(); send(); }}>
       <PopMenu
         label="Add something else" className="chat-plus"
-        items={[{ label: "Photo", icon: "photo", href: `${base}/photos` }, { label: "Expense", icon: "money", href: `${base}/expenses/new` }, { label: "Event", icon: "event", href: `${base}/events/new` }, { label: "Place on the map", icon: "map", href: `${base}/location` }]}
+        items={[{ label: "Photo", icon: "photo", href: `${base}/photos` }, { label: "Expense", icon: "money", href: `${base}/expenses/new` }, { label: "Event", icon: "event", href: `${base}/events/new` }, { label: "Poll", icon: "poll", href: `${base}/events/polls/new` }, { label: "Place on the map", icon: "map", href: `${base}/location` }]}
       >
         <Icon name="plus" />
       </PopMenu>

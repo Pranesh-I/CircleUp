@@ -17,6 +17,8 @@ import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatBytes, formatClock, formatDate } from "@/lib/format";
 import { collapse } from "@/lib/motion";
+import type { AlbumFolder } from "./folders";
+import { MovePhotos } from "./move-photos";
 
 export interface GalleryPhoto {
   groupId: string; photoId: string; caption: string; uploader: string; added?: string;
@@ -44,11 +46,14 @@ function runsOf(photos: GalleryPhoto[], dayOf: (photo: GalleryPhoto) => string):
 }
 
 /** The oldest first, in a frame that starts at its end, like a chat. `older` and `newest` are addresses of other parts of the album. */
-export function Gallery({ photos, older, newest }: { photos: GalleryPhoto[]; older?: string; newest?: string }) {
+export function Gallery({ photos, older, newest, folders = [], folderId }: { photos: GalleryPhoto[]; folders?: AlbumFolder[]; /** The open one. */ folderId?: string; older?: string; newest?: string }) {
   const router = useRouter();
   const zone = useTimeZone();
   const dayOf = (photo: GalleryPhoto) => formatDate(photo.added, zone);
   const [open, setOpen] = useState<GalleryPhoto>();
+  /** The photos chosen to be moved. Undefined: nobody is choosing. */
+  const [chosen, setChosen] = useState<string[]>();
+  const movable = photos.filter(({ canDelete }) => canDelete);
   const box = useRef<HTMLDivElement>(null);
   const last = photos.at(-1)?.photoId;
   useLayoutEffect(() => { box.current!.scrollTop = box.current!.scrollHeight; }, [last]);
@@ -66,9 +71,12 @@ export function Gallery({ photos, older, newest }: { photos: GalleryPhoto[]; old
 
   return (
     <>
+      {folders.length > 0 && movable.length > 0 && (chosen
+        ? <MovePhotos groupId={movable[0]!.groupId} folders={folders} from={folderId} photoIds={chosen.filter((id) => movable.some(({ photoId }) => photoId === id))} onEnd={() => setChosen(undefined)} />
+        : <div className="mb-3"><Button variant="secondary" onClick={() => setChosen([])}>Move photos</Button></div>)}
       <div ref={box} role="region" aria-label="Album" tabIndex={0} className="album">
       {older && <div className="mb-4 text-center"><ButtonLink href={older} variant="secondary">Older photos</ButtonLink></div>}
-      {photos.length === 0 && <Empty icon="photo">There are no photos {newest ? "on this page" : "yet"}.</Empty>}
+      {photos.length === 0 && <Empty icon="photo">There are no photos {newest ? "on this page" : folderId ? "in this folder yet" : "yet"}.</Empty>}
       {runsOf(photos, dayOf).map((run, i, runs) => {
         const [first] = run as [GalleryPhoto];
         const { uploader, isMine, photoId } = first;
@@ -87,6 +95,15 @@ export function Gallery({ photos, older, newest }: { photos: GalleryPhoto[]; old
                       {photo.thumbnailReady
                         ? <Thumbnail photo={photo} onOpen={() => setOpen(photo)} />
                         : <OpenButton photo={photo} onOpen={() => setOpen(photo)}>Preview is being prepared</OpenButton>}
+                      {chosen && photo.canDelete && (
+                        <label className="flex min-h-11 items-center gap-2">
+                          <input
+                            type="checkbox" className="size-5 shrink-0 accent-accent" aria-label={`Choose: ${describe(photo)}`} checked={chosen.includes(photo.photoId)}
+                            onChange={(event) => setChosen(event.target.checked ? [...chosen, photo.photoId] : chosen.filter((id) => id !== photo.photoId))}
+                          />
+                          Choose
+                        </label>
+                      )}
                       {photo.caption && <p className="mt-1 truncate text-sm">{photo.caption}</p>}
                       <p className="text-sm text-muted"><time dateTime={photo.added}>{formatClock(photo.added, zone)}</time></p>
                     </li>

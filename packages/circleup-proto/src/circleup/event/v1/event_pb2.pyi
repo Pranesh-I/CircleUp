@@ -113,8 +113,106 @@ class Rsvp(_message.Message):
     answer_time: _timestamp_pb2.Timestamp
     def __init__(self, account_id: _Optional[str] = ..., answer: _Optional[_Union[RsvpAnswer, str]] = ..., answer_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
+class PollOption(_message.Message):
+    __slots__ = ("option_id", "text", "votes")
+    OPTION_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    VOTES_FIELD_NUMBER: _ClassVar[int]
+    option_id: str
+    text: str
+    votes: int
+    def __init__(self, option_id: _Optional[str] = ..., text: _Optional[str] = ..., votes: _Optional[int] = ...) -> None: ...
+
+class Poll(_message.Message):
+    __slots__ = ("poll_id", "group_id", "question", "options", "creator_account_id", "closed", "create_time", "my_option_id", "leading_option_ids", "event_id")
+    POLL_ID_FIELD_NUMBER: _ClassVar[int]
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    QUESTION_FIELD_NUMBER: _ClassVar[int]
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    CREATOR_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    CLOSED_FIELD_NUMBER: _ClassVar[int]
+    CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
+    MY_OPTION_ID_FIELD_NUMBER: _ClassVar[int]
+    LEADING_OPTION_IDS_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    poll_id: str
+    group_id: str
+    question: str
+    options: _containers.RepeatedCompositeFieldContainer[PollOption]
+    creator_account_id: str
+    closed: bool
+    create_time: _timestamp_pb2.Timestamp
+    my_option_id: str
+    leading_option_ids: _containers.RepeatedScalarFieldContainer[str]
+    event_id: str
+    def __init__(self, poll_id: _Optional[str] = ..., group_id: _Optional[str] = ..., question: _Optional[str] = ..., options: _Optional[_Iterable[_Union[PollOption, _Mapping]]] = ..., creator_account_id: _Optional[str] = ..., closed: _Optional[bool] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., my_option_id: _Optional[str] = ..., leading_option_ids: _Optional[_Iterable[str]] = ..., event_id: _Optional[str] = ...) -> None: ...
+
+class CreatePollRequest(_message.Message):
+    __slots__ = ("group_id", "question", "options")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    QUESTION_FIELD_NUMBER: _ClassVar[int]
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    question: str
+    options: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, group_id: _Optional[str] = ..., question: _Optional[str] = ..., options: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class CreatePollResponse(_message.Message):
+    __slots__ = ("poll",)
+    POLL_FIELD_NUMBER: _ClassVar[int]
+    poll: Poll
+    def __init__(self, poll: _Optional[_Union[Poll, _Mapping]] = ...) -> None: ...
+
+class ListPollsRequest(_message.Message):
+    __slots__ = ("group_id", "page_size", "page_token")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    page_size: int
+    page_token: str
+    def __init__(self, group_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+
+class ListPollsResponse(_message.Message):
+    __slots__ = ("polls", "next_page_token")
+    POLLS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    polls: _containers.RepeatedCompositeFieldContainer[Poll]
+    next_page_token: str
+    def __init__(self, polls: _Optional[_Iterable[_Union[Poll, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+
+class VotePollRequest(_message.Message):
+    __slots__ = ("group_id", "poll_id", "option_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    POLL_ID_FIELD_NUMBER: _ClassVar[int]
+    OPTION_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    poll_id: str
+    option_id: str
+    def __init__(self, group_id: _Optional[str] = ..., poll_id: _Optional[str] = ..., option_id: _Optional[str] = ...) -> None: ...
+
+class VotePollResponse(_message.Message):
+    __slots__ = ("poll",)
+    POLL_FIELD_NUMBER: _ClassVar[int]
+    poll: Poll
+    def __init__(self, poll: _Optional[_Union[Poll, _Mapping]] = ...) -> None: ...
+
+class ClosePollRequest(_message.Message):
+    __slots__ = ("group_id", "poll_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    POLL_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    poll_id: str
+    def __init__(self, group_id: _Optional[str] = ..., poll_id: _Optional[str] = ...) -> None: ...
+
+class ClosePollResponse(_message.Message):
+    __slots__ = ("poll",)
+    POLL_FIELD_NUMBER: _ClassVar[int]
+    poll: Poll
+    def __init__(self, poll: _Optional[_Union[Poll, _Mapping]] = ...) -> None: ...
+
 class CreateEventRequest(_message.Message):
-    __slots__ = ("group_id", "title", "description", "place", "start_time", "end_time", "time_zone", "start_action", "reminder_minutes_before", "call_kind")
+    __slots__ = ("group_id", "title", "description", "place", "start_time", "end_time", "time_zone", "start_action", "reminder_minutes_before", "call_kind", "poll_id")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
@@ -125,6 +223,7 @@ class CreateEventRequest(_message.Message):
     START_ACTION_FIELD_NUMBER: _ClassVar[int]
     REMINDER_MINUTES_BEFORE_FIELD_NUMBER: _ClassVar[int]
     CALL_KIND_FIELD_NUMBER: _ClassVar[int]
+    POLL_ID_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     title: str
     description: str
@@ -135,7 +234,8 @@ class CreateEventRequest(_message.Message):
     start_action: StartAction
     reminder_minutes_before: _containers.RepeatedScalarFieldContainer[int]
     call_kind: _call_pb2.CallKind
-    def __init__(self, group_id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., place: _Optional[_Union[Place, _Mapping]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_zone: _Optional[str] = ..., start_action: _Optional[_Union[StartAction, str]] = ..., reminder_minutes_before: _Optional[_Iterable[int]] = ..., call_kind: _Optional[_Union[_call_pb2.CallKind, str]] = ...) -> None: ...
+    poll_id: str
+    def __init__(self, group_id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., place: _Optional[_Union[Place, _Mapping]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_zone: _Optional[str] = ..., start_action: _Optional[_Union[StartAction, str]] = ..., reminder_minutes_before: _Optional[_Iterable[int]] = ..., call_kind: _Optional[_Union[_call_pb2.CallKind, str]] = ..., poll_id: _Optional[str] = ...) -> None: ...
 
 class CreateEventResponse(_message.Message):
     __slots__ = ("event",)

@@ -67,6 +67,7 @@ services default to Identity and Group. Without them no group action can be allo
 | `CIRCLEUP_TLS_DIR` | `/run/secrets`, with `ca.crt`, `tls.crt` and `tls.key` |
 | `CIRCLEUP_GATEWAY_REQUIRED_SERVICES` | `identity-svc,group-svc` |
 | `CIRCLEUP_GATEWAY_MAX_BODY_BYTES` | `1048576` |
+| `CIRCLEUP_GATEWAY_REQUESTS_PER_MINUTE` | `600`, for each account. Half of it can come at once |
 | `CIRCLEUP_LOG_LEVEL` | `INFO` |
 
 It listens on 8080 with TLS inside the private network and publishes no host port.

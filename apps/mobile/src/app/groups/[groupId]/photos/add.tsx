@@ -11,26 +11,27 @@ import { choosePhotos, files, recoverPhotos, takePhoto } from "@/photos/files";
 import { loadLimits } from "@/photos/load";
 import { ProgressBar } from "@/photos/parts";
 import { canRemove, isRunning, type Item, PhotoQueue } from "@/photos/queue";
-import { type Limits, MESSAGES } from "@/photos/rules";
+import { CAPTION_LENGTH, type Limits, MESSAGES } from "@/photos/rules";
+import { Field } from "@/ui/forms";
 import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 
 export default function AddPhotos() {
-  const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { groupId, folderId } = useLocalSearchParams<{ groupId: string; folderId?: string }>();
   const { data, error, reload } = useFormData(groupId, () => loadLimits(api, groupId));
   return (
     <Screen title="Add photos">
       <Problem error={error} messages={{ NOT_A_MEMBER: "You are no longer a member of this group." }} onRetry={reload} />
       {!data && !error && <Loading />}
       {data && (!storageOrigin ? <Note>Photos are not set up in this app.</Note> : !data.isActive ? <Note>Photos can be added while the group is active.</Note>
-        : <Chosen groupId={groupId} limits={data.limits} />)}
+        : <Chosen groupId={groupId} folderId={folderId} limits={data.limits} />)}
     </Screen>
   );
 }
 
-function Chosen({ groupId, limits }: { groupId: string; limits: Limits }) {
+function Chosen({ groupId, folderId, limits }: { groupId: string; folderId?: string; limits: Limits }) {
   const router = useRouter();
-  const [queue] = useState(() => new PhotoQueue({ api, files, groupId, origin: storageOrigin, limits }));
+  const [queue] = useState(() => new PhotoQueue({ api, files, groupId, folderId, origin: storageOrigin, limits }));
   const { items, isRunning: isSending } = useSyncExternalStore(queue.subscribe, queue.snapshot);
   const [isRefused, setRefused] = useState(false);
   useEffect(() => {
@@ -87,6 +88,12 @@ function ChosenPhoto({ item, name, queue }: { item: Item; name: string; queue: P
           <Text kind="extra" accessibilityLiveRegion="polite">{item.state === "sending" ? `Uploading, ${Math.floor(item.progress * 100)}%` : STATES[item.state]}</Text>
         </View>
       </View>
+      {item.state === "waiting" ? (
+        <Field
+          label={`Caption for ${name.toLowerCase()} (optional)`} placeholder="Add a caption" value={item.caption} maxLength={CAPTION_LENGTH}
+          onChangeText={(text) => queue.describe(item.id, text)}
+        />
+      ) : item.caption.trim() !== "" && <Text>{item.caption.trim()}</Text>}
       {isRunning(item) && <ProgressBar label={`${name}: ${STATES[item.state]}`} value={item.state === "checking" ? 1 : item.progress} />}
       {item.problem && <Note tone="danger">{item.problem}</Note>}
       <ErrorNote error={item.error} messages={MESSAGES} />

@@ -1,17 +1,19 @@
 import type { Schemas } from "./api/client";
 
 /** One message as the apps show it. `change` grows with everything that happens in the conversation, also when a message is deleted. */
-export interface Message { id: string; sequence: number; change: number; accountId: string; name: string; text: string; time?: string; isDeleted: boolean }
+export interface Message { id: string; sequence: number; change: number; accountId: string; name: string; text: string; time?: string; isDeleted: boolean; /** Of somebody whom this person has blocked. */ isHidden: boolean }
 /** Written here and not yet known to the server. The key stays the same when it is sent again, so it appears once. */
 export interface Outgoing { key: string; text: string; error?: unknown }
 /** The answer of /api/chat/{groupId}. */
 export interface ChatPage { messages: Message[]; latestChange: number; more: boolean }
 
 export const MESSAGE_LENGTH = 2_000;
+/** The server stops counting at 100. */
+export const countNew = (count: number) => (count > 99 ? "more than 99 new messages" : count === 1 ? "1 new message" : `${count} new messages`);
 
 export const toMessage = (message: Schemas["ChatMessage"], name: string | undefined): Message => ({
   id: message.messageId, sequence: Number(message.sequence), change: Number(message.change), accountId: message.accountId,
-  name: name || "Unknown member", text: message.text, time: message.createTime, isDeleted: message.deleted,
+  name: name || "Unknown member", text: message.text, time: message.createTime, isDeleted: message.deleted, isHidden: message.hidden,
 });
 
 /**

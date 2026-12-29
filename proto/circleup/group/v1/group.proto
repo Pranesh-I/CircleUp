@@ -217,6 +217,48 @@ service GroupService {
       path: "/v1/groups/{group_id}/messages/{message_id}"
     };
   }
+  // The caller has seen the conversation up to this place. An earlier place than the known one changes nothing.
+  rpc MarkChatRead(MarkChatReadRequest) returns (MarkChatReadResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/messages/read"
+    };
+  }
+
+  // The caller's groups with messages that the caller has not seen. Without the caller's own, deleted ones and those of blocked people.
+  rpc ListUnreadChats(ListUnreadChatsRequest) returns (ListUnreadChatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/me/unread-chats"
+    };
+  }
+
+  // Somebody the caller shares or shared a group with, or who invited the caller. The other person is not told. The caller no longer
+  // sees that person's invitations and chat messages. Repeating it changes nothing.
+  rpc BlockAccount(BlockAccountRequest) returns (BlockAccountResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/me/blocks"
+    };
+  }
+
+  rpc UnblockAccount(UnblockAccountRequest) returns (UnblockAccountResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_DELETE
+      path: "/v1/me/blocks/{account_id}"
+    };
+  }
+
+  // All of them, the latest first.
+  rpc ListBlockedAccounts(ListBlockedAccountsRequest) returns (ListBlockedAccountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/me/blocks"
+    };
+  }
+
   // The caller has the app open. Repeated every minute while that is so. Members of the same groups see it.
   rpc ReportPresence(ReportPresenceRequest) returns (ReportPresenceResponse) {
     option (circleup.common.v1.http) = {
@@ -453,6 +495,21 @@ message ChatMessage {
   string text = 5;
   google.protobuf.Timestamp create_time = 6;
   bool deleted = 7;
+  // The caller has blocked the author. The text is left out and deleted is set, so that an older app shows nothing of it either.
+  bool hidden = 8;
+}
+
+message UnreadChat {
+  string group_id = 1;
+  // At most 100, which means 100 or more.
+  int32 count = 2;
+}
+
+message BlockedAccount {
+  string account_id = 1;
+  // Empty if it is not known at the moment.
+  string display_name = 2;
+  google.protobuf.Timestamp create_time = 3;
 }
 
 message Invitation {
@@ -649,6 +706,42 @@ message DeleteChatMessageRequest {
 }
 
 message DeleteChatMessageResponse {}
+
+message MarkChatReadRequest {
+  string group_id = 1;
+  // The sequence of the last message that was seen.
+  int64 sequence = 2;
+}
+
+message MarkChatReadResponse {}
+
+message ListUnreadChatsRequest {}
+
+message ListUnreadChatsResponse {
+  repeated UnreadChat chats = 1;
+}
+
+message BlockAccountRequest {
+  oneof target {
+    string blocked_account_id = 1;
+    // An open invitation to the caller's verified contact. Blocks the person who sent it.
+    string invitation_id = 2;
+  }
+}
+
+message BlockAccountResponse {}
+
+message UnblockAccountRequest {
+  string account_id = 1;
+}
+
+message UnblockAccountResponse {}
+
+message ListBlockedAccountsRequest {}
+
+message ListBlockedAccountsResponse {
+  repeated BlockedAccount accounts = 1;
+}
 
 message ReportPresenceRequest {}
 

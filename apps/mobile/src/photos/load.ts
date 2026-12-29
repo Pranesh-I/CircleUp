@@ -24,30 +24,46 @@ export const VIEWING: Record<string, string> = {
   STORAGE_UNKNOWN: "Photos are not set up correctly here, so nothing was loaded. Contact support.",
 };
 
-/** The newest photos, the newest at the end as in a chat, and the space they use. Without the pictures of the group itself. */
-export async function loadAlbum(api: ApiClient, groupId: string, pages: number) {
+/** `canChange`: for whoever created it, and the owner of the group. Media checks that again. */
+export interface AlbumFolder { folderId: string; name: string; photoCount: number; canChange: boolean }
+
+/** The newest photos of the group or of one folder, the newest at the end as in a chat, and the space they use. Without the pictures of the group itself. If the folder was deleted, all photos are there. */
+export async function loadAlbum(api: ApiClient, groupId: string, pages: number, folderId?: string): Promise<{ isActive: boolean; album: Album | "FEATURE_DISABLED" | "GROUP_NOT_ACTIVE" }> {
   const inGroup = { path: { groupId } };
-  const [{ group }, album] = await Promise.all([
-    unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup })),
+  const [{ account }, { group }, album] = await Promise.all([
+    unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup })),
     Promise.all([
       somePages(pages, async (pageToken) => {
-        const list = await unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { ...inGroup, query: { pageSize: 24, pageToken } } }));
+        const list = await unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { ...inGroup, query: { pageSize: 24, pageToken, folderId } } }));
         return { items: list.photos, next: list.nextPageToken };
       }),
       unwrap(api.GET("/v1/groups/{groupId}/storage", { params: inGroup })),
-    ]).then(async ([{ items: photos, next }, storage]) => ({
+      unwrap(api.GET("/v1/groups/{groupId}/folders", { params: inGroup })),
+    ]).then(async ([{ items: photos, next }, storage, { folders }]) => ({
       photos: photos.filter((photo) => photo.caption !== GROUP_PICTURE).reverse(), hasMore: !!next, names: await loadNames(api, photos.map((photo) => photo.uploaderAccountId)),
       // Space that running uploads hold counts as used, as it does for the next upload.
-      used: Number(storage.usedBytes) + Number(storage.reservedBytes), limit: Number(storage.limitBytes),
+      used: Number(storage.usedBytes) + Number(storage.reservedBytes), limit: Number(storage.limitBytes), folders,
     })).catch((error: unknown) => {
       const reason = closedReason(error);
       if (reason) return reason;
+      if (folderId && error instanceof ApiError && error.reason === "NOT_FOUND") return undefined;
       throw error;
     }),
   ]);
-  if (!group) throw new Error("the API returned no group");
-  return { isActive: group.status === "GROUP_STATUS_ACTIVE", album };
+  if (!account || !group) throw new Error("the API returned no group or account");
+  if (!album) return loadAlbum(api, groupId, pages);
+  const isActive = group.status === "GROUP_STATUS_ACTIVE";
+  if (typeof album === "string") return { isActive, album };
+  const me = account.accountId;
+  const isOwner = group.ownerAccountId === me;
+  return { isActive, album: {
+    ...album, folders: album.folders.map(({ folderId, name, photoCount, creatorAccountId }) => ({ folderId, name, photoCount, canChange: isOwner || creatorAccountId === me })),
+    movable: album.photos.filter((photo) => isOwner || photo.uploaderAccountId === me).map(({ photoId }) => photoId),
+  } };
 }
+
+/** `movable`: the photos that this person may put into a folder. */
+export interface Album { photos: Schemas["Photo"][]; hasMore: boolean; names: Record<string, string>; used: number; limit: number; folders: AlbumFolder[]; movable: string[] }
 
 /** One photo, who added it, and whether this person may delete it. Media checks that again. */
 export async function loadPhoto(api: ApiClient, groupId: string, photoId: string) {

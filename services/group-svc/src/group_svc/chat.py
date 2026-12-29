@@ -20,10 +20,12 @@ from .models import ChatMessage, Presence
 ONLINE_FOR = dt.timedelta(seconds=130)
 
 
-def message(row: ChatMessage) -> group_pb2.ChatMessage:
+def message(row: ChatMessage, blocked: Collection[str] = ()) -> group_pb2.ChatMessage:
+    """``blocked``: the people whose words the reader does not want to see."""
+    hidden = row.account_id in blocked
     return group_pb2.ChatMessage(
         message_id=str(row.message_id), sequence=row.sequence, change=row.change, account_id=row.account_id,
-        text=row.text or "", create_time=row.create_time, deleted=row.text is None)
+        text="" if hidden else row.text or "", create_time=row.create_time, deleted=hidden or row.text is None, hidden=hidden)
 
 
 async def latest_change(session: AsyncSession, group_id: uuid.UUID) -> int:

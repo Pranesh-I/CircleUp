@@ -16,7 +16,7 @@ from circleup_grpc import Unavailable
 from media_svc import objects as names
 from media_svc import store
 from media_svc.erasure import EVENT_HANDLERS, JOB_HANDLERS
-from media_svc.models import Album, Photo, Upload, jobs, messaging
+from media_svc.models import Album, Folder, Photo, Upload, jobs, messaging
 from media_svc.work import Work
 
 LIMITS = store.Limits(frozenset({"image/jpeg"}), 1000, 100_000)
@@ -151,3 +151,14 @@ async def test_an_account_without_photos_is_reported_at_once_and_again(world):
     await delete_account(world.sessions, ann, event_id)
     await world.work()
     assert await reports(world.sessions, ann) == [(event_id, "ERASED")] * 2
+
+
+async def test_a_folder_stays_without_its_creator(db_engine):
+    sessions, group_id, account_id = session_factory(db_engine), uuid.uuid4(), str(uuid.uuid4())
+    async with sessions.begin() as session:
+        await store.open_album(session, group_id)
+        session.add(Folder(folder_id=uuid.uuid4(), group_id=group_id, creator_account_id=account_id, name="Goa"))
+    await delete_account(sessions, account_id)
+    async with sessions() as session:
+        folder = await session.scalar(select(Folder).where(Folder.group_id == group_id))
+        assert (folder.name, folder.creator_account_id) == ("Goa", None)

@@ -23,15 +23,15 @@ to T-11 are NOT RUN. What must be built is listed per task in the
 
 | Service | Covered | Partial | Missing |
 | --- | --- | --- | --- |
-| Identity | 9 | 0 | 0 |
-| Group | 13 | 0 | 0 |
+| Identity | 10 | 0 | 0 |
+| Group | 14 | 0 | 0 |
 | Expense | 4 | 0 | 0 |
 | Location | 4 | 0 | 0 |
-| Media | 4 | 0 | 0 |
+| Media | 5 | 0 | 0 |
 | Call | 4 | 0 | 0 |
-| Event | 3 | 0 | 0 |
+| Event | 4 | 0 | 0 |
 | Notification | 3 | 0 | 0 |
-| **Total** | **44** | **0** | **0** |
+| **Total** | **48** | **0** | **0** |
 
 ## Decisions
 
@@ -91,6 +91,11 @@ created the item.
 | Change, cancel or trigger an event | Own | Any. The creator is notified, see below | D1 |
 | Write a message to the group | Yes | Yes | Pranesh, 26 December |
 | Delete a message | Own | Own | Pranesh, 26 December |
+| Ask in a poll; vote | Yes | Yes | Pranesh, 28 December |
+| Close a poll; plan its winner as an event | Own | Any | Pranesh, 28 December |
+| Create a photo folder | Yes | Yes | Pranesh, 28 December |
+| Rename or delete a photo folder | Own | Any | Pranesh, 28 December |
+| Move a photo into a folder | Own | Any | Pranesh, 28 December |
 
 ### People who are not members
 
@@ -180,6 +185,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | FR-02: preview, accept, decline | `ListMyInvitations`, `ResolveInvitation`, `AcceptInvitation`, `DeclineInvitation` | Covered |  |
 | FR-02, OPEN-04: list, remove, leave, transfer ownership | `ListMembers`, `RemoveMember`, `LeaveGroup`, `TransferOwnership` | Covered |  |
 | Added on 26 December: the group's conversation | `SendChatMessage`, `ListChatMessages`, `DeleteChatMessage` | Covered |  |
+| Added on 28 December: unread messages; block a user | `MarkChatRead`, `ListUnreadChats`, `BlockAccount`, `UnblockAccount`, `ListBlockedAccounts` | Covered |  |
 | Added on 26 December: who has the app open | `ReportPresence`, `ListMembers` | Covered |  |
 | OPEN-04: close a group | `CloseGroup` | Covered |  |
 | NFR-04, OPEN-06: decide every action with current rules | `Authorize` | Covered |  |
@@ -212,6 +218,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | Requirement | Methods and events | Status | Open |
 | --- | --- | --- | --- |
 | FR-04: upload with size, type and space checks; cancel | `CreateUpload`, `CompleteUpload`, `AbortUpload` | Covered |  |
+| Added on 28 December: folders | `CreateFolder`, `ListFolders`, `RenameFolder`, `DeleteFolder`, `MovePhotos` | Covered |  |
 | FR-04, OPEN-06: album, thumbnails, 60-second download links, delete | `ListPhotos`, `GetPhoto`, `CreateDownloadUrl`, `DeletePhoto` | Covered |  |
 | FR-04: space used | `GetStorageUsage` | Covered |  |
 | OPEN-09: view or delete only the reported photo, audited | `ViewReportedPhoto`, `DeleteReportedPhoto`, `AuthorizeReportedPhoto`, `AuditRecorded` | Covered |  |
@@ -230,6 +237,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | Requirement | Methods and events | Status | Open |
 | --- | --- | --- | --- |
 | FR-07: create, list, view, change, cancel; time zone, place, reminders | `CreateEvent`, `ListEvents`, `GetEvent`, `UpdateEvent`, `CancelEvent` | Covered |  |
+| Added on 28 December: polls | `CreatePoll`, `ListPolls`, `VotePoll`, `ClosePoll` | Covered |  |
 | FR-07: answer yes, no or maybe | `SetRsvp`, `ListRsvps` | Covered |  |
 | FR-07: call or notify, at the start or on request; audio or video | `CallOrNotify`, `StartEventCall`, `SendNotification` | Covered |  |
 
@@ -322,3 +330,16 @@ These were not in your list. Please check them.
 5. `RulesChanged`: a lowered call limit or duration had no way to reach active calls (PDF p. 17).
 6. `group_id` on notifications, so that former members are skipped (PDF p. 6).
 7. Position updates return 202, because they are queued and not yet stored (PDF p. 21).
+
+**Added on 28 December 2026, approved by Pranesh**
+
+These only add. An app from before still works.
+
+1. Group: `MarkChatRead`, `ListUnreadChats`, `BlockAccount`, `UnblockAccount`, `ListBlockedAccounts`, and `hidden` on chat messages.
+2. Event: `CreatePoll`, `ListPolls`, `VotePoll`, `ClosePoll`, and `poll_id` when an event is created.
+3. Media: `CreateFolder`, `ListFolders`, `RenameFolder`, `DeleteFolder`, `MovePhotos`, and `folder_id` on photos, uploads and the list of photos.
+4. Notification: the kind `CHAT_MESSAGE`.
+
+The compatibility check counts the last one as breaking, because an older client can now receive a kind that it does not know. Clients have to ignore
+those, and the web and phone apps from before do. Pranesh approved the exception on 29 December 2026. It names only this value, in
+`scripts/contracts/accepted-changes.txt`.

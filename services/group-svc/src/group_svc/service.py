@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import ColumnElement, func
+from sqlalchemy import ColumnElement, and_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
@@ -30,6 +30,8 @@ from circleup_grpc import (
 )
 
 from . import chat, invitations, lifecycle, outbound, paging, policy, rule_store
+from .blocks import blocked_by
+from .blocks_api import BlockMethods
 from .chat_api import ChatMethods
 from .identity import Check, Eligibility, is_active
 from .models import DESCRIPTION_LENGTH, NAME_LENGTH, Group, Invitation, Membership
@@ -94,7 +96,7 @@ def _invitation_message(invitation: Invitation, group_name: str) -> group_pb2.In
         expire_time=invitation.expire_time, address_hint=invitation.address_hint or "")
 
 
-class GroupService(ChatMethods, RuleMethods, ReportMethods, ModerationMethods):
+class GroupService(ChatMethods, BlockMethods, RuleMethods, ReportMethods, ModerationMethods):
     # --- CU-059: the rules that apply to a group ---
 
     async def GetEffectiveRules(self, request, context):
@@ -274,11 +276,12 @@ class GroupService(ChatMethods, RuleMethods, ReportMethods, ModerationMethods):
         return group_pb2.RevokeInvitationResponse()
 
     async def ListMyInvitations(self, request, context):
-        current_actor()
+        account_id = current_actor().account_id
         size, after = paging.read(request.page_size, request.page_token)
         references = await self._deps.identity.my_contact_references()
+        wanted = and_(invitations.addressed_to(references), Invitation.inviter_account_id.not_in(blocked_by(account_id)))
         async with self._deps.sessions() as session:
-            found = await self._groups.invitations_to(session, invitations.addressed_to(references), after, size + 1)
+            found = await self._groups.invitations_to(session, wanted, after, size + 1)
         page = found[:size]
         names = await self._deps.identity.display_names({i.inviter_account_id for i, _ in page})
         reply = group_pb2.ListMyInvitationsResponse(next_page_token=paging.token(

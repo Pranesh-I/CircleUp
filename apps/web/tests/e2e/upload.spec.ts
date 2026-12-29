@@ -20,7 +20,6 @@ test("uploads a photo straight to storage, once, also on a double click", async 
   const sent: { url: string; headers: Record<string, string> }[] = [];
   page.on("request", (request) => { if (request.method() === "PUT") sent.push({ url: request.url(), headers: request.headers() }); });
   await page.getByLabel("Photos", { exact: true }).setInputFiles(picture());
-  await expect(page.getByText("Caption")).toHaveCount(0);
   await add(page).dblclick();
   await expect(page.getByText("Your photo was added.")).toBeVisible();
   await expect(photos(page)).toHaveCount(1);
@@ -144,6 +143,20 @@ test("adds several photos at once, the newest at the bottom, and only one of the
   await add(page).click();
   await expect(page.getByText("2 of 3 photos were added. Not added: fake.png.")).toBeVisible();
   await expect(photos(page)).toHaveCount(10);
+});
+
+test("gives a photo a caption, and leaves the others without one", async ({ page, username }) => {
+  await openAlbum(page, username);
+  const file = (name: string, seed: number) => ({ ...picture(seed), name });
+  await page.getByLabel("Photos", { exact: true }).setInputFiles([file("lake.png", 1), file("ridge.png", 2)]);
+  const chosen = page.getByRole("list", { name: "Chosen photos" });
+  await expect(chosen.locator("img")).toHaveCount(2);
+  await page.getByLabel("Caption for lake.png, optional").fill("  At the lake ");
+  await add(page).click();
+  await expect(page.getByText("Your 2 photos were added.")).toBeVisible();
+  await expect(chosen).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open: At the lake", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Open: Photo by / })).toHaveCount(1);
 });
 
 test("goes on with the rest after a lost connection", async ({ page, username }) => {

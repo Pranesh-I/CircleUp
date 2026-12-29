@@ -35,7 +35,7 @@ test("members write to each other, and a deleted message disappears for both", a
   await expect(page.getByRole("log").getByText("Me <b>!</b>")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Options for your message/ })).toHaveCount(1);
   await page.getByRole("button", { name: "Options for the message: Me" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Copy"]); // Nobody else's can be deleted.
+  await expect(page.getByRole("menuitem")).toHaveText(["Copy", "Block this person"]); // Nobody else's can be deleted.
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Options for your message: Who brings" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();

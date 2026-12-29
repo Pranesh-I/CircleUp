@@ -42,6 +42,11 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/g
         <>
           {!isActive && <Notice>Events can be planned and answered while the group is active.</Notice>}
           <Columns side={(
+            <>
+            <Card title="Polls">
+              <p className="mb-3 text-muted">Not sure where or when? Ask the group first.</p>
+              <ButtonLink href={`${path}/polls`} variant="secondary"><Icon name="poll" />See polls</ButtonLink>
+            </Card>
             <Card title="Other times">
               <nav aria-label="Months" className="flex flex-wrap gap-3">
                 {month ? (
@@ -53,6 +58,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/g
                 ) : <ButtonLink href={`${path}?month=${new Date().toISOString().slice(0, 7)}`} variant="secondary">Browse by month</ButtonLink>}
               </nav>
             </Card>
+            </>
           )}>
           <Card title={month ? month.name : "Coming up"}>
             {list.events.length === 0 ? <Empty icon="event">{pageToken ? "There are no events on this page." : month ? "There were no events in this month." : "Nothing is planned yet."}</Empty> : (
