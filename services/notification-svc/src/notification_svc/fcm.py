@@ -140,7 +140,7 @@ def _message(message: Outgoing) -> dict[str, Any]:
     android: dict[str, Any] = {"priority": "HIGH" if live or chat else "NORMAL"}  # HIGH wakes a sleeping phone
     if message.expire_time is not None:
         android["ttl"] = f"{max(0, int((message.expire_time - now()).total_seconds()))}s"
-    result = {"token": message.address, "data": dict(message.data), "android": android}
+    result: dict[str, Any] = {"token": message.address, "data": dict(message.data), "android": android}
     if not live:
         result["notification"] = {"title": message.title, "body": message.body}
         # A repeated notification replaces the first one, because it has the same tag. So does the next message of a group.
