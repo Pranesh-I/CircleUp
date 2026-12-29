@@ -15,14 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
 from circleup.event.v1 import event_pb2 as e
-from circleup.event.v1 import event_pb2_grpc
 from circleup_grpc import Conflict, InvalidArgument, PermissionDenied, ServiceError, current_actor
 from circleup_grpc.context import idempotency_key_var
 
-from . import outbound, paging, schedule, store, values
+from . import outbound, paging, polls, schedule, store, values
 from .app import Dependencies
 from .group import Access, denied
 from .models import Action, Event, Rsvp, Status, idempotency
+from .polls import PollMethods
 
 log = logging.getLogger("event_svc")
 
@@ -34,7 +34,7 @@ BEFORE_START = ("start_time", "start_action", "call_kind", "reminder_minutes")
 FIELDS = ("title", "description", "reminder_minutes", *MATERIAL)
 
 
-class EventService(event_pb2_grpc.EventServiceServicer):
+class EventService(PollMethods):
     def __init__(self, dependencies: Dependencies | None) -> None:
         #: None only in a server without a lifespan, which can say what it offers but not do it.
         self._deps: Dependencies = dependencies  # type: ignore[assignment]
@@ -58,8 +58,11 @@ class EventService(event_pb2_grpc.EventServiceServicer):
             event.start_time = values.upcoming(request.start_time, moment)
             event.end_time = values.moment(request.end_time, "end_time") if request.HasField("end_time") else None
             values.duration(event.start_time, event.end_time)
+            poll = await polls.for_event(session, request, account_id, access) if request.poll_id else None
             session.add(event)
             await session.flush()
+            if poll:
+                await polls.became(session, poll, event)
             await schedule.plan(session, event)
             return e.CreateEventResponse(event=await _seen(session, event, account_id, access))
 

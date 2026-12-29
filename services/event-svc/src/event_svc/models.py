@@ -6,7 +6,20 @@ import enum
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Double, ForeignKey, Index, Integer, Text, func, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Double,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -30,6 +43,8 @@ TITLE_LENGTH = 200
 DESCRIPTION_LENGTH = 4000
 PLACE_NAME_LENGTH = 200
 ADDRESS_LENGTH = 500
+QUESTION_LENGTH = 200
+OPTION_LENGTH = 100
 MAXIMUM_REMINDERS = 5
 #: Four weeks.
 MAXIMUM_REMINDER_MINUTES = 40_320
@@ -158,5 +173,62 @@ class EventCall(Base):
         CheckConstraint(_known("call_kind", Kind), name="call_kind_known"),
         CheckConstraint("call_id <> ''", name="call_id_not_empty"),
         Index(None, "event_id"),
+        Index(None, "account_id"),
+    )
+
+
+class Poll(Base):
+    """A question to the group. Lock this row before closing it; votes only share it."""
+
+    __tablename__ = "poll"
+
+    poll_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    group_id: Mapped[uuid.UUID]
+    #: NULL after the creator deleted their account.
+    creator_account_id: Mapped[str | None] = mapped_column(Text)
+    question: Mapped[str] = mapped_column(Text)
+    #: NULL while people can vote.
+    close_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+    #: What became of the result.
+    event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("event.event_id"))
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("creator_account_id <> ''", name="creator_not_empty"),
+        CheckConstraint(f"char_length(question) BETWEEN 1 AND {QUESTION_LENGTH}", name="question_length"),
+        CheckConstraint("event_id IS NULL OR close_time IS NOT NULL", name="event_after_close"),
+        Index(None, "group_id", "create_time", "poll_id"),
+        Index(None, "creator_account_id"),
+    )
+
+
+class PollOption(Base):
+    __tablename__ = "poll_option"
+
+    option_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("poll.poll_id"))
+    #: The creator's order, from 0.
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+
+    __table_args__ = (
+        CheckConstraint(f"char_length(text) BETWEEN 1 AND {OPTION_LENGTH}", name="text_length"),
+        UniqueConstraint("poll_id", "option_id"),  # target of the vote's constraint
+        UniqueConstraint("poll_id", "position"),
+    )
+
+
+class PollVote(Base):
+    """One person's vote. It stays when they leave the group, but is then not counted."""
+
+    __tablename__ = "poll_vote"
+
+    poll_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    option_id: Mapped[uuid.UUID]
+
+    __table_args__ = (
+        ForeignKeyConstraint(["poll_id", "option_id"], ["poll_option.poll_id", "poll_option.option_id"]),
+        CheckConstraint("account_id <> ''", name="account_not_empty"),
         Index(None, "account_id"),
     )

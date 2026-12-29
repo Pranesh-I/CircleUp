@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from circleup.common.v1 import events_pb2
 from circleup_events import Handler
 
+from . import polls
 from .models import Event, EventCall, Rsvp, idempotency, jobs, messaging
 from .outbound import NOTIFY
 
@@ -29,6 +30,7 @@ async def account_deleted(session: AsyncSession, event: events_pb2.DomainEvent) 
         found.known_account_ids = [known for known in found.known_account_ids if known != account_id]
     await session.flush()
     await session.execute(delete(Rsvp).where(Rsvp.account_id == account_id))
+    await polls.forget(session, account_id)
     # Also a call that was still to be started: nobody is called by somebody who no longer exists.
     await session.execute(delete(EventCall).where(EventCall.account_id == account_id))
     await _forget_messages(session, account_id)
