@@ -331,3 +331,7 @@ These only add. An app from before still works.
 2. Event: `CreatePoll`, `ListPolls`, `VotePoll`, `ClosePoll`, and `poll_id` when an event is created.
 3. Media: `CreateFolder`, `ListFolders`, `RenameFolder`, `DeleteFolder`, `MovePhotos`, and `folder_id` on photos, uploads and the list of photos.
 4. Notification: the kind `CHAT_MESSAGE`.
+
+The compatibility check counts the last one as breaking, because an older client can now receive a kind that it does not know. Clients have to ignore
+those, and the web and phone apps from before do. Pranesh approved the exception on 29 December 2026. It names only this value, in
+`scripts/contracts/accepted-changes.txt`.
