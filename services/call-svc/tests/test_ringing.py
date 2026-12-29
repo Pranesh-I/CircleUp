@@ -36,7 +36,7 @@ async def test_the_others_are_rung_once_with_ids_only(world):
     await world.work()
     [request] = world.notification.accepted.values()
     assert world.notification.about(call.call_id) == [("INCOMING_CALL", {ben, cem})]
-    assert dict(request.data) == {"group_id": group_id, "call_id": call.call_id, "call_kind": "VIDEO"}
+    assert dict(request.data) == {"group_id": group_id, "call_id": call.call_id, "call_kind": "VIDEO", "caller_id": ann}
     assert request.group_id == group_id
     assert request.expire_time.ToDatetime(dt.UTC) == (await world.row(call)).ring_until
 

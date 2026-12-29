@@ -441,6 +441,18 @@ class AuthorizeReportedPhotoResponse(_message.Message):
     organization_id: str
     def __init__(self, allowed: _Optional[bool] = ..., denial_reason: _Optional[str] = ..., group_id: _Optional[str] = ..., photo_id: _Optional[str] = ..., organization_id: _Optional[str] = ...) -> None: ...
 
+class GetGroupNameRequest(_message.Message):
+    __slots__ = ("group_id",)
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    def __init__(self, group_id: _Optional[str] = ...) -> None: ...
+
+class GetGroupNameResponse(_message.Message):
+    __slots__ = ("name",)
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    def __init__(self, name: _Optional[str] = ...) -> None: ...
+
 class GetRegistrationRulesRequest(_message.Message):
     __slots__ = ("region", "organization_ids")
     REGION_FIELD_NUMBER: _ClassVar[int]

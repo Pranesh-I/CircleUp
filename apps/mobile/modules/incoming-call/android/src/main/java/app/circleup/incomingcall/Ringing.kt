@@ -51,7 +51,7 @@ object Ringing {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
     prepareChannel(context)
-    val group = Person.Builder().setName("CircleUp group").setImportant(true).build()
+    val group = Person.Builder().setName(call.groupName ?: "CircleUp group").setImportant(true).build()
     val decline = PendingIntent.getBroadcast(context, call.callId.hashCode(), call.putInto(Intent(context, DeclineReceiver::class.java)), FLAGS)
     val page = PendingIntent.getActivity(
       context, call.callId.hashCode(),
@@ -60,8 +60,8 @@ object Ringing {
     val notification = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(context.resources.getIdentifier("notification_icon", "drawable", context.packageName).takeIf { it != 0 } ?: context.applicationInfo.icon)
       .setColor(COLOUR)
-      .setContentTitle("Incoming call")
-      .setContentText("A group is calling you.")
+      .setContentTitle(call.title)
+      .setContentText(call.text)
       .setStyle(NotificationCompat.CallStyle.forIncomingCall(group, decline, opening(context, call, JOIN)).setIsVideo(call.isVideo))
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)

@@ -41,9 +41,18 @@ class FakeProvider:
 class FakeGroupService(group_pb2_grpc.GroupServiceServicer):
     def __init__(self) -> None:
         self.members: dict[str, set[str]] = {}
+        self.names: dict[str, str] = {}
         self.down = False
+        #: Seconds until a name is told.
+        self.slow = 0.0
+        self.asked_names: list[str] = []
         #: Runs once, before the next answer.
         self.meanwhile: Callable[[], Awaitable[None]] | None = None
+
+    async def GetGroupName(self, request, context):
+        self.asked_names.append(request.group_id)
+        await asyncio.sleep(self.slow)
+        return g.GetGroupNameResponse(name=self.names.get(request.group_id, ""))
 
     async def Authorize(self, request, context):
         if self.down:
@@ -60,7 +69,17 @@ class FakeIdentityService(identity_pb2_grpc.IdentityServiceServicer):
     def __init__(self) -> None:
         #: Account to its verified contacts, oldest first. Identity itself leaves out unverified ones and inactive accounts.
         self.contacts: dict[str, list[tuple[int, str]]] = {}
+        self.names: dict[str, str] = {}
         self.down = False
+        self.asked_names: list[str] = []
+
+    async def GetProfilesForService(self, request, context):
+        self.asked_names.extend(request.account_ids)
+        if self.down:
+            raise Unavailable("down")
+        return i.GetProfilesForServiceResponse(profiles=[
+            i.Profile(account_id=account, display_name=self.names[account])
+            for account in request.account_ids if account in self.names])
 
     async def GetDeliveryContacts(self, request, context):
         if self.down:

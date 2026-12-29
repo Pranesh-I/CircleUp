@@ -25,7 +25,7 @@ from .providers import Outgoing, PermanentFailure, Provider, Providers, Temporar
 
 log = logging.getLogger("notification_svc.work")
 
-#: Together with two questions to other services this stays below the 20 seconds that a job has.
+#: Together with the questions to other services this stays below the 20 seconds that a job has.
 SEND_TIMEOUT = 8.0
 #: Attempts after 5, 10, 20 seconds and so on, up to an hour apart.
 FIRST_DELAY, LONGEST_DELAY = dt.timedelta(seconds=5), dt.timedelta(hours=1)
@@ -158,7 +158,22 @@ class Work:
         data = {**source.data, "notification_id": str(source.notification_id), "kind": source.kind}
         if not choice.hide_previews:
             title, body = texts.push(source.kind, source.preview)
+            if source.kind == "INCOMING_CALL":
+                data |= await self._call_names(source)
         return Outgoing(delivery_id, device.push_token, title, body, data, device.platform, source.expire_time)
+
+    async def _call_names(self, call: Notification) -> dict[str, str]:
+        """For the phone, which writes the text of a ringing call itself. Leaves out what is not known."""
+        async def unknown() -> str:
+            return ""
+
+        caller_id = (call.preview or {}).get("caller_id")
+        group, caller = await asyncio.gather(
+            self.group.name(str(call.group_id)) if call.group_id else unknown(),
+            self.identity.name(caller_id) if caller_id else unknown())
+        # On one line, because people choose the names.
+        names = {"group_name": " ".join(group.split()), "caller_name": " ".join(caller.split())}
+        return {key: name for key, name in names.items() if name}
 
     async def _may_see(self, notification: Notification) -> bool:
         return notification.group_id is None or await self.group.may_see(notification.account_id, str(notification.group_id))

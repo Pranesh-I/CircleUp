@@ -44,7 +44,7 @@ export function Notifications({ preferences: loaded }: { preferences: Schemas["P
         />
       ))}
       <Switch icon="chat" label="Show names and messages" checked={hasAny && !preferences.hidePreviews} disabled={pending || !hasAny} onChange={(on) => save({ hidePreviews: !on })} />
-      <p className="mt-3 text-sm text-muted">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words. They then pass through Google’s notification service. Without it, your phone only says that there is a new message.</p>
+      <p className="mt-3 text-sm text-muted">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words, and a call shows the group and who is calling, also on the locked screen. They then pass through Google’s notification service. Without it, your phone only says that there is a new message or a call.</p>
     </>
   );
 }

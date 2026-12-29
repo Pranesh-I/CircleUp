@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import ColumnElement, and_, func
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
@@ -462,6 +462,11 @@ class GroupService(ChatMethods, BlockMethods, RuleMethods, ReportMethods, Modera
         async with self._deps.sessions() as session:
             visible = await self._groups.visible_profiles(session, request.account_id, request.target_account_ids)
         return group_pb2.AuthorizeProfilesResponse(visible_account_ids=sorted(visible))
+
+    async def GetGroupName(self, request, context):
+        async with self._deps.sessions() as session:
+            name = await session.scalar(select(Group.name).where(Group.group_id == parse_id(request.group_id)))
+        return group_pb2.GetGroupNameResponse(name=name or "")
 
     # --- CU-040: central authorization ---
 

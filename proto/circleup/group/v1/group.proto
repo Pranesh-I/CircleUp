@@ -123,6 +123,12 @@ service GroupService {
     option (circleup.common.v1.callers) = "identity-svc";
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Internal. The name of a group, for the push message about its call. Notification asks Authorize first whether the
+  // person who gets the message may see the group. Empty for an unknown group. Nothing else about the group.
+  rpc GetGroupName(GetGroupNameRequest) returns (GetGroupNameResponse) {
+    option (circleup.common.v1.callers) = "notification-svc";
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Internal. Decide whether an account may moderate the photo named by a report. For a group in
   // an organization, only that organization's administrators. For an independent group, only platform administrators.
   // Only while the report is OPEN or REVIEWING. Membership is not required.
@@ -614,6 +620,14 @@ message AuthorizeReportedPhotoResponse {
   string photo_id = 4;
   // Empty for an independent group.
   string organization_id = 5;
+}
+
+message GetGroupNameRequest {
+  string group_id = 1;
+}
+
+message GetGroupNameResponse {
+  string name = 1;
 }
 
 message GetRegistrationRulesRequest {

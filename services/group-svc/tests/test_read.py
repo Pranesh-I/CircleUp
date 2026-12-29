@@ -64,6 +64,13 @@ async def test_detail_is_for_members_and_hides_whether_a_group_exists(world, fai
             await world.get(account_id, target)
 
 
+async def test_the_name_for_a_call_notification(world, caller):
+    group = await world.create(world.person(), name="Weekend trip")
+    async with caller("notification-svc") as stub:
+        for group_id, name in ((group.group_id, "Weekend trip"), (str(uuid.uuid4()), ""), ("x\x00", ""), ("", "")):
+            assert (await stub.GetGroupName(g.GetGroupNameRequest(group_id=group_id))).name == name
+
+
 async def test_detail_is_refused_when_suspended_or_unconfirmed(world, fails):
     owner = world.person()
     group_id = (await world.create(owner)).group_id

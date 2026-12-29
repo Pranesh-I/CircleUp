@@ -64,9 +64,12 @@ class Outbound:
             .order_by(CallParticipant.account_id))).scalars().all()
         if not accounts:
             return
+        data = {"group_id": str(call.group_id), "call_id": str(call.call_id), "call_kind": call.kind}
+        if call.event_id:
+            data["event_id"] = call.event_id
+        elif kind == n.NOTIFICATION_KIND_INCOMING_CALL and call.initiator_account_id:
+            data["caller_id"] = call.initiator_account_id  # Notification shows the name, and does not list the ID
         idempotency_key_var.set(job.job_id)
         await self._stub.SendNotification(n.SendNotificationRequest(
             deduplication_id=job.job_id, account_ids=accounts, kind=kind, group_id=str(call.group_id),
-            data={"group_id": str(call.group_id), "call_id": str(call.call_id), "call_kind": call.kind}
-            | ({"event_id": call.event_id} if call.event_id else {}),
-            expire_time=timestamp(expires)), timeout=TIMEOUT)
+            data=data, expire_time=timestamp(expires)), timeout=TIMEOUT)

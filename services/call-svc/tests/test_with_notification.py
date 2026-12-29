@@ -16,6 +16,8 @@ from call_svc.models import jobs as call_jobs
 from call_svc.outbound import Outbound
 from circleup.call.v1 import call_pb2 as c
 from circleup.group.v1 import group_pb2_grpc
+from circleup.identity.v1 import identity_pb2 as i
+from circleup.identity.v1 import identity_pb2_grpc
 from circleup.notification.v1 import notification_pb2 as n
 from circleup.notification.v1 import notification_pb2_grpc
 from circleup_db import migrate, session_factory
@@ -54,6 +56,12 @@ class Phones:
         """What rang or stopped on this person's phone, without the notification's own ID."""
         return [(m.data["kind"], {k: v for k, v in m.data.items() if k not in ("kind", "notification_id")})
                 for m in self.received if m.address == f"token-{account_id}"]
+
+
+class Names(identity_pb2_grpc.IdentityServiceServicer):
+    async def GetProfilesForService(self, request, context):
+        return i.GetProfilesForServiceResponse(profiles=[
+            i.Profile(account_id=account, display_name=f"Name of {account}") for account in request.account_ids])
 
 
 class Both:
@@ -95,13 +103,15 @@ async def both(world, notification_database, pki):
         serve("group-svc", [lambda s: group_pb2_grpc.add_GroupServiceServicer_to_server(world.group, s)], pki) as group_port,
         serve("notification-svc", [lambda s: notification_pb2_grpc.add_NotificationServiceServicer_to_server(service, s)],
               pki) as port,
+        serve("identity-svc", [lambda s: identity_pb2_grpc.add_IdentityServiceServicer_to_server(Names(), s)],
+              pki) as identity_port,
         connect("group-svc", group_port, "notification-svc") as to_group,
+        connect("identity-svc", identity_port, "notification-svc") as to_identity,
         connect("notification-svc", port, "call-svc") as from_call,
         connect("notification-svc", port, "api-gateway") as gateway,
     ):
         world.runner = JobRunner(call_jobs, world.sessions, Outbound(from_call).handlers())
-        # Calls never go by email or SMS, so Identity is not asked.
-        work = Work(GroupClient(to_group), IdentityClient(to_group), providers)
+        work = Work(GroupClient(to_group), IdentityClient(to_identity), providers)
         yield Both(world, phones, JobRunner(notification_jobs, sessions, work.handlers()),
                    notification_pb2_grpc.NotificationServiceStub(gateway))
     await live.close()
@@ -113,15 +123,16 @@ async def test_a_call_rings_the_others_and_stops_when_its_starter_cancels_it(bot
     call = await both.world.start(ann, group_id)
     await both.deliver()
     data = {"group_id": group_id, "call_id": call.call_id, "call_kind": "VIDEO"}
+    ringing = ("INCOMING_CALL", {**data, "group_name": "Weekend trip", "caller_name": f"Name of {ann}"})
     ring_until = (await both.world.row(call)).ring_until
-    assert both.phones.of(ben) == both.phones.of(cem) == [("INCOMING_CALL", data)] and not both.phones.of(ann)
+    assert both.phones.of(ben) == both.phones.of(cem) == [ringing] and not both.phones.of(ann)
     assert {m.expire_time for m in both.phones.received} == {ring_until}
     [listed] = (await both.ask(ben, "ListNotifications", n.ListNotificationsRequest())).notifications
     assert listed.kind == n.NOTIFICATION_KIND_INCOMING_CALL and dict(listed.data) == data
 
     await both.world.end(ann, call)
     await both.deliver()
-    assert both.phones.of(ben) == both.phones.of(cem) == [("INCOMING_CALL", data), ("CALL_ENDED", data)]
+    assert both.phones.of(ben) == both.phones.of(cem) == [ringing, ("CALL_ENDED", data)]
     assert not both.phones.of(ann)
 
 
@@ -150,7 +161,8 @@ async def test_a_call_of_an_event_rings_everybody_and_names_the_event(both, call
         await both.deliver()
         await stub.StartEventCall(request)
         await both.deliver()
-    data = {"group_id": group_id, "call_id": call.call_id, "call_kind": "AUDIO", "event_id": event_id}
+    data = {"group_id": group_id, "call_id": call.call_id, "call_kind": "AUDIO", "event_id": event_id,
+            "group_name": "Weekend trip"}  # an event calls, not a person
     assert [both.phones.of(person) for person in people] == [[("INCOMING_CALL", data)]] * 3
 
 
