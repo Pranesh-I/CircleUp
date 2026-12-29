@@ -28,6 +28,19 @@ test("everything is switched off at once, and then no kind can be chosen", async
   expect((await gateway("preferencesOf", username)).pushEnabled).toBe(false);
 });
 
+test("names and messages are hidden and shown again", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  await signIn(page, username, "/settings");
+  await expect(choice(page, "Show names and messages")).toBeChecked();
+  await choice(page, "Show names and messages").click();
+  await expect(choice(page, "Show names and messages")).not.toBeChecked();
+  expect((await gateway("preferencesOf", username)).hidePreviews).toBe(true);
+  await page.reload();
+  await choice(page, "Show names and messages").click();
+  await expect(choice(page, "Show names and messages")).toBeChecked();
+  expect((await gateway("preferencesOf", username)).hidePreviews).toBe(false);
+});
+
 test("a switch goes back when saving failed", async ({ page, username }) => {
   await gateway("register", username, "Asha");
   await gateway("failNext", username, "updatePreferences", { status: 503, reason: "UNAVAILABLE" });

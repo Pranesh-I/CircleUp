@@ -13,8 +13,8 @@ from .models import ChatMessage, ChatRead, Group, Membership, jobs
 from .store import CURRENT
 
 ANNOUNCE = "announce_message"
-#: Whoever has the conversation open has seen the message by then, and is not told.
-PATIENCE = dt.timedelta(seconds=5)
+#: Whoever has the conversation open has seen the message by then, and is not told: open apps ask every 2 seconds.
+PATIENCE = dt.timedelta(seconds=3)
 #: Counting stops here. The apps show 99+.
 MAXIMUM_COUNT = 100
 
@@ -48,24 +48,12 @@ async def counts(session: AsyncSession, account_id: str) -> dict[uuid.UUID, int]
     return {group_id: count for group_id, count in rows}
 
 
-async def claim(session: AsyncSession, message: ChatMessage) -> list[str]:
-    """Whom to tell about ``message``: who has not seen it, and was not told since they last looked.
-
-    So a lively conversation is one notification, not a hundred. Whoever is returned counts as told, if ``session`` commits.
-    """
-    # Two messages of a group are decided one after the other. Not the group's own lock: people write meanwhile.
-    await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"announce:{message.group_id}", 0))))
-    read, told = func.coalesce(ChatRead.read_sequence, 0), func.coalesce(ChatRead.notified_sequence, 0)
-    people = list(await session.scalars(
+async def audience(session: AsyncSession, message: ChatMessage) -> list[str]:
+    """Whom to tell about ``message``: every other member who has not seen it. Phones keep one notification for each group."""
+    return list(await session.scalars(
         select(Membership.account_id)
         .outerjoin(ChatRead, (ChatRead.group_id == Membership.group_id) & (ChatRead.account_id == Membership.account_id))
         .where(Membership.group_id == message.group_id, CURRENT, Membership.account_id != message.account_id,
-               Membership.join_time <= message.create_time, read < message.sequence, told <= read,
+               Membership.join_time <= message.create_time, func.coalesce(ChatRead.read_sequence, 0) < message.sequence,
                not_(exists().where(blocks.blocks(Membership.account_id, message.account_id))))
         .order_by(Membership.account_id)))
-    if people:
-        new = insert(ChatRead).values([{"group_id": message.group_id, "account_id": account_id,
-                                        "notified_sequence": message.sequence} for account_id in people])
-        await session.execute(new.on_conflict_do_update(
-            index_elements=[ChatRead.group_id, ChatRead.account_id], set_={"notified_sequence": new.excluded.notified_sequence}))
-    return people

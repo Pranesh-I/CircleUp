@@ -10,10 +10,10 @@ from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select, tup
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import Channel, Delivery, Device, DirectMessage, Notification, NotificationState, Preferences, jobs
+from .models import Channel, Delivery, DeliveryState, Device, DirectMessage, Notification, NotificationState, Preferences, jobs
 
 Position = tuple[dt.datetime, uuid.UUID]
-FAN_OUT, DELIVER = "fan_out", "deliver"
+FAN_OUT, DELIVER, FORGET = "fan_out", "deliver", "forget_preview"
 #: More than anybody uses. When it is reached, the device that was seen longest ago is forgotten.
 MAXIMUM_DEVICES = 20
 
@@ -26,6 +26,7 @@ class Choice:
     email: bool = False
     sms: bool = False
     muted: frozenset[str] = field(default_factory=frozenset)
+    hide_previews: bool = False
 
     def wants(self, channel: str, kind: str) -> bool:
         return kind not in self.muted and {"PUSH": self.push, "EMAIL": self.email, "SMS": self.sms}[channel]
@@ -46,12 +47,13 @@ def parse_id(value: str) -> uuid.UUID | None:
 
 
 async def accept(session: AsyncSession, deduplication_id: str, account_ids: Collection[str], kind: str, data: Mapping[str, str],
-                 group_id: uuid.UUID | None, expire_time: dt.datetime | None) -> None:
+                 group_id: uuid.UUID | None, expire_time: dt.datetime | None, preview: Mapping[str, str] | None = None) -> None:
     """Store one notification per account, and a job that delivers it. An account that already has it is left alone."""
     created = now()
     # In one order, so that two simultaneous requests wait for each other instead of blocking each other.
     rows = [{"notification_id": uuid.uuid4(), "deduplication_id": deduplication_id, "account_id": account, "kind": kind,
-             "data": dict(data), "group_id": group_id, "expire_time": expire_time, "create_time": created}
+             "data": dict(data), "preview": dict(preview) if preview else None, "group_id": group_id,
+             "expire_time": expire_time, "create_time": created}
             for account in sorted(account_ids)]
     added = await session.scalars(insert(Notification).values(rows).on_conflict_do_nothing(
         index_elements=["deduplication_id", "account_id"]).returning(Notification.notification_id))
@@ -81,6 +83,14 @@ async def schedule_attempt(session: AsyncSession, delivery: Delivery, due_time: 
     """Every attempt is a job of its own, so that the result of the one before it is stored."""
     await jobs.schedule(session, DELIVER, f"{delivery.delivery_id}:{delivery.attempts}", due_time,
                         {"delivery_id": str(delivery.delivery_id)})
+
+
+async def forget_preview(session: AsyncSession, notification_id: uuid.UUID) -> None:
+    """Erase the names and words once no push message needs them any more."""
+    waiting = select(Delivery.delivery_id).where(Delivery.notification_id == notification_id,
+                                                 Delivery.state == DeliveryState.PENDING.value)
+    await session.execute(update(Notification).where(Notification.notification_id == notification_id, ~waiting.exists())
+                          .values(preview=None).execution_options(synchronize_session=False))
 
 
 # --- The in-app list ------------------------------------------------------------------------------------
@@ -133,11 +143,13 @@ async def delivered_since(session: AsyncSession, account_ids: Collection[str], s
 
 async def choice(session: AsyncSession, account_id: str) -> Choice:
     row = await session.get(Preferences, account_id, populate_existing=True)
-    return Choice(row.push_enabled, row.email_enabled, row.sms_enabled, frozenset(row.muted_kinds)) if row else Choice()
+    return Choice(row.push_enabled, row.email_enabled, row.sms_enabled, frozenset(row.muted_kinds),
+                  row.hide_previews) if row else Choice()
 
 
 async def choose(session: AsyncSession, account_id: str, new: Choice) -> None:
-    values = {"push_enabled": new.push, "email_enabled": new.email, "sms_enabled": new.sms, "muted_kinds": sorted(new.muted)}
+    values = {"push_enabled": new.push, "email_enabled": new.email, "sms_enabled": new.sms, "muted_kinds": sorted(new.muted),
+              "hide_previews": new.hide_previews}
     await session.execute(insert(Preferences).values(account_id=account_id, **values).on_conflict_do_update(
         index_elements=["account_id"], set_=values))
 

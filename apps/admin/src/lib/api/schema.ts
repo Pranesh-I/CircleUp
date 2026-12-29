@@ -2568,6 +2568,8 @@ export interface components {
             emailEnabled?: boolean;
             smsEnabled?: boolean;
             mutedKinds?: components["schemas"]["NotificationKind"][];
+            /** @description Notifications on phones say only what kind of news there is, without names and words. */
+            hidePreviews?: boolean;
         };
         Profile: {
             accountId: string;

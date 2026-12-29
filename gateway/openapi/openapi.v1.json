@@ -9302,6 +9302,10 @@
             "items": {
               "$ref": "#/components/schemas/NotificationKind"
             }
+          },
+          "hidePreviews": {
+            "type": "boolean",
+            "description": "Notifications on phones say only what kind of news there is, without names and words."
           }
         }
       },

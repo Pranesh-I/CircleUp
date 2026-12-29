@@ -62,9 +62,10 @@ async def test_preferences(world, fails):
     account = world.new_account()
     default = (await world.call(account, "GetPreferences", m.GetPreferencesRequest())).preferences
     assert default == m.Preferences(push_enabled=True)  # decided on 24 December 2026
-    chosen = await world.prefer(account, push=False, email=True, muted=[
+    chosen = await world.prefer(account, push=False, email=True, hide=True, muted=[
         m.NOTIFICATION_KIND_EVENT_CREATED, m.NOTIFICATION_KIND_CALL_ENDED, m.NOTIFICATION_KIND_EVENT_CREATED])
     assert (chosen.push_enabled, chosen.email_enabled, chosen.sms_enabled) == (False, True, False)
+    assert chosen.hide_previews
     assert set(chosen.muted_kinds) == {m.NOTIFICATION_KIND_CALL_ENDED, m.NOTIFICATION_KIND_EVENT_CREATED}
     assert (await world.call(account, "GetPreferences", m.GetPreferencesRequest())).preferences == chosen
     for request in (m.UpdatePreferencesRequest(), m.UpdatePreferencesRequest(preferences=m.Preferences(muted_kinds=[0])),

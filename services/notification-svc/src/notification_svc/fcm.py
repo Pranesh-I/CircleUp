@@ -30,8 +30,8 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - an address
 SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 #: Asking for access and sending both fit into the 8 seconds that an attempt has.
 HTTP_TIMEOUT = 3.5
-#: The app creates this notification channel.
-CHANNEL = "general"
+#: The app creates these notification channels. Messages have their own, because they appear at the top of the screen.
+CHANNEL, MESSAGES = "general", "messages"
 _MAX_REPLY = 64 * 1024
 
 #: Sends a POST and returns the status and the JSON object of the reply. Raises OSError if there is no reply.
@@ -135,15 +135,20 @@ class Fcm:
 
 def _message(message: Outgoing) -> dict[str, Any]:
     """A call goes as data only: the app itself then rings, wakes the screen and shows Accept and Decline, or stops that."""
-    live = message.data.get("kind") in texts.LIVE_KINDS
-    android: dict[str, Any] = {"priority": "HIGH" if live else "NORMAL"}  # HIGH wakes a sleeping phone
+    kind = message.data.get("kind")
+    live, chat = kind in texts.LIVE_KINDS, kind == "CHAT_MESSAGE"
+    android: dict[str, Any] = {"priority": "HIGH" if live or chat else "NORMAL"}  # HIGH wakes a sleeping phone
     if message.expire_time is not None:
         android["ttl"] = f"{max(0, int((message.expire_time - now()).total_seconds()))}s"
-    result = {"token": message.address, "data": dict(message.data), "android": android}
+    result: dict[str, Any] = {"token": message.address, "data": dict(message.data), "android": android}
     if not live:
         result["notification"] = {"title": message.title, "body": message.body}
-        # A repeated notification replaces the first one, because it has the same tag.
-        android["notification"] = {"channel_id": CHANNEL, "tag": message.delivery_id, "visibility": "PRIVATE"}
+        # A repeated notification replaces the first one, because it has the same tag. So does the next message of a group.
+        tag = f"chat-{message.data.get('group_id')}" if chat else message.delivery_id
+        # PRIVATE: a locked phone shows the words only if its owner allows that in the phone's settings.
+        android["notification"] = {"channel_id": MESSAGES if chat else CHANNEL, "tag": tag, "visibility": "PRIVATE"}
+        if chat:
+            result["data"]["tag"] = tag  # what the app goes by while it is in front
     return result
 
 

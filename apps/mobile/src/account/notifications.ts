@@ -10,8 +10,9 @@ export const KINDS: [Kind, string][] = [
   ["NOTIFICATION_KIND_CHAT_MESSAGE", "New messages"],
 ];
 
-/** Everything, or one kind. */
-export type Change = { kind?: Kind; isOn: boolean };
+/** Everything, one kind, or whether names and words are shown. */
+export type Change = { kind?: Kind; isOn: boolean } | { showsWords: boolean };
+export const showsWords = (preferences: Preferences) => preferences.hidePreviews !== true;
 export const isOn = (preferences: Preferences, kind?: Kind) => (kind ? !preferences.mutedKinds?.includes(kind) : preferences.pushEnabled === true);
 
 export async function loadPreferences(api: ApiClient): Promise<Preferences> {
@@ -20,11 +21,17 @@ export async function loadPreferences(api: ApiClient): Promise<Preferences> {
   return preferences;
 }
 
+function apply(now: Preferences, change: Change): Preferences {
+  if ("showsWords" in change) return { ...now, hidePreviews: !change.showsWords };
+  if (!change.kind) return { ...now, pushEnabled: change.isOn };
+  const others = (now.mutedKinds ?? []).filter((kind) => kind !== change.kind);
+  return { ...now, mutedKinds: change.isOn ? others : [...others, change.kind] };
+}
+
 /** Saving replaces everything, so what is saved now is read first: another device may have changed something else. */
 export async function changePreferences(api: ApiClient, change: Change, key: string): Promise<Preferences> {
   const now = await loadPreferences(api);
-  const others = (now.mutedKinds ?? []).filter((kind) => kind !== change.kind);
-  const wanted = change.kind ? { ...now, mutedKinds: change.isOn ? others : [...others, change.kind] } : { ...now, pushEnabled: change.isOn };
+  const wanted = apply(now, change);
   const { preferences } = await unwrap(api.PUT("/v1/me/notification-preferences", { params: { header: withKey(key) }, body: { preferences: wanted } }));
   return preferences ?? wanted;
 }

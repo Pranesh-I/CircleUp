@@ -70,6 +70,9 @@ class Notification(Base):
     kind: Mapped[str] = mapped_column(Text)
     #: Identifiers for navigation. Never text for people, addresses, amounts or tokens.
     data: Mapped[dict[str, str]] = mapped_column(JSONB)
+    #: Names and words for the push message (texts.PREVIEWS). Personal data: never logged or listed, and erased when the
+    #: last push message has ended.
+    preview: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True))
     #: If set, only a member of this group receives it.
     group_id: Mapped[uuid.UUID | None]
     state: Mapped[str] = mapped_column(Text, server_default=NotificationState.ACCEPTED.value)
@@ -178,5 +181,7 @@ class Preferences(Base):
     sms_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false")
     #: Shown in the app only.
     muted_kinds: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    #: Push messages then show no names and no words. Decided by Pranesh on 29 December 2026: off until somebody chooses it.
+    hide_previews: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
     __table_args__ = (CheckConstraint("account_id <> ''", name="account_not_empty"),)

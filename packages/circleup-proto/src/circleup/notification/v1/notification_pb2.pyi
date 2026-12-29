@@ -81,16 +81,18 @@ class Notification(_message.Message):
     def __init__(self, notification_id: _Optional[str] = ..., kind: _Optional[_Union[NotificationKind, str]] = ..., title: _Optional[str] = ..., body: _Optional[str] = ..., data: _Optional[_Mapping[str, str]] = ..., read: _Optional[bool] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Preferences(_message.Message):
-    __slots__ = ("push_enabled", "email_enabled", "sms_enabled", "muted_kinds")
+    __slots__ = ("push_enabled", "email_enabled", "sms_enabled", "muted_kinds", "hide_previews")
     PUSH_ENABLED_FIELD_NUMBER: _ClassVar[int]
     EMAIL_ENABLED_FIELD_NUMBER: _ClassVar[int]
     SMS_ENABLED_FIELD_NUMBER: _ClassVar[int]
     MUTED_KINDS_FIELD_NUMBER: _ClassVar[int]
+    HIDE_PREVIEWS_FIELD_NUMBER: _ClassVar[int]
     push_enabled: bool
     email_enabled: bool
     sms_enabled: bool
     muted_kinds: _containers.RepeatedScalarFieldContainer[NotificationKind]
-    def __init__(self, push_enabled: _Optional[bool] = ..., email_enabled: _Optional[bool] = ..., sms_enabled: _Optional[bool] = ..., muted_kinds: _Optional[_Iterable[_Union[NotificationKind, str]]] = ...) -> None: ...
+    hide_previews: bool
+    def __init__(self, push_enabled: _Optional[bool] = ..., email_enabled: _Optional[bool] = ..., sms_enabled: _Optional[bool] = ..., muted_kinds: _Optional[_Iterable[_Union[NotificationKind, str]]] = ..., hide_previews: _Optional[bool] = ...) -> None: ...
 
 class SendNotificationRequest(_message.Message):
     __slots__ = ("deduplication_id", "account_ids", "kind", "data", "expire_time", "group_id")

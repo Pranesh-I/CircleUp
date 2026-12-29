@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { Registration, type Ports } from "@/push/registration";
+import { Registration, type Ports, type Registered } from "@/push/registration";
 
-const ports = (over: Partial<Ports> = {}) => ({
+const ports = (over: Partial<Ports> = {}, kept: { last?: Registered } = {}) => ({
+  recall: vi.fn<Ports["recall"]>(over.recall ?? (async () => kept.last)),
+  remember: vi.fn<Ports["remember"]>(over.remember ?? (async (registered) => { kept.last = registered; })),
   token: vi.fn<Ports["token"]>(async () => "token-1"),
   forgetToken: vi.fn<Ports["forgetToken"]>(over.forgetToken ?? (async () => undefined)),
   register: vi.fn<Ports["register"]>(over.register ?? (async (token) => `device-of-${token}`)),
@@ -9,12 +11,12 @@ const ports = (over: Partial<Ports> = {}) => ({
 });
 
 describe("registration for push messages", () => {
-  it("registers an address once, and a new one again", async () => {
+  it("registers the same address again each time, because the server may have forgotten it", async () => {
     const phone = ports();
     const registration = new Registration(phone);
     await registration.start();
     await registration.start();
-    expect(phone.register.mock.calls).toEqual([["token-1"]]);
+    expect(phone.register.mock.calls).toEqual([["token-1"], ["token-1"]]);
     phone.token.mockResolvedValue("token-2");
     await registration.start();
     expect(phone.register).toHaveBeenLastCalledWith("token-2");
@@ -28,6 +30,30 @@ describe("registration for push messages", () => {
     await registration.start();
     await registration.start("token-1");
     expect(phone.token).toHaveBeenCalledOnce();
+    expect(phone.register).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a new address when the server has removed the phone, also after a restart", async () => {
+    const kept: { last?: Registered } = { last: { token: "token-1", deviceId: "removed" } };
+    const phone = ports({}, kept);
+    const registration = new Registration(phone);
+    phone.forgetToken.mockImplementation(async () => { phone.token.mockResolvedValue("token-2"); });
+    await registration.start();
+    expect(phone.forgetToken).toHaveBeenCalledOnce();
+    expect(phone.unregister).toHaveBeenCalledWith("device-of-token-1");
+    expect(kept.last).toEqual({ token: "token-2", deviceId: "device-of-token-2" });
+    // Firebase's late reports of both addresses change nothing.
+    await registration.start("token-1");
+    await registration.start("token-2");
+    await registration.start();
+    expect(phone.register.mock.calls).toEqual([["token-1"], ["token-2"], ["token-2"]]);
+    expect(phone.forgetToken).toHaveBeenCalledOnce();
+  });
+
+  it("registers even if the phone's storage fails", async () => {
+    const broken = async () => { throw new Error("storage"); };
+    const phone = ports({ recall: broken, remember: broken });
+    await new Registration(phone).start();
     expect(phone.register).toHaveBeenCalledOnce();
   });
 

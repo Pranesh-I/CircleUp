@@ -92,6 +92,14 @@ async def test_other_messages_are_quiet_and_a_repeated_one_replaces_itself(googl
     assert android["notification"]["tag"] == "delivery-1" and android["notification"]["channel_id"] == "general"
 
 
+async def test_a_new_message_wakes_the_phone_and_replaces_the_one_before_of_its_group(google):
+    await fcm.Fcm(KEY, post=google.post).send(outgoing("CHAT_MESSAGE", group_id="g1"))
+    android = google.message["android"]
+    assert android["priority"] == "HIGH"
+    assert android["notification"] == {"channel_id": "messages", "tag": "chat-g1", "visibility": "PRIVATE"}
+    assert google.message["data"] == {"kind": "CHAT_MESSAGE", "group_id": "g1", "tag": "chat-g1"}
+
+
 async def test_the_time_to_live_is_never_negative(google):
     await fcm.Fcm(KEY, post=google.post).send(outgoing(seconds=-5))
     assert google.message["android"]["ttl"] == "0s"

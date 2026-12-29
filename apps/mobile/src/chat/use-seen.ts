@@ -1,10 +1,12 @@
 import { randomUUID } from "expo-crypto";
+import * as Notifications from "expo-notifications";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { api } from "@/auth";
 import { markSeen } from "@/groups/unread";
 import { unwrap, withKey } from "@/lib/api/client";
+import { clearChat, openChat } from "@/push/chat";
 
 /** Tells the server up to where this person has read: the newest message, while the end of the conversation is on the screen. */
 export function useSeen(groupId: string, newest: number, isAtEnd: boolean): void {
@@ -24,11 +26,17 @@ export function useSeen(groupId: string, newest: number, isAtEnd: boolean): void
   }, [groupId, newest, isAtEnd]);
   useFocusEffect(useCallback(() => {
     isFocused.current = true;
-    tell.current?.();
-    const back = AppState.addEventListener("change", () => tell.current?.());
+    openChat(groupId);
+    const look = () => {
+      tell.current?.();
+      if (AppState.currentState === "active") void clearChat(Notifications, groupId);
+    };
+    look();
+    const back = AppState.addEventListener("change", look);
     return () => {
       isFocused.current = false;
+      openChat(undefined);
       back.remove();
     };
-  }, []));
+  }, [groupId]));
 }

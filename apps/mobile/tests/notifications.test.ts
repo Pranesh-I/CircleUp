@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changePreferences, isOn, loadPreferences, type Preferences } from "@/account/notifications";
+import { changePreferences, isOn, loadPreferences, type Preferences, showsWords } from "@/account/notifications";
 import { fakeApi, offline, refusal } from "./helpers";
 
 const CALLS = "NOTIFICATION_KIND_INCOMING_CALL", EVENTS = "NOTIFICATION_KIND_EVENT_CHANGED", OTHER = "NOTIFICATION_KIND_EXPENSE_CHANGED";
@@ -8,10 +8,13 @@ const URL = "/v1/me/notification-preferences";
 
 it("reads what is on", () => expect([isOn(before), isOn(before, CALLS), isOn(before, EVENTS), isOn({}), isOn({}, CALLS)]).toEqual([true, true, false, false, true]));
 
+it("shows names and words until somebody hides them", () => expect([showsWords({}), showsWords({ hidePreviews: false }), showsWords({ hidePreviews: true })]).toEqual([true, true, false]));
+
 describe("a change", () => {
   it.each([
     ["switches one kind off", { kind: CALLS, isOn: false }, { ...before, mutedKinds: [OTHER, EVENTS, CALLS] }], ["switches one kind on", { kind: EVENTS, isOn: true }, { ...before, mutedKinds: [OTHER] }],
     ["does not mute twice", { kind: EVENTS, isOn: false }, before], ["switches everything off", { isOn: false }, { ...before, pushEnabled: false }],
+    ["hides names and words", { showsWords: false }, { ...before, hidePreviews: true }], ["shows names and words", { showsWords: true }, { ...before, hidePreviews: false }],
   ] as const)("%s, and keeps the rest as it is saved now", async (_, change, wanted) => {
     const { api, sent } = fakeApi({ preferences: before }, { preferences: wanted });
     expect(await changePreferences(api, change, "key-1")).toEqual(wanted);

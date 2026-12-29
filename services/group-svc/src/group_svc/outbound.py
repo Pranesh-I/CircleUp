@@ -18,9 +18,11 @@ from circleup.location.v1 import location_pb2, location_pb2_grpc
 from circleup.notification.v1 import notification_pb2, notification_pb2_grpc
 from circleup_events import Job
 from circleup_events.jobs import JobHandler
+from circleup_grpc import Unavailable
 from circleup_grpc.context import idempotency_key_var
 
 from . import unread
+from .identity import IdentityClient
 from .models import ChatMessage, Group, Invitation, jobs
 
 INVITE = "send_invitation"
@@ -28,6 +30,8 @@ REVOKE_SHARING = "revoke_sharing"
 REVOKE_PARTICIPANTS = "revoke_participants"
 #: A message that nobody could be told about for so long is no news any more.
 NEWS = dt.timedelta(hours=12)
+#: As much of a message as a phone shows.
+PREVIEW_LENGTH = 200
 #: A job holds a database connection while it waits.
 TIMEOUT = 3.0
 
@@ -50,7 +54,9 @@ async def revoke(session: AsyncSession, key: str, reason: str, *, group_id: uuid
 
 
 class Outbound:
-    def __init__(self, notification: grpc.aio.Channel, location: grpc.aio.Channel, call: grpc.aio.Channel) -> None:
+    def __init__(self, notification: grpc.aio.Channel, location: grpc.aio.Channel, call: grpc.aio.Channel,
+                 identity: IdentityClient) -> None:
+        self._identity = identity
         self._notification = notification_pb2_grpc.NotificationServiceStub(notification)
         self._location = location_pb2_grpc.LocationServiceStub(location)
         self._call = call_pb2_grpc.CallServiceStub(call)
@@ -68,18 +74,25 @@ class Outbound:
         await self._call.RevokeParticipants(call_pb2.RevokeParticipantsRequest(**job.payload), timeout=TIMEOUT)
 
     async def _announce(self, session: AsyncSession, job: Job) -> None:
-        """Tell the members who have not seen a message that there is one. Never what it says, or who wrote it."""
+        """Tell the members who have not seen a message. Notification knows who does not want names and words shown."""
         message = await session.get(ChatMessage, uuid.UUID(job.payload["message_id"]))
         if message is None or message.text is None or message.create_time + NEWS <= dt.datetime.now(dt.timezone.utc):
             return
-        people = await unread.claim(session, message)
+        people = await unread.audience(session, message)
         if not people:
             return
+        group = await session.get_one(Group, message.group_id)
+        try:
+            author = (await self._identity.display_names({message.account_id})).get(message.account_id, "")
+        except Unavailable:
+            author = ""  # The news matters more than the name.
+        text = message.text if len(message.text) <= PREVIEW_LENGTH else message.text[:PREVIEW_LENGTH - 1] + "…"
         group_id = str(message.group_id)
         idempotency_key_var.set(job.job_id)
         await self._notification.SendNotification(notification_pb2.SendNotificationRequest(
             deduplication_id=job.job_id, account_ids=people, kind=notification_pb2.NOTIFICATION_KIND_CHAT_MESSAGE,
-            data={"group_id": group_id}, expire_time=message.create_time + NEWS, group_id=group_id), timeout=TIMEOUT)
+            data={"group_id": group_id, "group_name": group.name, "author_name": author, "text": text},
+            expire_time=message.create_time + NEWS, group_id=group_id), timeout=TIMEOUT)
 
     async def _invite(self, session: AsyncSession, job: Job) -> None:
         key = uuid.UUID(job.payload["invitation_id"])
