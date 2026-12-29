@@ -86,7 +86,9 @@ async def test_a_worker_sends_at_once_and_resumes_after_a_restart(world):
     group_id, (owner, ann, ben, _) = await world.group_of(4)
     running = await worker()
     await world.remove(owner, group_id, ann)
-    await until(lambda: world.location.about(group_id) and world.calls.about(group_id))
+    async with asyncio.timeout(15):  # saved as done, or the next worker rightly sends it again
+        while not all(job.finish_time for job in await requests(world, group_id)):
+            await asyncio.sleep(0.05)
     running.cancel()
     await asyncio.gather(running, return_exceptions=True)
     await world.remove(owner, group_id, ben)  # the process stops before it could send
