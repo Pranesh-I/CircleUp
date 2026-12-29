@@ -27,6 +27,10 @@ does not amend the approved ADR register or waive release acceptance.
 
 ## Branches and naming
 
+> **Since 29 December 2026 (Pranesh's decision):** finished work goes straight into `main` through a PR with green checks, and `main` updates the
+> online server. There is one online environment, no separate staging. `release/v1.0.0` stays as it was on that day. Where the text below says
+> "active release branch", read `main`. For real users, a separate production server would come first.
+
 | Branch | Purpose | Integration target |
 | --- | --- | --- |
 | `main` | Stable, explicitly approved production releases | Receives a release-promotion PR only |

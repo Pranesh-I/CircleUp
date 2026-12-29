@@ -15,9 +15,13 @@ Parameters:
   Repository:
     Type: String
     Default: Pranesh-I/CircleUp
+  RepositoryIdentity:
+    Type: String
+    Description: How GitHub names the repository to AWS. From gh api repos/OWNER/NAME/actions/oidc/customization/sub, sub_claim_prefix
+    Default: repo:Pranesh-I@222911349/CircleUp@1505200974
   Branch:
     Type: String
-    Default: release/v1.0.0
+    Default: main
   Ubuntu:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
@@ -97,12 +101,12 @@ Resources:
           END
           cat > /usr/local/bin/circleup-deploy <<'END'
           #!/bin/bash
-          # circleup-deploy [commit]: only commits of the release branch. Without one, the newest.
+          # circleup-deploy [commit]: only commits of the branch above. Without one, the newest.
           set -euo pipefail
           cd /opt/circleup/app
           git fetch -q origin "${Branch}"
           commit=$(git rev-parse --verify "$(printf %s "${!1:-}" | grep -xE '[0-9a-f]{40}' || echo FETCH_HEAD)^{commit}")
-          git merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "not on the release branch"; exit 1; }
+          git merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "not on this branch"; exit 1; }
           git show "$commit:infra/online/deploy.sh" > /opt/circleup/deploy.sh
           exec bash /opt/circleup/deploy.sh "$commit"
           END
@@ -122,7 +126,7 @@ Resources:
       DocumentType: Command
       Content:
         schemaVersion: "2.2"
-        description: Update CircleUp to a commit of the release branch
+        description: Update CircleUp to a commit of its branch
         parameters:
           Commit: { type: String, allowedPattern: "^[0-9a-f]{40}$" }
         mainSteps:
@@ -141,7 +145,7 @@ Resources:
   DeployRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Lets the release branch of the repository, and nobody else, update the server
+      Description: Lets one branch of the repository, and nobody else, update the server
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -151,7 +155,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub "repo:${Repository}:ref:refs/heads/${Branch}"
+                token.actions.githubusercontent.com:sub: !Sub "${RepositoryIdentity}:ref:refs/heads/${Branch}"
       Policies:
         - PolicyName: deploy
           PolicyDocument:

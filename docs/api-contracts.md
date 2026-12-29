@@ -9,7 +9,7 @@
 
 ```sh
 node scripts/contracts/generate.mjs                    # after editing a .proto file
-node scripts/contracts/check-compat.mjs                # compare with origin/release/v1.0.0
+node scripts/contracts/check-compat.mjs                # compare with origin/main
 ```
 
 These files are shared and frozen since 23 December 2026, see the

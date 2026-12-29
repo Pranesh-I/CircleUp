@@ -16,3 +16,6 @@ without sign-in, webhooks and other paths 404, the signalling of calls 401 witho
 address. 70 requests at once with invented sender addresses: 49 passed and 21 were refused with 429.
 
 **Not tried:** photos through Caddy, real certificates, and calls over the internet.
+
+**Since 29 December `main` updates the server** (Pranesh's decision), and finished work is merged there. Found on the way: GitHub names this repository to AWS with its
+ID numbers. The first version of `server.yaml` expected the plain name, so AWS would have refused every update. It is corrected, but proven only by the first real update.

@@ -37,15 +37,16 @@ def test_summary_job_waits_for_every_other_job():
     assert set(jobs["pr-checks"]["needs"]) == set(jobs) - {"pr-checks"} and jobs["pr-checks"]["if"] == "always()"
 
 
-def test_only_a_merge_into_a_release_branch_publishes_images():
+def test_only_a_merge_into_main_publishes_images():
     workflow = yaml.safe_load(WORKFLOWS["cd-images.yml"])
-    assert workflow[True] == {"pull_request": {"branches": ["release/*"]}, "push": {"branches": ["release/*"]}}
+    assert workflow[True] == {"pull_request": {"branches": ["main"]}, "push": {"branches": ["main"]}}
     assert workflow["jobs"]["publish"]["if"] == "github.event_name == 'push'"
     services = {p.name for p in (REPO / "services").iterdir() if (p / "Dockerfile").is_file()}
     names = services | {"gateway", "livekit", "web", "admin"}
     assert all(set(workflow["jobs"][job]["strategy"]["matrix"]["name"]) == names for job in ("build", "publish"))
+    assert set(workflow["jobs"]["rehearsal"]["steps"][-1]["env"]["NAMES"].split()) == names
 
 
-def test_the_server_is_updated_only_after_every_image_of_the_release_branch():
+def test_the_server_is_updated_only_after_every_image_of_main():
     job = yaml.safe_load(WORKFLOWS["cd-images.yml"])["jobs"]["deploy"]
-    assert job["if"].startswith("github.ref == 'refs/heads/release/v1.0.0' &&") and "publish" in job["needs"]
+    assert job["if"].startswith("github.ref == 'refs/heads/main' &&") and "publish" in job["needs"]
