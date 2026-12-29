@@ -635,6 +635,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description All of them, by name. */
+        get: operations["listFolders"];
+        put?: never;
+        /** @description Any member of an ACTIVE group. At most 100 in a group, each with a name of its own. */
+        post: operations["createFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/folders/{folderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description The folder's creator or the group owner. Its photos stay in the album. */
+        delete: operations["deleteFolder"];
+        options?: never;
+        head?: never;
+        /** @description The folder's creator or the group owner. */
+        patch: operations["renameFolder"];
+        trace?: never;
+    };
     "/v1/groups/{groupId}/invitations": {
         parameters: {
             query?: never;
@@ -833,6 +869,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/messages/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The caller has seen the conversation up to this place. An earlier place than the known one changes nothing. */
+        post: operations["markChatRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/messages/{messageId}": {
         parameters: {
             query?: never;
@@ -860,6 +913,23 @@ export interface paths {
         get: operations["listPhotos"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/photos/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Into a folder, or out of any. Each photo by its uploader or the group owner. All of them or none. */
+        post: operations["movePhotos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -894,6 +964,58 @@ export interface paths {
         put?: never;
         /** @description Signed for at most 60 seconds. Do not cache. */
         post: operations["createDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The newest first. */
+        get: operations["listPolls"];
+        put?: never;
+        /** @description Any member of an ACTIVE group. */
+        post: operations["createPoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/polls/{pollId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or the group owner. Repeating it changes nothing. */
+        post: operations["closePoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/polls/{pollId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The caller's own vote. Voting again replaces it. An empty option takes it back. */
+        put: operations["votePoll"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1150,6 +1272,40 @@ export interface paths {
         patch: operations["updateMyProfile"];
         trace?: never;
     };
+    "/v1/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description All of them, the latest first. */
+        get: operations["listBlockedAccounts"];
+        put?: never;
+        /** @description Somebody the caller shares or shared a group with, or who invited the caller. The other person is not told. The caller no longer sees that person's invitations and chat messages. Repeating it changes nothing. */
+        post: operations["blockAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/blocks/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unblockAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/contacts": {
         parameters: {
             query?: never;
@@ -1341,6 +1497,23 @@ export interface paths {
         put?: never;
         /** @description Sign out everywhere. */
         post: operations["revokeMySessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/unread-chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's groups with messages that the caller has not seen. Without the caller's own, deleted ones and those of blocked people. */
+        get: operations["listUnreadChats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1633,6 +1806,19 @@ export interface components {
         BatchGetProfilesResponse: {
             profiles: components["schemas"]["Profile"][];
         };
+        BlockAccountBody: {
+            blockedAccountId?: string;
+            /** @description An open invitation to the caller's verified contact. Blocks the person who sent it. */
+            invitationId?: string;
+        };
+        BlockAccountResponse: Record<string, never>;
+        BlockedAccount: {
+            accountId: string;
+            /** @description Empty if it is not known at the moment. */
+            displayName: string;
+            /** Format: date-time */
+            createTime?: string;
+        };
         Call: {
             callId: string;
             groupId: string;
@@ -1690,9 +1876,14 @@ export interface components {
             /** Format: date-time */
             createTime?: string;
             deleted: boolean;
+            /** @description The caller has blocked the author. The text is left out and deleted is set, so that an older app shows nothing of it either. */
+            hidden: boolean;
         };
         CloseGroupResponse: {
             group?: components["schemas"]["Group"];
+        };
+        ClosePollResponse: {
+            poll?: components["schemas"]["Poll"];
         };
         CompleteUploadResponse: {
             photo?: components["schemas"]["Photo"];
@@ -1733,6 +1924,8 @@ export interface components {
             reminderMinutesBefore?: number[];
             /** @description For CALL only. AUDIO when omitted. */
             callKind?: components["schemas"]["CallKind"];
+            /** @description A closed poll of this group whose result becomes this event. Only the poll's creator or the group owner, and only once. */
+            pollId?: string;
         };
         CreateEventResponse: {
             event?: components["schemas"]["Event"];
@@ -1751,6 +1944,13 @@ export interface components {
         };
         CreateExpenseResponse: {
             expense?: components["schemas"]["Expense"];
+        };
+        CreateFolderBody: {
+            /** @description 1 to 60 characters. */
+            name?: string;
+        };
+        CreateFolderResponse: {
+            folder?: components["schemas"]["Folder"];
         };
         CreateGroupBody: {
             name?: string;
@@ -1794,6 +1994,15 @@ export interface components {
         CreatePinResponse: {
             pin?: components["schemas"]["Pin"];
         };
+        CreatePollBody: {
+            /** @description 1 to 200 characters. */
+            question?: string;
+            /** @description 2 to 10 different ones, each 1 to 100 characters. */
+            options?: string[];
+        };
+        CreatePollResponse: {
+            poll?: components["schemas"]["Poll"];
+        };
         CreateReportBody: {
             subject?: components["schemas"]["ReportSubject"];
             subjectId?: string;
@@ -1827,6 +2036,8 @@ export interface components {
             /** @description Lowercase hexadecimal. */
             sha256?: string;
             caption?: string;
+            /** @description The photo's folder. It is left out if the folder is gone when the upload completes. */
+            folderId?: string;
         };
         CreateUploadResponse: {
             uploadId: string;
@@ -1850,6 +2061,7 @@ export interface components {
         };
         DeclineOrganizationInvitationResponse: Record<string, never>;
         DeleteChatMessageResponse: Record<string, never>;
+        DeleteFolderResponse: Record<string, never>;
         DeleteMyAccountResponse: {
             /** Format: date-time */
             deletionDueTime?: string;
@@ -1925,6 +2137,17 @@ export interface components {
         };
         /** @enum {string} */
         ExpenseStatus: "EXPENSE_STATUS_UNSPECIFIED" | "EXPENSE_STATUS_ACTIVE" | "EXPENSE_STATUS_VOIDED";
+        Folder: {
+            folderId: string;
+            groupId: string;
+            name: string;
+            /** @description Empty after the creator deleted their account. */
+            creatorAccountId: string;
+            /** Format: int32 */
+            photoCount: number;
+            /** Format: date-time */
+            createTime?: string;
+        };
         GetActiveRulesResponse: {
             active?: components["schemas"]["RuleRevision"];
             effective?: components["schemas"]["RuleSet"];
@@ -2047,6 +2270,9 @@ export interface components {
             entries: components["schemas"]["AuditEntry"][];
             nextPageToken: string;
         };
+        ListBlockedAccountsResponse: {
+            accounts: components["schemas"]["BlockedAccount"][];
+        };
         ListCallsResponse: {
             calls: components["schemas"]["Call"][];
             nextPageToken: string;
@@ -2069,6 +2295,9 @@ export interface components {
         ListExpensesResponse: {
             expenses: components["schemas"]["Expense"][];
             nextPageToken: string;
+        };
+        ListFoldersResponse: {
+            folders: components["schemas"]["Folder"][];
         };
         ListGroupInvitationsResponse: {
             invitations: components["schemas"]["Invitation"][];
@@ -2118,6 +2347,10 @@ export interface components {
         ListPinsResponse: {
             pins: components["schemas"]["Pin"][];
         };
+        ListPollsResponse: {
+            polls: components["schemas"]["Poll"][];
+            nextPageToken: string;
+        };
         ListReportsResponse: {
             reports: components["schemas"]["Report"][];
             nextPageToken: string;
@@ -2134,6 +2367,9 @@ export interface components {
             settlements: components["schemas"]["Settlement"][];
             nextPageToken: string;
         };
+        ListUnreadChatsResponse: {
+            chats: components["schemas"]["UnreadChat"][];
+        };
         LiveLocation: {
             accountId: string;
             sessionId: string;
@@ -2142,6 +2378,14 @@ export interface components {
             expireTime?: string;
         };
         MarkAllNotificationsReadResponse: Record<string, never>;
+        MarkChatReadBody: {
+            /**
+             * Format: int64
+             * @description The sequence of the last message that was seen.
+             */
+            sequence?: string;
+        };
+        MarkChatReadResponse: Record<string, never>;
         MarkNotificationReadResponse: Record<string, never>;
         Member: {
             accountId: string;
@@ -2158,6 +2402,13 @@ export interface components {
         };
         /** @enum {string} */
         MemberRole: "MEMBER_ROLE_UNSPECIFIED" | "MEMBER_ROLE_MEMBER" | "MEMBER_ROLE_OWNER";
+        MovePhotosBody: {
+            /** @description 1 to 100. */
+            photoIds?: string[];
+            /** @description Empty takes the photos out of their folders. */
+            folderId?: string;
+        };
+        MovePhotosResponse: Record<string, never>;
         Notification: {
             notificationId: string;
             kind: components["schemas"]["NotificationKind"];
@@ -2171,7 +2422,7 @@ export interface components {
             createTime?: string;
         };
         /** @enum {string} */
-        NotificationKind: "NOTIFICATION_KIND_UNSPECIFIED" | "NOTIFICATION_KIND_GROUP_INVITATION" | "NOTIFICATION_KIND_ORGANIZATION_INVITATION" | "NOTIFICATION_KIND_CONTACT_VERIFICATION" | "NOTIFICATION_KIND_MEMBERSHIP_CHANGED" | "NOTIFICATION_KIND_INCOMING_CALL" | "NOTIFICATION_KIND_CALL_ENDED" | "NOTIFICATION_KIND_EVENT_CREATED" | "NOTIFICATION_KIND_EVENT_CHANGED" | "NOTIFICATION_KIND_EVENT_REMINDER" | "NOTIFICATION_KIND_EVENT_STARTED" | "NOTIFICATION_KIND_EXPENSE_CHANGED" | "NOTIFICATION_KIND_SETTLEMENT_CHANGED" | "NOTIFICATION_KIND_ACCOUNT_NOTICE";
+        NotificationKind: "NOTIFICATION_KIND_UNSPECIFIED" | "NOTIFICATION_KIND_GROUP_INVITATION" | "NOTIFICATION_KIND_ORGANIZATION_INVITATION" | "NOTIFICATION_KIND_CONTACT_VERIFICATION" | "NOTIFICATION_KIND_MEMBERSHIP_CHANGED" | "NOTIFICATION_KIND_INCOMING_CALL" | "NOTIFICATION_KIND_CALL_ENDED" | "NOTIFICATION_KIND_EVENT_CREATED" | "NOTIFICATION_KIND_EVENT_CHANGED" | "NOTIFICATION_KIND_EVENT_REMINDER" | "NOTIFICATION_KIND_EVENT_STARTED" | "NOTIFICATION_KIND_EXPENSE_CHANGED" | "NOTIFICATION_KIND_SETTLEMENT_CHANGED" | "NOTIFICATION_KIND_ACCOUNT_NOTICE" | "NOTIFICATION_KIND_CHAT_MESSAGE";
         Obligation: {
             groupId: string;
             currencyCode: string;
@@ -2246,6 +2497,8 @@ export interface components {
             caption: string;
             /** Format: date-time */
             createTime?: string;
+            /** @description Empty when the photo is in no folder. */
+            folderId: string;
         };
         /** @enum {string} */
         PhotoStatus: "PHOTO_STATUS_UNSPECIFIED" | "PHOTO_STATUS_PROCESSING" | "PHOTO_STATUS_READY" | "PHOTO_STATUS_REJECTED";
@@ -2273,6 +2526,33 @@ export interface components {
         };
         /** @enum {string} */
         PlatformRole: "PLATFORM_ROLE_UNSPECIFIED" | "PLATFORM_ROLE_NONE" | "PLATFORM_ROLE_ADMIN";
+        Poll: {
+            pollId: string;
+            groupId: string;
+            question: string;
+            /** @description In the order of the creator. */
+            options: components["schemas"]["PollOption"][];
+            /** @description Empty after the creator deleted their account. */
+            creatorAccountId: string;
+            closed: boolean;
+            /** Format: date-time */
+            createTime?: string;
+            /** @description Empty if the caller has not voted. */
+            myOptionId: string;
+            /** @description The options with the most votes. More than one in a tie, none without votes. */
+            leadingOptionIds: string[];
+            /** @description The event that was made from the result. Empty if there is none. */
+            eventId: string;
+        };
+        PollOption: {
+            optionId: string;
+            text: string;
+            /**
+             * Format: int32
+             * @description Votes of current members.
+             */
+            votes: number;
+        };
         Position: {
             /** Format: double */
             latitude?: number;
@@ -2353,6 +2633,12 @@ export interface components {
         };
         RemoveMemberResponse: Record<string, never>;
         RemoveOrganizationMemberResponse: Record<string, never>;
+        RenameFolderBody: {
+            name?: string;
+        };
+        RenameFolderResponse: {
+            folder?: components["schemas"]["Folder"];
+        };
         Report: {
             reportId: string;
             subject: components["schemas"]["ReportSubject"];
@@ -2589,6 +2875,15 @@ export interface components {
         TransferOwnershipResponse: {
             group?: components["schemas"]["Group"];
         };
+        UnblockAccountResponse: Record<string, never>;
+        UnreadChat: {
+            groupId: string;
+            /**
+             * Format: int32
+             * @description At most 100, which means 100 or more.
+             */
+            count: number;
+        };
         UnregisterDeviceResponse: Record<string, never>;
         UpdateEventBody: {
             title?: string;
@@ -2666,6 +2961,12 @@ export interface components {
         };
         VoidExpenseResponse: {
             expense?: components["schemas"]["Expense"];
+        };
+        VotePollBody: {
+            optionId?: string;
+        };
+        VotePollResponse: {
+            poll?: components["schemas"]["Poll"];
         };
     };
     responses: {
@@ -4136,6 +4437,130 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listFolders: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListFoldersResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createFolder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFolderBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateFolderResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteFolder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteFolderResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    renameFolder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameFolderBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenameFolderResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listGroupInvitations: {
         parameters: {
             query?: {
@@ -4597,6 +5022,39 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    markChatRead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkChatReadBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkChatReadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     deleteChatMessage: {
         parameters: {
             query?: never;
@@ -4632,6 +5090,7 @@ export interface operations {
             query?: {
                 pageSize?: number;
                 pageToken?: string;
+                folderId?: string;
             };
             header?: {
                 /** @description Optional. An invalid value is replaced. */
@@ -4652,6 +5111,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListPhotosResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    movePhotos: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovePhotosBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovePhotosResponse"];
                 };
             };
             default: components["responses"]["Error"];
@@ -4744,6 +5236,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreateDownloadUrlResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPolls: {
+        parameters: {
+            query?: {
+                pageSize?: number;
+                pageToken?: string;
+            };
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPollsResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPoll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePollBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatePollResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    closePoll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosePollResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    votePoll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VotePollBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VotePollResponse"];
                 };
             };
             default: components["responses"]["Error"];
@@ -5287,6 +5906,91 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listBlockedAccounts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBlockedAccountsResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    blockAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockAccountBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockAccountResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnblockAccountResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     startContactVerification: {
         parameters: {
             query?: never;
@@ -5651,6 +6355,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevokeMySessionsResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUnreadChats: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListUnreadChatsResponse"];
                 };
             };
             default: components["responses"]["Error"];

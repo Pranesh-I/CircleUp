@@ -109,7 +109,7 @@ export class World {
       this.#storage?.objects.set(`photos/${subjectId}`, { bytes: PICTURE, type: "image/png" });
       this.#photos.set(subjectId, {
         photoId: subjectId, groupId, uploaderAccountId: this.#groups.get(groupId)!.value.ownerAccountId, status: "PHOTO_STATUS_READY", contentType: "image/png", byteSize: String(PICTURE.length),
-        width: 1, height: 1, thumbnailReady: true, caption: "At the lake", createTime: later(0),
+        width: 1, height: 1, thumbnailReady: true, caption: "At the lake", folderId: "", createTime: later(0),
       });
     }
     const reportId = randomUUID();

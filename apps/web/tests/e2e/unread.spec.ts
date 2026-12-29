@@ -7,14 +7,14 @@ test("new messages are counted on Home, in the list and at the group, until some
   const groupId = await gateway("createGroup", "Weekend hikers", [username, ravi]);
   for (const text of ["Hello", "Who brings water?"]) await gateway("sayAs", groupId, ravi, text);
   await signIn(page, username, "/groups");
-  await expect(page.getByRole("link", { name: "Weekend hikers, 2 new messages" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Weekend hikers 2 new messages" })).toBeVisible();
   await page.getByRole("link", { name: "Home" }).click();
   const group = page.getByRole("region", { name: "Your groups" }).getByRole("link", { name: /^Weekend hikers/ });
-  await expect(group).toHaveAccessibleName("Weekend hikers, 2 new messages");
+  await expect(group).toHaveAccessibleName("Weekend hikers 2 new messages");
 
   await page.goto(`/groups/${groupId}/photos`);
   const chat = page.getByRole("navigation", { name: "This group" }).getByRole("link", { name: /^Chat/ });
-  await expect(chat).toHaveAccessibleName("Chat, 2 new messages");
+  await expect(chat).toHaveAccessibleName("Chat 2 new messages");
   await chat.click();
   await expect(page.getByRole("log").getByText("Who brings water?")).toBeVisible();
   await expect.poll(() => gateway("unreadBy", groupId, username)).toBe(0);
