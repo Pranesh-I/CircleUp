@@ -227,6 +227,28 @@ this says nothing about the time for a large database.
    docker rename circleup-web-calls-sign-up circleup-web-calls && docker start circleup-web-calls
    ```
 
-   The phone app with the same change is `C:\CircleUp-demo-files\circleup-profile.apk`. It is not installed yet: the phone still has `circleup-motion.apk`.
+   The phone app with the same change is `C:\CircleUp-demo-files\circleup-profile.apk`. It was never installed.
+
+   **Since 29 December, about 10:03, blocking, polls, unread counts and photo folders:** Group, Event, Media, Notification and the gateway from `:friends`, web app `circleup-web:friends`.
+   The images from before are `:all` for Group, Event, Media and the gateway, and `:sign-up` for Notification. The web app from before is the container `circleup-web-calls-profile`.
+   The backup is in `C:\CircleUp-demo-files\before-friends-29-dec`. The phone app is `circleup-friends.apk`, the one from before `circleup-motion.apk`.
+
+   **Since 29 December, about 15:20, every message notifies with names and words, and a ringing call names group and caller:** Identity, Group, Notification, the gateway and Call from
+   `:names`, web app `circleup-web:names`. Notification's database went from version 0003 to 0004, which only adds two columns. To go back. Going back was not tried for this version:
+
+   ```sh
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-names
+   docker rename circleup-web-calls-friends circleup-web-calls && docker start circleup-web-calls
+   ```
+
+   The images of the services from before are `:sign-up` for Identity, `:all` for Call, and `:friends` for Group, Notification and the gateway. Tag them as `:dev` and recreate the five
+   services, **Call first**: an older Notification would show the caller's ID in the list of notifications. The database can stay at 0004.
+
+   The backup from just before the update is in `C:\CircleUp-demo-files\before-names-29-dec`. It was restored into an empty server, had the same number of rows, and the
+   change of the database was tried there first.
+
+   Checked after the update: 16 healthy services, the same number of groups, members, messages, calls and devices as before, that web and admin reach Cognito, that the sign-in page opens, and
+   that Notification gets both names from Group and Identity. **Not checked yet:** signing in, groups, a web call and notifications with the new versions.
+   The phone still has `circleup-friends.apk`. It rings with the new servers, but shows no names.
 
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
