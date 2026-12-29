@@ -8,6 +8,8 @@ import { ChatHeader } from "@/chat/header";
 import { ChatPattern } from "@/chat/pattern";
 import { matches } from "@/chat/search";
 import { useChat } from "@/chat/use-chat";
+import { useSeen } from "@/chat/use-seen";
+import { BlockDialog } from "@/groups/block";
 import { GroupBar, GroupHeader, GroupStatus, useGroupFrame } from "@/groups/frame";
 import { unwrap, withKey } from "@/lib/api/client";
 import { describeError } from "@/lib/api/errors";
@@ -18,6 +20,7 @@ import { Pop, useFollow, usePressed } from "@/ui/motion";
 import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
 import { PopMenu } from "@/ui/pop-menu";
 import { EDGE, font, radius, useColours } from "@/ui/theme";
+import { toast } from "@/ui/toasts";
 import { useIsTyping } from "@/ui/use-is-typing";
 
 /** The conversation of a group, in a frame of its own. Only the messages scroll. */
@@ -34,18 +37,22 @@ function Conversation() {
   const isTyping = useIsTyping();
   const chat = useChat(groupId, me, group?.status);
   const [chosen, setChosen] = useState<Message>();
+  const [toBlock, setToBlock] = useState<Message>();
   const [opened] = useState(() => Date.now());
   const [wanted, setWanted] = useState<string>();
   const [at, setAt] = useState(0);
   const [isFar, setFar] = useState(false);
   const list = useRef<FlatList>(null);
   const today = localDay(new Date().toISOString());
+  const messages = chat.messages.filter(({ isHidden }) => !isHidden);
   const isReady = chat.isLoaded && me !== undefined;
   const isActive = group?.status === "GROUP_STATUS_ACTIVE";
   const canWrite = isReady && isActive && chat.ended === undefined;
-  const isEmpty = isReady && chat.messages.length + chat.outgoing.length === 0;
+  const isEmpty = isReady && messages.length + chat.outgoing.length === 0;
+  // Also what is hidden: it does not count as new.
+  useSeen(groupId, chat.messages.at(-1)?.sequence ?? 0, !isFar);
 
-  const rows = rowsOf(chat.messages, ({ time }) => localDay(time));
+  const rows = rowsOf(messages, ({ time }) => localDay(time));
   const words = wanted?.trim() ?? "";
   const found = words ? rows.flatMap(({ message }, i) => (!message.isDeleted && matches(message.text, words) ? [i] : [])) : [];
   const place = Math.min(at, found.length - 1);
@@ -70,7 +77,7 @@ function Conversation() {
               renderItem={({ item, index }) => (
                 <MessageRow
                   row={item} isMine={item.message.accountId === me} isNew={Date.parse(item.message.time ?? "") > opened} today={today} wanted={words} isCurrent={index === current}
-                  onDelete={() => setChosen(item.message)}
+                  onDelete={() => setChosen(item.message)} onBlock={() => setToBlock(item.message)}
                 />
               )}
               // The list stands on its head, so its header is below the newest message.
@@ -128,6 +135,12 @@ function Conversation() {
           perform={(key) => unwrap(api.DELETE("/v1/groups/{groupId}/messages/{messageId}", { params: { path: { groupId, messageId: chosen.id }, header: withKey(key) } }))} onDone={() => chat.forget(chosen.id)}
         />
       )}
+      {toBlock && (
+        <BlockDialog
+          isOpen name={toBlock.name} target={{ blockedAccountId: toBlock.accountId }} onClose={() => setToBlock(undefined)}
+          onDone={() => { chat.hide(toBlock.accountId); toast(`${toBlock.name} is blocked.`); }}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -148,6 +161,7 @@ function Composer({ groupId, groupName, onSend }: { groupId: string; groupName: 
           { label: "Photo", icon: "photos", onSelect: () => router.push({ pathname: "/groups/[groupId]/photos/add", params }) },
           { label: "Expense", icon: "expenses", onSelect: () => router.replace({ pathname: "/groups/[groupId]/expenses/new", params }) },
           { label: "Event", icon: "events", onSelect: () => router.replace({ pathname: "/groups/[groupId]/events/new", params }) },
+          { label: "Poll", icon: "poll", onSelect: () => router.push({ pathname: "/groups/[groupId]/events/polls/new", params }) },
           { label: "Pin on the map", icon: "map", onSelect: () => router.push({ pathname: "/groups/[groupId]/map/pin", params }) },
         ]}
       >

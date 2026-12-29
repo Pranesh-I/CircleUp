@@ -8,9 +8,10 @@ import { usePressed } from "@/ui/motion";
 import { Text } from "@/ui/parts";
 import { display, groupColour, radius, useIsDark, usePlainColours } from "@/ui/theme";
 import { GroupPicture } from "./group-picture";
+import { countNew } from "./unread";
 
 /** A group in the list, with its banner, or a drawn one in its colour. `handle` stands on the banner. */
-export function GroupCard({ group, handle, onPress }: { group: Schemas["Group"]; handle?: React.ReactNode; onPress: () => void }) {
+export function GroupCard({ group, unread = 0, handle, onPress }: { group: Schemas["Group"]; /** New chat messages. */ unread?: number; handle?: React.ReactNode; onPress: () => void }) {
   const { main, deep, line } = groupColour(colourOf(group), useIsDark());
   const { surface } = usePlainColours();
   const pressed = usePressed(0.98);
@@ -30,6 +31,7 @@ export function GroupCard({ group, handle, onPress }: { group: Schemas["Group"];
       <View style={styles.text}>
         <Text kind="heading" style={{ fontSize: 21, lineHeight: 27, fontWeight: "800" }}>{group.name}</Text>
         <Text kind="extra">{countMembers(group.memberCount)}{group.status === "GROUP_STATUS_ACTIVE" ? "" : `, ${status.label.toLowerCase()}`}</Text>
+        {unread > 0 && <Text kind="label" tone="accent">{countNew(unread)}</Text>}
         {group.description ? <Text numberOfLines={2}>{group.description}</Text> : null}
       </View>
     </Pressable>

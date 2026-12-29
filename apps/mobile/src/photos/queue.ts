@@ -42,6 +42,7 @@ export class PhotoQueue {
   readonly #origin: string;
   readonly #limits: Limits;
   readonly #caption: string;
+  readonly #folderId?: string;
   readonly #listeners = new Set<() => void>();
   readonly #uploads = new Map<number, PhotoUpload>();
   /** What the person asked to send. A photo that was chosen later waits until they ask again. */
@@ -51,13 +52,14 @@ export class PhotoQueue {
   #lastId = 0;
   #isOpen = true;
 
-  constructor(options: { api: ApiClient; files: Files; groupId: string; origin: string; limits: Limits; /** Only for pictures that are not for the album. */ caption?: string }) {
+  constructor(options: { api: ApiClient; files: Files; groupId: string; origin: string; limits: Limits; /** Only for pictures that are not for the album. */ caption?: string; folderId?: string }) {
     this.#api = options.api;
     this.#files = options.files;
     this.#groupId = options.groupId;
     this.#origin = options.origin;
     this.#limits = options.limits;
     this.#caption = options.caption ?? "";
+    this.#folderId = options.folderId;
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -155,7 +157,7 @@ export class PhotoQueue {
     try {
       const file = await this.#files.inspect(uri);
       const problem = photoProblem(file, this.#limits);
-      if (!problem) return { contentType: file.type!, byteSize: String(file.size), sha256: await this.#files.sha256(uri), caption: this.#caption || captionOf(this.#find(id)?.caption ?? "") };
+      if (!problem) return { contentType: file.type!, byteSize: String(file.size), sha256: await this.#files.sha256(uri), caption: this.#caption || captionOf(this.#find(id)?.caption ?? ""), ...(this.#folderId && { folderId: this.#folderId }) };
       this.#change(id, { state: "unusable", problem });
     } catch {
       this.#change(id, { state: "unusable", problem: UNREADABLE });

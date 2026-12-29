@@ -24,8 +24,8 @@ export function Bubble({ isMine, hasTail, isDeleted = false, isCurrent = false, 
 }
 
 /** One message with its day, its author and its menu. */
-export function MessageRow({ row: { message, day, isFirst, isLast }, isMine, isNew, today, wanted, isCurrent, onDelete }: {
-  row: ChatRow; isMine: boolean; /** It arrived while somebody was looking. */ isNew: boolean; today: string; wanted: string; isCurrent: boolean; onDelete: () => void;
+export function MessageRow({ row: { message, day, isFirst, isLast }, isMine, isNew, today, wanted, isCurrent, onDelete, onBlock }: {
+  row: ChatRow; isMine: boolean; /** It arrived while somebody was looking. */ isNew: boolean; today: string; wanted: string; isCurrent: boolean; onDelete: () => void; onBlock: () => void;
 }) {
   const colours = useColours();
   const { accountId, name, text, time, isDeleted } = message;
@@ -33,7 +33,7 @@ export function MessageRow({ row: { message, day, isFirst, isLast }, isMine, isN
   const clock = formatClock(time);
   const items: PopItem[] = isDeleted ? [] : [
     { label: "Copy or share", icon: "share", onSelect: () => void Share.share({ message: text }).catch(() => undefined) },
-    ...(isMine ? [{ label: "Delete", icon: "trash" as const, isDanger: true, onSelect: onDelete }] : []),
+    ...(isMine ? [{ label: "Delete", icon: "trash" as const, isDanger: true, onSelect: onDelete }] : [{ label: "Block this person", icon: "block" as const, onSelect: onBlock }]),
   ];
   const label = `${isMine ? "You" : name}: ${words}, ${clock}`;
   const bubble = (

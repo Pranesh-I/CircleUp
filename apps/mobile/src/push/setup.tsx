@@ -1,10 +1,12 @@
 import * as Notifications from "expo-notifications";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, View } from "react-native";
 import { nativeCalls } from "@/calls/native";
 import { Button, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { prepareChannels, registration } from ".";
+import { chatOf } from "./tap";
 
 /** Keeps this phone registered while somebody is signed in and allows notifications. */
 export function PushRegistration() {
@@ -23,6 +25,19 @@ export function PushRegistration() {
       renewed.remove();
     };
   }, []);
+  return null;
+}
+
+/** A pressed notification about new messages opens that chat, also when it started the app. */
+export function PushTaps() {
+  const router = useRouter();
+  const pressed = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const groupId = chatOf(pressed?.notification.request.content.data);
+    if (!groupId) return;
+    Notifications.clearLastNotificationResponse(); // Once only, not again at the next start.
+    router.navigate({ pathname: "/groups/[groupId]/chat", params: { groupId } });
+  }, [pressed, router]);
   return null;
 }
 

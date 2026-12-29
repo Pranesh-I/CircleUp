@@ -17,21 +17,21 @@ import { Button, ErrorNote, Loading, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 
 export default function AddPhotos() {
-  const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { groupId, folderId } = useLocalSearchParams<{ groupId: string; folderId?: string }>();
   const { data, error, reload } = useFormData(groupId, () => loadLimits(api, groupId));
   return (
     <Screen title="Add photos">
       <Problem error={error} messages={{ NOT_A_MEMBER: "You are no longer a member of this group." }} onRetry={reload} />
       {!data && !error && <Loading />}
       {data && (!storageOrigin ? <Note>Photos are not set up in this app.</Note> : !data.isActive ? <Note>Photos can be added while the group is active.</Note>
-        : <Chosen groupId={groupId} limits={data.limits} />)}
+        : <Chosen groupId={groupId} folderId={folderId} limits={data.limits} />)}
     </Screen>
   );
 }
 
-function Chosen({ groupId, limits }: { groupId: string; limits: Limits }) {
+function Chosen({ groupId, folderId, limits }: { groupId: string; folderId?: string; limits: Limits }) {
   const router = useRouter();
-  const [queue] = useState(() => new PhotoQueue({ api, files, groupId, origin: storageOrigin, limits }));
+  const [queue] = useState(() => new PhotoQueue({ api, files, groupId, folderId, origin: storageOrigin, limits }));
   const { items, isRunning: isSending } = useSyncExternalStore(queue.subscribe, queue.snapshot);
   const [isRefused, setRefused] = useState(false);
   useEffect(() => {

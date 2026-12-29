@@ -35,6 +35,8 @@ function Pages() {
       <Stack.Screen name="expenses/payments" options={{ title: "Payments" }} />
       <Stack.Screen name="expenses/[expenseId]/index" options={{ title: "Expense" }} />
       <Stack.Screen name="expenses/[expenseId]/edit" options={{ title: "Change an expense" }} />
+      <Stack.Screen name="events/polls/index" options={{ title: "Polls" }} />
+      <Stack.Screen name="events/polls/new" options={{ title: "Ask the group" }} />
       <Stack.Screen name="events/[eventId]/index" options={{ title: "Event" }} />
       <Stack.Screen name="events/[eventId]/edit" options={{ title: "Change an event" }} />
       <Stack.Screen name="calls/[callId]" options={{ headerShown: false }} />

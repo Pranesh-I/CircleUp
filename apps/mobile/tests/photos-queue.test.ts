@@ -49,6 +49,13 @@ describe("several photos", () => {
     expect(new Set(requests.map((one) => one.key)).size).toBe(4);
   });
 
+  it("go into the folder that was open", async () => {
+    queue = new PhotoQueue({ api, files, groupId: "g", folderId: "f", origin: ORIGIN, limits: { types: ["image/jpeg"], bytes: 1000 } });
+    await queue.add(["a"]);
+    await queue.start();
+    expect(requests[0]!.body).toMatchObject({ folderId: "f" });
+  });
+
   it("take an optional caption each, until they are announced", async () => {
     refusals.reserve = [[409, "FEATURE_DISABLED"]];
     await queue.add(["a", "b", "c"]);

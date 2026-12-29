@@ -5,10 +5,11 @@ import { useEffect, useMemo } from "react";
 import { session, useSessionState } from "@/auth";
 import { Ringer } from "@/calls/ringer";
 import { forgetGroups } from "@/groups/known";
+import { forgetUnread } from "@/groups/unread";
 import { Presence } from "@/groups/presence";
 import { SharingFrame } from "@/location/sharing-bar";
 import { registration } from "@/push";
-import { PushRegistration } from "@/push/setup";
+import { PushRegistration, PushTaps } from "@/push/setup";
 import { loadSettings } from "@/settings";
 import { BottomBar } from "@/ui/bottom-bar";
 import { Loading, Page } from "@/ui/parts";
@@ -22,7 +23,7 @@ export default function Layout() {
   const theme = useMemo(() => ({ ...DefaultTheme, dark: isDark, colors: { ...DefaultTheme.colors, primary: accent, background: page, card: page, text: ink, border: line } }), [isDark, accent, page, ink, line]);
   useEffect(() => { void session.restore(); void loadSettings(); }, []);
   // Also when the session ended by itself: the next person must not get the messages of the last one.
-  useEffect(() => { if (state !== "signed-out") return; void registration.stop(); forgetGroups(); void Image.clearMemoryCache(); }, [state]);
+  useEffect(() => { if (state !== "signed-out") return; void registration.stop(); forgetGroups(); forgetUnread(); void Image.clearMemoryCache(); }, [state]);
   if (state === "loading") return <Page><Loading /></Page>;
   const isIn = state === "signed-in";
   return (
@@ -39,6 +40,7 @@ export default function Layout() {
           <Stack.Screen name="account/name" options={{ title: "Your name" }} />
           <Stack.Screen name="account/contacts" options={{ title: "Email" }} />
           <Stack.Screen name="account/notifications" options={{ title: "Notifications" }} />
+          <Stack.Screen name="account/blocked" options={{ title: "Blocked people" }} />
           <Stack.Screen name="debts" options={{ title: "All your debts" }} />
           <Stack.Screen name="groups/[groupId]" options={{ headerShown: false }} />
           <Stack.Screen name="groups/new" options={{ title: "New group" }} />
@@ -51,7 +53,7 @@ export default function Layout() {
       </Stack>
       </SharingFrame>
       </BottomBar>
-      {isIn && <><Ringer /><PushRegistration /><Presence /></>}
+      {isIn && <><Ringer /><PushRegistration /><PushTaps /><Presence /></>}
       <WipeCover />
     </ThemeProvider>
   );

@@ -34,7 +34,7 @@ function Choices({ loaded }: { loaded: Preferences }) {
         <Switch label="Notifications on your phones" isOn={hasAny} isDisabled={save.isPending} onChange={(on) => change({ isOn: on })} />
         {KINDS.map(([kind, label]) => <Switch key={kind} label={label} isOn={hasAny && isOn(preferences, kind)} isDisabled={save.isPending || !hasAny} onChange={(on) => change({ kind, isOn: on })} />)}
       </View>
-      <Text kind="extra">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations and events still appear in CircleUp.</Text>
+      <Text kind="extra">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. New messages come once for each group, until you open its chat.</Text>
     </Card>
   );
 }

@@ -3,9 +3,12 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { api } from "@/auth";
 import { GroupPicture } from "@/groups/group-picture";
 import { loadMine } from "@/groups/load";
 import { waitingToken } from "@/groups/links";
+import { loadUnread, spokenNew, useUnread } from "@/groups/unread";
+import { UnreadBadge } from "@/groups/unread-badge";
 import type { Schemas } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { initialsOf } from "@/lib/face";
@@ -27,6 +30,7 @@ export default function Home() {
   const { height } = useWindowDimensions();
   const { wallpaper, order } = useSettings();
   const { data, error } = useData("groups", loadMine);
+  useData("unread", () => loadUnread(api), 20_000);
   const isKnown = data !== undefined;
   // A link that was opened before signing in or registering goes on here.
   useFocusEffect(useCallback(() => { if (isKnown && waitingToken("invite")) router.push("/invite"); }, [isKnown, router]));
@@ -75,6 +79,7 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
   const isDark = useIsDark();
   const { ink, surface, line } = usePlainColours();
   const [start, setStart] = useState(0);
+  const unread = useUnread();
   const [heldId, setHeldId] = useState<string>();
   const first = Math.min(start, lastStart(groups.length)); // The list can become shorter.
   const shown = groups.slice(first, first + ON_OVAL);
@@ -113,6 +118,7 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
       {shown.map((group, i) => {
         const { main, onMain } = groupColours[colourOf(group)];
         const isHeld = group === held;
+        const count = unread.get(group.groupId) ?? 0;
         const side = Math.sign(Math.round(points[i]!.x - oval.width / 2));
         const depth = points[i]!.y - oval.above;
         const shift = depth > 280 ? 8 : depth > 200 ? 14 : 0; // Away from the neighbour below.
@@ -121,13 +127,14 @@ function GroupsOval({ groups = [] }: { groups?: Schemas["Group"][] }) {
             <Pop delay={i * 55}>
               <Bouncing isHeld={isHeld}>
                 <Pressable
-                  accessibilityRole="button" accessibilityLabel={`Open ${group.name}`} delayLongPress={250} onLongPress={() => setHeldId(group.groupId)} onPressOut={() => setHeldId(undefined)}
+                  accessibilityRole="button" accessibilityLabel={`Open ${group.name}${spokenNew(count)}`} delayLongPress={250} onLongPress={() => setHeldId(group.groupId)} onPressOut={() => setHeldId(undefined)}
                   onPress={() => router.push({ pathname: "/groups/[groupId]", params: { groupId: group.groupId } })}
                   style={[styles.group, { backgroundColor: main }]}
                 >
                   <NativeText allowFontScaling={false} style={[styles.initials, { color: onMain }]}>{initialsOf(group.name)}</NativeText>
                   <GroupPicture groupId={group.groupId} photoId={group.picturePhotoId} isRound />
                 </Pressable>
+                <UnreadBadge count={count} />
               </Bouncing>
             </Pop>
             {!isHeld && <OvalLabel lines={2} width={78} shift={side * shift}>{group.name}</OvalLabel>}

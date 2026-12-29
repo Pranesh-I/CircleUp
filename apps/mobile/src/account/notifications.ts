@@ -7,6 +7,7 @@ export type Preferences = Schemas["Preferences"];
 export const KINDS: [Kind, string][] = [
   ["NOTIFICATION_KIND_INCOMING_CALL", "Incoming calls"], ["NOTIFICATION_KIND_GROUP_INVITATION", "Invitations to a group"], ["NOTIFICATION_KIND_EVENT_CHANGED", "Changed or cancelled events"],
   ["NOTIFICATION_KIND_EVENT_REMINDER", "Reminders before an event"], ["NOTIFICATION_KIND_EVENT_STARTED", "An event starts"],
+  ["NOTIFICATION_KIND_CHAT_MESSAGE", "New messages"],
 ];
 
 /** Everything, or one kind. */

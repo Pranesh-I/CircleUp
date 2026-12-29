@@ -9,6 +9,7 @@ import { describeReminder } from "@/lib/event-time";
 import { Button, ErrorNote, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { type Draft, hasStarted, type Problems, readDraft, reminderChoices, startChoices, startDraft, type Wall } from "./draft";
+import type { Winner } from "./polls";
 import { describeTime } from "./time";
 import { ZONES } from "./zones";
 
@@ -16,9 +17,9 @@ const zoneOption = (zone: string) => ({ value: zone, label: zone.replaceAll("_",
 const zoneOptions = ZONES.map(zoneOption);
 
 /** Plan an event, or change this one. Its props must stay the same while it is open: see useFormData. */
-export function EventForm({ groupId, event, onStartAgain, isStarting = false }: { groupId: string; event?: Schemas["Event"]; onStartAgain?: () => void; isStarting?: boolean }) {
+export function EventForm({ groupId, event, from, onStartAgain, isStarting = false }: { groupId: string; /** The poll that this new event comes from. */ from?: Winner; event?: Schemas["Event"]; onStartAgain?: () => void; isStarting?: boolean }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(() => startDraft(event));
+  const [draft, setDraft] = useState<Draft>(() => ({ ...startDraft(event), ...(from && { title: from.title, description: from.question }) }));
   const [problems, setProblems] = useState<Problems>({});
   const [isSaved, setSaved] = useState(false);
   const change = (part: Partial<Draft>) => setDraft((before) => ({ ...before, ...part }));
@@ -38,7 +39,7 @@ export function EventForm({ groupId, event, onStartAgain, isStarting = false }: 
   const submit = () => {
     const read = readDraft(draft, event);
     setProblems("problems" in read ? read.problems : {});
-    if ("create" in read) void create.run(read.create, (result) => open(result.event?.eventId));
+    if ("create" in read) void create.run({ ...read.create, ...(from && { pollId: from.pollId }) }, (result) => open(result.event?.eventId));
     else if ("change" in read) {
       if (Object.keys(read.change).length === 0) open(event!.eventId);
       else void update.run({ ...read.change, expectedVersion: event!.version }, () => open(event!.eventId));
@@ -109,6 +110,7 @@ export function EventForm({ groupId, event, onStartAgain, isStarting = false }: 
       <ErrorNote
         error={error}
         messages={{
+          ...(from && { FAILED_PRECONDITION: "There is already an event from this poll." }),
           STALE_VERSION: "Somebody changed this event in the meantime. Nothing was saved. Open the current version and enter your change again.",
           EVENT_NOT_OPEN: "This event was cancelled, has started or is over. Nothing was saved. Open the current version to see what can still be changed.",
         }}
