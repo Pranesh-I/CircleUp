@@ -9,7 +9,7 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | CircleUp sends no text messages | Every provider costs money in real use. For a phone number, the owner sends a ready invitation link from their own phone or with WhatsApp. Invitations by email are delivered where a mail account is set up (`infra/compose/email.yaml`) |
 | No code is delivered for a new email address or phone number, so it stays unverified | The same: no mail account is set up, and there is no SMS provider. The pages do not promise a code |
 | After "Sign out on all devices" another phone may still ring for calls until CircleUp is opened on it | The sessions end, but the server keeps the phone's address for notifications. Both apps say so |
-| Only five kinds of notification have a switch: incoming call, group invitation, event changed, event reminder, event started | The services send no other kinds to phones, so a switch for them would do nothing |
+| Only six kinds of notification have a switch: incoming call, group invitation, event changed, event reminder, event started, new message | The services send no other kinds to phones, so a switch for them would do nothing |
 | An invitation link leads to the web app on this laptop | CircleUp runs only here. On the phone, copy the link and use "Open an invitation link" |
 | The minimum age is 18. An administrator cannot set it lower | An approved rule |
 | Signing up, signing in and the profile take an email address, not a phone number | The Cognito user pool accepts only email addresses, and AWS cannot change that in an existing pool. Codes by SMS cost money |
@@ -17,7 +17,11 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | The date of birth is what the person typed. No document is checked | Checking an identity document is planned for later (Pranesh, 28 December). The server refuses everybody whose date says under 18 |
 | Organizations are not shown in the apps | Decided on 28 December. The server still has them, and the admin portal keeps their pages under `/organizations`, outside the menu |
 | "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
-| Chat has text only: no unread count, no notification for a message, no editing, no reporting of a single message | Not built |
+| Chat has text only: no editing, no reporting of a single message | Not built |
+| New messages bring one notification for each group until its chat is opened, not one for each message. Never as email or SMS | Decided, so that a busy group does not fill the phone |
+| Blocking somebody hides their chat messages and their invitations inside CircleUp. It does not stop an invitation by email or link, and calls, photos, events and expenses of shared groups work as before | Both people stay members, and a group has to stay complete for everybody |
+| A poll cannot be changed or opened again, and has no closing time | Not built |
+| A photo is in one folder at most, and a folder has no folders inside | Kept simple |
 | An open chat asks the server every 2 seconds | Simple and reliable for a demo. It was not tested with many people |
 | "Online now" can stay for about two minutes after somebody has left | The apps report once a minute |
 
@@ -33,6 +37,7 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | Limit | Evidence |
 | --- | --- |
 | **5,000 users and 500 calls at the same time were not reached and not tested** | [Requirements and their tests](requirement-tests.md), NFR-04 |
+| Request limits count per signed-in account and in the memory of each gateway process. They do not stop a flood from people who are not signed in | A flood has to be stopped in front of the gateway, which needs a deployment |
 | One process of the gateway serves 192 live streams | [Status of Location](../status/feat-location.md) |
 | With 1,000 people sharing their location, the check took 0.85 to 1.39 seconds, with a limit of 1 second. **In one of three runs it ended most of the sharing** | [Requirements and their tests](requirement-tests.md), "Known limit" |
 | The times for joining, location, connecting a call and a 10 MB photo were not measured | To be measured in the demos of 26 and 27 December |

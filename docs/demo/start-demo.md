@@ -220,4 +220,13 @@ this says nothing about the time for a large database.
    Checked after the update: the five addresses of section 2, port 7881, that web and admin reach Cognito, that both sign-in pages open, and 16 healthy services.
    **Not checked yet:** a complete sign-up of a new person, groups and a call with the new versions.
 
+   **Since 28 December, about 20:27, the profile takes only email addresses:** web app `circleup-web:profile`. Nothing else changed. To go back. Going back was not tried for this version:
+
+   ```sh
+   docker stop circleup-web-calls && docker rename circleup-web-calls circleup-web-calls-profile
+   docker rename circleup-web-calls-sign-up circleup-web-calls && docker start circleup-web-calls
+   ```
+
+   The phone app with the same change is `C:\CircleUp-demo-files\circleup-profile.apk`. It is not installed yet: the phone still has `circleup-motion.apk`.
+
 4. **Data.** Only if data is damaged, and never without Pranesh's yes, because everything after the backup would be lost.
