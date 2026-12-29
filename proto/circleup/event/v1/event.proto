@@ -87,6 +87,40 @@ service EventService {
       path: "/v1/groups/{group_id}/events/{event_id}/rsvps"
     };
   }
+
+  // Any member of an ACTIVE group.
+  rpc CreatePoll(CreatePollRequest) returns (CreatePollResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/polls"
+      success_status: 201
+    };
+  }
+
+  // The newest first.
+  rpc ListPolls(ListPollsRequest) returns (ListPollsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/polls"
+    };
+  }
+
+  // The caller's own vote. Voting again replaces it. An empty option takes it back.
+  rpc VotePoll(VotePollRequest) returns (VotePollResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/groups/{group_id}/polls/{poll_id}/vote"
+    };
+  }
+
+  // The creator or the group owner. Repeating it changes nothing.
+  rpc ClosePoll(ClosePollRequest) returns (ClosePollResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/polls/{poll_id}/close"
+    };
+  }
 }
 
 message Place {
@@ -130,6 +164,74 @@ message Rsvp {
   google.protobuf.Timestamp answer_time = 3;
 }
 
+message PollOption {
+  string option_id = 1;
+  string text = 2;
+  // Votes of current members.
+  int32 votes = 3;
+}
+
+// A question to the group. Everybody has one vote.
+message Poll {
+  string poll_id = 1;
+  string group_id = 2;
+  string question = 3;
+  // In the order of the creator.
+  repeated PollOption options = 4;
+  // Empty after the creator deleted their account.
+  string creator_account_id = 5;
+  bool closed = 6;
+  google.protobuf.Timestamp create_time = 7;
+  // Empty if the caller has not voted.
+  string my_option_id = 8;
+  // The options with the most votes. More than one in a tie, none without votes.
+  repeated string leading_option_ids = 9;
+  // The event that was made from the result. Empty if there is none.
+  string event_id = 10;
+}
+
+message CreatePollRequest {
+  string group_id = 1;
+  // 1 to 200 characters.
+  string question = 2;
+  // 2 to 10 different ones, each 1 to 100 characters.
+  repeated string options = 3;
+}
+
+message CreatePollResponse {
+  Poll poll = 1;
+}
+
+message ListPollsRequest {
+  string group_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListPollsResponse {
+  repeated Poll polls = 1;
+  string next_page_token = 2;
+}
+
+message VotePollRequest {
+  string group_id = 1;
+  string poll_id = 2;
+  string option_id = 3;
+}
+
+message VotePollResponse {
+  Poll poll = 1;
+}
+
+message ClosePollRequest {
+  string group_id = 1;
+  string poll_id = 2;
+}
+
+message ClosePollResponse {
+  Poll poll = 1;
+}
+
 message CreateEventRequest {
   string group_id = 1;
   string title = 2;
@@ -142,6 +244,8 @@ message CreateEventRequest {
   repeated int32 reminder_minutes_before = 9;
   // For CALL only. AUDIO when omitted.
   circleup.call.v1.CallKind call_kind = 10;
+  // A closed poll of this group whose result becomes this event. Only the poll's creator or the group owner, and only once.
+  string poll_id = 11;
 }
 
 message CreateEventResponse {

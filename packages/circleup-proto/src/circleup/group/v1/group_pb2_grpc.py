@@ -120,6 +120,31 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.FromString,
                 _registered_method=True)
+        self.MarkChatRead = channel.unary_unary(
+                '/circleup.group.v1.GroupService/MarkChatRead',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadResponse.FromString,
+                _registered_method=True)
+        self.ListUnreadChats = channel.unary_unary(
+                '/circleup.group.v1.GroupService/ListUnreadChats',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ListUnreadChatsRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ListUnreadChatsResponse.FromString,
+                _registered_method=True)
+        self.BlockAccount = channel.unary_unary(
+                '/circleup.group.v1.GroupService/BlockAccount',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.BlockAccountRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.BlockAccountResponse.FromString,
+                _registered_method=True)
+        self.UnblockAccount = channel.unary_unary(
+                '/circleup.group.v1.GroupService/UnblockAccount',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.UnblockAccountRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.UnblockAccountResponse.FromString,
+                _registered_method=True)
+        self.ListBlockedAccounts = channel.unary_unary(
+                '/circleup.group.v1.GroupService/ListBlockedAccounts',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ListBlockedAccountsRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ListBlockedAccountsResponse.FromString,
+                _registered_method=True)
         self.ReportPresence = channel.unary_unary(
                 '/circleup.group.v1.GroupService/ReportPresence',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ReportPresenceRequest.SerializeToString,
@@ -355,6 +380,41 @@ class GroupServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def MarkChatRead(self, request, context):
+        """The caller has seen the conversation up to this place. An earlier place than the known one changes nothing.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListUnreadChats(self, request, context):
+        """The caller's groups with messages that the caller has not seen. Without the caller's own, deleted ones and those of blocked people.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def BlockAccount(self, request, context):
+        """Somebody the caller shares or shared a group with, or who invited the caller. The other person is not told. The caller no longer
+        sees that person's invitations and chat messages. Repeating it changes nothing.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def UnblockAccount(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListBlockedAccounts(self, request, context):
+        """All of them, the latest first.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def ReportPresence(self, request, context):
         """The caller has the app open. Repeated every minute while that is so. Members of the same groups see it.
         """
@@ -585,6 +645,31 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.DeleteChatMessage,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.SerializeToString,
+            ),
+            'MarkChatRead': grpc.unary_unary_rpc_method_handler(
+                    servicer.MarkChatRead,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadResponse.SerializeToString,
+            ),
+            'ListUnreadChats': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListUnreadChats,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ListUnreadChatsRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ListUnreadChatsResponse.SerializeToString,
+            ),
+            'BlockAccount': grpc.unary_unary_rpc_method_handler(
+                    servicer.BlockAccount,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.BlockAccountRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.BlockAccountResponse.SerializeToString,
+            ),
+            'UnblockAccount': grpc.unary_unary_rpc_method_handler(
+                    servicer.UnblockAccount,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.UnblockAccountRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.UnblockAccountResponse.SerializeToString,
+            ),
+            'ListBlockedAccounts': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListBlockedAccounts,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.ListBlockedAccountsRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.ListBlockedAccountsResponse.SerializeToString,
             ),
             'ReportPresence': grpc.unary_unary_rpc_method_handler(
                     servicer.ReportPresence,
@@ -1157,6 +1242,141 @@ class GroupService:
             '/circleup.group.v1.GroupService/DeleteChatMessage',
             circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def MarkChatRead(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/MarkChatRead',
+            circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListUnreadChats(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/ListUnreadChats',
+            circleup_dot_group_dot_v1_dot_group__pb2.ListUnreadChatsRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.ListUnreadChatsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def BlockAccount(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/BlockAccount',
+            circleup_dot_group_dot_v1_dot_group__pb2.BlockAccountRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.BlockAccountResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def UnblockAccount(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/UnblockAccount',
+            circleup_dot_group_dot_v1_dot_group__pb2.UnblockAccountRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.UnblockAccountResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListBlockedAccounts(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/ListBlockedAccounts',
+            circleup_dot_group_dot_v1_dot_group__pb2.ListBlockedAccountsRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.ListBlockedAccountsResponse.FromString,
             options,
             channel_credentials,
             insecure,

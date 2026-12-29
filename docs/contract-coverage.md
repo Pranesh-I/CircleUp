@@ -322,3 +322,12 @@ These were not in your list. Please check them.
 5. `RulesChanged`: a lowered call limit or duration had no way to reach active calls (PDF p. 17).
 6. `group_id` on notifications, so that former members are skipped (PDF p. 6).
 7. Position updates return 202, because they are queued and not yet stored (PDF p. 21).
+
+**Added on 28 December 2026, approved by Pranesh**
+
+These only add. An app from before still works.
+
+1. Group: `MarkChatRead`, `ListUnreadChats`, `BlockAccount`, `UnblockAccount`, `ListBlockedAccounts`, and `hidden` on chat messages.
+2. Event: `CreatePoll`, `ListPolls`, `VotePoll`, `ClosePoll`, and `poll_id` when an event is created.
+3. Media: `CreateFolder`, `ListFolders`, `RenameFolder`, `DeleteFolder`, `MovePhotos`, and `folder_id` on photos, uploads and the list of photos.
+4. Notification: the kind `CHAT_MESSAGE`.

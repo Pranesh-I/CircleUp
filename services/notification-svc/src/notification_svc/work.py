@@ -70,7 +70,7 @@ class Work:
                 for device in await store.devices(session, notification.account_id):
                     await store.start_delivery(session, Delivery(
                         notification_id=notification.notification_id, channel=channel.value, device_id=device.device_id))
-            elif notification.kind not in texts.LIVE_KINDS:
+            elif notification.kind not in texts.APP_ONLY:
                 await store.start_delivery(session, Delivery(
                     notification_id=notification.notification_id, channel=channel.value))
         # Last, so that hardly any time passes until the commit makes it visible.

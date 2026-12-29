@@ -75,6 +75,26 @@ class EventServiceStub:
                 request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsRequest.SerializeToString,
                 response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsResponse.FromString,
                 _registered_method=True)
+        self.CreatePoll = channel.unary_unary(
+                '/circleup.event.v1.EventService/CreatePoll',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.CreatePollRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.CreatePollResponse.FromString,
+                _registered_method=True)
+        self.ListPolls = channel.unary_unary(
+                '/circleup.event.v1.EventService/ListPolls',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ListPollsRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ListPollsResponse.FromString,
+                _registered_method=True)
+        self.VotePoll = channel.unary_unary(
+                '/circleup.event.v1.EventService/VotePoll',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.VotePollRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.VotePollResponse.FromString,
+                _registered_method=True)
+        self.ClosePoll = channel.unary_unary(
+                '/circleup.event.v1.EventService/ClosePoll',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ClosePollRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ClosePollResponse.FromString,
+                _registered_method=True)
 
 
 class EventServiceServicer:
@@ -135,6 +155,34 @@ class EventServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def CreatePoll(self, request, context):
+        """Any member of an ACTIVE group.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListPolls(self, request, context):
+        """The newest first.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def VotePoll(self, request, context):
+        """The caller's own vote. Voting again replaces it. An empty option takes it back.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ClosePoll(self, request, context):
+        """The creator or the group owner. Repeating it changes nothing.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_EventServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -177,6 +225,26 @@ def add_EventServiceServicer_to_server(servicer, server):
                     servicer.ListRsvps,
                     request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsRequest.FromString,
                     response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsResponse.SerializeToString,
+            ),
+            'CreatePoll': grpc.unary_unary_rpc_method_handler(
+                    servicer.CreatePoll,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.CreatePollRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.CreatePollResponse.SerializeToString,
+            ),
+            'ListPolls': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListPolls,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ListPollsRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ListPollsResponse.SerializeToString,
+            ),
+            'VotePoll': grpc.unary_unary_rpc_method_handler(
+                    servicer.VotePoll,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.VotePollRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.VotePollResponse.SerializeToString,
+            ),
+            'ClosePoll': grpc.unary_unary_rpc_method_handler(
+                    servicer.ClosePoll,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ClosePollRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ClosePollResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -396,6 +464,114 @@ class EventService:
             '/circleup.event.v1.EventService/ListRsvps',
             circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsRequest.SerializeToString,
             circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CreatePoll(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/CreatePoll',
+            circleup_dot_event_dot_v1_dot_event__pb2.CreatePollRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.CreatePollResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListPolls(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/ListPolls',
+            circleup_dot_event_dot_v1_dot_event__pb2.ListPollsRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.ListPollsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def VotePoll(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/VotePoll',
+            circleup_dot_event_dot_v1_dot_event__pb2.VotePollRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.VotePollResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ClosePoll(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/ClosePoll',
+            circleup_dot_event_dot_v1_dot_event__pb2.ClosePollRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.ClosePollResponse.FromString,
             options,
             channel_credentials,
             insecure,

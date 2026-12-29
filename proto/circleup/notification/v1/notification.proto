@@ -21,6 +21,8 @@ enum NotificationKind {
   NOTIFICATION_KIND_EXPENSE_CHANGED = 11;
   NOTIFICATION_KIND_SETTLEMENT_CHANGED = 12;
   NOTIFICATION_KIND_ACCOUNT_NOTICE = 13;
+  // The first message that somebody has not seen since they last looked. Never by email or SMS.
+  NOTIFICATION_KIND_CHAT_MESSAGE = 14;
 }
 
 enum DevicePlatform {

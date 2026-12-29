@@ -27,6 +27,7 @@ class NotificationKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     NOTIFICATION_KIND_EXPENSE_CHANGED: _ClassVar[NotificationKind]
     NOTIFICATION_KIND_SETTLEMENT_CHANGED: _ClassVar[NotificationKind]
     NOTIFICATION_KIND_ACCOUNT_NOTICE: _ClassVar[NotificationKind]
+    NOTIFICATION_KIND_CHAT_MESSAGE: _ClassVar[NotificationKind]
 
 class DevicePlatform(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -48,6 +49,7 @@ NOTIFICATION_KIND_EVENT_STARTED: NotificationKind
 NOTIFICATION_KIND_EXPENSE_CHANGED: NotificationKind
 NOTIFICATION_KIND_SETTLEMENT_CHANGED: NotificationKind
 NOTIFICATION_KIND_ACCOUNT_NOTICE: NotificationKind
+NOTIFICATION_KIND_CHAT_MESSAGE: NotificationKind
 DEVICE_PLATFORM_UNSPECIFIED: DevicePlatform
 DEVICE_PLATFORM_ANDROID: DevicePlatform
 DEVICE_PLATFORM_IOS: DevicePlatform

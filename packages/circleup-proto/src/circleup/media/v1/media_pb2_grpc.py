@@ -60,6 +60,31 @@ class MediaServiceStub:
                 request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.GetPhotoRequest.SerializeToString,
                 response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.GetPhotoResponse.FromString,
                 _registered_method=True)
+        self.CreateFolder = channel.unary_unary(
+                '/circleup.media.v1.MediaService/CreateFolder',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.CreateFolderRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.CreateFolderResponse.FromString,
+                _registered_method=True)
+        self.ListFolders = channel.unary_unary(
+                '/circleup.media.v1.MediaService/ListFolders',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.ListFoldersRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.ListFoldersResponse.FromString,
+                _registered_method=True)
+        self.RenameFolder = channel.unary_unary(
+                '/circleup.media.v1.MediaService/RenameFolder',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.RenameFolderRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.RenameFolderResponse.FromString,
+                _registered_method=True)
+        self.DeleteFolder = channel.unary_unary(
+                '/circleup.media.v1.MediaService/DeleteFolder',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteFolderRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteFolderResponse.FromString,
+                _registered_method=True)
+        self.MovePhotos = channel.unary_unary(
+                '/circleup.media.v1.MediaService/MovePhotos',
+                request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.MovePhotosRequest.SerializeToString,
+                response_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.MovePhotosResponse.FromString,
+                _registered_method=True)
         self.CreateDownloadUrl = channel.unary_unary(
                 '/circleup.media.v1.MediaService/CreateDownloadUrl',
                 request_serializer=circleup_dot_media_dot_v1_dot_media__pb2.CreateDownloadUrlRequest.SerializeToString,
@@ -120,6 +145,41 @@ class MediaServiceServicer:
 
     def GetPhoto(self, request, context):
         """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CreateFolder(self, request, context):
+        """Any member of an ACTIVE group. At most 100 in a group, each with a name of its own.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListFolders(self, request, context):
+        """All of them, by name.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def RenameFolder(self, request, context):
+        """The folder's creator or the group owner.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeleteFolder(self, request, context):
+        """The folder's creator or the group owner. Its photos stay in the album.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def MovePhotos(self, request, context):
+        """Into a folder, or out of any. Each photo by its uploader or the group owner. All of them or none.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -188,6 +248,31 @@ def add_MediaServiceServicer_to_server(servicer, server):
                     servicer.GetPhoto,
                     request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.GetPhotoRequest.FromString,
                     response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.GetPhotoResponse.SerializeToString,
+            ),
+            'CreateFolder': grpc.unary_unary_rpc_method_handler(
+                    servicer.CreateFolder,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.CreateFolderRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.CreateFolderResponse.SerializeToString,
+            ),
+            'ListFolders': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListFolders,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.ListFoldersRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.ListFoldersResponse.SerializeToString,
+            ),
+            'RenameFolder': grpc.unary_unary_rpc_method_handler(
+                    servicer.RenameFolder,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.RenameFolderRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.RenameFolderResponse.SerializeToString,
+            ),
+            'DeleteFolder': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeleteFolder,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteFolderRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.DeleteFolderResponse.SerializeToString,
+            ),
+            'MovePhotos': grpc.unary_unary_rpc_method_handler(
+                    servicer.MovePhotos,
+                    request_deserializer=circleup_dot_media_dot_v1_dot_media__pb2.MovePhotosRequest.FromString,
+                    response_serializer=circleup_dot_media_dot_v1_dot_media__pb2.MovePhotosResponse.SerializeToString,
             ),
             'CreateDownloadUrl': grpc.unary_unary_rpc_method_handler(
                     servicer.CreateDownloadUrl,
@@ -351,6 +436,141 @@ class MediaService:
             '/circleup.media.v1.MediaService/GetPhoto',
             circleup_dot_media_dot_v1_dot_media__pb2.GetPhotoRequest.SerializeToString,
             circleup_dot_media_dot_v1_dot_media__pb2.GetPhotoResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CreateFolder(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/CreateFolder',
+            circleup_dot_media_dot_v1_dot_media__pb2.CreateFolderRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.CreateFolderResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListFolders(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/ListFolders',
+            circleup_dot_media_dot_v1_dot_media__pb2.ListFoldersRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.ListFoldersResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RenameFolder(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/RenameFolder',
+            circleup_dot_media_dot_v1_dot_media__pb2.RenameFolderRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.RenameFolderResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeleteFolder(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/DeleteFolder',
+            circleup_dot_media_dot_v1_dot_media__pb2.DeleteFolderRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.DeleteFolderResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def MovePhotos(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.media.v1.MediaService/MovePhotos',
+            circleup_dot_media_dot_v1_dot_media__pb2.MovePhotosRequest.SerializeToString,
+            circleup_dot_media_dot_v1_dot_media__pb2.MovePhotosResponse.FromString,
             options,
             channel_credentials,
             insecure,
