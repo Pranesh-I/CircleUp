@@ -26,10 +26,20 @@ def test_workflows_are_read_only_and_use_no_repository_secrets():
     for name, text in WORKFLOWS.items():
         workflow = yaml.safe_load(text)
         assert workflow["permissions"] == {"contents": "read"}, name
-        assert all("permissions" not in job for job in workflow["jobs"].values()), name
+        assert {job: values["permissions"] for job, values in workflow["jobs"].items() if "permissions" in values} == (
+            {"publish": {"contents": "read", "packages": "write"}} if name == "cd-images.yml" else {}), name
         assert not re.search(r"\$\{\{[^}]*secrets\.", text) and "pull_request_target" not in text, name
 
 
 def test_summary_job_waits_for_every_other_job():
     jobs = yaml.safe_load(WORKFLOWS["ci-pull-request.yml"])["jobs"]
     assert set(jobs["pr-checks"]["needs"]) == set(jobs) - {"pr-checks"} and jobs["pr-checks"]["if"] == "always()"
+
+
+def test_only_a_merge_into_a_release_branch_publishes_images():
+    workflow = yaml.safe_load(WORKFLOWS["cd-images.yml"])
+    assert workflow[True] == {"pull_request": {"branches": ["release/*"]}, "push": {"branches": ["release/*"]}}
+    assert workflow["jobs"]["publish"]["if"] == "github.event_name == 'push'"
+    services = {p.name for p in (REPO / "services").iterdir() if (p / "Dockerfile").is_file()}
+    names = services | {"gateway", "livekit", "web", "admin"}
+    assert all(set(workflow["jobs"][job]["strategy"]["matrix"]["name"]) == names for job in ("build", "publish"))

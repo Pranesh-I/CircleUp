@@ -1,0 +1,102 @@
+# CircleUp on one server on the internet (CU-237). Comes last, on top of the files that infra/online/README.md names.
+# Only Caddy (80, 443) and the calls (7881, 3478, 50000 to 50099) are open. All other ports stay on the server.
+x-domain: &domain ${CIRCLEUP_DOMAIN:?for example circleup.duckdns.org}
+
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [services]
+    environment:
+      CIRCLEUP_DOMAIN: *domain
+      CIRCLEUP_ADMIN_ADDRESS: ${CIRCLEUP_ADMIN_ADDRESS:?the internet address that may open the admin portal}
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 256m
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+    volumes:
+      - ../online/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge_net]
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    restart: unless-stopped
+
+  web: &page
+    image: circleup-web:online
+    pull_policy: never
+    profiles: [services]
+    command: ["npx", "next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
+    environment: &page-env
+      NODE_EXTRA_CA_CERTS: /run/secrets/ca.crt
+      NEXT_TELEMETRY_DISABLED: "1"
+      GATEWAY_URL: https://api-gateway:8080
+      OIDC_ISSUER: https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_vpSKW3G8p
+      APP_ORIGIN: https://${CIRCLEUP_DOMAIN}
+      STORAGE_ORIGIN: https://photos.${CIRCLEUP_DOMAIN}
+      LIVEKIT_ORIGIN: wss://calls.${CIRCLEUP_DOMAIN}
+      MAP_ORIGIN: https://tiles.openfreemap.org
+      OIDC_CLIENT_ID: ${CIRCLEUP_WEB_CLIENT_ID:?}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 768m
+    secrets:
+      - source: circleup_ca_cert
+        target: ca.crt
+    networks: [edge_net]
+    restart: unless-stopped
+
+  admin:
+    <<: *page
+    image: circleup-admin:online
+    command: ["npx", "next", "start", "--hostname", "0.0.0.0", "--port", "3200"]
+    environment:
+      <<: *page-env
+      APP_ORIGIN: https://admin.${CIRCLEUP_DOMAIN}
+      OIDC_CLIENT_ID: ${CIRCLEUP_ADMIN_CLIENT_ID:?}
+
+  phone-gateway-edge:
+    command: ["-W", "-db", "-f", "/etc/circleup/phone-gateway-edge.cfg", "-f", "/etc/circleup/api-edge.cfg"]
+    volumes:
+      - ../online/api-edge.cfg:/etc/circleup/api-edge.cfg:ro
+    ports: !reset []
+
+  object-storage-edge:
+    networks: [storage_net, media_net, edge_net]
+    ports: !reset []
+
+  object-storage:
+    environment:
+      MINIO_API_CORS_ALLOW_ORIGIN: https://${CIRCLEUP_DOMAIN}
+
+  media-svc:
+    environment:
+      CIRCLEUP_S3_PUBLIC_ENDPOINT: https://photos.${CIRCLEUP_DOMAIN}
+
+  call-svc:
+    environment:
+      CIRCLEUP_LIVEKIT_PUBLIC_URL: wss://calls.${CIRCLEUP_DOMAIN}
+
+  livekit:
+    environment:
+      NODE_IP: ${CIRCLEUP_PUBLIC_ADDRESS:?the server's fixed address}
+      LIVEKIT_TURN_DOMAIN: calls.${CIRCLEUP_DOMAIN}
+
+  livekit-net:
+    ports: !override
+      - "7881:7881/tcp"
+      - "3478:3478/udp"
+      - "50000-50099:50000-50099/udp"
+
+volumes:
+  caddy_data:
+  caddy_config:
