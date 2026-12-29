@@ -27,7 +27,8 @@ def test_workflows_are_read_only_and_use_no_repository_secrets():
         workflow = yaml.safe_load(text)
         assert workflow["permissions"] == {"contents": "read"}, name
         assert {job: values["permissions"] for job, values in workflow["jobs"].items() if "permissions" in values} == (
-            {"publish": {"contents": "read", "packages": "write"}} if name == "cd-images.yml" else {}), name
+            {"publish": {"contents": "read", "packages": "write"}, "deploy": {"contents": "read", "id-token": "write"}}
+            if name == "cd-images.yml" else {}), name
         assert not re.search(r"\$\{\{[^}]*secrets\.", text) and "pull_request_target" not in text, name
 
 
@@ -43,3 +44,8 @@ def test_only_a_merge_into_a_release_branch_publishes_images():
     services = {p.name for p in (REPO / "services").iterdir() if (p / "Dockerfile").is_file()}
     names = services | {"gateway", "livekit", "web", "admin"}
     assert all(set(workflow["jobs"][job]["strategy"]["matrix"]["name"]) == names for job in ("build", "publish"))
+
+
+def test_the_server_is_updated_only_after_every_image_of_the_release_branch():
+    job = yaml.safe_load(WORKFLOWS["cd-images.yml"])["jobs"]["deploy"]
+    assert job["if"].startswith("github.ref == 'refs/heads/release/v1.0.0' &&") and "publish" in job["needs"]

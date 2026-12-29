@@ -11,18 +11,30 @@ One server in Mumbai runs the same images as the laptop. The laptop's demo does 
 | `admin.NAME…` | Admin portal, only from `CIRCLEUP_ADMIN_ADDRESS` |
 
 `Caddyfile` is the only way in on ports 80 and 443. `api-edge.cfg` holds the limits: for one internet address 50 requests in 10 seconds without
-sign-in, and 500 in all. `online.yaml` comes last:
+sign-in, and 500 in all.
 
-```sh
-docker compose --env-file .env -p circleup -f infra/compose/compose.yaml -f infra/compose/storage-browser.yaml \
-  -f infra/compose/livekit.yaml -f infra/compose/phone-gateway.yaml -f infra/compose/push.yaml -f infra/compose/email.yaml \
-  -f infra/online/online.yaml --profile services up -d --no-build --wait
-```
+## Create the server
 
-`.env` on the server needs `CIRCLEUP_DOMAIN`, `CIRCLEUP_PUBLIC_ADDRESS`, `CIRCLEUP_ADMIN_ADDRESS`, `CIRCLEUP_WEB_CLIENT_ID`, `CIRCLEUP_ADMIN_CLIENT_ID` and the SMTP
-settings. New passwords and certificates are made on the server with `scripts/infra/bootstrap-secrets.mjs`. The database starts empty.
+Costs money or credits. Only after Pranesh's yes.
 
-**The server itself** is described in `infra/terraform`. Creating, changing or deleting it needs Pranesh's yes each time. A stopped server still costs money for its
-disk and its fixed address.
+1. Optional, in AWS Systems Manager, Parameter Store, as `SecureString`: `/circleup/firebase-key` (the whole key file), `/circleup/smtp-username` and
+   `/circleup/smtp-password`. Without them CircleUp runs, but sends no push messages or no emails.
+2. CloudFormation in Mumbai, *Create stack*, upload `server.yaml`, name `circleup`. The server installs itself and starts the newest version.
+3. In DuckDNS, enter the output `ServerAddress` as the address of the name.
+4. In GitHub, *Settings, Secrets and variables, Actions, Variables*: `AWS_DEPLOY_ROLE`, `AWS_INSTANCE` and `AWS_DOCUMENT` from the outputs. None is secret. From then on
+   every merge into the release branch updates the server.
 
-**Known limits:** the website's own pages have no limit for one address. Relayed calls over port 443 do not work, because Caddy uses that port.
+## What happens at an update
+
+`deploy.sh` fetches the images of the commit, makes a backup, migrates the databases, starts everything and asks for the pages. If that fails, the version from before
+comes back. Calls that are going on are cut. New passwords and certificates were made on the server itself, and the database started empty.
+
+Your own address changed and the admin portal does not open? Put the new one into the parameter `/circleup/admin-address` and run the last update again.
+
+**Look inside:** EC2, select the server, *Connect, Session Manager*. The first start is in `/var/log/circleup-first.log`.
+
+**Stop and delete:** a stopped server still costs its disk and address. Deleting the stack deletes everything, also the data and the backups on it.
+Never *update* the stack without looking at the change set first: a newer Ubuntu image replaces the server and its data.
+
+**Known limits:** the website's own pages have no limit for one address. Relayed calls over port 443 do not work, because Caddy uses that port. The backups are on the
+same server.
