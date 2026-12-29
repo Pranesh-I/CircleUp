@@ -1,2 +1,4 @@
 # Deliberately wrong password used to test that PostgreSQL rejects it (CU-014).
 30f04fba6c9e35b0fd580252e44eda92d909dee8:scripts/infra/check-databases.sh:generic-api-key:41
+# The path of a folder in a shell variable, not a secret (CU-257).
+8f1750246478ee4cf0033bfa6555f3ed2b5dae14:infra/online/deploy.sh:generic-api-key:20
