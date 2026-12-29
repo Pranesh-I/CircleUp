@@ -4,7 +4,9 @@ import * as SecureStore from "expo-secure-store";
 import { api } from "@/auth";
 import { nativeCalls } from "@/calls/native";
 import { unwrap, withKey } from "@/lib/api/client";
+import { isOpen } from "./chat";
 import { Registration, type Ports, type Registered } from "./registration";
+import { chatOf } from "./tap";
 
 const GENERAL = "general";
 const KEY = "circleup.push";
@@ -23,9 +25,14 @@ export const registration = new Registration(ports);
 export async function prepareChannels(): Promise<void> {
   nativeCalls?.prepare();
   await Notifications.setNotificationChannelAsync(GENERAL, { name: "Groups, events and expenses", importance: Notifications.AndroidImportance.DEFAULT });
+  // Appears at the top of the screen. The server names this channel.
+  await Notifications.setNotificationChannelAsync("messages", { name: "Messages", importance: Notifications.AndroidImportance.HIGH });
 }
 
 /** While the app is in front. Calls do not come this way: modules/incoming-call takes them. */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  handleNotification: async ({ request }) => {
+    const isNews = !isOpen(chatOf(request.content.data));
+    return { shouldShowBanner: isNews, shouldShowList: isNews, shouldPlaySound: false, shouldSetBadge: false };
+  },
 });

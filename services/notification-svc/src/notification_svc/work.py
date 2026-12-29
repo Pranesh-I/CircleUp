@@ -19,7 +19,7 @@ from circleup_events import Job
 from circleup_events.jobs import JobHandler
 
 from . import store, texts
-from .models import Channel, Delivery, DeliveryState, Device, DirectMessage, Notification, NotificationState
+from .models import Channel, Delivery, DeliveryState, Device, DirectMessage, Notification, NotificationState, jobs
 from .peers import GroupClient, IdentityClient, PeerUnavailable
 from .providers import Outgoing, PermanentFailure, Provider, Providers, TemporaryFailure, UnknownAddress
 
@@ -48,7 +48,7 @@ class Work:
     providers: Providers
 
     def handlers(self) -> Mapping[str, JobHandler]:
-        return {store.FAN_OUT: self.fan_out, store.DELIVER: self.deliver}
+        return {store.FAN_OUT: self.fan_out, store.DELIVER: self.deliver, store.FORGET: self.forget}
 
     async def fan_out(self, session: AsyncSession, job: Job) -> None:
         """Put an accepted notification into the list and start its other deliveries. Repeated if Group does not answer."""
@@ -57,22 +57,25 @@ class Work:
             return
         allowed = _in_time(notification.expire_time) and await self._may_see(notification)
         if not _in_time(notification.expire_time):  # also if Group took too long
-            notification.state = NotificationState.EXPIRED.value
+            notification.state, notification.preview = NotificationState.EXPIRED.value, None
             return
         if not allowed:
-            notification.state = NotificationState.SKIPPED.value
+            notification.state, notification.preview = NotificationState.SKIPPED.value, None
             return
-        choice = await store.choice(session, notification.account_id)
+        choice, to_phones = await store.choice(session, notification.account_id), False
         for channel in Channel:
             if not choice.wants(channel, notification.kind):
                 continue
             if channel is Channel.PUSH:
                 for device in await store.devices(session, notification.account_id):
+                    to_phones = True
                     await store.start_delivery(session, Delivery(
                         notification_id=notification.notification_id, channel=channel.value, device_id=device.device_id))
             elif notification.kind not in texts.APP_ONLY:
                 await store.start_delivery(session, Delivery(
                     notification_id=notification.notification_id, channel=channel.value))
+        if not to_phones:
+            notification.preview = None
         # Last, so that hardly any time passes until the commit makes it visible.
         notification.state, notification.deliver_time = NotificationState.DELIVERED.value, store.now()
 
@@ -114,6 +117,13 @@ class Work:
                 await store.schedule_attempt(session, delivery, due)
                 log.warning("%s delivery %s failed %d times (%s); it is retried", delivery.channel, delivery.delivery_id,
                             delivery.attempts, delivery.error)
+        if isinstance(source, Notification) and source.preview is not None and delivery.state != DeliveryState.PENDING:
+            # A job of its own: it runs after this result is stored, so the last of several deliveries sees all the others.
+            await jobs.schedule(session, store.FORGET, str(delivery.delivery_id), store.now(),
+                                {"notification_id": str(source.notification_id)})
+
+    async def forget(self, session: AsyncSession, job: Job) -> None:
+        await store.forget_preview(session, uuid.UUID(job.payload["notification_id"]))
 
     async def _source(self, session: AsyncSession, delivery: Delivery) -> Notification | DirectMessage:
         found: Notification | DirectMessage | None
@@ -133,7 +143,8 @@ class Work:
             return Outgoing(delivery_id, source.address, title, body, expire_time=source.expire_time)
         if not await self._may_see(source):
             raise _Ended(DeliveryState.SKIPPED, "NOT_A_MEMBER")
-        if not (await store.choice(session, source.account_id)).wants(delivery.channel, source.kind):
+        choice = await store.choice(session, source.account_id)
+        if not choice.wants(delivery.channel, source.kind):
             raise _Ended(DeliveryState.SKIPPED, "SWITCHED_OFF")
         title, body = texts.NOTICES[source.kind]
         if delivery.channel != Channel.PUSH:
@@ -145,6 +156,8 @@ class Work:
         if device is None or device.account_id != source.account_id:  # signed out, or somebody else signed in
             raise _Ended(DeliveryState.SKIPPED, "NO_DEVICE")
         data = {**source.data, "notification_id": str(source.notification_id), "kind": source.kind}
+        if not choice.hide_previews:
+            title, body = texts.push(source.kind, source.preview)
         return Outgoing(delivery_id, device.push_token, title, body, data, device.platform, source.expire_time)
 
     async def _may_see(self, notification: Notification) -> bool:

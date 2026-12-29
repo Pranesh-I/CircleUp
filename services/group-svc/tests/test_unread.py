@@ -89,19 +89,26 @@ async def test_strangers_and_former_members_have_nothing_unread(world, fails):
         await mark(world, member, group_id, 1)
 
 
-async def test_a_lively_conversation_is_one_notification_until_somebody_looks(world):
+async def test_every_message_is_announced_to_everybody_who_has_not_seen_it(world):
     group_id, (owner, reader, away) = await world.group_of(3)
-    first = await send(world, owner, group_id, "secret words")
+    first = await send(world, owner, group_id, "hello there")
     await mark(world, reader, group_id, first.sequence)  # has the conversation open
     assert await announced(world, group_id) == [[away]]
     notice = next(r for r in world.notification.notices if r.group_id == group_id)
-    assert (notice.kind, dict(notice.data)) == (n.NOTIFICATION_KIND_CHAT_MESSAGE, {"group_id": group_id})
-    assert "secret" not in str(notice)
-    second = await send(world, owner, group_id)
-    assert await announced(world, group_id) == [[away], [reader]], "the one who was told already is left in peace"
-    await mark(world, away, group_id, second.sequence)
-    await send(world, reader, group_id)
-    assert await announced(world, group_id) == [[away], [reader], sorted([owner, away])]
+    group = (await world.call(owner, "GetGroup", g.GetGroupRequest(group_id=group_id))).group
+    assert (notice.kind, dict(notice.data)) == (n.NOTIFICATION_KIND_CHAT_MESSAGE, {
+        "group_id": group_id, "group_name": group.name, "author_name": world.identity.people[owner].name, "text": "hello there"})
+    await send(world, owner, group_id)
+    assert await announced(world, group_id) == [[away], sorted([reader, away])], "also those who were told before"
+
+
+async def test_a_long_message_is_shortened_and_a_missing_name_holds_nothing_up(world):
+    group_id, (owner, member) = await world.group_of(2)
+    await send(world, owner, group_id, "x" * 2000)
+    world.identity.down = True
+    assert await announced(world, group_id) == [[member]]
+    data = next(r for r in world.notification.notices if r.group_id == group_id).data
+    assert (data["text"], data["author_name"]) == ("x" * 199 + "…", "")
 
 
 async def test_nobody_is_told_about_a_deleted_or_old_message(world):

@@ -47,8 +47,9 @@ class NotificationService(notification_pb2_grpc.NotificationServiceServicer):
         deduplication_id = _deduplication_id(request)
         if expire_time and expire_time <= store.now():
             return m.SendNotificationResponse()  # too late: nothing to store, and nothing for the caller to repeat
+        preview = {name: data.pop(name) for name in texts.PREVIEWS.get(kind, ()) if name in data}
         async with self._deps.sessions.begin() as session:
-            await store.accept(session, deduplication_id, accounts, kind, data, group_id, expire_time)
+            await store.accept(session, deduplication_id, accounts, kind, data, group_id, expire_time, preview)
         # The same for a repeat, which stored nothing further.
         return m.SendNotificationResponse(accepted_count=len(accounts))
 
@@ -117,7 +118,8 @@ class NotificationService(notification_pb2_grpc.NotificationServiceServicer):
         if not request.HasField("preferences"):
             raise InvalidArgument("preferences is required")
         new = request.preferences
-        choice = store.Choice(new.push_enabled, new.email_enabled, new.sms_enabled, frozenset(map(_kind, new.muted_kinds)))
+        choice = store.Choice(new.push_enabled, new.email_enabled, new.sms_enabled, frozenset(map(_kind, new.muted_kinds)),
+                              new.hide_previews)
         async with self._deps.sessions.begin() as session:
             await store.choose(session, account_id, choice)
         return m.UpdatePreferencesResponse(preferences=_preferences(choice))
@@ -179,4 +181,4 @@ def _notification(notification: Notification) -> m.Notification:
 
 def _preferences(choice: store.Choice) -> m.Preferences:
     return m.Preferences(push_enabled=choice.push, email_enabled=choice.email, sms_enabled=choice.sms,
-                         muted_kinds=[_KIND + kind for kind in sorted(choice.muted)])
+                         muted_kinds=[_KIND + kind for kind in sorted(choice.muted)], hide_previews=choice.hide_previews)

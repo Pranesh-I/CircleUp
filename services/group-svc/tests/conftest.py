@@ -179,7 +179,7 @@ async def running(db_engine, pki, rules):
                                 ("call-svc", call_pb2_grpc.add_CallServiceServicer_to_server, created.calls)):
                             to = await stack.enter_async_context(serve(name, [lambda s, a=add, f=fake: a(f, s)], pki))
                             channels.append(await stack.enter_async_context(connect(name, to, "group-svc")))
-                        created.outbound = Outbound(*channels)
+                        created.outbound = Outbound(*channels, IdentityClient(to_identity))
                         yield created
 
 

@@ -85,9 +85,9 @@ class World:
         reply = await self.call(account_id, "RegisterDevice", m.RegisterDeviceRequest(platform=platform, push_token=token))
         return reply.device_id, token
 
-    async def prefer(self, account_id: str, *, push=True, email=False, sms=False, muted=()) -> m.Preferences:
+    async def prefer(self, account_id: str, *, push=True, email=False, sms=False, muted=(), hide=False) -> m.Preferences:
         return (await self.call(account_id, "UpdatePreferences", m.UpdatePreferencesRequest(preferences=m.Preferences(
-            push_enabled=push, email_enabled=email, sms_enabled=sms, muted_kinds=muted)))).preferences
+            push_enabled=push, email_enabled=email, sms_enabled=sms, muted_kinds=muted, hide_previews=hide)))).preferences
 
     async def listed(self, account_id: str, **values) -> list[m.Notification]:
         return list((await self.call(account_id, "ListNotifications", m.ListNotificationsRequest(**values))).notifications)

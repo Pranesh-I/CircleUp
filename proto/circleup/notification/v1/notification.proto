@@ -116,6 +116,8 @@ message Preferences {
   bool email_enabled = 2;
   bool sms_enabled = 3;
   repeated NotificationKind muted_kinds = 4;
+  // Notifications on phones say only what kind of news there is, without names and words.
+  bool hide_previews = 5;
 }
 
 message SendNotificationRequest {

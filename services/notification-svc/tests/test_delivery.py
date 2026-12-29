@@ -54,6 +54,57 @@ async def test_email_and_sms_go_to_the_oldest_verified_address(world):
     assert not world.push.attempts
 
 
+WORDS = {"group_name": "Weekend\n trip", "author_name": "Asha", "text": "Where are\nyou?"}
+
+
+async def announce(world, *accounts, **words) -> None:
+    await world.notify(*accounts, kind=m.NOTIFICATION_KIND_CHAT_MESSAGE, data={"group_id": "g1", **WORDS, **words})
+
+
+async def test_a_push_message_shows_who_wrote_what_and_nothing_of_it_is_kept(world, caplog):
+    account = world.new_account()
+    tokens = [(await world.register(account))[1] for _ in range(2)]
+    world.push.failures = [TemporaryFailure("DOWN")]
+    with caplog.at_level(logging.DEBUG):
+        await announce(world, account)
+        await world.run_jobs()
+        assert (await world.notification(account)).preview == WORDS, "one phone still waits for it"
+        await world.later(HOUR)
+    for token in tokens:
+        (sent,) = world.push.to(token)
+        assert (sent.title, sent.body) == ("Weekend trip", "Asha: Where are you?")
+        assert not set(WORDS) & set(sent.data)
+    assert (await world.notification(account)).preview is None
+    (listed,) = await world.listed(account)
+    assert (listed.title, listed.body) == texts.NOTICES["CHAT_MESSAGE"] and dict(listed.data) == {"group_id": "g1"}
+    assert "Asha" not in caplog.text and "Where" not in caplog.text
+
+
+async def test_whoever_hides_previews_gets_only_the_kind_of_news(world):
+    account = world.new_account()
+    _, token = await world.register(account)
+    await announce(world, account)
+    await world.prefer(account, hide=True)  # counts at the moment of sending
+    await world.run_jobs()
+    (sent,) = world.push.to(token)
+    assert (sent.title, sent.body) == texts.NOTICES["CHAT_MESSAGE"]
+    assert (await world.notification(account)).preview is None
+
+
+async def test_words_are_not_kept_for_somebody_without_a_phone(world):
+    account = world.new_account()
+    await announce(world, account)
+    await world.run_jobs()
+    assert (await world.notification(account)).preview is None
+
+
+def test_a_push_message_without_all_its_words():
+    assert texts.push("CHAT_MESSAGE", {**WORDS, "author_name": ""}) == ("Weekend trip", "Where are you?")
+    for preview in ({**WORDS, "group_name": " "}, None):
+        assert texts.push("CHAT_MESSAGE", preview) == texts.NOTICES["CHAT_MESSAGE"]
+    assert texts.push("INCOMING_CALL", None) == texts.NOTICES["INCOMING_CALL"]
+
+
 async def test_new_chat_messages_never_go_out_as_email_or_sms(world):
     account = world.new_account()
     _, token = await world.register(account)

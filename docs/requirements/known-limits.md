@@ -18,7 +18,10 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | Organizations are not shown in the apps | Decided on 28 December. The server still has them, and the admin portal keeps their pages under `/organizations`, outside the menu |
 | "Fewer payments" is only a suggestion | People settle what they owe each other directly, and the other person confirms it |
 | Chat has text only: no editing, no reporting of a single message | Not built |
-| New messages bring one notification for each group until its chat is opened, not one for each message. Never as email or SMS | Decided, so that a busy group does not fill the phone |
+| Every new message brings a notification, but the phone keeps only the newest one of each group. Never as email or SMS | So that a busy group does not fill the phone |
+| With "Show names and messages", the group's name, the author's name and up to 200 letters of a message pass through Google's notification service. The switch is on until somebody turns it off | Decided by Pranesh on 29 December. CircleUp itself erases them as soon as they have been sent |
+| A message that is deleted later stays in a notification that is already on a phone | Not built |
+| The notification of a call names no group and no person | Not built |
 | Blocking somebody hides their chat messages and their invitations inside CircleUp. It does not stop an invitation by email or link, and calls, photos, events and expenses of shared groups work as before | Both people stay members, and a group has to stay complete for everybody |
 | A poll cannot be changed or opened again, and has no closing time | Not built |
 | A photo is in one folder at most, and a folder has no folders inside | Kept simple |

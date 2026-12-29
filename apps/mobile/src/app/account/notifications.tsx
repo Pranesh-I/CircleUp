@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { type Change, changePreferences, isOn, KINDS, loadPreferences, type Preferences } from "@/account/notifications";
+import { type Change, changePreferences, isOn, KINDS, loadPreferences, type Preferences, showsWords } from "@/account/notifications";
 import { api } from "@/auth";
 import { Problem, Screen } from "@/expenses/parts";
 import { Card, ErrorNote, Loading, Switch, Text } from "@/ui/parts";
@@ -33,8 +33,9 @@ function Choices({ loaded }: { loaded: Preferences }) {
       <View>
         <Switch label="Notifications on your phones" isOn={hasAny} isDisabled={save.isPending} onChange={(on) => change({ isOn: on })} />
         {KINDS.map(([kind, label]) => <Switch key={kind} label={label} isOn={hasAny && isOn(preferences, kind)} isDisabled={save.isPending || !hasAny} onChange={(on) => change({ kind, isOn: on })} />)}
+        <Switch label="Show names and messages" isOn={hasAny && showsWords(preferences)} isDisabled={save.isPending || !hasAny} onChange={(on) => change({ showsWords: on })} />
       </View>
-      <Text kind="extra">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. New messages come once for each group, until you open its chat.</Text>
+      <Text kind="extra">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words. They then pass through Google’s notification service. Without it, your phone only says that there is a new message.</Text>
     </Card>
   );
 }

@@ -1,4 +1,5 @@
-"""What people read. Notices are deliberately general: a lock screen or mailbox must not show private group data."""
+"""What people read. Notices are general. Only a push message can say more, and only to somebody who has not switched
+that off (``PREVIEWS``). A mailbox and the list in the app never get names or words of a conversation."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -24,6 +25,9 @@ LIVE_KINDS = frozenset({"INCOMING_CALL", "CALL_ENDED"})
 #: Only in the app and as push: a conversation would fill a mailbox and cost an SMS each time.
 APP_ONLY = LIVE_KINDS | {"CHAT_MESSAGE"}
 
+#: What a sender may add for the push message. It is kept apart from the notification's data.
+PREVIEWS = {"CHAT_MESSAGE": ("group_name", "author_name", "text")}
+
 #: Messages to an address, with the data that each one needs.
 DIRECT = {
     "CONTACT_VERIFICATION": ("Your CircleUp code", "Your code is {code}. Do not share it with anybody.", ("code",)),
@@ -36,6 +40,15 @@ DIRECT = {
         "You are invited to the group {group_name} on CircleUp. Open CircleUp and sign in with this address to answer. "
         "If you are new, choose Create an account and use this address.", ("group_name",)),
 }
+
+
+def push(kind: str, preview: Mapping[str, str] | None) -> tuple[str, str]:
+    """Title and body of a push message. Without ``preview`` the general ones."""
+    # On one line, because people choose the names and write the words.
+    group, author, text = (" ".join((preview or {}).get(name, "").split()) for name in PREVIEWS["CHAT_MESSAGE"])
+    if kind != "CHAT_MESSAGE" or not group or not text:
+        return NOTICES[kind]
+    return group, f"{author}: {text}" if author else text
 
 
 def direct(kind: str, data: Mapping[str, str]) -> tuple[str, str]:

@@ -57,7 +57,7 @@ class Application:
                         secure_channel("location-svc", tls) as location, secure_channel("call-svc", tls) as call):
                 identity, rules = IdentityClient(to_identity), StoredRules()
                 succession = Succession(Store(rules), identity)
-                runner = JobRunner(jobs, sessions, {**Outbound(notification, location, call).handlers(),
+                runner = JobRunner(jobs, sessions, {**Outbound(notification, location, call, identity).handlers(),
                                                     **succession.job_handlers()})
                 handlers = {**succession.event_handlers(), **audit.EVENT_HANDLERS}
                 async with event_workers(broker, messaging, sessions, handlers, jobs=runner):

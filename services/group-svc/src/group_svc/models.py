@@ -197,13 +197,14 @@ class ChatMessage(Base):
 
 
 class ChatRead(Base):
-    """How far somebody has seen a conversation, and the newest message that they were told about. No history is kept."""
+    """How far somebody has seen a conversation. No history is kept."""
 
     __tablename__ = "chat_reads"
 
     group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.group_id"), primary_key=True)
     account_id: Mapped[str] = mapped_column(Text, primary_key=True)
     read_sequence: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    #: Not used since CU-254: every message is announced. Kept for the version from before.
     notified_sequence: Mapped[int] = mapped_column(BigInteger, server_default="0")
 
     __table_args__ = (

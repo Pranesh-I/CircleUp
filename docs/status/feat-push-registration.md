@@ -16,3 +16,20 @@ then deletes the address, asks for a new one and registers that. It registers ea
 **Not known:** why Google dropped the address.
 
 **With the app that is installed now:** signing out and in again also gives a new address.
+
+## CU-254: every message notifies, with names and words
+
+| Part | Status |
+| --- | --- |
+| Every message notifies everybody who has not seen it. Before, only the first one until the chat was opened | Code and tests done |
+| The wait before a notification is 3 seconds, not 5. Open chats ask every 2 seconds, so less would notify people who are reading | Code and tests done |
+| Messages have their own Android channel, "Messages", that appears at the top of the screen. They wake a sleeping phone | Code done. **Open:** not tried on the phone |
+| The notification shows group, author and up to 200 letters. "Show names and messages" in Settings hides them, on phone and web | Code and tests done |
+| No notification for the chat on the screen. Opening a chat takes its notification away | Code and tests done. **Open:** not tried on the phone |
+
+**Found on 29 December:** the messages of 12:20 to 12:22 and of 12:28 (IST) were never sent to the phone, because of the rule "once until the chat is read". The one of 12:27:46 arrived
+at 12:27:54 with the app closed.
+
+**Contract, approved by Pranesh on 29 December:** `Preferences.hide_previews`. Migration `0004` of Notification only adds two columns.
+**Privacy:** the words are kept apart from the notification, are never listed or logged, and are erased when the last push message has ended. Somebody who hides them: they are not sent to Google.
+**Not built:** names in the notification of a call. That needs two more additions to the contract between the services.
