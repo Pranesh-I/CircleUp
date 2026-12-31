@@ -900,6 +900,24 @@ export interface paths {
         delete: operations["deleteChatMessage"];
         options?: never;
         head?: never;
+        /** @description Only the author, within 15 minutes of sending. Later it fails with FAILED_PRECONDITION. The text from before is not kept. */
+        patch: operations["editChatMessage"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/messages/{messageId}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description One reaction of each member for each message. Another one replaces it, and none removes it. Repeating it changes nothing. */
+        put: operations["setChatReaction"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -1867,18 +1885,44 @@ export interface components {
             sequence: string;
             /**
              * Format: int64
-             * @description From one increasing sequence of the group. Deleting a message gives it a new, higher one.
+             * @description From one increasing sequence of the group. Deleting or editing a message, or reacting to it, gives it a new, higher one.
              */
             change: string;
             accountId: string;
-            /** @description Empty once deleted. */
+            /** @description Empty once deleted, and for a photo without words. */
             text: string;
             /** Format: date-time */
             createTime?: string;
             deleted: boolean;
             /** @description The caller has blocked the author. The text is left out and deleted is set, so that an older app shows nothing of it either. */
             hidden: boolean;
+            /** @description Absent unless this message answers another one. An app that has the newer state of that message shows it instead. */
+            quote?: components["schemas"]["ChatQuote"];
+            /** @description At most one entry for each kind. */
+            reactions: components["schemas"]["ChatReaction"][];
+            /**
+             * Format: date-time
+             * @description Absent if the message was never edited.
+             */
+            editTime?: string;
+            /** @description A photo of the group's album, or empty. Media decides who may load it, so an app says that it is not available when loading fails, for example after the photo was deleted. */
+            photoId: string;
         };
+        ChatQuote: {
+            messageId: string;
+            /** @description This and the next two are empty if the message was deleted or the caller has blocked its author. */
+            accountId: string;
+            /** @description At most the first 200 characters. */
+            text: string;
+            photoId: string;
+        };
+        ChatReaction: {
+            kind: components["schemas"]["ChatReactionKind"];
+            /** @description Who reacted, first one first. Without people whom the caller has blocked. Never empty. */
+            accountIds: string[];
+        };
+        /** @enum {string} */
+        ChatReactionKind: "CHAT_REACTION_KIND_UNSPECIFIED" | "CHAT_REACTION_KIND_THUMBS_UP" | "CHAT_REACTION_KIND_HEART" | "CHAT_REACTION_KIND_LAUGH" | "CHAT_REACTION_KIND_SURPRISED" | "CHAT_REACTION_KIND_SAD" | "CHAT_REACTION_KIND_THANKS";
         CloseGroupResponse: {
             group?: components["schemas"]["Group"];
         };
@@ -2075,6 +2119,13 @@ export interface components {
         DeleteReportedPhotoResponse: Record<string, never>;
         /** @enum {string} */
         DevicePlatform: "DEVICE_PLATFORM_UNSPECIFIED" | "DEVICE_PLATFORM_ANDROID" | "DEVICE_PLATFORM_IOS" | "DEVICE_PLATFORM_WEB";
+        EditChatMessageBody: {
+            /** @description As in SendChatMessageRequest. */
+            text?: string;
+        };
+        EditChatMessageResponse: {
+            message?: components["schemas"]["ChatMessage"];
+        };
         EndCallResponse: {
             call?: components["schemas"]["Call"];
         };
@@ -2745,10 +2796,21 @@ export interface components {
             maximumCallDurationSeconds?: number;
         };
         SendChatMessageBody: {
-            /** @description 1 to 2000 characters. */
+            /** @description 1 to 2000 characters. May be empty with a photo. */
             text?: string;
+            /** @description The message_id of the message that this one answers, from the same group and not deleted. Empty for none. */
+            replyTo?: string;
+            /** @description A photo that is in the group's album. Empty for none. */
+            photoId?: string;
         };
         SendChatMessageResponse: {
+            message?: components["schemas"]["ChatMessage"];
+        };
+        SetChatReactionBody: {
+            /** @description UNSPECIFIED or left out removes the caller's reaction. */
+            kind?: components["schemas"]["ChatReactionKind"];
+        };
+        SetChatReactionResponse: {
             message?: components["schemas"]["ChatMessage"];
         };
         SetMediaStateBody: {
@@ -5082,6 +5144,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteChatMessageResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    editChatMessage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditChatMessageBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditChatMessageResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setChatReaction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatReactionBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetChatReactionResponse"];
                 };
             };
             default: components["responses"]["Error"];

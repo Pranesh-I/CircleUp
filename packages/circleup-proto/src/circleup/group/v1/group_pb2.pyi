@@ -95,6 +95,16 @@ class ImageType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     IMAGE_TYPE_JPEG: _ClassVar[ImageType]
     IMAGE_TYPE_PNG: _ClassVar[ImageType]
     IMAGE_TYPE_WEBP: _ClassVar[ImageType]
+
+class ChatReactionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CHAT_REACTION_KIND_UNSPECIFIED: _ClassVar[ChatReactionKind]
+    CHAT_REACTION_KIND_THUMBS_UP: _ClassVar[ChatReactionKind]
+    CHAT_REACTION_KIND_HEART: _ClassVar[ChatReactionKind]
+    CHAT_REACTION_KIND_LAUGH: _ClassVar[ChatReactionKind]
+    CHAT_REACTION_KIND_SURPRISED: _ClassVar[ChatReactionKind]
+    CHAT_REACTION_KIND_SAD: _ClassVar[ChatReactionKind]
+    CHAT_REACTION_KIND_THANKS: _ClassVar[ChatReactionKind]
 GROUP_STATUS_UNSPECIFIED: GroupStatus
 GROUP_STATUS_PENDING: GroupStatus
 GROUP_STATUS_ACTIVE: GroupStatus
@@ -148,6 +158,13 @@ IMAGE_TYPE_UNSPECIFIED: ImageType
 IMAGE_TYPE_JPEG: ImageType
 IMAGE_TYPE_PNG: ImageType
 IMAGE_TYPE_WEBP: ImageType
+CHAT_REACTION_KIND_UNSPECIFIED: ChatReactionKind
+CHAT_REACTION_KIND_THUMBS_UP: ChatReactionKind
+CHAT_REACTION_KIND_HEART: ChatReactionKind
+CHAT_REACTION_KIND_LAUGH: ChatReactionKind
+CHAT_REACTION_KIND_SURPRISED: ChatReactionKind
+CHAT_REACTION_KIND_SAD: ChatReactionKind
+CHAT_REACTION_KIND_THANKS: ChatReactionKind
 
 class RuleSet(_message.Message):
     __slots__ = ("registration_minimum_age", "registration_maximum_age", "join_minimum_age", "join_maximum_age", "group_minimum_size", "group_maximum_size", "location_enabled", "images_enabled", "expenses_enabled", "calls_enabled", "events_enabled", "accepted_image_types", "maximum_image_bytes", "group_storage_bytes", "maximum_call_participants", "maximum_call_duration_seconds")
@@ -249,8 +266,28 @@ class Member(_message.Message):
     last_seen_time: _timestamp_pb2.Timestamp
     def __init__(self, account_id: _Optional[str] = ..., role: _Optional[_Union[MemberRole, str]] = ..., join_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., online: _Optional[bool] = ..., last_seen_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
+class ChatReaction(_message.Message):
+    __slots__ = ("kind", "account_ids")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_IDS_FIELD_NUMBER: _ClassVar[int]
+    kind: ChatReactionKind
+    account_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, kind: _Optional[_Union[ChatReactionKind, str]] = ..., account_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ChatQuote(_message.Message):
+    __slots__ = ("message_id", "account_id", "text", "photo_id")
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
+    message_id: str
+    account_id: str
+    text: str
+    photo_id: str
+    def __init__(self, message_id: _Optional[str] = ..., account_id: _Optional[str] = ..., text: _Optional[str] = ..., photo_id: _Optional[str] = ...) -> None: ...
+
 class ChatMessage(_message.Message):
-    __slots__ = ("message_id", "sequence", "change", "account_id", "text", "create_time", "deleted", "hidden")
+    __slots__ = ("message_id", "sequence", "change", "account_id", "text", "create_time", "deleted", "hidden", "quote", "reactions", "edit_time", "photo_id")
     MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     CHANGE_FIELD_NUMBER: _ClassVar[int]
@@ -259,6 +296,10 @@ class ChatMessage(_message.Message):
     CREATE_TIME_FIELD_NUMBER: _ClassVar[int]
     DELETED_FIELD_NUMBER: _ClassVar[int]
     HIDDEN_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_FIELD_NUMBER: _ClassVar[int]
+    REACTIONS_FIELD_NUMBER: _ClassVar[int]
+    EDIT_TIME_FIELD_NUMBER: _ClassVar[int]
+    PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
     message_id: str
     sequence: int
     change: int
@@ -267,7 +308,11 @@ class ChatMessage(_message.Message):
     create_time: _timestamp_pb2.Timestamp
     deleted: bool
     hidden: bool
-    def __init__(self, message_id: _Optional[str] = ..., sequence: _Optional[int] = ..., change: _Optional[int] = ..., account_id: _Optional[str] = ..., text: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., deleted: _Optional[bool] = ..., hidden: _Optional[bool] = ...) -> None: ...
+    quote: ChatQuote
+    reactions: _containers.RepeatedCompositeFieldContainer[ChatReaction]
+    edit_time: _timestamp_pb2.Timestamp
+    photo_id: str
+    def __init__(self, message_id: _Optional[str] = ..., sequence: _Optional[int] = ..., change: _Optional[int] = ..., account_id: _Optional[str] = ..., text: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., deleted: _Optional[bool] = ..., hidden: _Optional[bool] = ..., quote: _Optional[_Union[ChatQuote, _Mapping]] = ..., reactions: _Optional[_Iterable[_Union[ChatReaction, _Mapping]]] = ..., edit_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., photo_id: _Optional[str] = ...) -> None: ...
 
 class UnreadChat(_message.Message):
     __slots__ = ("group_id", "count")
@@ -538,12 +583,16 @@ class UpdateGroupResponse(_message.Message):
     def __init__(self, group: _Optional[_Union[Group, _Mapping]] = ...) -> None: ...
 
 class SendChatMessageRequest(_message.Message):
-    __slots__ = ("group_id", "text")
+    __slots__ = ("group_id", "text", "reply_to", "photo_id")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
+    REPLY_TO_FIELD_NUMBER: _ClassVar[int]
+    PHOTO_ID_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     text: str
-    def __init__(self, group_id: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
+    reply_to: str
+    photo_id: str
+    def __init__(self, group_id: _Optional[str] = ..., text: _Optional[str] = ..., reply_to: _Optional[str] = ..., photo_id: _Optional[str] = ...) -> None: ...
 
 class SendChatMessageResponse(_message.Message):
     __slots__ = ("message",)
@@ -584,6 +633,38 @@ class DeleteChatMessageRequest(_message.Message):
 class DeleteChatMessageResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
+
+class EditChatMessageRequest(_message.Message):
+    __slots__ = ("group_id", "message_id", "text")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    message_id: str
+    text: str
+    def __init__(self, group_id: _Optional[str] = ..., message_id: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
+
+class EditChatMessageResponse(_message.Message):
+    __slots__ = ("message",)
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    message: ChatMessage
+    def __init__(self, message: _Optional[_Union[ChatMessage, _Mapping]] = ...) -> None: ...
+
+class SetChatReactionRequest(_message.Message):
+    __slots__ = ("group_id", "message_id", "kind")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    message_id: str
+    kind: ChatReactionKind
+    def __init__(self, group_id: _Optional[str] = ..., message_id: _Optional[str] = ..., kind: _Optional[_Union[ChatReactionKind, str]] = ...) -> None: ...
+
+class SetChatReactionResponse(_message.Message):
+    __slots__ = ("message",)
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    message: ChatMessage
+    def __init__(self, message: _Optional[_Union[ChatMessage, _Mapping]] = ...) -> None: ...
 
 class MarkChatReadRequest(_message.Message):
     __slots__ = ("group_id", "sequence")

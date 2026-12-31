@@ -185,14 +185,35 @@ class ChatMessage(Base):
     #: The Idempotency-Key. Kept here, because a stored response would keep the text of a deleted message.
     send_key: Mapped[str] = mapped_column(Text)
     create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    #: The answered message, of the same group. Never its words: they are gone when it is deleted.
+    reply_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("chat_messages.message_id"))
+    #: Of the group's album. Media decides who may load it. NULL once deleted.
+    photo_id: Mapped[uuid.UUID | None]
+    edit_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
 
     __table_args__ = (
-        CheckConstraint(f"char_length(text) BETWEEN 1 AND {MESSAGE_LENGTH}", name="text_length"),
+        CheckConstraint(f"char_length(text) <= {MESSAGE_LENGTH} AND (text <> '' OR photo_id IS NOT NULL)", name="text_length"),
         CheckConstraint("sequence > 0 AND change >= sequence", name="change_follows_sequence"),
         UniqueConstraint("group_id", "sequence"),
         UniqueConstraint("group_id", "change"),
         UniqueConstraint("group_id", "account_id", "send_key"),
         Index(None, "account_id", "create_time"),
+    )
+
+
+class ChatReaction(Base):
+    """One person's reaction to one message. ``kind`` is a ChatReactionKind without its prefix."""
+
+    __tablename__ = "chat_reactions"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_messages.message_id"), primary_key=True)
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    create_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('THUMBS_UP', 'HEART', 'LAUGH', 'SURPRISED', 'SAD', 'THANKS')", name="kind_known"),
+        Index(None, "account_id"),
     )
 
 
