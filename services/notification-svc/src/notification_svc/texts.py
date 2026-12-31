@@ -52,8 +52,10 @@ def push(kind: str, preview: Mapping[str, str] | None) -> tuple[str, str]:
     return group, f"{author}: {text}" if author else text
 
 
-def direct(kind: str, data: Mapping[str, str]) -> tuple[str, str]:
+def direct(kind: str, data: Mapping[str, str], web: str = "") -> tuple[str, str]:
+    """``web`` is the address of the website, for an invitation. Whoever got one may not know it."""
     title, body, needed = DIRECT[kind]
     # A name is chosen by a person: on one line it cannot add lines or headers to a message.
     values = {name: " ".join(data[name].split()) for name in needed}
-    return title.format(**values), body.format(**values)
+    link = f"\n\n{web}" if web and kind != "CONTACT_VERIFICATION" else ""
+    return title.format(**values), body.format(**values) + link

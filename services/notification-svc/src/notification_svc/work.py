@@ -46,6 +46,8 @@ class Work:
     group: GroupClient
     identity: IdentityClient
     providers: Providers
+    #: Where people open CircleUp. Without it, messages name no address.
+    web: str = ""
 
     def handlers(self) -> Mapping[str, JobHandler]:
         return {store.FAN_OUT: self.fan_out, store.DELIVER: self.deliver, store.FORGET: self.forget}
@@ -139,7 +141,7 @@ class Work:
         delivery_id = str(delivery.delivery_id)
         if isinstance(source, DirectMessage):
             assert source.address is not None and source.data is not None  # noqa: S101 - erased only when it ends
-            title, body = texts.direct(source.kind, source.data)
+            title, body = texts.direct(source.kind, source.data, self.web)
             return Outgoing(delivery_id, source.address, title, body, expire_time=source.expire_time)
         if not await self._may_see(source):
             raise _Ended(DeliveryState.SKIPPED, "NOT_A_MEMBER")
