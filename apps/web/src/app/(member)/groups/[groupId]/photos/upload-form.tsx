@@ -55,6 +55,7 @@ export function UploadForm({ groupId, types, maximumBytes, folderId }: { groupId
     setChosen(files.map((file) => ({ file, caption: "" })));
     setAdded([]);
     setStarted(undefined);
+    setInvalid(undefined); // It was about the choice before.
     // One after the other: large photos need much memory while they are read.
     for (const file of files) {
       if (latest.current !== files) return;
@@ -127,13 +128,13 @@ export function UploadForm({ groupId, types, maximumBytes, folderId }: { groupId
     <form ref={form} onSubmit={submit} noValidate className="max-w-[35rem]">
       <ErrorNotice error={error} messages={UPLOAD_MESSAGES} />
       {note && <Notice>{note}</Notice>}
-      <fieldset disabled={isBusy}>
+      <fieldset disabled={isBusy} className="min-w-0">
         <Field
           name="photo" type="file" multiple label="Photos" accept={types.join(",")} error={invalid} onChange={(event) => void choose(event)}
           hint={`Choose one or several, at most ${formatBytes(maximumBytes)} each. The place where a photo was taken is removed before others can see it.`}
         />
         {chosen.length > 0 && (
-          <ul aria-label="Chosen photos" className="mb-4 grid gap-3">
+          <ul aria-label="Chosen photos" className="mb-4 grid grid-cols-1 gap-3">
             {chosen.map(({ file, caption, preview }, i) => (
               <li key={i} className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a copy that exists only on this page */}
