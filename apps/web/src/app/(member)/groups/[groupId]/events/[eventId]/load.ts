@@ -15,6 +15,6 @@ export function loadEvent(path: string, groupId: string, eventId: string) {
     const isActive = group.status === "GROUP_STATUS_ACTIVE";
     // Cancelling is possible in every group that can be looked at.
     const canCancel = isOpen(event.status) && (event.creatorAccountId === account.accountId || group.ownerAccountId === account.accountId);
-    return { me: account, event, isActive, canAnswer: isOpen(event.status) && isActive, canCancel, canChange: canCancel && isActive };
+    return { me: account, event, groupName: group.name, isActive, canAnswer: isOpen(event.status) && isActive, canCancel, canChange: canCancel && isActive };
   }));
 }

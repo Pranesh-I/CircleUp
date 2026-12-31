@@ -3,6 +3,7 @@ import { BackLink, Badge, Card, Columns, Notice, PageHeader } from "@/components
 import { ReportButton } from "@/components/report-button";
 import { unwrap } from "@/lib/api/client";
 import { currentName, describeReminder, formatEventTime } from "@/lib/event-time";
+import { spotOf } from "@/lib/circle-day";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
@@ -12,7 +13,9 @@ import { ANSWERS, eventLabel, isOpen } from "../status";
 import { YourTime } from "../your-time";
 import { Answer } from "./answer";
 import { EventControls } from "./controls";
+import { CircleDay } from "./day";
 import { loadEvent } from "./load";
+import { loadDay } from "./load-day";
 
 export const metadata: Metadata = { title: "Event" };
 
@@ -20,20 +23,26 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
   const { groupId, eventId } = await params;
   const back = `/groups/${encodeURIComponent(groupId)}/events`;
   const path = `${back}/${encodeURIComponent(eventId)}`;
-  const { me, event, isActive, canAnswer, canCancel, canChange } = await loadEvent(path, groupId, eventId);
-  const { rsvps, members, names } = await asMember(path, (api) => openOr(back, async () => {
-    const [rsvps, members] = await Promise.all([
+  const { me, event, groupName, isActive, canAnswer, canCancel, canChange } = await loadEvent(path, groupId, eventId);
+  const { rsvps, members, names, day } = await asMember(path, (api) => openOr(back, async () => {
+    const [rsvps, members, day] = await Promise.all([
       allPages(async (pageToken) => {
         const list = await unwrap(api.GET("/v1/groups/{groupId}/events/{eventId}/rsvps", { params: { path: { groupId, eventId }, query: { pageSize: 100, pageToken } } }));
         return { items: list.rsvps, next: list.nextPageToken };
       }),
       allMembers(api, groupId),
+      loadDay(api, groupId, event),
     ]);
-    return { rsvps, members, names: await loadNames(api, [...members.map((m) => m.accountId), event.creatorAccountId].filter(Boolean)) };
+    const others = [
+      event.creatorAccountId, ...(day.photos ?? []).map((photo) => photo.uploaderAccountId), ...(day.book?.expenses ?? []).map((one) => one.payerAccountId),
+      ...(day.book?.debts ?? []).flatMap((debt) => [debt.debtorAccountId, debt.creditorAccountId]),
+    ];
+    return { rsvps, members, day, names: await loadNames(api, [...members.map((m) => m.accountId), ...others].filter(Boolean)) };
   }));
   const nameOf = (id: string) => (id === me.accountId ? `${me.displayName} (you)` : names?.get(id) || "Unknown member");
   const label = eventLabel(event.status);
   const { place } = event;
+  const spot = spotOf(place);
   const silent = members.filter((m) => !rsvps.some((r) => r.accountId === m.accountId));
   const answers = [...ANSWERS.map(([value, text]) => ({ text, people: rsvps.filter((r) => r.answer === value) })), { text: "No answer yet", people: silent }];
 
@@ -44,6 +53,10 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
         <p>{formatEventTime(event.startTime, event.endTime, event.timeZone)} ({currentName(event.timeZone)})</p>
         <YourTime start={event.startTime} end={event.endTime} zone={event.timeZone} />
       </PageHeader>
+      <CircleDay
+        groupId={groupId} groupName={groupName} event={event} day={day} me={me.accountId} isActive={isActive} hasMap={!!config().mapOrigin} hasPhotos={!!config().storageOrigin}
+        names={{ ...Object.fromEntries(names ?? []), [me.accountId]: `${me.displayName} (you)` }} coming={rsvps.filter((r) => r.answer === "RSVP_ANSWER_YES").length}
+      />
       <Columns side={(
         <Card title="Details">
         {event.description && <p className="mb-4 break-words whitespace-pre-wrap">{event.description}</p>}
@@ -54,7 +67,9 @@ export default async function EventPage({ params }: PageProps<"/groups/[groupId]
               <dd className="min-w-0 break-words">
                 {place.name && <p>{place.name}</p>}
                 {place.address && <p>{place.address}</p>}
-                {place.latitude !== undefined && place.longitude !== undefined && <p className="text-sm text-muted">Position: {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}</p>}
+                {spot && <p className="text-sm text-muted">Position: {spot.latitude.toFixed(5)}, {spot.longitude.toFixed(5)}</p>}
+                {/* Only whoever presses it tells Google Maps where the event is. */}
+                <a href={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: spot ? `${spot.latitude},${spot.longitude}` : [place.name, place.address].filter(Boolean).join(", ") })}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline">Directions in Google Maps</a>
               </dd>
             </>
           )}

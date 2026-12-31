@@ -138,6 +138,11 @@ export class FakeGateway {
     this.#groups.get(groupId)!.calendar.shift(eventId, minutes);
   }
 
+  /** Leave for an event or arrive as this person, from another device. */
+  goAs(groupId: string, eventId: string, username: string, step: Schemas["JourneyStep"]): void {
+    this.#groups.get(groupId)!.calendar.go(eventId, this.#accounts.get(username)!.accountId, step);
+  }
+
   forgetEventCreator(groupId: string, eventId: string): void {
     this.#groups.get(groupId)!.calendar.forgetCreator(eventId);
   }
@@ -749,7 +754,7 @@ export class FakeGateway {
     },
     listPhotos: (call) => {
       const { album } = this.#viewed(call);
-      const { items, nextPageToken } = page(album.photos.filter((p) => !call.query.get("folderId") || p.folderId === this.#folderOf(call, call.query.get("folderId")!).folderId), call.query);
+      const { items, nextPageToken } = page(album.photos.filter((p) => isWithin(p.createTime, call.query, "create")).filter((p) => !call.query.get("folderId") || p.folderId === this.#folderOf(call, call.query.get("folderId")!).folderId), call.query);
       return { photos: items.map((p) => ({ ...p, thumbnailReady: !album.thumbnailsHeld })), nextPageToken };
     },
     getPhoto: (call) => {
@@ -859,7 +864,7 @@ export class FakeGateway {
       return { expense: group.ledger.create(call.account!.accountId, memberIds(group), call.body) };
     },
     listExpenses: (call) => {
-      const { items, nextPageToken } = page(this.#viewed(call).ledger.expenses, call.query);
+      const { items, nextPageToken } = page(this.#viewed(call).ledger.expenses.filter((e) => isWithin(e.expenseTime, call.query, "expense")), call.query);
       return { expenses: items, nextPageToken };
     },
     getExpense: (call) => ({ expense: this.#viewed(call).ledger.find(call.path.expenseId!) }),
@@ -934,6 +939,16 @@ export class FakeGateway {
       return { callId: kind && group.calls.start(call.account!.accountId, kind, memberIds(group), eventId).callId };
     },
     setRsvp: (call) => ({ rsvp: this.#active(call).calendar.answer(call.path.eventId!, call.account!.accountId, call.body.answer as Schemas["RsvpAnswer"]) }),
+    getCircleDay: (call) => {
+      const group = this.#viewed(call);
+      return { day: group.calendar.day(call.path.eventId!, memberIds(group)) };
+    },
+    setJourney: (call) => {
+      requireKey(call);
+      const group = this.#active(call);
+      group.calendar.go(call.path.eventId!, call.account!.accountId, call.body.step as Schemas["JourneyStep"]);
+      return { day: group.calendar.day(call.path.eventId!, memberIds(group)) };
+    },
     listRsvps: (call) => {
       const group = this.#viewed(call);
       const { items, nextPageToken } = page(group.calendar.answers(call.path.eventId!, memberIds(group)), call.query);
@@ -1259,6 +1274,11 @@ function requireKey({ key }: Call): void {
 }
 const reservedBytes = (album: Album) => [...album.uploads.values()].reduce((sum, u) => sum + (u.state === "pending" ? u.byteSize : 0), 0);
 const usedBytes = (album: Album) => album.photos.reduce((sum, photo) => sum + Number(photo.byteSize), 0);
+
+const isWithin = (time: string | undefined, query: URLSearchParams, name: string) => {
+  const [after, before] = [query.get(`${name}After`), query.get(`${name}Before`)];
+  return (!after || Date.parse(time!) >= Date.parse(after)) && (!before || Date.parse(time!) < Date.parse(before));
+};
 
 function page<T>(items: T[], query: URLSearchParams): { items: T[]; nextPageToken: string } {
   const start = Number(query.get("pageToken") || 0);

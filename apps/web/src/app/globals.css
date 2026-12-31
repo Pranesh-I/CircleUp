@@ -1019,3 +1019,19 @@ main:has(.home) > .skeleton-page { display: none; }
   }
   .home-group { animation: none; }
 }
+
+/* Circle Day: the day of an event on its own page. */
+.story { margin-bottom: 1.25rem; border-radius: 22px; padding: 1.5rem; color: var(--on-fill); background: var(--fill); box-shadow: var(--shadow-card); }
+.story h2 { margin-bottom: 1rem; font: 700 2rem/2.25rem var(--font-baloo), system-ui, sans-serif; overflow-wrap: anywhere; }
+.story-day { font-weight: 600; }
+.story dl { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-bottom: 1rem; }
+.story dl > div { display: grid; }
+.story dd { font: 700 1.75rem/2rem var(--font-baloo), system-ui, sans-serif; }
+.story-first { margin-bottom: 1rem; font-size: 1.125rem; font-weight: 600; }
+.day-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.day-photos .chat-photo { width: 100%; margin: 0; }
+.day-map .map-canvas { height: 20rem; min-height: 0; }
+/* What a press on the button chooses. */
+.has-cross section > div > .map-canvas::after {
+  content: "+"; position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; pointer-events: none; font: 700 2.5rem/1 system-ui, sans-serif; color: #b00020; text-shadow: 0 0 4px #ffffff, 0 0 4px #ffffff;
+}

@@ -21,10 +21,14 @@ interface SharingState {
   begin: (sharing: Sharing, position?: Position) => void;
   /** What the server knows, also from other devices. */
   know: (sharing: Sharing[]) => void;
+  /** Where this device is, while it sends. */
+  position?: Position;
+  /** Whoever has arrived somewhere. False if it may still be visible to this group. */
+  stopIn: (groupId: string) => Promise<boolean>;
   /** Before signing out. False if it may still be visible to others. */
   stopAll: () => Promise<boolean>;
 }
-const Context = createContext<SharingState>({ sharing: [], begin: () => undefined, know: () => undefined, stopAll: async () => true });
+const Context = createContext<SharingState>({ sharing: [], begin: () => undefined, know: () => undefined, stopIn: async () => true, stopAll: async () => true });
 export const useSharing = () => useContext(Context);
 
 /** One's own sharing, on every page: that it goes on must always be visible, with a way to stop it. Only in memory. */
@@ -78,16 +82,17 @@ export function SharingProvider({ children }: { children: ReactNode }) {
   const { run } = useAction((api, all: Sharing[]) => Promise.all(all.map(({ groupId, sessionId }) => unwrap(
     api.POST("/v1/groups/{groupId}/location/sessions/{sessionId}/stop", { params: { path: { groupId, sessionId }, header: withKey(crypto.randomUUID()) } }),
   ))));
-  const stopAll = useEffectEvent(async () => {
-    if (!sharing.length) return true;
+  const stopSome = useEffectEvent(async (groupId?: string) => {
+    const some = sharing.filter((one) => !groupId || one.groupId === groupId);
+    if (!some.length) return true;
     let isStopped = false;
-    await run(sharing, () => { isStopped = true; for (const one of sharing) forget(one.sessionId); });
+    await run(some, () => { isStopped = true; for (const one of some) forget(one.sessionId); });
     return isStopped;
   });
-  const stopRef = useRef<() => Promise<boolean>>(async () => true);
-  useEffect(() => { stopRef.current = () => stopAll(); }, []);
+  const stopRef = useRef<(groupId?: string) => Promise<boolean>>(async () => true);
+  useEffect(() => { stopRef.current = (groupId) => stopSome(groupId); }, []);
 
-  const value = useMemo(() => ({ sharing, begin, know, stopAll: () => stopRef.current() }), [sharing, begin, know]);
+  const value = useMemo(() => ({ sharing, position, begin, know, stopIn: (groupId: string) => stopRef.current(groupId), stopAll: () => stopRef.current() }), [sharing, position, begin, know]);
   return (
     <Context value={value}>
       {sharing.length > 0 && (

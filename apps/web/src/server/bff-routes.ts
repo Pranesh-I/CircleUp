@@ -52,6 +52,7 @@ const ALLOWED: readonly Operation[] = [
   "POST /v1/groups/{groupId}/events/{eventId}/cancel",
   "POST /v1/groups/{groupId}/events/{eventId}/call-or-notify",
   "PUT /v1/groups/{groupId}/events/{eventId}/rsvp",
+  "PUT /v1/groups/{groupId}/events/{eventId}/journey",
   "POST /v1/groups/{groupId}/polls",
   "PUT /v1/groups/{groupId}/polls/{pollId}/vote",
   "POST /v1/groups/{groupId}/polls/{pollId}/close",
