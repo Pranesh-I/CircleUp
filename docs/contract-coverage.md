@@ -186,6 +186,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | FR-02, OPEN-04: list, remove, leave, transfer ownership | `ListMembers`, `RemoveMember`, `LeaveGroup`, `TransferOwnership` | Covered |  |
 | Added on 26 December: the group's conversation | `SendChatMessage`, `ListChatMessages`, `DeleteChatMessage` | Covered |  |
 | Added on 28 December: unread messages; block a user | `MarkChatRead`, `ListUnreadChats`, `BlockAccount`, `UnblockAccount`, `ListBlockedAccounts` | Covered |  |
+| Added on 31 December: replies, reactions, edited messages and photos in the conversation | `SendChatMessage`, `EditChatMessage`, `SetChatReaction` | Covered |  |
 | Added on 26 December: who has the app open | `ReportPresence`, `ListMembers` | Covered |  |
 | OPEN-04: close a group | `CloseGroup` | Covered |  |
 | NFR-04, OPEN-06: decide every action with current rules | `Authorize` | Covered |  |
@@ -330,6 +331,12 @@ These were not in your list. Please check them.
 5. `RulesChanged`: a lowered call limit or duration had no way to reach active calls (PDF p. 17).
 6. `group_id` on notifications, so that former members are skipped (PDF p. 6).
 7. Position updates return 202, because they are queued and not yet stored (PDF p. 21).
+
+**Added on 31 December 2026, approved by Pranesh**
+
+These only add. An app from before still works, but shows a photo without words as an empty message.
+
+1. Group: `EditChatMessage`, `SetChatReaction`; `reply_to` and `photo_id` when a message is sent; `quote`, `reactions`, `edit_time` and `photo_id` on chat messages.
 
 **Added on 28 December 2026, approved by Pranesh**
 

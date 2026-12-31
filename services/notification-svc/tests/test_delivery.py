@@ -11,7 +11,9 @@ from sqlalchemy import select, update
 
 from circleup.identity.v1 import identity_pb2 as i
 from circleup.notification.v1 import notification_pb2 as m
+from circleup_grpc import ConfigurationError
 from notification_svc import peers, texts, work
+from notification_svc.app import web_origin
 from notification_svc.models import Delivery, Device, DirectMessage, Notification
 from notification_svc.providers import DeliveryFailure, PermanentFailure, TemporaryFailure, UnknownAddress
 
@@ -443,3 +445,22 @@ def test_every_kind_has_a_text():
 def test_a_name_cannot_add_lines_or_placeholders_to_a_message():
     title, body = texts.direct("ORGANIZATION_INVITATION", {"organization_name": "A\r\nBcc: x {token}", "token": "t"})
     assert title == "Invitation to A Bcc: x {token}" and "\n" not in body and body.endswith(": t")
+
+
+def test_an_invitation_names_the_website_and_a_code_does_not():
+    web = "https://circleup.example"
+    assert texts.direct("GROUP_INVITATION", {"group_name": "Hikers"}, web)[1].endswith(f"this address.\n\n{web}")
+    assert "http" not in texts.direct("GROUP_INVITATION", {"group_name": "Hikers"})[1]
+    assert "http" not in texts.direct("CONTACT_VERIFICATION", {"code": "123456"}, web)[1]
+
+
+@pytest.mark.parametrize(("value", "origin"), [
+    ("", ""), ("https://a.example/", "https://a.example"), ("http://localhost:3000", "http://localhost:3000"),
+    ("http://a.example", None), ("https://a.example/x", None), ("javascript:x", None)])
+def test_the_address_of_the_website_is_checked(monkeypatch, value, origin):
+    monkeypatch.setenv("CIRCLEUP_WEB_ORIGIN", value)
+    if origin is None:
+        with pytest.raises(ConfigurationError):
+            web_origin()
+    else:
+        assert web_origin() == origin

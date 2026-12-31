@@ -125,6 +125,16 @@ class GroupServiceStub:
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.SerializeToString,
                 response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.FromString,
                 _registered_method=True)
+        self.EditChatMessage = channel.unary_unary(
+                '/circleup.group.v1.GroupService/EditChatMessage',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.EditChatMessageRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.EditChatMessageResponse.FromString,
+                _registered_method=True)
+        self.SetChatReaction = channel.unary_unary(
+                '/circleup.group.v1.GroupService/SetChatReaction',
+                request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.SetChatReactionRequest.SerializeToString,
+                response_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.SetChatReactionResponse.FromString,
+                _registered_method=True)
         self.MarkChatRead = channel.unary_unary(
                 '/circleup.group.v1.GroupService/MarkChatRead',
                 request_serializer=circleup_dot_group_dot_v1_dot_group__pb2.MarkChatReadRequest.SerializeToString,
@@ -388,6 +398,20 @@ class GroupServiceServicer:
 
     def DeleteChatMessage(self, request, context):
         """Only the author. The text is erased and the message stays as deleted.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def EditChatMessage(self, request, context):
+        """Only the author, within 15 minutes of sending. Later it fails with FAILED_PRECONDITION. The text from before is not kept.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SetChatReaction(self, request, context):
+        """One reaction of each member for each message. Another one replaces it, and none removes it. Repeating it changes nothing.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -663,6 +687,16 @@ def add_GroupServiceServicer_to_server(servicer, server):
                     servicer.DeleteChatMessage,
                     request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.FromString,
                     response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.SerializeToString,
+            ),
+            'EditChatMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.EditChatMessage,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.EditChatMessageRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.EditChatMessageResponse.SerializeToString,
+            ),
+            'SetChatReaction': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetChatReaction,
+                    request_deserializer=circleup_dot_group_dot_v1_dot_group__pb2.SetChatReactionRequest.FromString,
+                    response_serializer=circleup_dot_group_dot_v1_dot_group__pb2.SetChatReactionResponse.SerializeToString,
             ),
             'MarkChatRead': grpc.unary_unary_rpc_method_handler(
                     servicer.MarkChatRead,
@@ -1287,6 +1321,60 @@ class GroupService:
             '/circleup.group.v1.GroupService/DeleteChatMessage',
             circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageRequest.SerializeToString,
             circleup_dot_group_dot_v1_dot_group__pb2.DeleteChatMessageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def EditChatMessage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/EditChatMessage',
+            circleup_dot_group_dot_v1_dot_group__pb2.EditChatMessageRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.EditChatMessageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetChatReaction(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.group.v1.GroupService/SetChatReaction',
+            circleup_dot_group_dot_v1_dot_group__pb2.SetChatReactionRequest.SerializeToString,
+            circleup_dot_group_dot_v1_dot_group__pb2.SetChatReactionResponse.FromString,
             options,
             channel_credentials,
             insecure,

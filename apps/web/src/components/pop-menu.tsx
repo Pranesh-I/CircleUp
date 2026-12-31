@@ -7,11 +7,14 @@ import Link from "./link";
 
 export type PopItem = { label: string; icon: IconName; isDanger?: boolean } & ({ href: string } | { onSelect: () => void });
 
+/** Small things to choose from, in a row above the actions. */
+export interface PopChoice { text: string; name: string; isChosen: boolean; onSelect: () => void }
+
 const GAP_PX = 6;
 const MOVED_PX = 8;
 
 /** A few actions behind one button. The list grows out of that button, to the side with more room. */
-export function PopMenu({ label, items, className, children }: { label: string; items: PopItem[]; className: string; children: ReactNode }) {
+export function PopMenu({ label, items, choices = [], className, children }: { label: string; items: PopItem[]; choices?: PopChoice[]; className: string; children: ReactNode }) {
   const isReady = useIsReady();
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -41,13 +44,13 @@ export function PopMenu({ label, items, className, children }: { label: string; 
     box.style.top = `${isAbove ? from.top - GAP_PX - height : from.bottom + GAP_PX}px`;
     box.style.left = `${Math.max(8, isRight ? from.right - width : from.left)}px`;
     box.style.transformOrigin = `${isRight ? "right" : "left"} ${isAbove ? "bottom" : "top"}`;
-    box.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    box.querySelector<HTMLElement>("[role^=menuitem]")?.focus({ preventScroll: true });
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    const all = [...list.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    const all = [...list.current!.querySelectorAll<HTMLElement>("[role^=menuitem]")];
     const at = all.indexOf(document.activeElement as HTMLElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1 + all.length, Home: 0, End: all.length - 1 }[event.key];
+    const to = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1 + all.length, ArrowLeft: at - 1 + all.length, Home: 0, End: all.length - 1 }[event.key];
     if (event.key === "Tab") list.current!.hidePopover();
     if (to === undefined) return;
     event.preventDefault();
@@ -58,6 +61,13 @@ export function PopMenu({ label, items, className, children }: { label: string; 
     <>
       <button ref={button} type="button" disabled={!isReady} aria-label={label} aria-haspopup="menu" aria-controls={id} className={className} onClick={open}>{children}</button>
       <div ref={list} id={id} popover="auto" role="menu" aria-label={label} className="pop-menu" onKeyDown={onKeyDown}>
+        {choices.length > 0 && (
+          <div role="group" aria-label="Reactions" className="pop-choices">
+            {choices.map(({ text, name, isChosen, onSelect }) => (
+              <button key={name} type="button" role="menuitemradio" aria-checked={isChosen} aria-label={name} tabIndex={-1} disabled={!isReady} onClick={() => { list.current!.hidePopover(); onSelect(); }}>{text}</button>
+            ))}
+          </div>
+        )}
         {items.map((item) => {
           const content = <><Icon name={item.icon} />{item.label}</>;
           const common = { role: "menuitem", tabIndex: -1, className: item.isDanger ? "is-danger" : undefined };

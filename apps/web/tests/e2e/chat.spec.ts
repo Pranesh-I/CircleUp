@@ -1,5 +1,8 @@
 import { expect, gateway, signIn, test } from "./fixtures";
 
+/** 2 by 2 pixels. */
+const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGNwaDgARAwKCQ5ABAAjjgSBYslEfgAAAABJRU5ErkJggg==";
+
 async function hikers(username: string) {
   const ravi = `${username}-ravi`;
   await gateway("register", username, "Asha");
@@ -35,7 +38,7 @@ test("members write to each other, and a deleted message disappears for both", a
   await expect(page.getByRole("log").getByText("Me <b>!</b>")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Options for your message/ })).toHaveCount(1);
   await page.getByRole("button", { name: "Options for the message: Me" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Copy", "Block this person"]); // Nobody else's can be deleted.
+  await expect(page.getByRole("menuitem")).toHaveText(["Reply", "Copy", "Block this person"]); // Nobody else's can be deleted.
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Options for your message: Who brings" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -63,6 +66,109 @@ test("a message that fails stays, and sent again it appears once", async ({ page
   await expect(page.getByText("Hello", { exact: true })).toHaveCount(1);
   await expect(page.getByText("Sending…")).toHaveCount(0);
   expect(await gateway("chatIn", groupId)).toHaveLength(1);
+});
+
+test("a reply shows the message above it, as it is now", async ({ page, username }) => {
+  const { ravi, groupId, path } = await hikers(username);
+  const question = await gateway("sayAs", groupId, ravi, "What time?");
+  await signIn(page, username, path);
+  const log = page.getByRole("log");
+  await page.getByRole("button", { name: "Options for the message: What time?" }).click();
+  await page.getByRole("menuitem", { name: "Reply" }).click();
+  await expect(page.getByText("Reply to Ravi")).toBeVisible();
+  const field = page.getByRole("textbox", { name: "Message Weekend hikers" });
+  await expect(field).toBeFocused();
+  await field.press("Escape");
+  await expect(page.getByText("Reply to Ravi")).toHaveCount(0);
+  await page.getByRole("button", { name: "Options for the message: What time?" }).click();
+  await page.getByRole("menuitem", { name: "Reply" }).click();
+  await field.fill("At 7");
+  await field.press("Enter");
+  await expect(page.getByText("Reply to Ravi")).toHaveCount(0);
+  await expect(log.getByRole("button", { name: /^In reply to: Ravi ?What time\?$/ })).toBeVisible();
+  await expect.poll(async () => (await gateway("chatIn", groupId))[1]?.quote?.messageId).toBe(question);
+  await log.getByRole("button", { name: /^In reply to: Ravi ?What time\?$/ }).click();
+  await expect(log.getByText("What time?", { exact: true }).first()).toBeInViewport();
+  await gateway("eraseIn", groupId, question);
+  await expect(log.getByText("Message not available")).toBeVisible();
+  await expect(log.getByText("At 7")).toBeVisible();
+});
+
+test("reactions show at once, and those of others arrive", async ({ page, username }) => {
+  const { ravi, groupId, path } = await hikers(username);
+  const id = await gateway("sayAs", groupId, ravi, "We made it!");
+  await signIn(page, username, path);
+  const options = page.getByRole("button", { name: "Options for the message: We made it!" });
+  await options.click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(6);
+  await page.getByRole("menuitemradio", { name: "Heart" }).click();
+  const mine = page.getByRole("button", { name: "❤️ You", exact: true });
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await gateway("reactAs", groupId, ravi, id, "CHAT_REACTION_KIND_HEART");
+  const both = page.getByRole("button", { name: /^❤️ (You, Ravi|Ravi, You)$/ });
+  await expect(both).toHaveText("❤️ 2");
+  await both.click();
+  await expect(page.getByRole("button", { name: "❤️ Ravi", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => (await gateway("chatIn", groupId))[0]!.reactions.map(({ accountIds }) => accountIds.length)).toEqual([1]);
+  // One that the server refuses does not stay.
+  await gateway("failNext", username, "setChatReaction", { status: 503, reason: "UNAVAILABLE" });
+  await options.click();
+  await page.getByRole("menuitemradio", { name: "Sad" }).click();
+  await expect(page.locator(".chat-foot").getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: "😢 You" })).toHaveCount(0);
+});
+
+test("one's own message can be edited, but not an old one", async ({ page, username }) => {
+  const { groupId, path } = await hikers(username);
+  await gateway("sayAs", groupId, username, "Long ago", { createTime: new Date(Date.now() - 16 * 60_000).toISOString() });
+  await gateway("sayAs", groupId, username, "At 7 am");
+  await signIn(page, username, path);
+  await page.getByRole("button", { name: "Options for your message: Long ago" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Reply", "Copy", "Delete"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "Message Weekend hikers" }).fill("Not finished");
+  await page.getByRole("button", { name: "Options for your message: At 7 am" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const field = page.getByRole("textbox", { name: "Edit your message" });
+  await expect(field).toHaveValue("At 7 am");
+  await gateway("failNext", username, "editChatMessage", { status: 503, reason: "UNAVAILABLE" });
+  await field.fill("At 7 pm");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".chat-foot").getByRole("alert")).toBeVisible();
+  await expect(field).toHaveValue("At 7 pm");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("log").getByText("At 7 pm")).toBeVisible();
+  await expect(page.getByRole("log").getByText("edited")).toBeVisible();
+  // What was being written before is still there.
+  await expect(page.getByRole("textbox", { name: "Message Weekend hikers" })).toHaveValue("Not finished");
+});
+
+test("photos go into the chat and into the album", async ({ page, username }) => {
+  const { ravi, groupId, path } = await hikers(username);
+  const photoId = await gateway("addPhoto", groupId, ravi, "", 1);
+  await gateway("sayAs", groupId, ravi, "", { photoId });
+  await signIn(page, username, path);
+  const log = page.getByRole("log");
+  await log.getByRole("button", { name: "Open the photo: Photo by Ravi" }).click();
+  await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+  const picker = page.locator("input[type=file]");
+  await picker.setInputFiles([{ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") }]);
+  await expect(page.getByText(/^notes\.txt: Choose a/)).toBeVisible();
+  const picture = (n: number) => ({ name: `lake ${n}.png`, mimeType: "image/png", buffer: Buffer.from(PICTURE, "base64") });
+  await picker.setInputFiles([picture(1), picture(2), picture(3)]);
+  await expect(page.getByRole("list", { name: "Chosen photos" }).getByRole("img")).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove lake 2.png" }).click();
+  await page.getByRole("textbox", { name: "Message Weekend hikers" }).fill("The lake");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(log.getByRole("button", { name: "Open the photo: The lake" })).toBeVisible();
+  await expect(log.getByRole("button", { name: "Open the photo: Photo by you" })).toBeVisible();
+  await expect(page.getByText("Sending…")).toHaveCount(0);
+  expect((await gateway("chatIn", groupId)).map(({ text, photoId }) => [text, Boolean(photoId)])).toEqual([["", true], ["The lake", true], ["", true]]);
+  await gateway("deletePhoto", groupId, photoId);
+  await page.reload();
+  await expect(log.getByText("This photo is no longer available")).toBeVisible();
 });
 
 test("the newest messages stand in view, older ones come while scrolling up", async ({ page, username }) => {

@@ -15,10 +15,11 @@ from group_svc import chat_api
 from group_svc.models import ChatMessage, Presence
 
 
-async def send(world, actor, group_id, text="Hello", key=None) -> g.ChatMessage:
+async def send(world, actor, group_id, text="Hello", key=None, **values) -> g.ChatMessage:
     token = idempotency_key_var.set(key or str(uuid.uuid4()))
     try:
-        return (await world.call(actor, "SendChatMessage", g.SendChatMessageRequest(group_id=group_id, text=text))).message
+        request = g.SendChatMessageRequest(group_id=group_id, text=text, **values)
+        return (await world.call(actor, "SendChatMessage", request)).message
     finally:
         idempotency_key_var.reset(token)
 

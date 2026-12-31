@@ -1,12 +1,12 @@
-# CU-256: the images of the online version. A pull request only builds and checks them. A merge into the release branch
+# CU-256: the images of the online version. A pull request only builds and checks them. A merge into main
 # also publishes them, publicly like the code, as ghcr.io/pranesh-i/circleup:<name>-<commit>.
 name: CircleUp images
 
 on:
   pull_request:
-    branches: ['release/*']
+    branches: [main]
   push:
-    branches: ['release/*']
+    branches: [main]
 
 permissions:
   contents: read
@@ -63,10 +63,17 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 100
       - name: Start CircleUp as on the server, twice
+        run: |
+          # The newest commit whose images are published; those of the last merge may still be in the making.
+          for images in $(git rev-list HEAD); do
+            for name in $NAMES; do docker manifest inspect "ghcr.io/pranesh-i/circleup:$name-$images" > /dev/null 2>&1 || continue 2; done
+            exec bash scripts/ci/rehearse-server.sh "$images"
+          done
+          echo "no commit with published images"; exit 1
         env:
-          IMAGES: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/ci/rehearse-server.sh "$IMAGES"
+          NAMES: identity-svc group-svc expense-svc location-svc media-svc call-svc event-svc notification-svc gateway livekit web admin
 
   publish:
     name: publish (${{ matrix.name }})
@@ -103,7 +110,7 @@ jobs:
   deploy:
     # CU-257: updates the server. Skipped until the server exists and its three names are variables of the repository.
     name: deploy
-    if: github.ref == 'refs/heads/release/v1.0.0' && vars.AWS_DEPLOY_ROLE != ''
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE != ''
     needs: [publish, server-code]
     runs-on: ubuntu-latest
     timeout-minutes: 35

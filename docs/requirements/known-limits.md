@@ -27,6 +27,10 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | A poll cannot be changed or opened again, and has no closing time | Not built |
 | A photo is in one folder at most, and a folder has no folders inside | Kept simple |
 | An open chat asks the server every 2 seconds | Simple and reliable for a demo. It was not tested with many people |
+| A photo sent in the chat is in the album of the group too, and uses its space. Deleting the message does not delete the photo | The album keeps the rules for size, space, location data and who may look. The apps say so before a message is deleted |
+| If a photo was uploaded but its message was removed before it was sent, the photo stays in the album | It can be deleted there |
+| After 15 minutes a message cannot be edited, only deleted. What it said before an edit is not kept | A later change could turn the meaning of the answers around |
+| An open chat learns about a deleted message at once, but a quote of a message that is not loaded changes only when the chat is opened again | The reply itself does not change when the message above it does |
 | "Online now" can stay for about two minutes after somebody has left | The apps report once a minute |
 
 ## Where it runs

@@ -23,7 +23,7 @@ from circleup_grpc import Conflict
 from . import blocks, chat, lifecycle
 from .identity import Check, IdentityClient, is_active
 from .invitations import WITHDRAWN
-from .models import ChatMessage, ChatRead, Invitation, InvitationAttempt, Membership, Presence, jobs, messaging
+from .models import ChatMessage, ChatReaction, ChatRead, Invitation, InvitationAttempt, Membership, Presence, jobs, messaging
 from .store import CURRENT, State, Store
 
 SUCCESSION_JOB = "pass_on_group"
@@ -51,11 +51,13 @@ class Succession:
         await session.execute(delete(Presence).where(Presence.account_id == account_id))
         await session.execute(delete(ChatRead).where(ChatRead.account_id == account_id))
         await blocks.forget(session, account_id)
-        # Also groups left long ago, because of the messages there. Always in the same order,
+        # Also groups left long ago, because of the messages and reactions there. Always in the same order,
         # so that two deletions cannot block each other.
         group_ids = sorted(set(await session.scalars(select(Membership.group_id).where(
-            Membership.account_id == account_id, CURRENT).union(select(ChatMessage.group_id).where(
-                ChatMessage.account_id == account_id, ChatMessage.text.is_not(None))))))
+            Membership.account_id == account_id, CURRENT).union(
+                select(ChatMessage.group_id).where(ChatMessage.account_id == account_id, ChatMessage.text.is_not(None)),
+                select(ChatMessage.group_id).join(ChatReaction, ChatReaction.message_id == ChatMessage.message_id)
+                .where(ChatReaction.account_id == account_id)))))
         for group_id in group_ids:
             state = await self._store.state(session, group_id, lock=True)
             await chat.erase(session, group_id, account_id)

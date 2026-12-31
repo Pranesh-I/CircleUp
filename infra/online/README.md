@@ -22,7 +22,7 @@ Costs money or credits. Only after Pranesh's yes.
 2. CloudFormation in Mumbai, *Create stack*, upload `server.yaml`, name `circleup`. The server installs itself and starts the newest version.
 3. In DuckDNS, enter the output `ServerAddress` as the address of the name.
 4. In GitHub, *Settings, Secrets and variables, Actions, Variables*: `AWS_DEPLOY_ROLE`, `AWS_INSTANCE` and `AWS_DOCUMENT` from the outputs. None is secret. From then on
-   every merge into the release branch updates the server.
+   every merge into `main` updates the server, while it is on.
 
 ## What happens at an update
 

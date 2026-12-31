@@ -86,7 +86,8 @@ class Outbound:
             author = (await self._identity.display_names({message.account_id})).get(message.account_id, "")
         except Unavailable:
             author = ""  # The news matters more than the name.
-        text = message.text if len(message.text) <= PREVIEW_LENGTH else message.text[:PREVIEW_LENGTH - 1] + "…"
+        words = f"\N{CAMERA} {message.text or 'Photo'}" if message.photo_id else message.text
+        text = words if len(words) <= PREVIEW_LENGTH else words[:PREVIEW_LENGTH - 1] + "…"
         group_id = str(message.group_id)
         idempotency_key_var.set(job.job_id)
         await self._notification.SendNotification(notification_pb2.SendNotificationRequest(

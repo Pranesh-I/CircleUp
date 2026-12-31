@@ -27,6 +27,8 @@ const ALLOWED: readonly Operation[] = [
   "POST /v1/groups/{groupId}/transfer-ownership",
   "DELETE /v1/groups/{groupId}/members/{accountId}",
   "POST /v1/groups/{groupId}/messages",
+  "PATCH /v1/groups/{groupId}/messages/{messageId}",
+  "PUT /v1/groups/{groupId}/messages/{messageId}/reaction",
   "DELETE /v1/groups/{groupId}/messages/{messageId}",
   "POST /v1/groups/{groupId}/messages/read",
   "POST /v1/groups/{groupId}/uploads",

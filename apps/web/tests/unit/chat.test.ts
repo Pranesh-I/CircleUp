@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Message, merge, runsOf, stillOutgoing } from "@/lib/chat";
+import { canEdit, type Message, merge, namesIn, peopleIn, quoteOf, reactionOf, runsOf, stillOutgoing, toMessage, whoReacted, withoutPerson, withReaction } from "@/lib/chat";
 import { FakeGateway } from "../fakes/gateway.ts";
 import type { FakeOidc } from "../fakes/oidc.ts";
 import { Browser, signIn, startOidc } from "./helpers";
 
-const say = (sequence: number, values: Partial<Message> = {}): Message => ({ id: `m${sequence}`, sequence, change: sequence, accountId: "ravi", name: "Ravi", text: `text ${sequence}`, isDeleted: false, isHidden: false, ...values });
+const FILE = { file: new File(["x"], "lake.png") };
+const say = (sequence: number, values: Partial<Message> = {}): Message => ({ id: `m${sequence}`, sequence, change: sequence, accountId: "ravi", name: "Ravi", text: `text ${sequence}`, isDeleted: false, isHidden: false, isEdited: false, photoId: "", reactions: [], ...values });
 const gone = (sequence: number, change: number) => say(sequence, { change, text: "", isDeleted: true });
 const ids = (messages: Message[]) => messages.map(({ id }) => id);
 
@@ -28,6 +29,50 @@ it("a message whose answer was lost does not stand there twice", () => {
   const mine = (sequence: number, text: string) => say(sequence, { accountId: "me", text });
   const outgoing = [{ key: "a", text: "ok" }, { key: "b", text: "ok" }, { key: "c", text: "later" }];
   expect(stillOutgoing(outgoing, [mine(1, "ok")], [mine(1, "ok"), mine(2, "ok"), say(3, { text: "later" })], "me").map(({ key }) => key)).toEqual(["b", "c"]);
+});
+
+describe("answers, reactions, edited messages and photos", () => {
+  const ravi = { accountId: "ravi", name: "Ravi" };
+  const mine = { accountId: "me", name: "Asha" };
+  const quote = { id: "m1", accountId: "ravi", name: "Ravi", text: "old", photoId: "" };
+
+  it("an answer shows what the message above it says now", () => {
+    const answer = say(2, { quote });
+    expect(quoteOf(answer, [])).toBe(quote);
+    expect(quoteOf(answer, [say(1, { text: "new" })])).toMatchObject({ accountId: "ravi", text: "new" });
+    expect(quoteOf(answer, [gone(1, 3)])).toMatchObject({ accountId: "", text: "" });
+    expect(quoteOf(answer, [say(1, { isHidden: true })])).toMatchObject({ accountId: "", text: "" });
+    expect(quoteOf(say(3), [say(1)])).toBeUndefined();
+  });
+  it("everybody has one reaction", () => {
+    const one = withReaction([], ravi, "CHAT_REACTION_KIND_HEART");
+    const two = withReaction(one, mine, "CHAT_REACTION_KIND_HEART");
+    expect(whoReacted(two, "me")).toBe("❤️ Ravi, You");
+    const changed = withReaction(two, mine, "CHAT_REACTION_KIND_SAD");
+    expect([whoReacted(changed, "me"), reactionOf(changed, "me")]).toEqual(["❤️ Ravi  😢 You", "CHAT_REACTION_KIND_SAD"]);
+    expect(withReaction(changed, mine, undefined)).toEqual(one);
+  });
+  it("nothing of a blocked person stays, also not in answers and reactions", () => {
+    const [bad, answer] = withoutPerson([say(1, { photoId: "p" }), say(2, { accountId: "me", quote, reactions: withReaction([], ravi, "CHAT_REACTION_KIND_LAUGH") })], "ravi");
+    expect(bad).toMatchObject({ text: "", photoId: "", isHidden: true });
+    expect(answer).toMatchObject({ text: "text 2", isHidden: false, quote: { accountId: "", text: "" }, reactions: [] });
+  });
+  it("a message can be edited for 15 minutes", () => {
+    const message = say(1, { time: "2026-12-31T10:00:00Z" });
+    const at = (time: string) => canEdit(message, Date.parse(time));
+    expect([at("2026-12-31T10:14:59Z"), at("2026-12-31T10:15:00Z"), canEdit(say(1)), canEdit({ ...message, isDeleted: true }, Date.parse("2026-12-31T10:01:00Z"))]).toEqual([true, false, false, false]);
+  });
+  it("a photo has arrived only once it is in the album", () => {
+    const arrived = [say(1, { accountId: "me", text: "", photoId: "p1" })];
+    const waiting = [{ key: "a", text: "", photo: FILE }, { key: "b", text: "", photo: { ...FILE, id: "p1" } }, { key: "c", text: "" }];
+    expect(stillOutgoing(waiting, [], arrived, "me").map(({ key }) => key)).toEqual(["a", "c"]);
+  });
+  it("names come from everything that is on the screen, and kinds that this app does not know are left out", () => {
+    const message = { messageId: "a", sequence: "9", change: "12", accountId: "me", text: "Hi", deleted: false, hidden: false, photoId: "", editTime: "2026-12-31T10:00:00Z",
+      quote: { messageId: "m1", accountId: "x", text: "old", photoId: "" }, reactions: [{ kind: "CHAT_REACTION_KIND_HEART" as const, accountIds: ["ravi"] }, { kind: "NEW" as never, accountIds: ["y"] }] };
+    expect(peopleIn([message])).toEqual(["me", "x", "ravi", "y"]);
+    expect(toMessage(message, namesIn([say(1, { accountId: "x", name: "Xenia", reactions: withReaction([], ravi, "CHAT_REACTION_KIND_SAD") })]))).toMatchObject({ isEdited: true, quote: { name: "Xenia" }, reactions: [{ people: [ravi] }] });
+  });
 });
 
 it("messages of one person on one day belong together", () => {

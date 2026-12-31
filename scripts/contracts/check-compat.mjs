@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fail on breaking protobuf or OpenAPI changes against a base branch.
 //
-// Usage: node scripts/contracts/check-compat.mjs [--base <git ref>]   default origin/release/v1.0.0
+// Usage: node scripts/contracts/check-compat.mjs [--base <git ref>]   default origin/main
 //        node scripts/contracts/check-compat.mjs --self-test          prove that breakage is detected
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ const OPENAPI = 'gateway/openapi/openapi.v1.json';
 // Everything else still fails. See docs/contract-coverage.md.
 const ACCEPTED = 'scripts/contracts/accepted-changes.txt';
 const args = process.argv.slice(2);
-const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'origin/release/v1.0.0';
+const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'origin/main';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'circleup-contracts-'));
 fs.chmodSync(temp, 0o755); // the tool images may run as another user
 

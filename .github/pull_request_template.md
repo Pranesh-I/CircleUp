@@ -3,7 +3,7 @@
 - Task ID: CU-___
 - Description and purpose:
 - Related requirements / ADRs / issue links:
-- Base branch: `release/v1.0.0` for task integration; `main` for approved release promotion.
+- Base branch: `main`.
 
 ## Implementation changes
 

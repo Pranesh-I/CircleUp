@@ -17,6 +17,7 @@ const DRAWN = {
   microphone: <><Rect x="9" y="3" width="6" height="11" rx="3" /><Path d="M5 11c0 4 3 7 7 7s7-3 7-7M12 18v3" /></>,
   close: <Path d="M6 6l12 12M18 6L6 18" />, check: <Path d="M5 12l5 5 9-10" />, down: <Path d="M5 9l7 7 7-7" />, up: <Path d="M5 15l7-7 7 7" />,
   search: <><Circle cx="11" cy="11" r="7" /><Path d="M16 16l5 5" /></>, share: <Path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8" />,
+  reply: <Path d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 6 6v2" />, edit: <Path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4" />,
   trash: <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />, flag: <Path d="M6 21V4h12l-3 4 3 4H6" />,
   poll: <Path d="M5 20V10M12 20V4M19 20v-7" />, folder: <Path d="M3 6h7l2 3h9v10H3z" />, block: <><Circle cx="12" cy="12" r="9" /><Path d="M5.700 5.700l12.600 12.600" /></>,
   sun: <><Circle cx="12" cy="12" r="4" /><Path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5" /></>,

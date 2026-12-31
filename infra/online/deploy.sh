@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CU-257: bring the server to a commit of the release branch. Started by circleup-deploy (server.yaml) as the user circleup.
+# CU-257: bring the server to a commit of main. Started by circleup-deploy (server.yaml) as the user circleup.
 # If the new version does not work, the version from before comes back. Migrations only add, so it runs with the newer database.
 # GitHub shows this output to everybody: never print a secret.
 set -euo pipefail
