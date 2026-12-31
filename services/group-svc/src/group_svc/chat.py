@@ -59,8 +59,8 @@ def _message(row: ChatMessage, blocked: Collection[str], originals: dict[uuid.UU
         if original is not None and original.text is not None and original.account_id not in blocked:
             result.quote.account_id, result.quote.text = original.account_id, original.text[:QUOTE_LENGTH]
             result.quote.photo_id = str(original.photo_id or "")
-    result.reactions.extend(group_pb2.ChatReaction(kind=group_pb2.ChatReactionKind.Value(f"CHAT_REACTION_KIND_{kind}"),
-                                                   account_ids=people) for kind, people in reactions.items())
+    result.reactions.extend(group_pb2.ChatReaction(kind=f"CHAT_REACTION_KIND_{kind}", account_ids=people)
+                            for kind, people in reactions.items())
     return result
 
 
