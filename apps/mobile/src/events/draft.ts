@@ -1,5 +1,6 @@
 import type { Schemas } from "@/lib/api/client";
 import { currentName, knownZone, MAXIMUM_AHEAD, MAXIMUM_REMINDERS, toInstant, toWallTime } from "@/lib/event-time";
+import { type Exact, spotOf } from "./circle-day";
 import { phoneZone } from "./time";
 
 export const STARTS = [["NOTIFY", "Notify everybody"], ["AUDIO", "Start an audio call"], ["VIDEO", "Start a video call"]] as const;
@@ -9,7 +10,7 @@ const REMINDERS = [10, 60, 1440, 10_080];
 /** A day (`2026-12-31`) and a time (`18:30`) as clocks where the event is show them, or "". */
 export interface Wall { day: string; time: string }
 export interface Draft {
-  title: string; description: string; start: Wall; end: Wall; zone: string; placeName: string; placeAddress: string; action: Start; reminders: number[];
+  title: string; description: string; start: Wall; end: Wall; zone: string; placeName: string; placeAddress: string; /** The meeting point on the map. */ spot?: Exact; action: Start; reminders: number[];
 }
 export interface Problems { title?: string; start?: string; end?: string; zone?: string; reminders?: string }
 
@@ -35,7 +36,7 @@ export function startDraft(event?: Schemas["Event"], mine = phoneZone()): Draft 
   const zone = knownZone(event.timeZone);
   return {
     title: event.title, description: event.description, start: wallOf(event.startTime, zone), end: wallOf(event.endTime, zone), zone: currentName(zone),
-    placeName: event.place?.name ?? "", placeAddress: event.place?.address ?? "", action: startOf(event), reminders: event.reminderMinutesBefore,
+    placeName: event.place?.name ?? "", placeAddress: event.place?.address ?? "", spot: spotOf(event.place), action: startOf(event), reminders: event.reminderMinutesBefore,
   };
 }
 
@@ -83,18 +84,19 @@ export function readDraft(draft: Draft, event?: Schemas["Event"], now = Date.now
   else if (endTime && Date.parse(endTime) > start + MAXIMUM_AHEAD) problems.end = "The end can be at most five years after the start.";
   if (Object.keys(problems).length) return { problems };
 
-  const place = { name, address };
+  // A meeting point that nobody chose anew belongs to the old place.
+  const isSpotNew = draft.spot?.latitude !== before?.spot?.latitude || draft.spot?.longitude !== before?.spot?.longitude;
+  const place = { name, address, ...(isSpotNew && draft.spot) };
   if (!event) {
     return { create: {
       title, description, startTime, timeZone: zone, reminderMinutesBefore: descending(reminders), ...actionOf(draft.action),
-      ...(endTime && { endTime }), ...((name || address) && { place }),
+      ...(endTime && { endTime }), ...((name || address || draft.spot) && { place }),
     } };
   }
   return { change: {
     ...(title !== event.title && { title }),
     ...(description !== event.description.trim() && { description }),
-    // A position set by another app belongs to the old place.
-    ...((name !== (event.place?.name ?? "").trim() || address !== (event.place?.address ?? "").trim()) && { place }),
+    ...((isSpotNew || name !== (event.place?.name ?? "").trim() || address !== (event.place?.address ?? "").trim()) && { place }),
     ...(endTime !== event.endTime && { endTime }),
     ...(isMoved && { timeZone: zone }),
     ...(!isFixed && {

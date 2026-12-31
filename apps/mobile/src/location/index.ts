@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "@/auth";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { Arrival } from "./arrival";
 import type { Position } from "./places";
 import { Sharing } from "./sharing";
 
@@ -28,12 +29,25 @@ export const sharing = new Sharing({
   }),
   stopDevice: async () => { if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK); },
 });
+export const arrival = new Arrival({
+  isSending: (sessionId) => sharing.state.sending.has(sessionId),
+  arrive: ({ groupId, eventId }) => unwrap(api.PUT("/v1/groups/{groupId}/events/{eventId}/journey", {
+    params: { path: { groupId, eventId }, header: withKey(randomUUID()) }, body: { step: "JOURNEY_STEP_ARRIVED" },
+  })),
+  stop: (sessionId) => sharing.stop(sessionId),
+});
+/** Whoever has arrived, or is not going, need not be followed any more. */
+export const stopIn = (groupId: string) => Promise.all(sharing.state.sharing.filter((one) => one.groupId === groupId).map((one) => sharing.stop(one.sessionId)));
 export const useSharing = () => useSyncExternalStore(sharing.subscribe, () => sharing.state);
 
 TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
   const latest = data?.locations?.at(-1);
   if (error) sharing.fail();
-  else if (latest) sharing.take(toPosition(latest));
+  else if (latest) {
+    const position = toPosition(latest);
+    sharing.take(position);
+    await arrival.take(position);
+  }
 });
 
 const toPosition = ({ coords, timestamp }: Location.LocationObject): Position => ({

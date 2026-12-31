@@ -50,6 +50,14 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | With 1,000 people sharing their location, the check took 0.85 to 1.39 seconds, with a limit of 1 second. **In one of three runs it ended most of the sharing** | [Requirements and their tests](requirement-tests.md), "Known limit" |
 | The times for joining, location, connecting a call and a 10 MB photo were not measured | To be measured in the demos of 26 and 27 December |
 
+## Circle Day
+
+- Photos belong to a day by the time they were added to the group, not by the time they were taken. The page collects them until 24 hours after the event.
+- Two events of a group on the same day show the same photos and expenses.
+- "Who owes whom" is the balance of the whole group, not of one day.
+- The website notices an arrival only while the page of the event is open. The phone also notices it with the screen off, but not after the app was closed completely. "I'm here" always works.
+- Without a meeting point on the map there are no distances, and nobody's arrival is noticed automatically.
+
 ## Operation
 
 - No dashboards and no alerts.
