@@ -82,6 +82,10 @@ services:
     environment:
       CIRCLEUP_S3_PUBLIC_ENDPOINT: https://photos.${CIRCLEUP_DOMAIN}
 
+  notification-svc:
+    environment:
+      CIRCLEUP_WEB_ORIGIN: https://${CIRCLEUP_DOMAIN}
+
   call-svc:
     environment:
       CIRCLEUP_LIVEKIT_PUBLIC_URL: wss://calls.${CIRCLEUP_DOMAIN}

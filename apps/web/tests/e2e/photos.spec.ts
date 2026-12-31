@@ -190,3 +190,17 @@ test("a photo that could not be deleted stays, with the reason", async ({ page, 
   await hold(question.getByRole("button", { name: "Delete" }));
   await expect(page.getByText("The photo was deleted.")).toBeVisible();
 });
+
+test("a choice takes the complaint away, and a long file name stays inside the form", async ({ page, username }) => {
+  const { path } = await album(username);
+  await signIn(page, username, path);
+  await page.getByRole("button", { name: "Add photos" }).click();
+  const complaint = page.getByText("Choose a photo.", { exact: true });
+  await expect(complaint).toBeVisible();
+  await page.getByLabel("Photos", { exact: true }).setInputFiles({ name: `WhatsApp Image ${"2026-10-13 at 10.55.06 AM ".repeat(4)}.png`, mimeType: "image/png", buffer: landscape(1) });
+  await expect(page.getByRole("list", { name: "Chosen photos" })).toBeVisible();
+  await expect(complaint).toBeHidden();
+  const overflow = await page.locator("form", { has: page.getByLabel("Photos", { exact: true }) })
+    .evaluate((form) => [...form.querySelectorAll("*")].filter((one) => one.getBoundingClientRect().right > form.getBoundingClientRect().right + 1 && !one.matches("p.truncate *")).map((one) => one.tagName));
+  expect(overflow).toEqual([]);
+});

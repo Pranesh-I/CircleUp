@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -12,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from circleup.notification.v1 import notification_pb2_grpc
 from circleup_db import DatabaseSettings, create_engine, session_factory
 from circleup_events import BrokerSettings, JobRunner, event_workers
-from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
+from circleup_grpc import ConfigurationError, ServiceSettings, TlsMaterial, secure_channel
 
 from .erasure import EVENT_HANDLERS
 from .live import LiveFeed
@@ -22,6 +24,16 @@ from .providers import Providers
 from .work import Work
 
 log = logging.getLogger("notification_svc.app")
+
+WEB_ORIGIN = "CIRCLEUP_WEB_ORIGIN"
+
+
+def web_origin() -> str:
+    """The website's address for messages, or nothing."""
+    origin = os.environ.get(WEB_ORIGIN, "").strip().rstrip("/")
+    if origin and not re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?|http://localhost(:\d+)?", origin):
+        raise ConfigurationError(f"{WEB_ORIGIN} must be an https address without a path")
+    return origin
 
 
 @dataclass(frozen=True)
@@ -51,6 +63,7 @@ class Application:
         providers = self._providers or Providers(push=fcm.from_env(), email=smtp.from_env())
         log.info("push is %s", "on" if providers.push else "off: there is no provider")
         log.info("email is %s", "on" if providers.email else "off: there is no provider")
+        web = web_origin()
         engine = create_engine(DatabaseSettings.from_env())
         # An unexpected database error is logged. Its parameters can be an address, a token or a code.
         engine.sync_engine.hide_parameters = True
@@ -58,7 +71,7 @@ class Application:
         live = LiveFeed(sessions)
         try:
             async with secure_channel("group-svc", tls) as group, secure_channel("identity-svc", tls) as identity:
-                work = Work(GroupClient(group), IdentityClient(identity), providers)
+                work = Work(GroupClient(group), IdentityClient(identity), providers, web)
                 runner = JobRunner(jobs, sessions, work.handlers())
                 async with event_workers(broker, messaging, sessions, EVENT_HANDLERS, jobs=runner):
                     self._dependencies = Dependencies(sessions, live, providers)
