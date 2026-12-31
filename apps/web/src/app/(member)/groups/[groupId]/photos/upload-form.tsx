@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
+import { previewOf } from "@/components/photo-preview";
 import { toast } from "@/components/toasts";
 import { Button, Field, Notice, ProgressBar } from "@/components/ui";
 import { STAGES, UnreadableFile, UPLOAD_MESSAGES, usePhotoUpload } from "@/components/use-photo-upload";
@@ -15,22 +16,6 @@ const ONLY_THIS = new Set(["UNSUPPORTED_IMAGE_TYPE", "FILE_TOO_LARGE", "UPLOAD_M
 const count = (photos: number) => (photos === 1 ? "1 photo" : `${photos} photos`);
 
 interface Chosen { file: File; caption: string; /** A small copy for this page only. */ preview?: string }
-
-/** Undefined if the browser cannot read the file as a picture. */
-async function previewOf(file: File): Promise<string | undefined> {
-  try {
-    const picture = await createImageBitmap(file);
-    const scale = Math.min(1, 160 / Math.min(picture.width, picture.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(picture.width * scale));
-    canvas.height = Math.max(1, Math.round(picture.height * scale));
-    canvas.getContext("2d")?.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    picture.close();
-    return canvas.toDataURL("image/webp", 0.8);
-  } catch {
-    return undefined;
-  }
-}
 
 /** One or several photos, sent one after the other. Each can have a caption. */
 export function UploadForm({ groupId, types, maximumBytes, folderId }: { groupId: string; /** The open folder. */ folderId?: string; types: string[]; maximumBytes: number }) {

@@ -276,8 +276,18 @@ export class FakeGateway {
   }
 
   /** Write in the chat as this person, from another device. */
-  sayAs(groupId: string, username: string, text: string): string {
-    return this.#say(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId, text).messageId;
+  sayAs(groupId: string, username: string, text: string, more: Partial<Schemas["ChatMessage"]> = {}): string {
+    return this.#say(this.#groups.get(groupId)!, this.#accounts.get(username)!.accountId, text, more).messageId;
+  }
+
+  reactAs(groupId: string, username: string, messageId: string, kind: Schemas["ChatReactionKind"]): void {
+    const group = this.#groups.get(groupId)!;
+    this.#react(group, group.chat.find((m) => m.messageId === messageId)!, this.#accounts.get(username)!.accountId, kind);
+  }
+
+  /** Delete a message as its author, from another device. */
+  eraseIn(groupId: string, messageId: string): void {
+    this.#erase(this.#groups.get(groupId)!.chat, messageId);
   }
 
   /** How many messages in this group this person has not seen. */
@@ -646,13 +656,32 @@ export class FakeGateway {
     },
     sendChatMessage: (call) => {
       const text = call.body.text?.trim() ?? "";
-      if (!text || text.length > 2000) throw invalid("text must be 1 to 2000 characters");
+      const { replyTo, photoId = "" } = call.body;
+      if ((!text && !photoId) || text.length > 2000) throw invalid("text must be 1 to 2000 characters");
       if (!call.key) throw new Refusal(400, "IDEMPOTENCY_KEY_REQUIRED");
-      return { message: this.#say(this.#active(call), call.account!.accountId, text) };
+      const group = this.#active(call);
+      const quoted = replyTo ? this.#message(group, call.account!, replyTo) : undefined;
+      return { message: this.#shown(group, call.account!, this.#say(group, call.account!.accountId, text, { photoId, ...(quoted && { quote: { messageId: quoted.messageId, accountId: "", text: "", photoId: "" } }) })) };
+    },
+    editChatMessage: (call) => {
+      const group = this.#active(call);
+      const message = this.#message(group, call.account!, call.path.messageId!);
+      const text = call.body.text?.trim() ?? "";
+      if (message.accountId !== call.account!.accountId) throw new Refusal(404, "NOT_FOUND", "This message was not found");
+      if (!text && !message.photoId) throw invalid("text must be 1 to 2000 characters");
+      if (Date.parse(message.createTime!) < Date.now() - 15 * 60_000) throw new Refusal(422, "FAILED_PRECONDITION", "A message can be edited for 15 minutes");
+      Object.assign(message, { text, editTime: later(0), change: this.#nextChange(group.chat) });
+      return { message: this.#shown(group, call.account!, message) };
+    },
+    setChatReaction: (call) => {
+      const group = this.#active(call);
+      const message = this.#message(group, call.account!, call.path.messageId!);
+      this.#react(group, message, call.account!.accountId, call.body.kind as Schemas["ChatReactionKind"]);
+      return { message: this.#shown(group, call.account!, message) };
     },
     listChatMessages: (call) => {
-      const blocked = this.#blockedBy(call.account!.accountId);
-      const chat = this.#viewed(call).chat.map((m) => (blocked.includes(m.accountId) ? { ...m, text: "", deleted: true, hidden: true } : m));
+      const group = this.#viewed(call);
+      const chat = group.chat.map((m) => this.#shown(group, call.account!, m));
       const [size, after, before] = [Number(call.query.get("pageSize") ?? 50), call.query.get("afterChange"), call.query.get("beforeSequence")];
       const latestChange = String(Math.max(0, ...chat.map((m) => Number(m.change))));
       if (after !== null) {
@@ -666,7 +695,7 @@ export class FakeGateway {
       const { chat } = this.#viewed(call);
       const message = chat.find((m) => m.messageId === call.path.messageId && m.accountId === call.account!.accountId);
       if (!message) throw new Refusal(404, "NOT_FOUND", "This message was not found");
-      if (!message.deleted) Object.assign(message, { text: "", deleted: true, change: this.#nextChange(chat) });
+      if (!message.deleted) this.#erase(chat, message.messageId);
       return {};
     },
     createInvitation: (call) => {
@@ -1057,9 +1086,40 @@ export class FakeGateway {
     return String(Math.max(0, ...chat.map((m) => Number(m.change))) + 1);
   }
 
-  #say({ chat }: Group, accountId: string, text: string): Schemas["ChatMessage"] {
+  #erase(chat: Schemas["ChatMessage"][], messageId: string): void {
+    Object.assign(chat.find((m) => m.messageId === messageId)!, { text: "", photoId: "", quote: undefined, reactions: [], editTime: undefined, deleted: true, change: this.#nextChange(chat) });
+  }
+
+  /** A message that this person can see. */
+  #message({ chat }: Group, { accountId }: { accountId: string }, messageId: string): Schemas["ChatMessage"] {
+    const message = chat.find((m) => m.messageId === messageId && !m.deleted && !this.#blockedBy(accountId).includes(m.accountId));
+    if (!message) throw new Refusal(404, "NOT_FOUND", "This message was not found");
+    return message;
+  }
+
+  /** As this person sees it, with the message it answers as it is now. */
+  #shown({ chat }: Group, { accountId }: { accountId: string }, message: Schemas["ChatMessage"]): Schemas["ChatMessage"] {
+    const blocked = this.#blockedBy(accountId);
+    if (blocked.includes(message.accountId)) return { ...message, text: "", photoId: "", quote: undefined, reactions: [], editTime: undefined, deleted: true, hidden: true };
+    const quoted = chat.find((m) => m.messageId === message.quote?.messageId && !m.deleted && !blocked.includes(m.accountId));
+    return {
+      ...message, quote: message.quote && { messageId: message.quote.messageId, accountId: quoted?.accountId ?? "", text: quoted?.text.slice(0, 200) ?? "", photoId: quoted?.photoId ?? "" },
+      reactions: message.reactions.map(({ kind, accountIds }) => ({ kind, accountIds: accountIds.filter((id) => !blocked.includes(id)) })).filter(({ accountIds }) => accountIds.length),
+    };
+  }
+
+  #react({ chat }: Group, message: Schemas["ChatMessage"], accountId: string, kind: Schemas["ChatReactionKind"] = "CHAT_REACTION_KIND_UNSPECIFIED"): void {
+    const others = message.reactions.map((one) => ({ ...one, accountIds: one.accountIds.filter((id) => id !== accountId) }));
+    if (kind !== "CHAT_REACTION_KIND_UNSPECIFIED") {
+      if (!others.some((one) => one.kind === kind)) others.push({ kind, accountIds: [] });
+      others.find((one) => one.kind === kind)!.accountIds.push(accountId);
+    }
+    Object.assign(message, { reactions: others.filter(({ accountIds }) => accountIds.length), change: this.#nextChange(chat) });
+  }
+
+  #say({ chat }: Group, accountId: string, text: string, more: Partial<Schemas["ChatMessage"]> = {}): Schemas["ChatMessage"] {
     const number = this.#nextChange(chat);
-    const message = { messageId: randomUUID(), sequence: number, change: number, accountId, text, createTime: later(0), deleted: false, hidden: false };
+    const message: Schemas["ChatMessage"] = { messageId: randomUUID(), sequence: number, change: number, accountId, text, createTime: later(0), deleted: false, hidden: false, reactions: [], photoId: "", ...more };
     chat.push(message);
     return message;
   }

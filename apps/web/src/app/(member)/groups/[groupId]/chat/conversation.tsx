@@ -1,9 +1,8 @@
 "use client";
 
-import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BlockPerson } from "@/components/block-person";
-import { useIsReady } from "@/components/button";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNotice } from "@/components/error-notice";
 import { Face } from "@/components/face";
@@ -12,16 +11,19 @@ import { type PopItem, PopMenu } from "@/components/pop-menu";
 import { SwipeRow } from "@/components/swipe-row";
 import { toast } from "@/components/toasts";
 import { Button, Notice } from "@/components/ui";
+import { STAGES, UnreadableFile, UPLOAD_MESSAGES } from "@/components/use-photo-upload";
 import { useTimeZone } from "@/components/use-time-zone";
 import { unwrap, withKey } from "@/lib/api/client";
-import { describeError } from "@/lib/api/errors";
-import { type ChatPage, type Message, MESSAGE_LENGTH, runsOf } from "@/lib/chat";
+import { ApiError, describeError } from "@/lib/api/errors";
+import { canEdit, type ChatPage, emojiOf, type Message, type Quote, quoteOf, REACTIONS, type ReactionKind, reactionOf, runsOf, whoReacted } from "@/lib/chat";
 import { ownColour } from "@/lib/colours";
 import { formatClock, formatDate } from "@/lib/format";
 import { isCalm } from "@/lib/motion";
 import { matches, piecesOf } from "@/lib/search";
+import { ChatPhoto } from "./chat-photo";
 import { ChatSearch } from "./chat-search";
-import { useChat } from "./use-chat";
+import { Composer, type Draft, type PhotoLimits } from "./composer";
+import { isAnswerGone, useChat } from "./use-chat";
 import { useSeen } from "./use-seen";
 
 /** This close to the end, somebody reads the newest messages and wants to see the next one too. */
@@ -29,17 +31,23 @@ const NEAR_PX = 120;
 
 export interface Person { accountId: string; name: string; isOnline: boolean }
 
-export function Conversation({ groupId, groupName, me, people, start, closed }: {
+export function Conversation({ groupId, groupName, me, people, start, limits, closed }: {
   groupId: string; groupName: string; me: string;
   /** The other members. Empty when they could not be loaded. */
   people: Person[];
   start: ChatPage;
+  /** Undefined: no photos here. */
+  limits?: PhotoLimits;
   /** Why nobody can write here now. */
   closed?: string;
 }) {
   const chat = useChat(groupId, me, start);
   const { outgoing } = chat;
+  const [draft, setDraft] = useState<Draft>();
   const messages = useMemo(() => chat.messages.filter(({ isHidden }) => !isHidden), [chat.messages]);
+  // Whoever writes about a message that is gone now starts again.
+  const target = draft && messages.find(({ id }) => id === draft.message.id);
+  const about = target && !target.isDeleted ? draft : undefined;
   const zone = useTimeZone();
   const today = formatDate(new Date().toISOString(), zone);
   const box = useRef<HTMLDivElement>(null);
@@ -75,6 +83,12 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
   useEffect(() => {
     if (current) box.current!.querySelector(`[data-message="${CSS.escape(current)}"]`)?.scrollIntoView({ block: "center", behavior: isCalm() ? "auto" : "smooth" });
   }, [current]);
+
+  function show(id: string) {
+    const row = box.current!.querySelector(`[data-message="${CSS.escape(id)}"]`);
+    row?.scrollIntoView({ block: "center", behavior: isCalm() ? "auto" : "smooth" });
+    row?.animate({ backgroundColor: ["rgb(255 215 74 / 55%)", "transparent"] }, 1_800);
+  }
 
   const missed = away === undefined ? 0 : messages.filter(({ sequence, accountId }) => sequence > away && accountId !== me).length;
   const base = `/groups/${encodeURIComponent(groupId)}`;
@@ -112,9 +126,11 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
                     <ul>
                       {run.map((message) => (
                         <Bubble
-                          key={message.id} groupId={groupId} message={message} isMine={isMine} zone={zone} onDeleted={() => chat.forget(message.id)}
+                          key={message.id} groupId={groupId} message={message} me={me} zone={zone} canWrite={!closed && !chat.ended} onDeleted={() => chat.forget(message.id)}
+                          quote={quoteOf(message, chat.messages)} onShowQuoted={messages.some(({ id }) => id === message.quote?.id) ? () => show(message.quote!.id) : undefined}
+                          onReact={(kind) => chat.react(message.id, kind)} onDraft={(kind) => flushSync(() => setDraft({ kind, message, name: isMine ? "yourself" : name }))}
                           onBlock={() => { flushSync(() => setToBlock({ accountId, name })); askToBlock.current?.(); }}
-                          wanted={search.text} isCurrent={message.id === current} isNew={message.change > start.latestChange}
+                          wanted={search.text} isCurrent={message.id === current} isNew={message.sequence > start.latestChange}
                         />
                       ))}
                     </ul>
@@ -125,20 +141,30 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
           })}
           {outgoing.length > 0 && (
             <ul className="chat-run is-mine is-outgoing">
-              {outgoing.map(({ key, text, error }) => (
-                <li key={key} className="is-new">
-                  <div className="bubble"><span className="bubble-text">{text}</span>{!error && <span className="bubble-line">Sending…</span>}</div>
-                  {error ? (
-                    <div role="alert" className="chat-failed">
-                      <p className="text-sm text-danger">Not sent. {describeError(error)}</p>
-                      <div className="mt-1 flex flex-wrap justify-end gap-2">
-                        <Button variant="secondary" onClick={() => chat.sendAgain(key)}>Send again</Button>
-                        <Button variant="secondary" onClick={() => chat.discard(key)}>Remove</Button>
-                      </div>
+              {outgoing.map(({ key, text, answers, photo, error }) => {
+                const isUploading = photo && !photo.id && !error && key === outgoing.find((one) => !one.error)?.key && chat.upload.stage;
+                return (
+                  <li key={key} className="is-new">
+                    <div className={`bubble ${photo ? "has-photo" : ""}`}>
+                      {answers && <QuoteLine quote={quoteOf({ ...answers, quote: { ...answers } }, chat.messages)!} me={me} />}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a copy that exists only on this page */}
+                      {photo && <span className="chat-photo">{photo.preview && <img src={photo.preview} alt={photo.file.name} />}</span>}
+                      <span className="bubble-text">{text}</span>
+                      {!error && <span className="bubble-line" role="status">{isUploading ? isUploading === "sending" ? `Uploading ${Math.floor(chat.upload.progress * 100)}%` : STAGES[isUploading] : "Sending…"}</span>}
                     </div>
-                  ) : null}
-                </li>
-              ))}
+                    {isUploading && isUploading !== "checking" && <Button variant="secondary" onClick={chat.upload.cancel}>Cancel</Button>}
+                    {error ? (
+                      <div role="alert" className="chat-failed">
+                        <p className="text-sm text-danger">Not sent. {explain({ answers, photo, error })}</p>
+                        <div className="mt-1 flex flex-wrap justify-end gap-2">
+                          <Button variant="secondary" onClick={() => chat.sendAgain(key)}>Send again</Button>
+                          <Button variant="secondary" onClick={() => chat.discard(key)}>Remove</Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -154,10 +180,24 @@ export function Conversation({ groupId, groupName, me, people, start, closed }: 
       <BlockPerson key={toBlock.accountId} name={toBlock.name} target={{ blockedAccountId: toBlock.accountId }} trigger={<></>} ask={askToBlock} onDone={() => { chat.hide(toBlock.accountId); toast(`${toBlock.name} is blocked.`); }} />
       <div className="chat-foot">
         {chat.ended ? <ErrorNotice error={chat.ended} /> : chat.isUnreachable && <Notice>New messages cannot be loaded at the moment. CircleUp keeps trying.</Notice>}
-        {closed ? <Notice>{closed}</Notice> : <Composer base={base} groupName={groupName} onSend={(text) => { place.current.isAtEnd = true; chat.send(text); }} />}
+        <ErrorNotice error={chat.refusal} messages={{ NOT_FOUND: "This message was deleted." }} />
+        {closed ? <Notice>{closed}</Notice> : (
+          <Composer
+            base={base} groupName={groupName} limits={limits} draft={about} onEnd={() => setDraft(undefined)} onEdit={({ id }, text) => chat.edit(id, text)}
+            onSend={(text, photos) => { place.current.isAtEnd = true; chat.send(text, about?.message, photos); setDraft(undefined); }}
+          />
+        )}
       </div>
     </section>
   );
+}
+
+function explain(one: Parameters<typeof isAnswerGone>[0]): string {
+  const { photo, error } = one;
+  if (isAnswerGone(one)) return "The message that you answer was deleted. Sent again, yours goes without it.";
+  if (error instanceof UnreadableFile) return "This file could not be read. Choose it again.";
+  const special: Record<string, string> = photo && !photo.id ? UPLOAD_MESSAGES : {};
+  return (error instanceof ApiError && special[error.reason]) || describeError(error);
 }
 
 /** Who reads along. The faces spread out under the mouse. */
@@ -174,82 +214,71 @@ function People({ people }: { people: Person[] }) {
   );
 }
 
-function Bubble({ groupId, message: { id, text, time, isDeleted }, isMine, zone, onDeleted, onBlock, wanted, isCurrent, isNew }: {
-  groupId: string; message: Message; isMine: boolean; zone?: string; onDeleted: () => void; onBlock: () => void; wanted: string; isCurrent: boolean; isNew: boolean;
+function QuoteLine({ quote, me, onShow }: { quote: Quote; me: string; /** Undefined if the message is not loaded. */ onShow?: () => void }) {
+  if (!quote.accountId) return <p className="chat-quote is-gone">Message not available</p>;
+  const content = <><strong>{quote.accountId === me ? "You" : quote.name}</strong><span>{quote.photoId && <><Icon name="photo" />{!quote.text && "Photo"}</>}{quote.text}</span></>;
+  const colour = `chat-quote colour-${ownColour(quote.accountId)}`;
+  return onShow ? <button type="button" className={colour} onClick={onShow}><span className="sr-only">In reply to: </span>{content}</button> : <p className={colour}>{content}</p>;
+}
+
+function Bubble({ groupId, message, quote, me, zone, canWrite, wanted, isCurrent, isNew, onDeleted, onBlock, onReact, onDraft, onShowQuoted }: {
+  groupId: string; message: Message; quote?: Quote; me: string; zone?: string; canWrite: boolean; wanted: string; isCurrent: boolean; isNew: boolean;
+  onDeleted: () => void; onBlock: () => void; onReact: (kind: ReactionKind | undefined) => void; onDraft: (kind: Draft["kind"]) => void; onShowQuoted?: () => void;
 }) {
+  const { id, text, time, isDeleted, isEdited, photoId, reactions, accountId, name } = message;
   const ask = useRef<() => void>(null);
-  const start = text.slice(0, 60);
-  const bubble = (menu?: React.ReactNode) => (
-    <div className={`bubble ${isDeleted ? "is-deleted" : ""} ${isCurrent ? "is-current" : ""}`}>
+  const isMine = accountId === me;
+  const start = text.slice(0, 60) || "Photo";
+  const given = reactionOf(reactions, me);
+  const items: PopItem[] = [
+    ...(canWrite ? [{ label: "Reply", icon: "reply" as const, onSelect: () => onDraft("answer") }] : []),
+    ...(text ? [{ label: "Copy", icon: "copy" as const, onSelect: () => void navigator.clipboard.writeText(text).then(() => toast("The message was copied."), () => undefined) }] : []),
+    ...(isMine && canWrite && canEdit(message) ? [{ label: "Edit", icon: "edit" as const, onSelect: () => onDraft("edit") }] : []),
+    ...(reactions.length ? [{ label: "Who reacted", icon: "people" as const, onSelect: () => toast(whoReacted(reactions, me)) }] : []),
+    ...(isMine ? [{ label: "Delete", icon: "trash" as const, isDanger: true, onSelect: () => ask.current?.() }] : [{ label: "Block this person", icon: "block" as const, onSelect: onBlock }]),
+  ];
+  const bubble = (
+    <div className={`bubble ${isDeleted ? "is-deleted" : ""} ${isCurrent ? "is-current" : ""} ${photoId ? "has-photo" : ""}`}>
+      {quote && !isDeleted && <QuoteLine quote={quote} me={me} onShow={onShowQuoted} />}
+      {photoId && <ChatPhoto groupId={groupId} photoId={photoId} label={text || `Photo by ${isMine ? "you" : name}`} />}
       <span className="bubble-text">{isDeleted ? "This message was deleted" : wanted ? piecesOf(text, wanted).map((piece, i) => (piece.isMatch ? <mark key={i}>{piece.text}</mark> : piece.text)) : text}</span>
-      <span className="bubble-line"><time dateTime={time}>{formatClock(time, zone)}</time>{isMine && !isDeleted && <Sent />}</span>
-      {menu}
+      <span className="bubble-line">{isEdited && <span>edited</span>}<time dateTime={time}>{formatClock(time, zone)}</time>{isMine && !isDeleted && <Sent />}</span>
+      {!isDeleted && (
+        <PopMenu
+          label={`${isMine ? "Options for your message" : "Options for the message"}: ${start}`} className="bubble-menu" items={items}
+          choices={canWrite ? REACTIONS.map(({ kind, emoji, name }) => ({ text: emoji, name, isChosen: kind === given, onSelect: () => onReact(kind === given ? undefined : kind) })) : []}
+        >
+          <Icon name="down" />
+        </PopMenu>
+      )}
     </div>
   );
   return (
     // What arrives from somebody else pops up. One's own message did that already while it was being sent.
     <li data-message={id} className={isNew ? (isMine ? "is-sent" : "is-new") : undefined}>
-      {isDeleted ? bubble() : !isMine ? bubble(<Options label={`Options for the message: ${start}`} text={text} onBlock={onBlock} />) : (
+      {isDeleted || !isMine ? bubble : (
         <ConfirmAction
           label="Delete" title="Delete this message?" confirm="Delete" confirming="Deleting…"
-          ask={ask} trigger={<SwipeRow icon="trash" onSwipe={() => ask.current?.()}>{bubble(<Options label={`Options for your message: ${start}`} text={text} onDelete={() => ask.current?.()} />)}</SwipeRow>}
+          ask={ask} trigger={<SwipeRow icon="trash" onSwipe={() => ask.current?.()}>{bubble}</SwipeRow>}
           perform={(api, key) => unwrap(api.DELETE("/v1/groups/{groupId}/messages/{messageId}", { params: { path: { groupId, messageId: id }, header: withKey(key) } }))}
           onDone={onDeleted}
         >
-          It disappears for everybody in the group. Somebody may have read it already. This cannot be undone.
+          It disappears for everybody in the group. Somebody may have read it already.{photoId && " The photo stays in the album."} This cannot be undone.
         </ConfirmAction>
       )}
+      {reactions.length > 0 && !isDeleted && (
+        <div role="group" aria-label="Reactions" className="chat-reactions">
+          {reactions.map(({ kind, people }) => {
+            const who = people.map((one) => (one.accountId === me ? "You" : one.name)).join(", ");
+            return <button key={kind} type="button" disabled={!canWrite} aria-pressed={kind === given} aria-label={`${emojiOf(kind)} ${who}`} title={who} onClick={() => onReact(kind === given ? undefined : kind)}>{emojiOf(kind)} {people.length}</button>;
+          })}
+        </div>
+      )}
     </li>
-  );
-}
-
-function Options({ label, text, onDelete, onBlock }: { label: string; text: string; onDelete?: () => void; onBlock?: () => void }) {
-  const copy: PopItem = { label: "Copy", icon: "copy", onSelect: () => void navigator.clipboard.writeText(text).then(() => toast("The message was copied."), () => undefined) };
-  const items: PopItem[] = [copy, ...(onDelete ? [{ label: "Delete", icon: "trash" as const, isDanger: true, onSelect: onDelete }] : []), ...(onBlock ? [{ label: "Block this person", icon: "block" as const, onSelect: onBlock }] : [])];
-  return (
-    <PopMenu label={label} className="bubble-menu" items={items}>
-      <Icon name="down" />
-    </PopMenu>
   );
 }
 
 /** One tick: the server has it. CircleUp does not know who read it, so there is no second one. */
 function Sent() {
   return <><svg viewBox="0 0 24 24" aria-hidden="true" className="sent-mark" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500" pathLength="1" /></svg><span className="sr-only">Sent</span></>;
-}
-
-function Composer({ base, groupName, onSend }: { base: string; groupName: string; onSend: (text: string) => void }) {
-  const isReady = useIsReady();
-  const [text, setText] = useState("");
-  const field = useRef<HTMLTextAreaElement>(null);
-
-  function send() {
-    field.current?.focus();
-    if (!text.trim()) return;
-    onSend(text.trim());
-    setText("");
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    // With a keyboard, Enter sends. On a touch screen it is the only way to a new line. While somebody composes a character, it only chooses it.
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || matchMedia("(pointer: coarse)").matches) return;
-    event.preventDefault();
-    send();
-  }
-
-  return (
-    <form className="chat-composer" onSubmit={(event) => { event.preventDefault(); send(); }}>
-      <PopMenu
-        label="Add something else" className="chat-plus"
-        items={[{ label: "Photo", icon: "photo", href: `${base}/photos` }, { label: "Expense", icon: "money", href: `${base}/expenses/new` }, { label: "Event", icon: "event", href: `${base}/events/new` }, { label: "Poll", icon: "poll", href: `${base}/events/polls/new` }, { label: "Place on the map", icon: "map", href: `${base}/location` }]}
-      >
-        <Icon name="plus" />
-      </PopMenu>
-      <textarea
-        ref={field} rows={1} aria-label={`Message ${groupName}`} placeholder={`Message ${groupName}`} maxLength={MESSAGE_LENGTH} disabled={!isReady} autoComplete="off"
-        value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown}
-      />
-      <button type="submit" aria-label="Send" className="chat-send" disabled={!isReady || !text.trim()}><Icon name="send" /></button>
-    </form>
-  );
 }
