@@ -212,6 +212,10 @@ message ListExpensesRequest {
   string group_id = 1;
   int32 page_size = 2;
   string page_token = 3;
+  // Only expenses whose expense_time is this moment or later.
+  google.protobuf.Timestamp expense_after = 4;
+  // Only expenses whose expense_time is before this moment.
+  google.protobuf.Timestamp expense_before = 5;
 }
 
 message ListExpensesResponse {

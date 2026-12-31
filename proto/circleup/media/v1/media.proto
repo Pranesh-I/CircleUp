@@ -255,6 +255,10 @@ message ListPhotosRequest {
   string page_token = 3;
   // Only the photos of this folder. Empty for the whole album.
   string folder_id = 4;
+  // Only photos added from this moment on.
+  google.protobuf.Timestamp create_after = 5;
+  // Only photos added before this moment.
+  google.protobuf.Timestamp create_before = 6;
 }
 
 message ListPhotosResponse {

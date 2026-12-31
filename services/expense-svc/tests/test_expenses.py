@@ -28,6 +28,22 @@ async def test_an_equal_expense(world):
     assert await world.books(group_id) == {b: 6667, a: -3334, c: -3333}
 
 
+async def test_a_list_of_one_period_only(world, fails):
+    """By the time of the expense, however late it was entered."""
+    group_id, (a, b, _) = world.new_group()
+    times = [Timestamp(seconds=1_766_000_000 + hour * 3600) for hour in range(4)]
+    made = {t: (await world.spend(a, group_id, 100, [a, b], expense_time=times[t])).expense_id for t in (3, 0, 2, 1)}
+
+    async def listed(**values) -> list[str]:
+        return [e.expense_id for e in (await world.call(
+            b, "ListExpenses", m.ListExpensesRequest(group_id=group_id, **values))).expenses]
+
+    assert await listed(expense_after=times[1], expense_before=times[3]) == [made[1], made[2]]
+    assert await listed(expense_after=times[3]) == [made[3]] and await listed(expense_before=times[1]) == [made[0]]
+    with fails("INVALID_ARGUMENT"):
+        await listed(expense_after=Timestamp(seconds=10**15))
+
+
 async def test_exact_amounts_with_a_payer_who_takes_no_share(world):
     group_id, (a, b, c) = world.new_group()
     created = await world.spend(a, group_id, 100, {b: 99, c: 1}, payer_account_id=a)

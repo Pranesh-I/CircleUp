@@ -213,12 +213,13 @@ class MediaService(FolderMethods):
     async def ListPhotos(self, request, context):
         size, after = paging.read(request.page_size, request.page_token)
         folder_id = chosen(request.folder_id)
+        period = [_moment(request, name) for name in ("create_after", "create_before")]
         await self._deps.group.authorize(current_actor().account_id, request.group_id, actions_pb2.ACTION_PHOTO_VIEW)
         async with self._deps.sessions() as session:
             group_id = _group_id(request.group_id)
             if folder_id and await store.folder_in(session, group_id, folder_id) is None:
                 raise store.no_folder()
-            photos = await store.page(session, group_id, after, size + 1, folder_id)
+            photos = await store.page(session, group_id, after, size + 1, folder_id, *period)
         more = len(photos) > size
         photos = photos[:size]
         return m.ListPhotosResponse(
@@ -334,6 +335,15 @@ async def _outcome(session: AsyncSession, upload: Upload) -> m.Photo:
     if upload.state == UploadState.REJECTED:
         raise _rejected(upload.reject_reason or "")
     raise _expired()
+
+
+def _moment(request: m.ListPhotosRequest, name: str) -> dt.datetime | None:
+    if not request.HasField(name):
+        return None
+    try:
+        return getattr(request, name).ToDatetime(tzinfo=dt.timezone.utc)
+    except (ValueError, OverflowError):
+        raise InvalidArgument(f"{name} is not valid") from None
 
 
 def _group_id(value: str) -> uuid.UUID:

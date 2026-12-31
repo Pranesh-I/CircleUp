@@ -32,6 +32,13 @@ class StartAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     START_ACTION_UNSPECIFIED: _ClassVar[StartAction]
     START_ACTION_NOTIFY: _ClassVar[StartAction]
     START_ACTION_CALL: _ClassVar[StartAction]
+
+class JourneyStep(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    JOURNEY_STEP_UNSPECIFIED: _ClassVar[JourneyStep]
+    JOURNEY_STEP_NONE: _ClassVar[JourneyStep]
+    JOURNEY_STEP_ON_THE_WAY: _ClassVar[JourneyStep]
+    JOURNEY_STEP_ARRIVED: _ClassVar[JourneyStep]
 EVENT_STATUS_UNSPECIFIED: EventStatus
 EVENT_STATUS_SCHEDULED: EventStatus
 EVENT_STATUS_STARTED: EventStatus
@@ -44,6 +51,10 @@ RSVP_ANSWER_MAYBE: RsvpAnswer
 START_ACTION_UNSPECIFIED: StartAction
 START_ACTION_NOTIFY: StartAction
 START_ACTION_CALL: StartAction
+JOURNEY_STEP_UNSPECIFIED: JourneyStep
+JOURNEY_STEP_NONE: JourneyStep
+JOURNEY_STEP_ON_THE_WAY: JourneyStep
+JOURNEY_STEP_ARRIVED: JourneyStep
 
 class Place(_message.Message):
     __slots__ = ("name", "address", "latitude", "longitude")
@@ -112,6 +123,36 @@ class Rsvp(_message.Message):
     answer: RsvpAnswer
     answer_time: _timestamp_pb2.Timestamp
     def __init__(self, account_id: _Optional[str] = ..., answer: _Optional[_Union[RsvpAnswer, str]] = ..., answer_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class Journey(_message.Message):
+    __slots__ = ("account_id", "step", "leave_time", "arrive_time")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    STEP_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ARRIVE_TIME_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    step: JourneyStep
+    leave_time: _timestamp_pb2.Timestamp
+    arrive_time: _timestamp_pb2.Timestamp
+    def __init__(self, account_id: _Optional[str] = ..., step: _Optional[_Union[JourneyStep, str]] = ..., leave_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., arrive_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class CircleDay(_message.Message):
+    __slots__ = ("journeys", "journey_open_time", "journey_close_time", "photo_start_time", "photo_end_time", "expense_start_time", "expense_end_time")
+    JOURNEYS_FIELD_NUMBER: _ClassVar[int]
+    JOURNEY_OPEN_TIME_FIELD_NUMBER: _ClassVar[int]
+    JOURNEY_CLOSE_TIME_FIELD_NUMBER: _ClassVar[int]
+    PHOTO_START_TIME_FIELD_NUMBER: _ClassVar[int]
+    PHOTO_END_TIME_FIELD_NUMBER: _ClassVar[int]
+    EXPENSE_START_TIME_FIELD_NUMBER: _ClassVar[int]
+    EXPENSE_END_TIME_FIELD_NUMBER: _ClassVar[int]
+    journeys: _containers.RepeatedCompositeFieldContainer[Journey]
+    journey_open_time: _timestamp_pb2.Timestamp
+    journey_close_time: _timestamp_pb2.Timestamp
+    photo_start_time: _timestamp_pb2.Timestamp
+    photo_end_time: _timestamp_pb2.Timestamp
+    expense_start_time: _timestamp_pb2.Timestamp
+    expense_end_time: _timestamp_pb2.Timestamp
+    def __init__(self, journeys: _Optional[_Iterable[_Union[Journey, _Mapping]]] = ..., journey_open_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., journey_close_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., photo_start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., photo_end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expense_start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expense_end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class PollOption(_message.Message):
     __slots__ = ("option_id", "text", "votes")
@@ -366,6 +407,36 @@ class SetRsvpResponse(_message.Message):
     RSVP_FIELD_NUMBER: _ClassVar[int]
     rsvp: Rsvp
     def __init__(self, rsvp: _Optional[_Union[Rsvp, _Mapping]] = ...) -> None: ...
+
+class GetCircleDayRequest(_message.Message):
+    __slots__ = ("group_id", "event_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ...) -> None: ...
+
+class GetCircleDayResponse(_message.Message):
+    __slots__ = ("day",)
+    DAY_FIELD_NUMBER: _ClassVar[int]
+    day: CircleDay
+    def __init__(self, day: _Optional[_Union[CircleDay, _Mapping]] = ...) -> None: ...
+
+class SetJourneyRequest(_message.Message):
+    __slots__ = ("group_id", "event_id", "step")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    STEP_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    event_id: str
+    step: JourneyStep
+    def __init__(self, group_id: _Optional[str] = ..., event_id: _Optional[str] = ..., step: _Optional[_Union[JourneyStep, str]] = ...) -> None: ...
+
+class SetJourneyResponse(_message.Message):
+    __slots__ = ("day",)
+    DAY_FIELD_NUMBER: _ClassVar[int]
+    day: CircleDay
+    def __init__(self, day: _Optional[_Union[CircleDay, _Mapping]] = ...) -> None: ...
 
 class ListRsvpsRequest(_message.Message):
     __slots__ = ("group_id", "event_id", "page_size", "page_token")

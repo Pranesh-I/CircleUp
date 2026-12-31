@@ -7,7 +7,7 @@ import uuid
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from event_svc.models import Event, EventCall, Rsvp
+from event_svc.models import Event, EventCall, Journey, Rsvp
 
 START = dt.datetime(2030, 6, 1, 18, tzinfo=dt.timezone.utc)
 
@@ -57,6 +57,14 @@ async def test_impossible_events(db_session, values):
 async def test_impossible_answers(db_session, values):
     event_id = await stored(db_session)
     db_session.add(Rsvp(**({"event_id": event_id, "account_id": "a", "answer": "YES", "answer_time": START} | values)))
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+
+@pytest.mark.parametrize("values", [{"account_id": ""}, {"leave_time": None}, {"event_id": uuid.UUID(int=0)}], ids=str)
+async def test_impossible_journeys(db_session, values):
+    event_id = await stored(db_session)
+    db_session.add(Journey(**({"event_id": event_id, "account_id": "a", "leave_time": START} | values)))
     with pytest.raises(IntegrityError):
         await db_session.flush()
 

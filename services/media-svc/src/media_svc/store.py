@@ -153,11 +153,16 @@ async def photo_in(session: AsyncSession, group_id: uuid.UUID | None, photo_id: 
 
 
 async def page(session: AsyncSession, group_id: uuid.UUID, after: Position | None, limit: int,
-               folder_id: uuid.UUID | None = None) -> list[Photo]:
+               folder_id: uuid.UUID | None = None, added_from: dt.datetime | None = None,
+               added_before: dt.datetime | None = None) -> list[Photo]:
     """Newest first."""
     query = select(Photo).where(Photo.group_id == group_id)
     if folder_id:
         query = query.where(Photo.folder_id == folder_id)
+    if added_from:
+        query = query.where(Photo.create_time >= added_from)
+    if added_before:
+        query = query.where(Photo.create_time < added_before)
     if after:
         query = query.where(tuple_(Photo.create_time, Photo.photo_id) < after)
     return list(await session.scalars(query.order_by(Photo.create_time.desc(), Photo.photo_id.desc()).limit(limit)))

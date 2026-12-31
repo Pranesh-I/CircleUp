@@ -13,7 +13,7 @@ from circleup.common.v1 import events_pb2
 from circleup_events import Handler
 
 from . import polls
-from .models import Event, EventCall, Rsvp, idempotency, jobs, messaging
+from .models import Event, EventCall, Journey, Rsvp, idempotency, jobs, messaging
 from .outbound import NOTIFY
 
 
@@ -22,7 +22,8 @@ async def account_deleted(session: AsyncSession, event: events_pb2.DomainEvent) 
     # The events first, like everybody who changes one, and always in the same order.
     concerned = (await session.scalars(select(Event).where(or_(
         Event.creator_account_id == account_id, literal(account_id) == any_(Event.known_account_ids),
-        exists().where(Rsvp.event_id == Event.event_id, Rsvp.account_id == account_id)))
+        exists().where(Rsvp.event_id == Event.event_id, Rsvp.account_id == account_id),
+        exists().where(Journey.event_id == Event.event_id, Journey.account_id == account_id)))
         .order_by(Event.event_id).with_for_update().execution_options(populate_existing=True))).all()
     for found in concerned:
         if found.creator_account_id == account_id:
@@ -30,6 +31,7 @@ async def account_deleted(session: AsyncSession, event: events_pb2.DomainEvent) 
         found.known_account_ids = [known for known in found.known_account_ids if known != account_id]
     await session.flush()
     await session.execute(delete(Rsvp).where(Rsvp.account_id == account_id))
+    await session.execute(delete(Journey).where(Journey.account_id == account_id))
     await polls.forget(session, account_id)
     # Also a call that was still to be started: nobody is called by somebody who no longer exists.
     await session.execute(delete(EventCall).where(EventCall.account_id == account_id))

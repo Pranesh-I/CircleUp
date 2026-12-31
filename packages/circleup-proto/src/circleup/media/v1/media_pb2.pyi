@@ -213,16 +213,20 @@ class AbortUploadResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class ListPhotosRequest(_message.Message):
-    __slots__ = ("group_id", "page_size", "page_token", "folder_id")
+    __slots__ = ("group_id", "page_size", "page_token", "folder_id", "create_after", "create_before")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
     PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     FOLDER_ID_FIELD_NUMBER: _ClassVar[int]
+    CREATE_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CREATE_BEFORE_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     page_size: int
     page_token: str
     folder_id: str
-    def __init__(self, group_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., folder_id: _Optional[str] = ...) -> None: ...
+    create_after: _timestamp_pb2.Timestamp
+    create_before: _timestamp_pb2.Timestamp
+    def __init__(self, group_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., folder_id: _Optional[str] = ..., create_after: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., create_before: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ListPhotosResponse(_message.Message):
     __slots__ = ("photos", "next_page_token")

@@ -13,7 +13,7 @@ from circleup.event.v1 import event_pb2 as e
 from circleup_events import Consumer
 from circleup_events.contract import EVENT_TYPES
 from event_svc.erasure import EVENT_HANDLERS
-from event_svc.models import Event, EventCall, Rsvp, idempotency, jobs, messaging
+from event_svc.models import Event, EventCall, Journey, Rsvp, idempotency, jobs, messaging
 
 
 async def delete_account(sessions, account_id: str, event_id: str | None = None) -> str:
@@ -58,6 +58,19 @@ async def test_the_event_stays_without_its_creator_and_their_answer(world):
             idempotency.table.c.account_id == ann)) == 0
     assert await reports(world.sessions, ann) == [(event_id, "ERASED")]
     await world.change(olga, now, title="Lunch")
+
+
+async def test_their_journey_is_removed(world):
+    group_id, (olga, ann, ben) = world.new_group()
+    event = await world.create(olga, group_id, start_time=ahead(hours=1))
+    await world.go(ann, event, "ARRIVED")
+    await world.go(ben, event, "ON_THE_WAY", key="k1")  # The stored answer to Ben names Ann too.
+    await delete_account(world.sessions, ann)
+    async with world.sessions() as session:
+        assert await session.scalar(select(func.count()).select_from(Journey).where(Journey.account_id == ann)) == 0
+        assert await session.scalar(select(func.count()).select_from(idempotency.table).where(
+            idempotency.table.c.account_id == ben)) == 0
+    assert [j.account_id for j in (await world.day(ben, event)).journeys] == [ben]
 
 
 async def test_nobody_is_told_reminded_or_called_for_them_any_more(world):
