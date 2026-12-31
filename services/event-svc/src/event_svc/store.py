@@ -8,6 +8,7 @@ from collections.abc import Collection, Sequence
 
 from google.protobuf.timestamp_pb2 import Timestamp
 from sqlalchemy import select, tuple_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.event.v1 import event_pb2 as e
@@ -73,6 +74,19 @@ async def page(session: AsyncSession, group_id: uuid.UUID, start_after: dt.datet
     if after:
         query = query.where(tuple_(Event.start_time, Event.event_id) > after)
     return list(await session.scalars(query.order_by(Event.start_time, Event.event_id).limit(limit)))
+
+
+def key(group_id: str) -> str:
+    """The group's ID in one spelling, so that a repeated request is recognized."""
+    return str(uuid.UUID(group_id))
+
+
+async def answer(session: AsyncSession, event: Event, account_id: str, given: Answer) -> None:
+    """The same answer again keeps the time of the first."""
+    new = insert(Rsvp).values(event_id=event.event_id, account_id=account_id, answer=given.value, answer_time=now())
+    await session.execute(new.on_conflict_do_update(
+        index_elements=[Rsvp.event_id, Rsvp.account_id], where=Rsvp.answer != new.excluded.answer,
+        set_={"answer": new.excluded.answer, "answer_time": new.excluded.answer_time}))
 
 
 async def coming(session: AsyncSession, event: Event) -> set[str]:

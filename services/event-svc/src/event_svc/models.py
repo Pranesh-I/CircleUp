@@ -151,6 +151,25 @@ class Rsvp(Base):
     )
 
 
+class Journey(Base):
+    """One person's way to an event (Circle Day). Never where they are: positions belong to Location alone."""
+
+    __tablename__ = "journey"
+
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event.event_id"), primary_key=True)
+    account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    #: NULL for somebody who only said that they are there.
+    leave_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+    #: NULL while they are on the way.
+    arrive_time: Mapped[dt.datetime | None] = mapped_column(TIMESTAMP)
+
+    __table_args__ = (
+        CheckConstraint("account_id <> ''", name="account_not_empty"),
+        CheckConstraint("leave_time IS NOT NULL OR arrive_time IS NOT NULL", name="has_a_time"),
+        Index(None, "account_id"),
+    )
+
+
 class EventCall(Base):
     """A request to start a group call: for an event's start time, or because somebody triggered it."""
 

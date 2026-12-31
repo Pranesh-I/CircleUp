@@ -169,14 +169,18 @@ class CreateExpenseResponse(_message.Message):
     def __init__(self, expense: _Optional[_Union[Expense, _Mapping]] = ...) -> None: ...
 
 class ListExpensesRequest(_message.Message):
-    __slots__ = ("group_id", "page_size", "page_token")
+    __slots__ = ("group_id", "page_size", "page_token", "expense_after", "expense_before")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
     PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    EXPENSE_AFTER_FIELD_NUMBER: _ClassVar[int]
+    EXPENSE_BEFORE_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     page_size: int
     page_token: str
-    def __init__(self, group_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+    expense_after: _timestamp_pb2.Timestamp
+    expense_before: _timestamp_pb2.Timestamp
+    def __init__(self, group_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., expense_after: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expense_before: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ListExpensesResponse(_message.Message):
     __slots__ = ("expenses", "next_page_token")

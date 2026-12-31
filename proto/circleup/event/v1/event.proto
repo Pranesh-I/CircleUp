@@ -88,6 +88,24 @@ service EventService {
     };
   }
 
+  // Circle Day: who is on the way or has arrived, and which photos and expenses belong to the event.
+  rpc GetCircleDay(GetCircleDayRequest) returns (GetCircleDayResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_GET
+      path: "/v1/groups/{group_id}/events/{event_id}/day"
+    };
+  }
+
+  // The caller's own way to the event. Being on the way or there also answers yes. It says nothing about where the
+  // caller is, and neither starts nor stops sharing the location. The same step again keeps its first time.
+  rpc SetJourney(SetJourneyRequest) returns (SetJourneyResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/groups/{group_id}/events/{event_id}/journey"
+    };
+  }
+
   // Any member of an ACTIVE group.
   rpc CreatePoll(CreatePollRequest) returns (CreatePollResponse) {
     option (circleup.common.v1.http) = {
@@ -121,6 +139,14 @@ service EventService {
       path: "/v1/groups/{group_id}/polls/{poll_id}/close"
     };
   }
+}
+
+enum JourneyStep {
+  JOURNEY_STEP_UNSPECIFIED = 0;
+  // Takes the journey back.
+  JOURNEY_STEP_NONE = 1;
+  JOURNEY_STEP_ON_THE_WAY = 2;
+  JOURNEY_STEP_ARRIVED = 3;
 }
 
 message Place {
@@ -162,6 +188,31 @@ message Rsvp {
   string account_id = 1;
   RsvpAnswer answer = 2;
   google.protobuf.Timestamp answer_time = 3;
+}
+
+// One person's way to an event. Never a position.
+message Journey {
+  string account_id = 1;
+  // ON_THE_WAY or ARRIVED.
+  JourneyStep step = 2;
+  // Empty for somebody who only said that they are there.
+  google.protobuf.Timestamp leave_time = 3;
+  google.protobuf.Timestamp arrive_time = 4;
+}
+
+message CircleDay {
+  // Of current members. The first to arrive first, then those on the way.
+  repeated Journey journeys = 1;
+  // When journeys can be set. A cancelled event takes none.
+  google.protobuf.Timestamp journey_open_time = 2;
+  google.protobuf.Timestamp journey_close_time = 3;
+  // Photos that were added to the group from and before these moments belong to the day: people often add them later.
+  google.protobuf.Timestamp photo_start_time = 4;
+  google.protobuf.Timestamp photo_end_time = 5;
+  // The same for the expense_time of expenses. It is often only a date, kept as noon in UTC, so these are whole days
+  // where the event takes place.
+  google.protobuf.Timestamp expense_start_time = 6;
+  google.protobuf.Timestamp expense_end_time = 7;
 }
 
 message PollOption {
@@ -330,6 +381,25 @@ message SetRsvpRequest {
 
 message SetRsvpResponse {
   Rsvp rsvp = 1;
+}
+
+message GetCircleDayRequest {
+  string group_id = 1;
+  string event_id = 2;
+}
+
+message GetCircleDayResponse {
+  CircleDay day = 1;
+}
+
+message SetJourneyRequest {
+  string group_id = 1;
+  string event_id = 2;
+  JourneyStep step = 3;
+}
+
+message SetJourneyResponse {
+  CircleDay day = 1;
 }
 
 message ListRsvpsRequest {

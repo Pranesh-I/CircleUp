@@ -75,6 +75,16 @@ class EventServiceStub:
                 request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsRequest.SerializeToString,
                 response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsResponse.FromString,
                 _registered_method=True)
+        self.GetCircleDay = channel.unary_unary(
+                '/circleup.event.v1.EventService/GetCircleDay',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.GetCircleDayRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.GetCircleDayResponse.FromString,
+                _registered_method=True)
+        self.SetJourney = channel.unary_unary(
+                '/circleup.event.v1.EventService/SetJourney',
+                request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.SetJourneyRequest.SerializeToString,
+                response_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.SetJourneyResponse.FromString,
+                _registered_method=True)
         self.CreatePoll = channel.unary_unary(
                 '/circleup.event.v1.EventService/CreatePoll',
                 request_serializer=circleup_dot_event_dot_v1_dot_event__pb2.CreatePollRequest.SerializeToString,
@@ -155,6 +165,21 @@ class EventServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetCircleDay(self, request, context):
+        """Circle Day: who is on the way or has arrived, and which photos and expenses belong to the event.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SetJourney(self, request, context):
+        """The caller's own way to the event. Being on the way or there also answers yes. It says nothing about where the
+        caller is, and neither starts nor stops sharing the location. The same step again keeps its first time.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def CreatePoll(self, request, context):
         """Any member of an ACTIVE group.
         """
@@ -225,6 +250,16 @@ def add_EventServiceServicer_to_server(servicer, server):
                     servicer.ListRsvps,
                     request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsRequest.FromString,
                     response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsResponse.SerializeToString,
+            ),
+            'GetCircleDay': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetCircleDay,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.GetCircleDayRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.GetCircleDayResponse.SerializeToString,
+            ),
+            'SetJourney': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetJourney,
+                    request_deserializer=circleup_dot_event_dot_v1_dot_event__pb2.SetJourneyRequest.FromString,
+                    response_serializer=circleup_dot_event_dot_v1_dot_event__pb2.SetJourneyResponse.SerializeToString,
             ),
             'CreatePoll': grpc.unary_unary_rpc_method_handler(
                     servicer.CreatePoll,
@@ -464,6 +499,60 @@ class EventService:
             '/circleup.event.v1.EventService/ListRsvps',
             circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsRequest.SerializeToString,
             circleup_dot_event_dot_v1_dot_event__pb2.ListRsvpsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetCircleDay(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/GetCircleDay',
+            circleup_dot_event_dot_v1_dot_event__pb2.GetCircleDayRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.GetCircleDayResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetJourney(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.event.v1.EventService/SetJourney',
+            circleup_dot_event_dot_v1_dot_event__pb2.SetJourneyRequest.SerializeToString,
+            circleup_dot_event_dot_v1_dot_event__pb2.SetJourneyResponse.FromString,
             options,
             channel_credentials,
             insecure,

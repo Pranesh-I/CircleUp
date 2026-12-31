@@ -17,7 +17,7 @@ export default async function EditEventPage({ params }: PageProps<"/groups/[grou
     <>
       <BackLink href={back}>Back to the event</BackLink>
       <PageHeader title="Change an event">If the time, the place or the start changes, everybody who answered yes or maybe is told.</PageHeader>
-      <EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} event={event} />
+      <EventForm hasCalls={!!config().livekitOrigin} hasMap={!!config().mapOrigin} groupId={groupId} zones={timeZones()} event={event} />
     </>
   );
 }

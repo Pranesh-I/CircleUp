@@ -86,6 +86,14 @@ class World:
         return (await self.call(account_id, "SetRsvp", e.SetRsvpRequest(
             group_id=event.group_id, event_id=event.event_id, answer=f"RSVP_ANSWER_{answer}"), key)).rsvp
 
+    async def go(self, account_id: str, event: e.Event, step: str, key: str | None = None) -> e.CircleDay:
+        return (await self.call(account_id, "SetJourney", e.SetJourneyRequest(
+            group_id=event.group_id, event_id=event.event_id, step=f"JOURNEY_STEP_{step}"), key)).day
+
+    async def day(self, account_id: str, event: e.Event) -> e.CircleDay:
+        return (await self.call(account_id, "GetCircleDay", e.GetCircleDayRequest(
+            group_id=event.group_id, event_id=event.event_id))).day
+
     async def trigger(self, account_id: str, event: e.Event, action: int, key: str | None = None, **values) -> str:
         return (await self.call(account_id, "CallOrNotify", e.CallOrNotifyRequest(
             group_id=event.group_id, event_id=event.event_id, action=action, **values), key)).call_id

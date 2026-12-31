@@ -10,7 +10,6 @@ import uuid
 
 import grpc
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup.common.v1 import actions_pb2
@@ -18,8 +17,9 @@ from circleup.event.v1 import event_pb2 as e
 from circleup_grpc import Conflict, InvalidArgument, PermissionDenied, ServiceError, current_actor
 from circleup_grpc.context import idempotency_key_var
 
-from . import outbound, paging, polls, schedule, store, values
+from . import day, outbound, paging, polls, schedule, store, values
 from .app import Dependencies
+from .day import DayMethods
 from .group import Access, denied
 from .models import Action, Event, Rsvp, Status, idempotency
 from .polls import PollMethods
@@ -34,7 +34,7 @@ BEFORE_START = ("start_time", "start_action", "call_kind", "reminder_minutes")
 FIELDS = ("title", "description", "reminder_minutes", *MATERIAL)
 
 
-class EventService(PollMethods):
+class EventService(DayMethods, PollMethods):
     def __init__(self, dependencies: Dependencies | None) -> None:
         #: None only in a server without a lifespan, which can say what it offers but not do it.
         self._deps: Dependencies = dependencies  # type: ignore[assignment]
@@ -104,6 +104,8 @@ class EventService(PollMethods):
                 raise store.not_open("The event has already started")
             if different:
                 await schedule.replace(session, event, wanted["start_time"], wanted["reminder_minutes"])
+                if "start_time" in different:
+                    await day.forget(session, event)
                 for name in different:
                     setattr(event, name, wanted[name])
                 event.version += 1
@@ -114,7 +116,7 @@ class EventService(PollMethods):
             return e.UpdateEventResponse(event=await _seen(session, event, account_id, access))
 
         async with self._deps.sessions.begin() as session:
-            return await idempotency.run(session, request, e.UpdateEventResponse, update, group_id=_key(request.group_id))
+            return await idempotency.run(session, request, e.UpdateEventResponse, update, group_id=store.key(request.group_id))
 
     async def CancelEvent(self, request, context):
         account_id = current_actor().account_id
@@ -132,7 +134,7 @@ class EventService(PollMethods):
             return e.CancelEventResponse(event=await _seen(session, event, account_id, access))
 
         async with self._deps.sessions.begin() as session:
-            return await idempotency.run(session, request, e.CancelEventResponse, cancel, group_id=_key(request.group_id))
+            return await idempotency.run(session, request, e.CancelEventResponse, cancel, group_id=store.key(request.group_id))
 
     # --- Start now ------------------------------------------------------------------------------------
 
@@ -143,7 +145,7 @@ class EventService(PollMethods):
         access = await self._changer(request.group_id)
         if action is Action.CALL:
             await self._deps.group.authorize(account_id, request.group_id, actions_pb2.ACTION_CALL_START)
-        group_id, key = _key(request.group_id), idempotency_key_var.get()
+        group_id, key = store.key(request.group_id), idempotency_key_var.get()
         # A repeated request finds the call that the first one started.
         trigger = outbound.trigger_id(account_id, group_id, key) if key else uuid.uuid4()
 
@@ -188,17 +190,12 @@ class EventService(PollMethods):
             # Shared, so that answers do not wait for each other, but never slip into a cancelled event.
             event = await store.find(session, request.group_id, request.event_id, share=True)
             store.require_open(event)
-            new = insert(Rsvp).values(event_id=event.event_id, account_id=account_id, answer=answer.value,
-                                      answer_time=store.now())
-            # The same answer again keeps the time of the first.
-            await session.execute(new.on_conflict_do_update(
-                index_elements=[Rsvp.event_id, Rsvp.account_id], where=Rsvp.answer != new.excluded.answer,
-                set_={"answer": new.excluded.answer, "answer_time": new.excluded.answer_time}))
+            await store.answer(session, event, account_id, answer)
             stored = await session.get_one(Rsvp, (event.event_id, account_id), populate_existing=True)
             return e.SetRsvpResponse(rsvp=store.rsvp_message(stored))
 
         async with self._deps.sessions.begin() as session:
-            return await idempotency.run(session, request, e.SetRsvpResponse, reply, group_id=_key(request.group_id))
+            return await idempotency.run(session, request, e.SetRsvpResponse, reply, group_id=store.key(request.group_id))
 
     async def ListRsvps(self, request, context):
         size, after = paging.size(request.page_size), paging.after_account(request.page_token)
@@ -233,11 +230,6 @@ class EventService(PollMethods):
         """The creator and everyone who answered yes or maybe, except the person who did it."""
         concerned = access.members & {event.creator_account_id, *await store.coming(session, event)}
         await outbound.changed(session, event, concerned - {account_id}, change)
-
-
-def _key(group_id: str) -> str:
-    """The group's ID in one spelling, so that a repeated request is recognized."""
-    return str(uuid.UUID(group_id))
 
 
 async def _seen(session: AsyncSession, event: Event, account_id: str, access: Access) -> e.Event:

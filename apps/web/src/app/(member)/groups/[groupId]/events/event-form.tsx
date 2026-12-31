@@ -8,7 +8,9 @@ import { Button, Card, Field, SelectField, TextAreaField } from "@/components/ui
 import { useAction } from "@/components/use-action";
 import { useTimeZone } from "@/components/use-time-zone";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
+import { type Exact, spotOf } from "@/lib/circle-day";
 import { currentName, describeReminder, formatEventTime, knownZone, MAXIMUM_AHEAD, MAXIMUM_REMINDERS, toInstant, toWallTime } from "@/lib/event-time";
+import { MeetingPoint } from "./meeting-point";
 
 const REMINDERS = [10, 60, 1440, 10_080];
 const STARTS = [["NOTIFY", "Notify everybody"], ["AUDIO", "Start an audio call"], ["VIDEO", "Start a video call"]] as const;
@@ -25,7 +27,7 @@ function actionOf(start: Start): Pick<Schemas["CreateEventBody"], "startAction" 
 }
 
 /** Plan an event, or change this one. A change sends only what is different, because Event keeps what is left out. */
-export function EventForm({ groupId, zones, event, hasCalls, from }: { groupId: string; zones: string[]; hasCalls: boolean; event?: Schemas["Event"]; /** The poll that this new event comes from. */ from?: { pollId: string; title: string; description: string } }) {
+export function EventForm({ groupId, zones, event, hasCalls, hasMap, from }: { groupId: string; zones: string[]; hasCalls: boolean; hasMap: boolean; event?: Schemas["Event"]; /** The poll that this new event comes from. */ from?: { pollId: string; title: string; description: string } }) {
   const router = useRouter();
   const isReady = useIsReady();
   const deviceZone = useTimeZone();
@@ -38,6 +40,8 @@ export function EventForm({ groupId, zones, event, hasCalls, from }: { groupId: 
   const [reminders, setReminders] = useState(() => new Set(event ? event.reminderMinutesBefore : [60]));
   const [errors, setErrors] = useState<Partial<Record<"title" | Times | "reminders", string>>>({});
   const [saved, setSaved] = useState(false);
+  /** Undefined until somebody chooses here. Then `at` is the new meeting point, or none. */
+  const [meeting, setMeeting] = useState<{ at?: Exact }>();
   // Where calls are not set up, one that another app has planned stays, until somebody chooses differently.
   const starts = STARTS.filter(([value]) => hasCalls || value === "NOTIFY" || value === startOf(event));
   // Once it has started, its start, start action and reminders are fixed. The end and the time zone are not.
@@ -58,7 +62,7 @@ export function EventForm({ groupId, zones, event, hasCalls, from }: { groupId: 
     const value = (name: string) => control(name).value.trim();
     const title = value("title");
     const description = value("description");
-    const place = { name: value("placeName"), address: value("placeAddress") };
+    const place = { name: value("placeName"), address: value("placeAddress"), ...meeting?.at };
     const found: typeof errors = { title: title ? undefined : "Enter a title." };
     const times: Partial<Record<Times, string>> = {};
 
@@ -96,15 +100,15 @@ export function EventForm({ groupId, zones, event, hasCalls, from }: { groupId: 
     if (!event) {
       void create.run({
         title, description, startTime: times.start, timeZone: zone, reminderMinutesBefore: minutes, ...actionOf(chosen),
-        ...(times.end && { endTime: times.end }), ...((place.name || place.address) && { place }), ...(from && { pollId: from.pollId }),
+        ...(times.end && { endTime: times.end }), ...((place.name || place.address || meeting?.at) && { place }), ...(from && { pollId: from.pollId }),
       }, (result) => done(result.event?.eventId));
       return;
     }
     const changes: Schemas["UpdateEventBody"] = {
       ...(title !== event.title && { title }),
       ...(description !== event.description.trim() && { description }),
-      // A position set by another app belongs to the old place.
-      ...((place.name !== (event.place?.name ?? "").trim() || place.address !== (event.place?.address ?? "").trim()) && { place }),
+      // A meeting point that nobody chose anew belongs to the old place.
+      ...((meeting || place.name !== (event.place?.name ?? "").trim() || place.address !== (event.place?.address ?? "").trim()) && { place }),
       ...(times.end !== event.endTime && { endTime: times.end }),
       ...(isMoved && { timeZone: zone }),
       ...(!hasStarted && {
@@ -138,9 +142,10 @@ export function EventForm({ groupId, zones, event, hasCalls, from }: { groupId: 
       </SelectField>
       <Field
         name="placeName" label="Place (optional)" maxLength={200} autoComplete="off" defaultValue={event?.place?.name}
-        hint={event?.place?.latitude === undefined ? undefined : "This place has a map position. Changing the place or its address removes it."}
+        hint={event?.place?.latitude === undefined || meeting ? undefined : "This place has a meeting point on the map. Changing the place or its address removes it, unless you choose one again."}
       />
       <Field name="placeAddress" label="Address (optional)" maxLength={500} autoComplete="off" defaultValue={event?.place?.address} />
+      {hasMap && <MeetingPoint spot={meeting ? meeting.at : spotOf(event?.place)} onChange={(at) => setMeeting({ at })} />}
       <TextAreaField name="description" label="Description (optional)" maxLength={4000} rows={5} defaultValue={event?.description ?? from?.description} />
       </Card>
       <Card title="Start and reminders">

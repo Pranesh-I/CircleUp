@@ -20,3 +20,9 @@ export const CLOSED: Record<string, string> = {
 export function describeStart(event: Schemas["Event"]): string {
   return event.startAction !== "START_ACTION_CALL" ? "Everybody is notified" : event.callKind === "CALL_KIND_VIDEO" ? "A video call starts" : "An audio call starts";
 }
+
+/** For whatever map app the phone has. */
+export function directions({ name, address, latitude, longitude }: Schemas["Place"]): string {
+  const label = [name, address].filter(Boolean).join(", ");
+  return latitude === undefined || longitude === undefined ? `geo:0,0?q=${encodeURIComponent(label)}` : `geo:0,0?q=${latitude},${longitude}${label ? `(${encodeURIComponent(label).replace(/[()]/g, "")})` : ""}`;
+}

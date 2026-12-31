@@ -9,6 +9,7 @@ import { describeReminder } from "@/lib/event-time";
 import { Button, ErrorNote, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { type Draft, hasStarted, type Problems, readDraft, reminderChoices, startChoices, startDraft, type Wall } from "./draft";
+import { MeetingPoint } from "./meeting-point";
 import type { Winner } from "./polls";
 import { describeTime } from "./time";
 import { ZONES } from "./zones";
@@ -76,9 +77,10 @@ export function EventForm({ groupId, event, from, onStartAgain, isStarting = fal
       />
       <Field
         label="Place (optional)" maxLength={200} value={draft.placeName} onChangeText={(placeName) => change({ placeName })}
-        hint={event?.place?.latitude === undefined ? undefined : "This place has a map position. Changing the place or its address removes it."}
+        hint={event?.place?.latitude === undefined ? undefined : "This place has a meeting point on the map. Changing the place or its address removes it, unless you choose another one."}
       />
       <Field label="Address (optional)" maxLength={500} value={draft.placeAddress} onChangeText={(placeAddress) => change({ placeAddress })} />
+      {!!config.mapOrigin && <MeetingPoint spot={draft.spot} onChange={(spot) => change({ spot })} />}
       <Field label="Description (optional)" maxLength={4000} multiline value={draft.description} onChangeText={(description) => change({ description })} />
 
       {isFixed ? <Text kind="extra">The event has started. Its start, start action and reminders can no longer be changed.</Text> : (

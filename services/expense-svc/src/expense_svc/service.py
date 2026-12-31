@@ -86,10 +86,11 @@ class ExpenseService(expense_pb2_grpc.ExpenseServiceServicer):
 
     async def ListExpenses(self, request, context):
         size, after = paging.read(request.page_size, request.page_token)
+        period = [_moment(request, name) for name in ("expense_after", "expense_before")]
         _, group_id, _ = await self._authorize(request, actions_pb2.ACTION_EXPENSE_VIEW)
         async with self._deps.sessions() as session:
             await store.snapshot(session)
-            expenses = await store.expense_page(session, group_id, after, size + 1)
+            expenses = await store.expense_page(session, group_id, after, size + 1, *period)
             more, expenses = len(expenses) > size, expenses[:size]
             shares, currency = await store.shares_of(session, expenses), await _currency(session, group_id)
         return m.ListExpensesResponse(
@@ -287,6 +288,15 @@ class ExpenseService(expense_pb2_grpc.ExpenseServiceServicer):
 # --- Reading a request --------------------------------------------------------------------------------
 
 
+def _moment(request, name: str) -> dt.datetime | None:
+    if not request.HasField(name):
+        return None
+    try:
+        return getattr(request, name).ToDatetime(tzinfo=dt.timezone.utc)
+    except (ValueError, OverflowError):
+        raise InvalidArgument(f"{name} is not valid") from None
+
+
 def _fill(expense: Expense, request) -> None:
     """The fields that creating and changing an expense have in common."""
     description = unicodedata.normalize("NFC", request.description).strip()
@@ -296,14 +306,9 @@ def _fill(expense: Expense, request) -> None:
         raise InvalidArgument(f"amount_minor must be 1 to {MAXIMUM_AMOUNT}")
     if request.split_method not in _METHODS:
         raise InvalidArgument("split_method is required")
-    spent = store.now()
-    if request.HasField("expense_time"):
-        try:
-            spent = request.expense_time.ToDatetime(tzinfo=dt.timezone.utc)
-        except (ValueError, OverflowError):
-            raise InvalidArgument("expense_time is not valid") from None
-        if spent < _EARLIEST:
-            raise InvalidArgument("expense_time is not valid")
+    spent = _moment(request, "expense_time") or store.now()
+    if spent < _EARLIEST:
+        raise InvalidArgument("expense_time is not valid")
     expense.description, expense.amount_minor, expense.expense_time = description, request.amount_minor, spent
     expense.payer_account_id, expense.split_method = request.payer_account_id, _METHODS[request.split_method].value
 

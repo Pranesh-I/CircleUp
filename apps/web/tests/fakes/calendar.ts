@@ -7,6 +7,7 @@ type Event = Schemas["Event"];
 type Stored = Omit<Event, "rsvpCounts" | "myRsvp">;
 type Changes = Omit<Schemas["UpdateEventBody"], "reminders"> & { reminderMinutesBefore?: number[] };
 
+const HOUR = 3_600_000;
 const MAXIMUM_AHEAD = 5 * 366 * 86_400_000;
 const notOpen = () => new Refusal(422, "EVENT_NOT_OPEN", "The event is cancelled or over");
 
@@ -15,6 +16,7 @@ export class FakeCalendar {
   readonly #groupId: string;
   readonly #events = new Map<string, Stored>();
   readonly #answers = new Map<string, Map<string, Schemas["Rsvp"]>>();
+  readonly #journeys = new Map<string, Map<string, Schemas["Journey"]>>();
   /** What members were told or called for: "NOTIFY", "AUDIO" or "VIDEO". */
   readonly triggered: string[] = [];
 
@@ -54,6 +56,7 @@ export class FakeCalendar {
     this.#apply(wanted, { ...body, ...(reminders && { reminderMinutesBefore: reminders.minutesBefore ?? [] }) });
     const fixed = (e: Stored) => JSON.stringify([e.startTime, e.startAction, e.callKind, e.reminderMinutesBefore]);
     if (event.status === "EVENT_STATUS_STARTED" && fixed(wanted) !== fixed(event)) throw notOpen();
+    if (wanted.startTime !== event.startTime) this.#journeys.delete(eventId);
     if (JSON.stringify(wanted) !== JSON.stringify(event)) wanted.version = String(Number(event.version) + 1);
     this.#events.set(eventId, wanted);
     return wanted;
@@ -94,6 +97,41 @@ export class FakeCalendar {
     const rsvp = kept?.answer === answer ? kept : { accountId, answer, answerTime: new Date().toISOString() };
     answers.set(accountId, rsvp);
     return rsvp;
+  }
+
+  go(eventId: string, accountId: string, step: Schemas["JourneyStep"] | undefined): void {
+    if (!step || step === "JOURNEY_STEP_UNSPECIFIED") throw invalid("step must be NONE, ON_THE_WAY or ARRIVED");
+    const event = this.find(eventId);
+    this.#requireOpen(event);
+    if (Date.now() < Date.parse(event.startTime!) - 12 * HOUR) throw new Refusal(422, "JOURNEY_TOO_EARLY", "It is too early to be on the way");
+    if (Date.now() >= this.#closes(event)) throw notOpen();
+    const journeys = this.#journeys.get(eventId) ?? new Map<string, Schemas["Journey"]>();
+    this.#journeys.set(eventId, journeys);
+    const old = journeys.get(accountId);
+    if (step === "JOURNEY_STEP_NONE") return void journeys.delete(accountId);
+    this.answer(eventId, accountId, "RSVP_ANSWER_YES");
+    if (old?.step === step) return;
+    const now = new Date().toISOString();
+    journeys.set(accountId, step === "JOURNEY_STEP_ARRIVED" ? { ...old, accountId, step, arriveTime: now } : { accountId, step, leaveTime: old?.leaveTime ?? now });
+  }
+
+  day(eventId: string, members: Set<string>): Schemas["CircleDay"] {
+    const event = this.find(eventId);
+    const start = Date.parse(event.startTime!);
+    const end = Date.parse(event.endTime ?? event.startTime!);
+    // The days in the time zone of the event, as `expenses` in services/event-svc/src/event_svc/day.py.
+    const midnight = (time: number) => Date.parse(`${new Intl.DateTimeFormat("en-CA", { timeZone: event.timeZone }).format(time)}T00:00:00Z`);
+    const at = (time: number) => new Date(time).toISOString();
+    const order = ({ arriveTime, leaveTime }: Schemas["Journey"]) => (arriveTime ? `a${arriveTime}` : `b${leaveTime}`);
+    return {
+      journeys: [...(this.#journeys.get(eventId)?.values() ?? [])].filter((one) => members.has(one.accountId)).sort((a, b) => (order(a) < order(b) ? -1 : 1)),
+      journeyOpenTime: at(start - 12 * HOUR), journeyCloseTime: at(this.#closes(event)), photoStartTime: at(start - 3 * HOUR), photoEndTime: at(this.#closes(event) + 24 * HOUR),
+      expenseStartTime: at(Math.min(midnight(start), start - 3 * HOUR)), expenseEndTime: at(Math.max(midnight(end) + 24 * HOUR, end + 3 * HOUR)),
+    };
+  }
+
+  #closes(event: Stored): number {
+    return event.endTime ? Date.parse(event.endTime) : Date.parse(event.startTime!) + 12 * HOUR;
   }
 
   /** Answers of people who have left are neither shown nor counted. */

@@ -35,7 +35,7 @@ export default async function NewEventPage({ params, searchParams }: PageProps<"
       <PageHeader title="Plan an event" />
       {from && <Notice>This event comes from the poll “{from.description}”. Choose when it starts.</Notice>}
       {isFromPoll && !from && <Notice>This poll cannot become an event any more. You can plan one without it.</Notice>}
-      {group?.status === "GROUP_STATUS_ACTIVE" ? <EventForm hasCalls={!!config().livekitOrigin} groupId={groupId} zones={timeZones()} from={from} /> : <Card>Events can be planned while the group is active.</Card>}
+      {group?.status === "GROUP_STATUS_ACTIVE" ? <EventForm hasCalls={!!config().livekitOrigin} hasMap={!!config().mapOrigin} groupId={groupId} zones={timeZones()} from={from} /> : <Card>Events can be planned while the group is active.</Card>}
     </>
   );
 }

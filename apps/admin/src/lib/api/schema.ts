@@ -567,6 +567,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Circle Day: who is on the way or has arrived, and which photos and expenses belong to the event. */
+        get: operations["getCircleDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/events/{eventId}/journey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The caller's own way to the event. Being on the way or there also answers yes. It says nothing about where the caller is, and neither starts nor stops sharing the location. The same step again keeps its first time. */
+        put: operations["setJourney"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/events/{eventId}/rsvp": {
         parameters: {
             query?: never;
@@ -1923,6 +1957,31 @@ export interface components {
         };
         /** @enum {string} */
         ChatReactionKind: "CHAT_REACTION_KIND_UNSPECIFIED" | "CHAT_REACTION_KIND_THUMBS_UP" | "CHAT_REACTION_KIND_HEART" | "CHAT_REACTION_KIND_LAUGH" | "CHAT_REACTION_KIND_SURPRISED" | "CHAT_REACTION_KIND_SAD" | "CHAT_REACTION_KIND_THANKS";
+        CircleDay: {
+            /** @description Of current members. The first to arrive first, then those on the way. */
+            journeys: components["schemas"]["Journey"][];
+            /**
+             * Format: date-time
+             * @description When journeys can be set. A cancelled event takes none.
+             */
+            journeyOpenTime?: string;
+            /** Format: date-time */
+            journeyCloseTime?: string;
+            /**
+             * Format: date-time
+             * @description Photos that were added to the group from and before these moments belong to the day: people often add them later.
+             */
+            photoStartTime?: string;
+            /** Format: date-time */
+            photoEndTime?: string;
+            /**
+             * Format: date-time
+             * @description The same for the expense_time of expenses. It is often only a date, kept as noon in UTC, so these are whole days where the event takes place.
+             */
+            expenseStartTime?: string;
+            /** Format: date-time */
+            expenseEndTime?: string;
+        };
         CloseGroupResponse: {
             group?: components["schemas"]["Group"];
         };
@@ -2210,6 +2269,9 @@ export interface components {
         GetCallResponse: {
             call?: components["schemas"]["Call"];
         };
+        GetCircleDayResponse: {
+            day?: components["schemas"]["CircleDay"];
+        };
         GetEffectiveRulesResponse: {
             rules?: components["schemas"]["RuleSet"];
             /** Format: int64 */
@@ -2314,6 +2376,20 @@ export interface components {
             /** @description Always true for a call started by an event. The client joins with microphone and camera off and turns each on only when the user does so. */
             joinWithMediaOff: boolean;
         };
+        Journey: {
+            accountId: string;
+            /** @description ON_THE_WAY or ARRIVED. */
+            step: components["schemas"]["JourneyStep"];
+            /**
+             * Format: date-time
+             * @description Empty for somebody who only said that they are there.
+             */
+            leaveTime?: string;
+            /** Format: date-time */
+            arriveTime?: string;
+        };
+        /** @enum {string} */
+        JourneyStep: "JOURNEY_STEP_UNSPECIFIED" | "JOURNEY_STEP_NONE" | "JOURNEY_STEP_ON_THE_WAY" | "JOURNEY_STEP_ARRIVED";
         LeaveCallResponse: Record<string, never>;
         LeaveGroupResponse: Record<string, never>;
         LeaveOrganizationResponse: Record<string, never>;
@@ -2812,6 +2888,12 @@ export interface components {
         };
         SetChatReactionResponse: {
             message?: components["schemas"]["ChatMessage"];
+        };
+        SetJourneyBody: {
+            step?: components["schemas"]["JourneyStep"];
+        };
+        SetJourneyResponse: {
+            day?: components["schemas"]["CircleDay"];
         };
         SetMediaStateBody: {
             audioMuted?: boolean;
@@ -4281,6 +4363,68 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getCircleDay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetCircleDayResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setJourney: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetJourneyBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetJourneyResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     setRsvp: {
         parameters: {
             query?: never;
@@ -4351,6 +4495,8 @@ export interface operations {
             query?: {
                 pageSize?: number;
                 pageToken?: string;
+                expenseAfter?: string;
+                expenseBefore?: string;
             };
             header?: {
                 /** @description Optional. An invalid value is replaced. */
@@ -5223,6 +5369,8 @@ export interface operations {
                 pageSize?: number;
                 pageToken?: string;
                 folderId?: string;
+                createAfter?: string;
+                createBefore?: string;
             };
             header?: {
                 /** @description Optional. An invalid value is replaced. */

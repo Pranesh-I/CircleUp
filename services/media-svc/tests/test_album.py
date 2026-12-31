@@ -6,6 +6,7 @@ import uuid
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from google.protobuf.timestamp_pb2 import Timestamp
 from pictures import picture, private_picture
 
 from circleup.common.v1 import audit_pb2
@@ -127,6 +128,21 @@ async def test_pages_newest_first(world, fails):
     assert [len(p) for p in seen] == [2, 2, 1] and sum(seen, []) == photos[::-1]
     with fails("INVALID_ARGUMENT"):
         await world.call(member, "ListPhotos", m.ListPhotosRequest(group_id=group_id, page_token="x"))
+
+
+async def test_photos_of_one_period_only(world, fails):
+    group_id, (_, member) = world.new_group()
+    first, second, third = [await world.share(member, group_id, picture(size=(20 + i, 20))) for i in range(3)]
+
+    async def listed(**values) -> list[str]:
+        return [p.photo_id for p in (await world.call(
+            member, "ListPhotos", m.ListPhotosRequest(group_id=group_id, **values))).photos]
+
+    assert await listed(create_after=second.create_time) == [third.photo_id, second.photo_id]
+    assert await listed(create_before=second.create_time) == [first.photo_id]
+    assert await listed(create_after=second.create_time, create_before=third.create_time) == [second.photo_id]
+    with fails("INVALID_ARGUMENT"):
+        await listed(create_before=Timestamp(seconds=10**15))
 
 
 async def test_deleting_ones_own_photo_is_not_audited(world, fails):

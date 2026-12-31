@@ -22,6 +22,8 @@ describe("planning an event", () => {
     endTime: "2026-12-31T19:30:00.000Z", place: { name: "Station", address: "" }, startAction: "START_ACTION_CALL", callKind: "CALL_KIND_VIDEO", reminderMinutesBefore: [1440, 10],
   } }));
 
+  it("sends a meeting point also without a name", () => expect(readDraft(planned({ spot: { latitude: 0, longitude: 4 } }), undefined, NOW)).toMatchObject({ create: { place: { latitude: 0, longitude: 4 } } }));
+
   it.each<[string, Partial<Draft>, object]>([
     ["nothing", { title: " ", start: { day: "", time: "" } }, { title: "Enter a title.", start: "Choose the date and the time." }],
     ["a day without a time", { start: { day: "2026-12-31", time: "" } }, { start: "Choose the date and the time." }],
@@ -42,6 +44,9 @@ describe("changing an event", () => {
   it.each<[string, Partial<Draft>, object]>([
     ["title", { title: "Long hike" }, { title: "Long hike" }],
     ["description, also when it is removed", { description: "" }, { description: "" }],
+    ["meeting point", { spot: { latitude: 3, longitude: 4 } }, { place: { name: "Station", address: "Main road", latitude: 3, longitude: 4 } }],
+    ["place and meeting point", { placeName: "Lake", spot: { latitude: 3, longitude: 4 } }, { place: { name: "Lake", address: "Main road", latitude: 3, longitude: 4 } }],
+    ["meeting point, taken away", { spot: undefined }, { place: { name: "Station", address: "Main road" } }],
     ["place, without its old position", { placeName: "Lake" }, { place: { name: "Lake", address: "Main road" } }],
     ["start only", { start: { day: "2026-12-31", time: "18:00" } }, { startTime: "2026-12-31T12:30:00.000Z" }],
     ["call", { action: "AUDIO" }, { startAction: "START_ACTION_CALL", callKind: "CALL_KIND_AUDIO" }],

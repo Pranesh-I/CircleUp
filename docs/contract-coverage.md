@@ -240,6 +240,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | FR-07: create, list, view, change, cancel; time zone, place, reminders | `CreateEvent`, `ListEvents`, `GetEvent`, `UpdateEvent`, `CancelEvent` | Covered |  |
 | Added on 28 December: polls | `CreatePoll`, `ListPolls`, `VotePoll`, `ClosePoll` | Covered |  |
 | FR-07: answer yes, no or maybe | `SetRsvp`, `ListRsvps` | Covered |  |
+| Added on 31 December: Circle Day | `GetCircleDay`, `SetJourney`, and the times in `ListPhotos` and `ListExpenses` | Covered | Location keeps the positions. Event only knows who left and who arrived |
 | FR-07: call or notify, at the start or on request; audio or video | `CallOrNotify`, `StartEventCall`, `SendNotification` | Covered |  |
 
 ### Notification

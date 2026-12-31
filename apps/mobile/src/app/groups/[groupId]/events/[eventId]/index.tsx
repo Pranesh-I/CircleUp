@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { api } from "@/auth";
 import { EventControls } from "@/events/controls";
+import { CircleDay } from "@/events/day";
 import { loadEventWithAnswers } from "@/events/load";
-import { ANSWERS, CLOSED, describeStart, eventLabel, isOpen } from "@/events/status";
+import { ANSWERS, CLOSED, describeStart, directions, eventLabel, isOpen } from "@/events/status";
 import { describeTimes } from "@/events/time";
 import { isRefusal } from "@/expenses/pages";
 import { Choice, Problem, Screen } from "@/expenses/parts";
@@ -11,13 +12,16 @@ import { ReportButton } from "@/groups/report-button";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
 import { describeReminder } from "@/lib/event-time";
 import { UNKNOWN } from "@/lib/people";
-import { ErrorNote, Loading, Note, Row, Text } from "@/ui/parts";
+import { Button, ErrorNote, Loading, Note, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { useData } from "@/ui/use-data";
 
+/** Others leave and arrive while this page is open. */
+const LOOK_EVERY_MS = 12_000;
+
 export default function Event() {
   const { groupId, eventId } = useLocalSearchParams<{ groupId: string; eventId: string }>();
-  const { data, error, reload } = useData(`${groupId} ${eventId}`, () => loadEventWithAnswers(api, groupId, eventId));
+  const { data, error, reload } = useData(`${groupId} ${eventId}`, () => loadEventWithAnswers(api, groupId, eventId), LOOK_EVERY_MS);
   // Pending until the page shows the new answer. After a refusal the page is probably out of date.
   const answer = useAction(async (chosen: Schemas["RsvpAnswer"], key) => {
     try {
@@ -42,6 +46,9 @@ export default function Event() {
           {label && <Note tone={event.status === "EVENT_STATUS_CANCELLED" ? "warn" : "info"}>{label}</Note>}
           <Text>{describeTimes(event)}</Text>
           {event.description ? <Text>{event.description}</Text> : null}
+          <CircleDay
+            groupId={groupId} groupName={data.groupName} event={event} day={data.day} me={data.me.accountId} nameOf={nameOf} coming={data.coming} isActive={data.isActive} reload={reload}
+          />
           <View>
             {place && (
               <Row
@@ -49,6 +56,8 @@ export default function Event() {
                 extra={[place.name, place.address, place.latitude !== undefined && place.longitude !== undefined && `Position: ${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`].filter(Boolean).join("\n")}
               />
             )}
+            {/* Android asks which map app to use. Only that one learns where the event is. */}
+            {place && <Button kind="ordinary" icon="map" label="Directions" onPress={() => void Linking.openURL(directions(place)).catch(() => undefined)} />}
             {event.status === "EVENT_STATUS_SCHEDULED" && (
               <>
                 <Row title="At the start" extra={describeStart(event)} />

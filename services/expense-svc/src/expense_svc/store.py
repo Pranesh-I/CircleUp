@@ -162,9 +162,14 @@ async def replace_shares(session: AsyncSession, expense_id: uuid.UUID, shares: S
     session.add_all(shares)
 
 
-async def expense_page(session: AsyncSession, group_id: uuid.UUID, after: Position | None, limit: int) -> list[Expense]:
+async def expense_page(session: AsyncSession, group_id: uuid.UUID, after: Position | None, limit: int,
+                       spent_from: dt.datetime | None = None, spent_before: dt.datetime | None = None) -> list[Expense]:
     """Newest first."""
     query = select(Expense).where(Expense.group_id == group_id)
+    if spent_from:
+        query = query.where(Expense.expense_time >= spent_from)
+    if spent_before:
+        query = query.where(Expense.expense_time < spent_before)
     if after:
         query = query.where(tuple_(Expense.create_time, Expense.expense_id) < after)
     return list(await session.scalars(query.order_by(Expense.create_time.desc(), Expense.expense_id.desc()).limit(limit)))

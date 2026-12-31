@@ -2160,6 +2160,119 @@
         }
       }
     },
+    "/v1/groups/{groupId}/events/{eventId}/day": {
+      "get": {
+        "operationId": "getCircleDay",
+        "tags": [
+          "event"
+        ],
+        "description": "Circle Day: who is on the way or has arrived, and which photos and expenses belong to the event.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCircleDayResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/groups/{groupId}/events/{eventId}/journey": {
+      "put": {
+        "operationId": "setJourney",
+        "tags": [
+          "event"
+        ],
+        "description": "The caller's own way to the event. Being on the way or there also answers yes. It says nothing about where the caller is, and neither starts nor stops sharing the location. The same step again keeps its first time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetJourneyBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetJourneyResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/groups/{groupId}/events/{eventId}/rsvp": {
       "put": {
         "operationId": "setRsvp",
@@ -2368,6 +2481,24 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "expenseAfter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Only expenses whose expense_time is this moment or later."
+            }
+          },
+          {
+            "name": "expenseBefore",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Only expenses whose expense_time is before this moment."
             }
           },
           {
@@ -3832,6 +3963,24 @@
             "schema": {
               "type": "string",
               "description": "Only the photos of this folder. Empty for the whole album."
+            }
+          },
+          {
+            "name": "createAfter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Only photos added from this moment on."
+            }
+          },
+          {
+            "name": "createBefore",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Only photos added before this moment."
             }
           },
           {
@@ -7293,6 +7442,48 @@
           "CHAT_REACTION_KIND_THANKS"
         ]
       },
+      "CircleDay": {
+        "type": "object",
+        "properties": {
+          "journeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Journey"
+            },
+            "description": "Of current members. The first to arrive first, then those on the way."
+          },
+          "journeyOpenTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When journeys can be set. A cancelled event takes none."
+          },
+          "journeyCloseTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photoStartTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Photos that were added to the group from and before these moments belong to the day: people often add them later."
+          },
+          "photoEndTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expenseStartTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The same for the expense_time of expenses. It is often only a date, kept as noon in UTC, so these are whole days where the event takes place."
+          },
+          "expenseEndTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "journeys"
+        ]
+      },
       "CloseGroupResponse": {
         "type": "object",
         "properties": {
@@ -8131,6 +8322,14 @@
           }
         }
       },
+      "GetCircleDayResponse": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/CircleDay"
+          }
+        }
+      },
       "GetEffectiveRulesResponse": {
         "type": "object",
         "properties": {
@@ -8472,6 +8671,44 @@
           "serverUrl",
           "accessToken",
           "joinWithMediaOff"
+        ]
+      },
+      "Journey": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "step": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JourneyStep"
+              }
+            ],
+            "description": "ON_THE_WAY or ARRIVED."
+          },
+          "leaveTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Empty for somebody who only said that they are there."
+          },
+          "arriveTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "accountId",
+          "step"
+        ]
+      },
+      "JourneyStep": {
+        "type": "string",
+        "enum": [
+          "JOURNEY_STEP_UNSPECIFIED",
+          "JOURNEY_STEP_NONE",
+          "JOURNEY_STEP_ON_THE_WAY",
+          "JOURNEY_STEP_ARRIVED"
         ]
       },
       "LeaveCallResponse": {
@@ -10072,6 +10309,22 @@
         "properties": {
           "message": {
             "$ref": "#/components/schemas/ChatMessage"
+          }
+        }
+      },
+      "SetJourneyBody": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/JourneyStep"
+          }
+        }
+      },
+      "SetJourneyResponse": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/CircleDay"
           }
         }
       },
