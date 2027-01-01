@@ -95,6 +95,17 @@ works() {
   return 1
 }
 
+# The alarm and the backup of this version (CU-266, CU-267). Nothing of CircleUp depends on them, so an update does not fail because of them.
+watching() {
+  command -v crontab > /dev/null || { say "no cron here: no alarm and no nightly backup"; return 0; }
+  crontab - <<END || say "the alarm and the nightly backup could not be set up"
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=""
+*/2 * * * * bash $home/app/infra/online/watch.sh >> $home/watch.log 2>&1
+17 * * * * bash $home/app/infra/online/nightly.sh >> $home/nightly.log 2>&1
+END
+}
+
 # Each version starts in a bash of its own: in a condition, this one would go on after an error in the middle of a step.
 case ${2:-} in
   update)
@@ -110,6 +121,7 @@ esac
 if bash "$0" "$commit" update; then
   echo "$commit" > "$home/running"
   say "PASS: ${commit:0:7} is running"
+  watching
   docker image prune -af --filter until=168h > /dev/null || true
   exit
 fi

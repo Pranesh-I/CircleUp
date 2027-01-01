@@ -64,9 +64,10 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 
 ## Operation
 
-- No dashboards and no alerts.
+- No dashboards. The online server sends an email when it breaks. It looks at itself, so the failure of the whole server is only told if the alarm in AWS was created.
 - No independent penetration test.
 - A backup was restored once. That was not timed, and photos were not part of it.
+- The online server makes a backup once a day while it is on, and keeps it on the same disk. Whoever deletes the server deletes the backups too.
 
 ## From the demos
 
