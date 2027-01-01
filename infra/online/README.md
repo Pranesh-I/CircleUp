@@ -36,5 +36,12 @@ Your own address changed and the admin portal does not open? Put the new one int
 **Stop and delete:** a stopped server still costs its disk and address. Deleting the stack deletes everything, also the data and the backups on it.
 Never *update* the stack without looking at the change set first: a newer Ubuntu image replaces the server and its data.
 
+**Alarm and backup:** the server looks at itself every two minutes and sends an email when something breaks, from and to the account of
+`/circleup/smtp-username`. Once a day it makes a backup. Each update sets both up again. See the [runbook](../../docs/runbooks/backup-and-alarm.md).
+
+**When the server itself dies,** only AWS can tell. For that, once: CloudFormation in Mumbai, *Create stack*, upload `alarm.yaml`, name `circleup-alarm`, enter
+the output `AwsInstance` of the stack `circleup` and your email address, and then press the link in the email from AWS. It does not change the server. Stopping
+the server on purpose sends nothing.
+
 **Known limits:** the website's own pages have no limit for one address. Relayed calls over port 443 do not work, because Caddy uses that port. The backups are on the
 same server.
