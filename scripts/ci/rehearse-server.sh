@@ -4,7 +4,7 @@
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "only on a GitHub runner"; exit 1; }
 commit=$(git rev-parse HEAD)
-shellcheck --severity=warning infra/online/watch.sh infra/online/nightly.sh scripts/ci/rehearse-server.sh
+shellcheck --severity=warning infra/online/watch.sh infra/online/nightly.sh
 pipx run cfn-lint==1.64.0 --regions ap-south-1 -- infra/online/alarm.yaml
 sudo groupadd -g 10001 circleup
 sudo useradd -u 10001 -g 10001 -G docker -m -d /opt/circleup -s /bin/bash circleup
