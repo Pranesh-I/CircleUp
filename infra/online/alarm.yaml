@@ -1,0 +1,37 @@
+# CU-266: an email when the server itself fails. watch.sh on the server cannot tell that, because a dead server sends nothing.
+# A stack of its own in CloudFormation, so that the server and its data are not touched. Pranesh creates it in the console. See README.md.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CircleUp - an email when AWS finds the server broken
+
+Parameters:
+  Instance:
+    Type: AWS::EC2::Instance::Id
+    Description: The output AwsInstance of the stack circleup
+  Email:
+    Type: String
+    NoEcho: true
+    Description: Where the email goes. AWS first sends a link that has to be confirmed
+    AllowedPattern: '[^@\s]+@[^@\s]+'
+
+Resources:
+  Messages:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: CircleUp
+      Subscription: [{ Protocol: email, Endpoint: !Ref Email }]
+
+  ServerFails:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The CircleUp server does not answer AWS. Look at it in EC2, and restart it if needed
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{ Name: InstanceId, Value: !Ref Instance }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching # It is often stopped on purpose.
+      AlarmActions: [!Ref Messages]
+      OKActions: [!Ref Messages]
