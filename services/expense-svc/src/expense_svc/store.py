@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from circleup_grpc import FailedPrecondition
 
-from .models import Expense, ExpenseShare, Ledger, LedgerEntry, Settlement, SettlementStatus
+from .models import Expense, ExpenseShare, Ledger, LedgerEntry, PaymentReminder, Settlement, SettlementStatus
 
 Position = tuple[dt.datetime, uuid.UUID]
 
@@ -198,6 +198,13 @@ async def proposed(session: AsyncSession, group_id: uuid.UUID, payer: str, payee
         Settlement.group_id == group_id, Settlement.payer_account_id == payer, Settlement.payee_account_id == payee,
         Settlement.status == SettlementStatus.PROPOSED.value))
     return int(total or 0)
+
+
+async def reminded_since(session: AsyncSession, creditor: str, since: dt.datetime) -> dict[tuple[uuid.UUID, str], dt.datetime]:
+    """Whom the creditor has reminded after ``since``, by group and debtor."""
+    rows = await session.scalars(select(PaymentReminder).where(
+        PaymentReminder.creditor_account_id == creditor, PaymentReminder.remind_time > since))
+    return {(r.group_id, r.debtor_account_id): r.remind_time for r in rows}
 
 
 async def settlement_page(session: AsyncSession, group_id: uuid.UUID, after: Position | None, limit: int, *,

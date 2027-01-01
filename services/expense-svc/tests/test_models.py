@@ -7,7 +7,7 @@ import uuid
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from expense_svc.models import Expense, ExpenseShare, Ledger, LedgerEntry, Settlement
+from expense_svc.models import Expense, ExpenseShare, Ledger, LedgerEntry, PaymentReminder, Settlement
 
 NOW = dt.datetime(2026, 12, 24, tzinfo=dt.timezone.utc)
 
@@ -86,6 +86,15 @@ async def test_impossible_entries(db_session, values):
     await db_session.flush()
     db_session.add(LedgerEntry(**({"group_id": group_id, "debtor_account_id": "a", "creditor_account_id": "b",
                                    "amount_minor": 1, "expense_id": spent.expense_id, "expense_version": 1} | values)))
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+
+@pytest.mark.parametrize("values", [{"creditor_account_id": ""}, {"debtor_account_id": ""}, {"debtor_account_id": "a"},
+                                    {"group_id": uuid.UUID(int=0)}], ids=str)
+async def test_impossible_reminders(db_session, values):
+    db_session.add(PaymentReminder(**({"group_id": await ledger(db_session), "creditor_account_id": "a",
+                                       "debtor_account_id": "b", "remind_time": NOW} | values)))
     with pytest.raises(IntegrityError):
         await db_session.flush()
 

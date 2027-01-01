@@ -284,3 +284,28 @@ test("fits a phone", async ({ page, username }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), target).toBeLessThanOrEqual(360);
   }
 });
+
+test("reminds somebody once a day, and only who owes", async ({ page, username }) => {
+  const { ravi, meera, groupId, path } = await trio(username);
+  await gateway("addExpense", groupId, username, "Dinner", "9000", [username, ravi]);
+  await gateway("addExpense", groupId, meera, "Taxi", "2000", [username, meera]);
+  await signIn(page, username, path);
+  const remind = page.getByRole("button", { name: /^Remind / });
+  await expect(remind).toHaveCount(1); // Not Meera, to whom Asha owes money.
+  await remind.click();
+  await expect(page.getByText("A friendly reminder is on its way to Ravi.")).toBeVisible();
+  await expect(page.getByText(/^Reminded\. You can again from /)).toBeVisible();
+  await expect(remind).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/^Reminded\. You can again from /)).toBeVisible();
+  await expect(remind).toHaveCount(0);
+});
+
+test("says so when somebody was reminded from another device", async ({ page, username }) => {
+  const { ravi, groupId, path } = await trio(username);
+  await gateway("addExpense", groupId, username, "Dinner", "9000", [username, ravi]);
+  await signIn(page, username, path);
+  await gateway("failNext", username, "remindDebtor", { status: 422, reason: "REMINDED_ALREADY" });
+  await page.getByRole("button", { name: "Remind Ravi" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "You have reminded them already." })).toBeVisible();
+});

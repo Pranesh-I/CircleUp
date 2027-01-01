@@ -8,6 +8,7 @@ import { ConfirmAction } from "./confirm-action";
 import { ErrorNotice } from "./error-notice";
 import { Face } from "./face";
 import { Odometer } from "./moving-text";
+import { Time } from "./time";
 import { Button, Field, Notice } from "./ui";
 import { useAction } from "./use-action";
 
@@ -18,6 +19,8 @@ export interface Debt {
   netMinor: string;
   /** The debt without what is in open proposals already. */
   availableMinor: string;
+  /** They were reminded. From then on they can be again. */
+  nextReminderTime?: string;
   proposals: Proposal[];
 }
 
@@ -37,6 +40,11 @@ function DebtItem({ debt }: { debt: Debt }) {
   const net = BigInt(debt.netMinor);
   const amount = formatMoney(net < 0n ? -net : net, debt.currency);
 
+  const remind = useAction((api, _: string, key) => unwrap(
+    api.POST("/v1/groups/{groupId}/debts/{debtorAccountId}/remind", { params: { path: { groupId: debt.groupId, debtorAccountId: debt.accountId }, header: withKey(key) } }),
+  ));
+  const canRemind = net > 0n && debt.availableMinor !== "0";
+
   function finish(text: string) {
     setRecording(false);
     setMessage(text);
@@ -53,9 +61,16 @@ function DebtItem({ debt }: { debt: Debt }) {
         </p>
         </div>
         {!recording && debt.availableMinor !== "0" && (
+          <div className="flex flex-wrap gap-3">
+          {canRemind && !debt.nextReminderTime && (
+            <Button variant="secondary" aria-label={`Remind ${debt.name}`} disabled={remind.pending} onClick={() => { setMessage(""); void remind.run(debt.netMinor, () => finish(`A friendly reminder is on its way to ${debt.name}.`), () => router.refresh()); }}>{remind.pending ? "Reminding…" : "Remind"}</Button>
+          )}
           <Button variant="secondary" aria-label={`Record a payment with ${debt.name}`} onClick={() => { setMessage(""); setRecording(true); }}>Record a payment</Button>
+          </div>
         )}
       </div>
+      {canRemind && debt.nextReminderTime && <p className="mt-2 text-sm text-muted">Reminded. You can again from <Time at={debt.nextReminderTime} />.</p>}
+      <ErrorNotice error={remind.error} messages={{ REMINDED_ALREADY: "You have reminded them already. You can once a day.", FAILED_PRECONDITION: "They owe you nothing any more, their payment waits for your answer, or you are no longer in this group together." }} />
       {message && <div className="mt-3"><Notice>{message}</Notice></div>}
       {recording && <RecordPayment debt={debt} onCancel={() => setRecording(false)} onDone={() => finish(`${debt.name} has to confirm this payment. The debt stays until then.`)} />}
       {debt.proposals.map((proposal) => <ProposalItem key={proposal.settlementId} debt={debt} proposal={proposal} onDone={finish} />)}

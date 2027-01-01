@@ -31,6 +31,10 @@ One list for the review of 28 December 2026. Every demo adds what failed or did 
 | If a photo was uploaded but its message was removed before it was sent, the photo stays in the album | It can be deleted there |
 | After 15 minutes a message cannot be edited, only deleted. What it said before an edit is not kept | A later change could turn the meaning of the answers around |
 | An open chat learns about a deleted message at once, but a quote of a message that is not loaded changes only when the chat is opened again | The reply itself does not change when the message above it does |
+| Somebody can be reminded of a debt once in 24 hours, and only while they are in the group. Nobody sees whether the reminder was read | So that nobody is pestered |
+| With "Show names and messages", the name of the person who asks, the amount and the group's name pass through Google's notification service | The same switch as for chat and calls |
+| A muted group is silent on all devices of the account. There is no muting for some hours only. Its calls do not ring, but they can be joined inside CircleUp | Kept simple |
+| "On this day" goes by when a photo was added to CircleUp, not by when it was taken | The place and time inside a photo are removed when it is uploaded |
 | "Online now" can stay for about two minutes after somebody has left | The apps report once a minute |
 
 ## Where it runs

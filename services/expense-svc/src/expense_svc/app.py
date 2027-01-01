@@ -1,4 +1,4 @@
-"""Connects the service to its database, the broker, Group and Identity for as long as the server runs."""
+"""Connects the service to its database, the broker, Group, Identity and Notification for as long as the server runs."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -15,7 +15,7 @@ from circleup_grpc import ServiceSettings, TlsMaterial, secure_channel
 
 from .erasure import EVENT_HANDLERS
 from .models import messaging
-from .peers import GroupClient, IdentityClient
+from .peers import GroupClient, IdentityClient, NotificationClient
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,7 @@ class Dependencies:
     sessions: async_sessionmaker[AsyncSession]
     group: GroupClient
     identity: IdentityClient
+    notification: NotificationClient
 
 
 class Application:
@@ -44,8 +45,10 @@ class Application:
         sessions, tls = session_factory(engine), TlsMaterial.from_dir(ServiceSettings.from_env().tls_dir)
         try:
             async with (secure_channel("group-svc", tls) as group, secure_channel("identity-svc", tls) as identity,
+                        secure_channel("notification-svc", tls) as notification,
                         event_workers(broker, messaging, sessions, EVENT_HANDLERS)):
-                self._dependencies = Dependencies(sessions, GroupClient(group), IdentityClient(identity))
+                self._dependencies = Dependencies(sessions, GroupClient(group), IdentityClient(identity),
+                                                  NotificationClient(notification))
                 yield
         finally:
             self._dependencies = None

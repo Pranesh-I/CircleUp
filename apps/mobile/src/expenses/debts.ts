@@ -10,6 +10,8 @@ export interface Debt {
   netMinor: bigint;
   /** The debt without what is in open proposals already. */
   availableMinor: bigint;
+  /** They were reminded. From then on they can be again. */
+  nextReminderTime?: string;
   proposals: Proposal[];
 }
 export interface GroupDebts { groupId: string; title?: string; debts: Debt[] }
@@ -31,6 +33,7 @@ export function toDebts(groupId: string, me: string, all: Schemas["Obligation"][
       groupId, me, accountId, netMinor: net, availableMinor: rest > 0n ? rest : 0n,
       name: obligation?.counterpartyDisplayName || mine[0]?.counterpartyDisplayName || "Unknown person",
       currency: obligation?.currencyCode ?? mine[0]!.currencyCode,
+      ...(obligation?.nextReminderTime && { nextReminderTime: obligation.nextReminderTime }),
       proposals: mine.map((s) => ({ settlementId: s.settlementId, amountMinor: s.amountMinor, iPay: s.payerAccountId === me, iProposed: s.proposerAccountId === me })),
     };
   });
@@ -63,6 +66,9 @@ export async function loadAllDebts(api: ApiClient): Promise<GroupDebts[]> {
     return { groupId, title: title ?? "A group whose name is unavailable now", debts };
   }));
 }
+
+/** Money that this person owes me, and has not said to have paid. */
+export const canRemind = ({ netMinor, availableMinor }: Debt) => netMinor > 0n && availableMinor > 0n;
 
 export function describeDebt({ name, currency, netMinor }: Debt): string {
   if (netMinor === 0n) return `You and ${name} owe each other nothing`;

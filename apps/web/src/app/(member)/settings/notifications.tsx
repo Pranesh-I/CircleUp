@@ -14,7 +14,7 @@ const KINDS: [Kind, string, IconName][] = [
   ["NOTIFICATION_KIND_INCOMING_CALL", "Incoming calls", "call"], ["NOTIFICATION_KIND_GROUP_INVITATION", "Invitations to a group", "people"],
   ["NOTIFICATION_KIND_EVENT_CHANGED", "Changed or cancelled events", "event"], ["NOTIFICATION_KIND_EVENT_REMINDER", "Reminders before an event", "event"],
   ["NOTIFICATION_KIND_EVENT_STARTED", "An event starts", "event"],
-  ["NOTIFICATION_KIND_CHAT_MESSAGE", "New messages", "chat"],
+  ["NOTIFICATION_KIND_CHAT_MESSAGE", "New messages", "chat"], ["NOTIFICATION_KIND_SETTLEMENT_CHANGED", "Payment reminders", "money"],
 ];
 
 /** Counts at once, for this account on every phone. */
@@ -44,7 +44,7 @@ export function Notifications({ preferences: loaded }: { preferences: Schemas["P
         />
       ))}
       <Switch icon="chat" label="Show names and messages" checked={hasAny && !preferences.hidePreviews} disabled={pending || !hasAny} onChange={(on) => save({ hidePreviews: !on })} />
-      <p className="mt-3 text-sm text-muted">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words, and a call shows the group and who is calling, also on the locked screen. They then pass through Google’s notification service. Without it, your phone only says that there is a new message or a call.</p>
+      <p className="mt-3 text-sm text-muted">Without “Incoming calls” your phone rings only while CircleUp is open. Invitations, events and messages still appear in CircleUp. With “Show names and messages”, a new message shows the group, who wrote it and the words, a call shows the group and who is calling, and a payment reminder shows who asks and how much, also on the locked screen. They then pass through Google’s notification service. Without it, your phone only says that there is a new message, a call or a reminder. One group alone can be muted on its page “Members”.</p>
     </>
   );
 }

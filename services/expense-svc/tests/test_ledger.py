@@ -162,6 +162,7 @@ async def test_a_member_of_one_group_reaches_nothing_in_another(world, fails):
         "GetBalances": m.GetBalancesRequest(group_id=theirs), "GetSimplifiedDebts": m.GetSimplifiedDebtsRequest(group_id=theirs),
         "ProposeSettlement": m.ProposeSettlementRequest(group_id=theirs, payer_account_id=a, payee_account_id=c, amount_minor=1),
         "ListSettlements": m.ListSettlementsRequest(group_id=theirs),
+        "RemindDebtor": m.RemindDebtorRequest(group_id=theirs, debtor_account_id=d),
         **{f"{w}Settlement": getattr(m, f"{w}SettlementRequest")(group_id=theirs, settlement_id=proposed.settlement_id)
            for w in ("Confirm", "Reject", "Cancel")}}
     methods = {method.name for method in m.DESCRIPTOR.services_by_name["ExpenseService"].methods}

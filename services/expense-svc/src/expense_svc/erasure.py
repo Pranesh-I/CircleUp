@@ -18,7 +18,17 @@ from circleup_events import Handler
 from circleup_events.contract import EVENT_TYPES
 
 from . import store
-from .models import Base, Expense, ExpenseShare, LedgerEntry, Settlement, SettlementStatus, idempotency, messaging
+from .models import (
+    Base,
+    Expense,
+    ExpenseShare,
+    LedgerEntry,
+    PaymentReminder,
+    Settlement,
+    SettlementStatus,
+    idempotency,
+    messaging,
+)
 
 #: Instead of what the person wrote. A description may not be empty.
 DESCRIPTION = "Expense"
@@ -36,6 +46,9 @@ async def account_deleted(session: AsyncSession, event: events_pb2.DomainEvent) 
     for group_id in groups:
         await store.lock_ledger(session, group_id)
         await _replace(session, group_id, account_id, reference(event.event_id, group_id))
+    await session.execute(delete(PaymentReminder).where(or_(
+        PaymentReminder.creditor_account_id == account_id, PaymentReminder.debtor_account_id == account_id))
+        .execution_options(synchronize_session=False))
     await idempotency.forget(session, account_id)
     # Stored answers to other people's requests can name the account too.
     keys = idempotency.table
