@@ -139,6 +139,83 @@ async def test_a_muted_kind_is_shown_in_the_app_only(world):
     assert len(world.push.sent) == len(world.email.sent) == len(world.sms.sent) == 1
 
 
+async def test_a_muted_group_is_silent_and_another_one_is_not(world):
+    noisy, family = str(uuid.uuid4()), str(uuid.uuid4())
+    account = world.new_account(noisy, family)
+    _, token = await world.register(account)
+    await world.prefer(account, email=True)
+    await world.mute(account, noisy)
+    for group_id in (noisy, family):
+        await world.notify(account, kind=m.NOTIFICATION_KIND_CHAT_MESSAGE, group_id=group_id, data={"group_id": group_id})
+        await world.notify(account, kind=m.NOTIFICATION_KIND_EVENT_CHANGED, group_id=group_id, data={"group_id": group_id})
+    await world.run_jobs()
+    assert [sent.data["group_id"] for sent in world.push.to(token)] == [family, family] and len(world.email.sent) == 1
+    assert len(await world.listed(account)) == 4, "the list in the app has everything"
+
+
+async def test_a_call_of_a_muted_group_rings_nowhere_but_its_end_is_told(world):
+    group_id = str(uuid.uuid4())
+    account, other = world.new_account(group_id), world.new_account(group_id)
+    _, token = await world.register(account)
+    await world.mute(account, group_id)
+    await world.notify(account, other, kind=m.NOTIFICATION_KIND_INCOMING_CALL, group_id=group_id, expire_time=soon(30))
+    await world.run_jobs()
+    assert not world.push.to(token) and not await world.listed(account), "an open app would ring for what is listed"
+    assert (await world.notification(account)).state == "SKIPPED" and len(await world.listed(other)) == 1
+    # It may have begun to ring before the group was muted.
+    await world.notify(account, kind=m.NOTIFICATION_KIND_CALL_ENDED, group_id=group_id, expire_time=soon(30))
+    await world.run_jobs()
+    assert [sent.data["kind"] for sent in world.push.to(token)] == ["CALL_ENDED"]
+
+
+async def test_muting_counts_for_what_is_already_on_its_way(world):
+    group_id = str(uuid.uuid4())
+    account = world.new_account(group_id)
+    await world.register(account)
+    world.push.failures = [TemporaryFailure("TIMEOUT")]
+    await world.notify(account, group_id=group_id)
+    await world.run_jobs()
+    await world.mute(account, group_id)
+    await world.later(dt.timedelta(minutes=1))
+    delivery = (await world.deliveries(account))["PUSH"]
+    assert (delivery.state, delivery.error) == ("SKIPPED", "SWITCHED_OFF") and not world.push.sent
+
+
+async def owe(world, **names) -> tuple[str, str]:
+    """A payment reminder that waits to be sent: who gets it, and their push token."""
+    group_id, creditor = str(uuid.uuid4()), str(uuid.uuid4())
+    account = world.new_account(group_id)
+    _, token = await world.register(account)
+    world.group.names[group_id] = names.get("group", "Goa\n trip")
+    world.identity.names.update({creditor: names.get("creditor", "Asha"), account: names.get("debtor", "Ravi")})
+    await world.notify(account, kind=m.NOTIFICATION_KIND_SETTLEMENT_CHANGED, group_id=group_id,
+                       data={"group_id": group_id, "creditor_id": creditor, "amount": "₹500"})
+    return account, token
+
+
+async def test_a_payment_reminder_is_friendly_on_the_phone_and_general_in_the_list(world, caplog):
+    with caplog.at_level(logging.DEBUG):
+        account, token = await owe(world)
+        await world.run_jobs()
+    (sent,), (listed,) = world.push.to(token), await world.listed(account)
+    assert (sent.title, sent.body) == ("Asha", "Hey Ravi, ₹500 is pending in Goa trip 😄")
+    assert set(sent.data) == {"group_id", "notification_id", "kind"}
+    assert set(listed.data) == {"group_id"} and (listed.title, listed.body) == texts.NOTICES["SETTLEMENT_CHANGED"]
+    assert (await world.notification(account)).preview is None
+    assert "Asha" not in caplog.text and "500" not in caplog.text
+
+
+async def test_a_payment_reminder_without_names(world):
+    account, token = await owe(world)
+    await world.prefer(account, hide=True)
+    _, second = await owe(world, creditor="")
+    _, third = await owe(world, debtor="", group="")
+    await world.run_jobs()
+    general = texts.NOTICES["SETTLEMENT_CHANGED"]
+    found = [(sent.title, sent.body) for token in (token, second, third) for sent in world.push.to(token)]
+    assert found == [general, general, ("Asha", "₹500 is pending 😄")]
+
+
 async def test_a_ringing_call_is_not_sent_by_email_or_sms(world):
     account = world.new_account()
     await world.register(account)

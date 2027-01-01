@@ -204,6 +204,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 | FR-05: balances and simplified debts | `GetBalances`, `GetSimplifiedDebts` | Covered |  |
 | FR-05, OPEN-09: settlement confirmed by the other participant | `ProposeSettlement`, `ListSettlements`, `ConfirmSettlement`, `RejectSettlement`, `CancelSettlement` | Covered |  |
 | OPEN-09: a former member sees only their own obligations | `GetMyObligations` | Covered |  |
+| Added on 1 January: remind somebody of a debt | `RemindDebtor`, `SendNotification`, and `next_reminder_time` on a debt | Covered | Once in 24 hours for each debt |
 
 ### Location
 
@@ -247,6 +248,7 @@ group's data is kept apart from outstanding debts, and how long idempotency resu
 
 | Requirement | Methods and events | Status | Open |
 | --- | --- | --- | --- |
+| Added on 1 January: mute one group | `SetGroupMute`, and `muted_group_ids` in the preferences | Covered | For the account, on all its devices |
 | FR-02, FR-06, FR-07: deliver invitations, ringing and reminders once | `SendNotification`, `SendDirectMessage` | Covered |  |
 | In-app list and live updates | `ListNotifications`, `WatchNotifications`, `MarkNotificationRead`, `MarkAllNotificationsRead` | Covered |  |
 | Preferences and devices | `GetPreferences`, `UpdatePreferences`, `RegisterDevice`, `UnregisterDevice` | Covered |  |
@@ -359,3 +361,11 @@ These only add.
 1. Notification: `hide_previews` in the preferences.
 2. Group: the internal `GetGroupName`, for Notification only, so that a ringing call can name the group.
 3. Identity: Notification may call `GetProfilesForService`, for the name of the person who started a call, and nothing else.
+
+**Added on 1 January 2027, asked for by Pranesh**
+
+These only add, and need no exception in the compatibility check.
+
+1. Expense: `RemindDebtor`, and `next_reminder_time` on a debt.
+2. Notification: `SetGroupMute`, and `muted_group_ids` in the preferences. A reminder uses the kind `SETTLEMENT_CHANGED`, which was there but never sent, so
+   that older apps know it.

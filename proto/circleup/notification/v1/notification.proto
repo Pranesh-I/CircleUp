@@ -19,6 +19,7 @@ enum NotificationKind {
   NOTIFICATION_KIND_EVENT_REMINDER = 9;
   NOTIFICATION_KIND_EVENT_STARTED = 10;
   NOTIFICATION_KIND_EXPENSE_CHANGED = 11;
+  // News about a payment between two people, such as a reminder of what this person owes somebody.
   NOTIFICATION_KIND_SETTLEMENT_CHANGED = 12;
   NOTIFICATION_KIND_ACCOUNT_NOTICE = 13;
   // The first message that somebody has not seen since they last looked. Never by email or SMS.
@@ -84,6 +85,14 @@ service NotificationService {
       path: "/v1/me/notification-preferences"
     };
   }
+  // Silence one group on all devices of the caller, or hear it again. Its calls do not ring. Everything else of the group
+  // still appears in the list.
+  rpc SetGroupMute(SetGroupMuteRequest) returns (SetGroupMuteResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_PUT
+      path: "/v1/me/muted-groups/{group_id}"
+    };
+  }
   // Register or refresh a push token.
   rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse) {
     option (circleup.common.v1.http) = {
@@ -118,6 +127,8 @@ message Preferences {
   repeated NotificationKind muted_kinds = 4;
   // Notifications on phones say only what kind of news there is, without names and words.
   bool hide_previews = 5;
+  // Only SetGroupMute changes it. UpdatePreferences ignores it.
+  repeated string muted_group_ids = 6;
 }
 
 message SendNotificationRequest {
@@ -188,6 +199,15 @@ message UpdatePreferencesRequest {
 }
 
 message UpdatePreferencesResponse {
+  Preferences preferences = 1;
+}
+
+message SetGroupMuteRequest {
+  string group_id = 1;
+  bool muted = 2;
+}
+
+message SetGroupMuteResponse {
   Preferences preferences = 1;
 }
 

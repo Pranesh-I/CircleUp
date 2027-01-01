@@ -127,6 +127,13 @@ service ExpenseService {
       path: "/v1/me/obligations"
     };
   }
+  // Ask a member for what they owe the caller directly. Once in 24 hours for each of them in a group.
+  rpc RemindDebtor(RemindDebtorRequest) returns (RemindDebtorResponse) {
+    option (circleup.common.v1.http) = {
+      method: HTTP_METHOD_POST
+      path: "/v1/groups/{group_id}/debts/{debtor_account_id}/remind"
+    };
+  }
 }
 
 message Share {
@@ -190,6 +197,8 @@ message Obligation {
   int64 net_minor = 4;
   // Empty if that account was deleted.
   string counterparty_display_name = 5;
+  // Set while the caller has reminded them already: from then on they can again.
+  google.protobuf.Timestamp next_reminder_time = 6;
 }
 
 message CreateExpenseRequest {
@@ -329,4 +338,13 @@ message GetMyObligationsRequest {}
 
 message GetMyObligationsResponse {
   repeated Obligation obligations = 1;
+}
+
+message RemindDebtorRequest {
+  string group_id = 1;
+  string debtor_account_id = 2;
+}
+
+message RemindDebtorResponse {
+  google.protobuf.Timestamp next_reminder_time = 1;
 }

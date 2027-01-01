@@ -81,18 +81,20 @@ class Notification(_message.Message):
     def __init__(self, notification_id: _Optional[str] = ..., kind: _Optional[_Union[NotificationKind, str]] = ..., title: _Optional[str] = ..., body: _Optional[str] = ..., data: _Optional[_Mapping[str, str]] = ..., read: _Optional[bool] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Preferences(_message.Message):
-    __slots__ = ("push_enabled", "email_enabled", "sms_enabled", "muted_kinds", "hide_previews")
+    __slots__ = ("push_enabled", "email_enabled", "sms_enabled", "muted_kinds", "hide_previews", "muted_group_ids")
     PUSH_ENABLED_FIELD_NUMBER: _ClassVar[int]
     EMAIL_ENABLED_FIELD_NUMBER: _ClassVar[int]
     SMS_ENABLED_FIELD_NUMBER: _ClassVar[int]
     MUTED_KINDS_FIELD_NUMBER: _ClassVar[int]
     HIDE_PREVIEWS_FIELD_NUMBER: _ClassVar[int]
+    MUTED_GROUP_IDS_FIELD_NUMBER: _ClassVar[int]
     push_enabled: bool
     email_enabled: bool
     sms_enabled: bool
     muted_kinds: _containers.RepeatedScalarFieldContainer[NotificationKind]
     hide_previews: bool
-    def __init__(self, push_enabled: _Optional[bool] = ..., email_enabled: _Optional[bool] = ..., sms_enabled: _Optional[bool] = ..., muted_kinds: _Optional[_Iterable[_Union[NotificationKind, str]]] = ..., hide_previews: _Optional[bool] = ...) -> None: ...
+    muted_group_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, push_enabled: _Optional[bool] = ..., email_enabled: _Optional[bool] = ..., sms_enabled: _Optional[bool] = ..., muted_kinds: _Optional[_Iterable[_Union[NotificationKind, str]]] = ..., hide_previews: _Optional[bool] = ..., muted_group_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class SendNotificationRequest(_message.Message):
     __slots__ = ("deduplication_id", "account_ids", "kind", "data", "expire_time", "group_id")
@@ -215,6 +217,20 @@ class UpdatePreferencesRequest(_message.Message):
     def __init__(self, preferences: _Optional[_Union[Preferences, _Mapping]] = ...) -> None: ...
 
 class UpdatePreferencesResponse(_message.Message):
+    __slots__ = ("preferences",)
+    PREFERENCES_FIELD_NUMBER: _ClassVar[int]
+    preferences: Preferences
+    def __init__(self, preferences: _Optional[_Union[Preferences, _Mapping]] = ...) -> None: ...
+
+class SetGroupMuteRequest(_message.Message):
+    __slots__ = ("group_id", "muted")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    MUTED_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    muted: bool
+    def __init__(self, group_id: _Optional[str] = ..., muted: _Optional[bool] = ...) -> None: ...
+
+class SetGroupMuteResponse(_message.Message):
     __slots__ = ("preferences",)
     PREFERENCES_FIELD_NUMBER: _ClassVar[int]
     preferences: Preferences

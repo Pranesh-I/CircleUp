@@ -75,6 +75,23 @@ async def test_preferences(world, fails):
     await asyncio.gather(*(world.prefer(account, sms=bool(n % 2)) for n in range(6)))
 
 
+async def test_groups_are_muted_one_by_one_and_apart_from_the_rest(world, fails):
+    account, groups = world.new_account(), sorted(str(uuid.uuid4()) for _ in range(6))
+    assert list((await world.mute(account, groups[0])).muted_group_ids) == [groups[0]]
+    await asyncio.gather(*(world.mute(account, group.upper()) for group in groups))  # several devices at once
+    changed = await world.prefer(account, email=True)  # an app that does not know of muted groups
+    assert list(changed.muted_group_ids) == groups and changed.email_enabled and changed.push_enabled
+    for _ in range(2):
+        left = await world.mute(account, groups[0], False)
+    assert list(left.muted_group_ids) == groups[1:] and left.email_enabled
+    assert (await world.call(account, "GetPreferences", m.GetPreferencesRequest())).preferences == left
+    assert not (await world.call(world.new_account(), "GetPreferences", m.GetPreferencesRequest())).preferences.muted_group_ids
+    with fails("INVALID_ARGUMENT"):
+        await world.mute(account, "x")
+    with fails("UNAUTHENTICATED"):
+        await world.call(None, "SetGroupMute", m.SetGroupMuteRequest(group_id=groups[0], muted=True))
+
+
 async def test_devices(world, fails):
     account = world.new_account()
     device, token = await world.register(account)

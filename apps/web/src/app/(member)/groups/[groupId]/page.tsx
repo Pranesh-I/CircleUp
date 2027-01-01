@@ -12,6 +12,7 @@ import { asMember } from "@/server/member";
 import { loadNames } from "@/server/names";
 import { LeaveGroup } from "./leave-group";
 import { MemberList } from "./member-list";
+import { MuteGroup } from "./mute-group";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -21,9 +22,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const pageToken = typeof page === "string" ? page : undefined;
   const path = `/groups/${encodeURIComponent(groupId)}`;
   const hasCalls = !!config().livekitOrigin;
-  const { me, group, members, nextPageToken, names, call, blocked } = await asMember(path, async (api) => {
+  const { me, group, members, nextPageToken, names, call, blocked, isMuted } = await asMember(path, async (api) => {
     const inGroup = { params: { path: { groupId } } };
-    const [account, details, list, call, blocked] = await Promise.all([
+    const [account, details, list, call, blocked, isMuted] = await Promise.all([
       unwrap(api.GET("/v1/me")),
       unwrap(api.GET("/v1/groups/{groupId}", inGroup)),
       unwrap(api.GET("/v1/groups/{groupId}/members", { params: { ...inGroup.params, query: { pageSize: 50, pageToken } } })),
@@ -31,9 +32,11 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       hasCalls ? unwrap(api.GET("/v1/groups/{groupId}/calls", { params: { ...inGroup.params, query: { pageSize: 1 } } })).then(({ calls: [newest] }) => (newest && !isOver(newest) ? newest : undefined), () => undefined) : undefined,
       // Only marks them in the list.
       unwrap(api.GET("/v1/me/blocks")).then(({ accounts }) => new Set(accounts.map(({ accountId }) => accountId)), () => new Set<string>()),
+      // Without an answer, only the switch is missing.
+      unwrap(api.GET("/v1/me/notification-preferences")).then(({ preferences }) => preferences?.mutedGroupIds?.includes(groupId.toLowerCase()) ?? false, () => undefined),
     ]);
     if (!account.account || !details.group) throw new Error("the API returned no group or account");
-    return { me: account.account, group: details.group, ...list, call, blocked, names: await loadNames(api, [...list.members, ...(call?.participants ?? [])].map((m) => m.accountId).concat(call?.initiatorAccountId || [])) };
+    return { me: account.account, group: details.group, ...list, call, blocked, isMuted, names: await loadNames(api, [...list.members, ...(call?.participants ?? [])].map((m) => m.accountId).concat(call?.initiatorAccountId || [])) };
   });
   const { label, explanation } = describeGroupStatus(group.status);
   const isOwner = group.ownerAccountId === me.accountId;
@@ -53,6 +56,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       <Columns side={(
         <>
           {canManage && <Card title="Invite people"><p className="mb-4 text-muted">Send a link, or invite somebody by email or phone number.</p><ButtonLink href={`${path}/invitations`}><Icon name="plus" />Create an invitation</ButtonLink></Card>}
+          {isMuted !== undefined && <Card title="Notifications"><MuteGroup groupId={group.groupId} isMuted={isMuted} /></Card>}
           <Card title="Leave this group">
             <LeaveGroup groupId={group.groupId} groupName={group.name} isOwner={isOwner} isAlone={group.memberCount <= 1} canTransfer={canManage} />
           </Card>

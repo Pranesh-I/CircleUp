@@ -16,8 +16,8 @@ NOTICES = {
     "EVENT_REMINDER": ("Event reminder", "An event starts soon."),
     "EVENT_STARTED": ("Event started", "An event is starting now."),
     "EXPENSE_CHANGED": ("Expense changed", "An expense that includes you was added or changed."),
-    "SETTLEMENT_CHANGED": ("Settlement changed", "A settlement that concerns you has changed."),
     "CHAT_MESSAGE": ("New message", "There are new messages in one of your groups."),
+    "SETTLEMENT_CHANGED": ("Payment reminder", "Somebody in one of your groups reminds you of an open payment."),
     "ACCOUNT_NOTICE": ("Your account", "There is news about your account."),
 }
 #: Over in seconds, so an email or SMS would only arrive too late.
@@ -27,7 +27,9 @@ APP_ONLY = LIVE_KINDS | {"CHAT_MESSAGE"}
 
 #: What a sender may add for the push message. It is kept apart from the notification's data.
 #: ``caller_id`` is the account that started a call. Only its name is sent, and only to people who want to see names.
-PREVIEWS = {"CHAT_MESSAGE": ("group_name", "author_name", "text"), "INCOMING_CALL": ("caller_id",)}
+#: ``creditor_id`` is the account that asks for its money, and ``amount`` how much, as people read it.
+PREVIEWS = {"CHAT_MESSAGE": ("group_name", "author_name", "text"), "INCOMING_CALL": ("caller_id",),
+            "SETTLEMENT_CHANGED": ("creditor_id", "amount")}
 
 #: Messages to an address, with the data that each one needs.
 DIRECT = {
@@ -50,6 +52,14 @@ def push(kind: str, preview: Mapping[str, str] | None) -> tuple[str, str]:
     if kind != "CHAT_MESSAGE" or not group or not text:
         return NOTICES[kind]
     return group, f"{author}: {text}" if author else text
+
+
+def reminder(amount: str, creditor: str, debtor: str, group: str) -> tuple[str, str]:
+    """A friendly push message about a debt. A name that is not known is left out."""
+    amount, creditor, debtor, group = (" ".join(part.split()) for part in (amount, creditor, debtor, group))
+    if not amount or not creditor:
+        return NOTICES["SETTLEMENT_CHANGED"]
+    return creditor, f"{f'Hey {debtor}, ' if debtor else ''}{amount} is pending{f' in {group}' if group else ''} \U0001f604"
 
 
 def direct(kind: str, data: Mapping[str, str], web: str = "") -> tuple[str, str]:

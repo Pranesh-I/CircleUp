@@ -129,18 +129,20 @@ class Settlement(_message.Message):
     def __init__(self, settlement_id: _Optional[str] = ..., group_id: _Optional[str] = ..., payer_account_id: _Optional[str] = ..., payee_account_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., amount_minor: _Optional[int] = ..., status: _Optional[_Union[SettlementStatus, str]] = ..., proposer_account_id: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., decide_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., counterparty_display_name: _Optional[str] = ...) -> None: ...
 
 class Obligation(_message.Message):
-    __slots__ = ("group_id", "currency_code", "counterparty_account_id", "net_minor", "counterparty_display_name")
+    __slots__ = ("group_id", "currency_code", "counterparty_account_id", "net_minor", "counterparty_display_name", "next_reminder_time")
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     CURRENCY_CODE_FIELD_NUMBER: _ClassVar[int]
     COUNTERPARTY_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     NET_MINOR_FIELD_NUMBER: _ClassVar[int]
     COUNTERPARTY_DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
+    NEXT_REMINDER_TIME_FIELD_NUMBER: _ClassVar[int]
     group_id: str
     currency_code: str
     counterparty_account_id: str
     net_minor: int
     counterparty_display_name: str
-    def __init__(self, group_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., counterparty_account_id: _Optional[str] = ..., net_minor: _Optional[int] = ..., counterparty_display_name: _Optional[str] = ...) -> None: ...
+    next_reminder_time: _timestamp_pb2.Timestamp
+    def __init__(self, group_id: _Optional[str] = ..., currency_code: _Optional[str] = ..., counterparty_account_id: _Optional[str] = ..., net_minor: _Optional[int] = ..., counterparty_display_name: _Optional[str] = ..., next_reminder_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class CreateExpenseRequest(_message.Message):
     __slots__ = ("group_id", "description", "payer_account_id", "currency_code", "amount_minor", "split_method", "shares", "expense_time")
@@ -363,3 +365,17 @@ class GetMyObligationsResponse(_message.Message):
     OBLIGATIONS_FIELD_NUMBER: _ClassVar[int]
     obligations: _containers.RepeatedCompositeFieldContainer[Obligation]
     def __init__(self, obligations: _Optional[_Iterable[_Union[Obligation, _Mapping]]] = ...) -> None: ...
+
+class RemindDebtorRequest(_message.Message):
+    __slots__ = ("group_id", "debtor_account_id")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    DEBTOR_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    debtor_account_id: str
+    def __init__(self, group_id: _Optional[str] = ..., debtor_account_id: _Optional[str] = ...) -> None: ...
+
+class RemindDebtorResponse(_message.Message):
+    __slots__ = ("next_reminder_time",)
+    NEXT_REMINDER_TIME_FIELD_NUMBER: _ClassVar[int]
+    next_reminder_time: _timestamp_pb2.Timestamp
+    def __init__(self, next_reminder_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

@@ -183,5 +183,7 @@ class Preferences(Base):
     muted_kinds: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     #: Push messages then show no names and no words. Decided by Pranesh on 29 December 2026: off until somebody chooses it.
     hide_previews: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    #: Nothing of these groups reaches a phone or mailbox, and their calls do not ring.
+    muted_group_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
 
     __table_args__ = (CheckConstraint("account_id <> ''", name="account_not_empty"),)
