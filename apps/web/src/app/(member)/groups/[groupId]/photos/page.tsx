@@ -4,6 +4,7 @@ import { Card, Columns, Notice, PageHeader, ProgressBar } from "@/components/ui"
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { formatBytes } from "@/lib/format";
+import { loadCandidates } from "@/lib/memories";
 import { GROUP_PICTURE } from "@/lib/photo-upload";
 import { config } from "@/server/config";
 import { asMember } from "@/server/member";
@@ -11,6 +12,7 @@ import { loadNames } from "@/server/names";
 import { uploadLimits } from "@/server/upload-limits";
 import { Folders } from "./folders";
 import { Gallery } from "./gallery";
+import { Memories } from "./memories";
 import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Photos" };
@@ -24,19 +26,22 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
   const pageToken = typeof page === "string" ? page : undefined;
   const folderId = typeof folder === "string" && folder ? folder : undefined;
   const path = `/groups/${encodeURIComponent(groupId)}/photos`;
-  const { me, group, album } = await asMember(path, async (api) => {
+  const now = new Date().getTime();
+  const { me, group, album, memories } = await asMember(path, async (api) => {
     const inGroup = { path: { groupId } };
     const [{ account: me }, { group }] = await Promise.all([unwrap(api.GET("/v1/me")), unwrap(api.GET("/v1/groups/{groupId}", { params: inGroup }))]);
     if (!me || !group) throw new Error("the API returned no group or account");
     try {
-      const [list, storage, rules, folders] = await Promise.all([
+      const [list, storage, rules, folders, memories] = await Promise.all([
         unwrap(api.GET("/v1/groups/{groupId}/photos", { params: { ...inGroup, query: { pageSize: 24, pageToken, folderId } } })),
         unwrap(api.GET("/v1/groups/{groupId}/storage", { params: inGroup })),
         // For hints in the form only. Media applies the rules itself.
         unwrap(api.GET("/v1/groups/{groupId}/rules", { params: inGroup })).then((r) => r.rules, () => undefined),
         unwrap(api.GET("/v1/groups/{groupId}/folders", { params: inGroup })).then((answer) => answer.folders),
+        // An extra on the first page. The album works without it.
+        pageToken || folderId ? undefined : loadCandidates(api, groupId, group.createTime, now).catch(() => undefined),
       ]);
-      return { me, group, album: { ...list, storage, folders, limits: uploadLimits(rules), names: await loadNames(api, list.photos.map((p) => p.uploaderAccountId)) } };
+      return { me, group, memories, album: { ...list, storage, folders, limits: uploadLimits(rules), names: await loadNames(api, list.photos.map((p) => p.uploaderAccountId)) } };
     } catch (error) {
       if (error instanceof ApiError && CLOSED.has(error.reason)) return { me, group, album: error.reason };
       // Somebody deleted the folder. The photos are still in the album.
@@ -70,6 +75,7 @@ export default async function PhotosPage({ params, searchParams }: PageProps<"/g
           </>
         )}>
           {!album.names && <Notice>Names are temporarily unavailable.</Notice>}
+          {memories && <Memories groupId={group.groupId} candidates={memories} now={now} />}
           <Folders groupId={group.groupId} path={path} folders={folders} chosen={open} canAdd={isActive} />
           {/* Like a chat: the newest at the bottom. Also without photos: it says that the last one was deleted. */}
           <Gallery

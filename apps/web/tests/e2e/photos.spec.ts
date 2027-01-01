@@ -204,3 +204,19 @@ test("a choice takes the complaint away, and a long file name stays inside the f
     .evaluate((form) => [...form.querySelectorAll("*")].filter((one) => one.getBoundingClientRect().right > form.getBoundingClientRect().right + 1 && !one.matches("p.truncate *")).map((one) => one.tagName));
   expect(overflow).toEqual([]);
 });
+
+test("shows what the group did on this day", async ({ page, username }) => {
+  const { groupId, path } = await album(username, ["Today"]);
+  const week = new Date();
+  week.setDate(week.getDate() - 7);
+  await gateway("addPhoto", groupId, `${username}-other`, "Goa beach", 1, week.toISOString());
+  await signIn(page, username, path);
+  await expect(page.getByRole("button", { name: "Open: Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /1 week ago/ })).toHaveCount(0); // The group is younger than that.
+
+  await gateway("setGroupCreated", groupId, "2020-01-01T00:00:00Z");
+  await page.reload();
+  const memory = page.locator("section").filter({ has: page.getByRole("heading", { name: "1 week ago 📸" }) });
+  await expect(memory.getByRole("button", { name: "Open the photo: Goa beach" }).locator("img")).toBeVisible();
+  await expect(memory.getByRole("listitem")).toHaveCount(1);
+});

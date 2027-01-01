@@ -9,6 +9,7 @@ import { UNKNOWN } from "@/lib/people";
 import { storageOrigin } from "@/photos/config";
 import { FolderBar } from "@/photos/folder-bar";
 import { type AlbumFolder, loadAlbum, VIEWING } from "@/photos/load";
+import { Memories } from "@/photos/memories-list";
 import { MovePhotos } from "@/photos/move-photos";
 import { ProgressBar } from "@/photos/parts";
 import { Thumbnail } from "@/photos/thumbnail";
@@ -105,6 +106,8 @@ export default function Photos() {
               />
             ))}
           </View>
+          {/* At the end, because the album opens there. */}
+          {!open && !chosen && <Memories groupId={groupId} />}
         </>
       ) : null}
     </Screen>
