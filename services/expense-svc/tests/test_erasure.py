@@ -11,7 +11,7 @@ from circleup.expense.v1 import expense_pb2 as m
 from circleup_events import Consumer
 from circleup_events.contract import EVENT_TYPES
 from expense_svc.erasure import EVENT_HANDLERS, reference
-from expense_svc.models import Expense, ExpenseShare, LedgerEntry, Settlement, idempotency, messaging
+from expense_svc.models import Expense, ExpenseShare, LedgerEntry, PaymentReminder, Settlement, idempotency, messaging
 
 
 async def delete_account(sessions, account_id: str, event_id: str | None = None) -> str:
@@ -43,7 +43,7 @@ async def mentions(world, account_id: str) -> int:
     """In how many rows the account's ID still is, in any column."""
     async with world.sessions() as session:
         found = 0
-        for table in (Expense, ExpenseShare, LedgerEntry, Settlement):
+        for table in (Expense, ExpenseShare, LedgerEntry, PaymentReminder, Settlement):
             row = cast(table.__table__.table_valued(), String)
             found += await session.scalar(select(func.count()).select_from(table).where(row.contains(account_id)))
         keys = (await session.execute(select(idempotency.table.c.account_id, idempotency.table.c.response))).all()
@@ -64,6 +64,8 @@ async def test_every_debt_stays_under_a_reference_that_differs_by_group(world):
     await world.void(cem, await world.spend(cem, one, 90, [ann, cem]))
     await world.settle(one, ben, ann, 50)
     await world.spend(dan, two, 500, [ann, dan])
+    await world.remind(ann, one, cem)
+    await world.remind(dan, two, ann)
     before = {group_id: await world.books(group_id) for group_id in (one, two)}
     assert await mentions(world, ann) > 15, "the search finds the account while it is there"
     event_id = await delete_account(world.sessions, ann)

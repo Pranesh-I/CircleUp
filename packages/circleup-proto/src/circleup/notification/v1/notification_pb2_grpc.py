@@ -75,6 +75,11 @@ class NotificationServiceStub:
                 request_serializer=circleup_dot_notification_dot_v1_dot_notification__pb2.UpdatePreferencesRequest.SerializeToString,
                 response_deserializer=circleup_dot_notification_dot_v1_dot_notification__pb2.UpdatePreferencesResponse.FromString,
                 _registered_method=True)
+        self.SetGroupMute = channel.unary_unary(
+                '/circleup.notification.v1.NotificationService/SetGroupMute',
+                request_serializer=circleup_dot_notification_dot_v1_dot_notification__pb2.SetGroupMuteRequest.SerializeToString,
+                response_deserializer=circleup_dot_notification_dot_v1_dot_notification__pb2.SetGroupMuteResponse.FromString,
+                _registered_method=True)
         self.RegisterDevice = channel.unary_unary(
                 '/circleup.notification.v1.NotificationService/RegisterDevice',
                 request_serializer=circleup_dot_notification_dot_v1_dot_notification__pb2.RegisterDeviceRequest.SerializeToString,
@@ -143,6 +148,14 @@ class NotificationServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SetGroupMute(self, request, context):
+        """Silence one group on all devices of the caller, or hear it again. Its calls do not ring. Everything else of the group
+        still appears in the list.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def RegisterDevice(self, request, context):
         """Register or refresh a push token.
         """
@@ -198,6 +211,11 @@ def add_NotificationServiceServicer_to_server(servicer, server):
                     servicer.UpdatePreferences,
                     request_deserializer=circleup_dot_notification_dot_v1_dot_notification__pb2.UpdatePreferencesRequest.FromString,
                     response_serializer=circleup_dot_notification_dot_v1_dot_notification__pb2.UpdatePreferencesResponse.SerializeToString,
+            ),
+            'SetGroupMute': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetGroupMute,
+                    request_deserializer=circleup_dot_notification_dot_v1_dot_notification__pb2.SetGroupMuteRequest.FromString,
+                    response_serializer=circleup_dot_notification_dot_v1_dot_notification__pb2.SetGroupMuteResponse.SerializeToString,
             ),
             'RegisterDevice': grpc.unary_unary_rpc_method_handler(
                     servicer.RegisterDevice,
@@ -427,6 +445,33 @@ class NotificationService:
             '/circleup.notification.v1.NotificationService/UpdatePreferences',
             circleup_dot_notification_dot_v1_dot_notification__pb2.UpdatePreferencesRequest.SerializeToString,
             circleup_dot_notification_dot_v1_dot_notification__pb2.UpdatePreferencesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetGroupMute(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.notification.v1.NotificationService/SetGroupMute',
+            circleup_dot_notification_dot_v1_dot_notification__pb2.SetGroupMuteRequest.SerializeToString,
+            circleup_dot_notification_dot_v1_dot_notification__pb2.SetGroupMuteResponse.FromString,
             options,
             channel_credentials,
             insecure,

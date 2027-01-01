@@ -2,13 +2,14 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@/auth";
 import { type Schemas, unwrap, withKey } from "@/lib/api/client";
+import { formatTime } from "@/lib/format";
 import { absolute, currencyDigits, formatMoney, toDecimal } from "@/lib/money";
 import { glide, Odometer } from "@/ui/motion";
 import { Button, Empty, ErrorNote, Face, Row, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { display, useColours } from "@/ui/theme";
 import { toast } from "@/ui/toasts";
-import { type Debt, describeDebt, describeProposal, type GroupDebts, type Proposal, readPayment } from "./debts";
+import { canRemind, type Debt, describeDebt, describeProposal, type GroupDebts, type Proposal, readPayment } from "./debts";
 import { isRefusal } from "./pages";
 import { ConfirmAction, Field } from "./parts";
 
@@ -38,6 +39,12 @@ function DebtItem({ debt, onDone, onRefused }: { debt: Debt } & Handlers) {
   const [isRecording, setRecording] = useState(false);
   const canRecord = debt.availableMinor > 0n;
   const colours = useColours();
+  const remind = useAction((_: string, key) => unwrap(
+    api.POST("/v1/groups/{groupId}/debts/{debtorAccountId}/remind", { params: { path: { groupId: debt.groupId, debtorAccountId: debt.accountId }, header: withKey(key) } }),
+  ).catch((error: unknown) => {
+    if (isRefusal(error)) onRefused();
+    throw error;
+  }));
   return (
     <View style={{ gap: 12 }}>
       <Row
@@ -45,6 +52,13 @@ function DebtItem({ debt, onDone, onRefused }: { debt: Debt } & Handlers) {
         end={debt.netMinor !== 0n && <Odometer style={{ fontFamily: display, fontSize: 22, lineHeight: 30, fontWeight: "800", color: debt.netMinor < 0n ? colours.danger : colours.ink }}>{formatMoney(absolute(debt.netMinor), debt.currency)}</Odometer>}
       />
       {debt.proposals.map((proposal) => <ProposalItem key={proposal.settlementId} debt={debt} proposal={proposal} onDone={onDone} onRefused={onRefused} />)}
+      <ErrorNote error={remind.error} messages={{ REMINDED_ALREADY: "You have reminded them already. You can once a day.", FAILED_PRECONDITION: "They owe you nothing any more, their payment waits for your answer, or you are no longer in this group together." }} />
+      {canRemind(debt) && !isRecording && (debt.nextReminderTime ? <Text kind="extra">{`Reminded. You can again from ${formatTime(debt.nextReminderTime)}.`}</Text> : (
+        <Button
+          kind="ordinary" icon="bell" label={`Remind ${debt.name}`} busyLabel="Reminding" isBusy={remind.isPending}
+          onPress={() => void remind.run(String(debt.netMinor), () => onDone(`A friendly reminder is on its way to ${debt.name}.`))}
+        />
+      ))}
       {canRecord && !isRecording && <Button kind="ordinary" label={`Record a payment with ${debt.name}`} onPress={() => setRecording(true)} />}
       {/* If the debt turns round in the meantime, the form begins again: it would record the opposite of what was typed. */}
       {isRecording && (

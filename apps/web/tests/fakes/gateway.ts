@@ -55,6 +55,8 @@ export class FakeGateway {
   readonly #silent = new Set<string>();
   /** Whom somebody has blocked, the latest first. */
   readonly #blocks = new Map<string, string[]>();
+  /** When somebody can remind again, by group, creditor and debtor. */
+  readonly #reminded = new Map<string, string>();
   readonly #preferences = new Map<string, Schemas["Preferences"]>();
 
   constructor(oidc: FakeOidc, storage?: FakeStorage, livekit?: FakeLiveKit) {
@@ -111,6 +113,11 @@ export class FakeGateway {
     const group = this.#newGroup(owner!, { name });
     for (const other of others) this.#join(group, other);
     return group.value.groupId;
+  }
+
+  /** As if the group existed since then. */
+  setGroupCreated(groupId: string, createTime: string): void {
+    this.#groups.get(groupId)!.value.createTime = createTime;
   }
 
   joinGroup(groupId: string, username: string): void {
@@ -605,7 +612,14 @@ export class FakeGateway {
       return {};
     },
     updatePreferences: ({ username, body }) => {
-      this.#preferences.set(username, (body as { preferences?: Schemas["Preferences"] }).preferences!);
+      const { mutedGroupIds } = this.preferencesOf(username);
+      this.#preferences.set(username, { ...(body as { preferences?: Schemas["Preferences"] }).preferences!, ...(mutedGroupIds && { mutedGroupIds }) });
+      return { preferences: this.preferencesOf(username) };
+    },
+    setGroupMute: ({ username, path, body }) => {
+      const before = this.preferencesOf(username);
+      const others = (before.mutedGroupIds ?? []).filter((id) => id !== path.groupId);
+      this.#preferences.set(username, { ...before, mutedGroupIds: (body as Schemas["SetGroupMuteBody"]).muted ? [...others, path.groupId!] : others });
       return { preferences: this.preferencesOf(username) };
     },
     startContactVerification: ({ account, body }) => {
@@ -886,8 +900,18 @@ export class FakeGateway {
       return {
         obligations: [...this.#groups.values()].flatMap(({ value, ledger }) => ledger.counterparties(me).map((other) => ({
           groupId: value.groupId, currencyCode: ledger.currency, counterpartyAccountId: other, netMinor: String(ledger.debt(other, me)), counterpartyDisplayName: this.#nameOf(other),
+          ...(this.#reminded.has(`${value.groupId} ${me} ${other}`) && { nextReminderTime: this.#reminded.get(`${value.groupId} ${me} ${other}`) }),
         }))).filter((o) => o.netMinor !== "0"),
       };
+    },
+    remindDebtor: (call) => {
+      const { ledger, value, members } = this.#viewed(call);
+      const [me, debtor] = [call.account!.accountId, call.path.debtorAccountId!];
+      if (!members.some((one) => one.accountId === debtor) || ledger.debt(debtor, me) <= 0n) throw new Refusal(422, "FAILED_PRECONDITION");
+      const pair = `${value.groupId} ${me} ${debtor}`;
+      if (this.#reminded.has(pair)) throw new Refusal(422, "REMINDED_ALREADY");
+      this.#reminded.set(pair, later(24 * HOUR));
+      return { nextReminderTime: this.#reminded.get(pair) };
     },
     proposeSettlement: (call) => {
       requireKey(call);

@@ -6,7 +6,7 @@ import { nativeCalls } from "@/calls/native";
 import { Button, Note, Text } from "@/ui/parts";
 import { useAction } from "@/ui/use-action";
 import { prepareChannels, registration } from ".";
-import { chatOf } from "./tap";
+import { pageOf } from "./tap";
 
 /** Keeps this phone registered while somebody is signed in and allows notifications. */
 export function PushRegistration() {
@@ -28,15 +28,15 @@ export function PushRegistration() {
   return null;
 }
 
-/** A pressed notification about new messages opens that chat, also when it started the app. */
+/** A pressed notification about new messages or a debt opens that page, also when it started the app. */
 export function PushTaps() {
   const router = useRouter();
   const pressed = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    const groupId = chatOf(pressed?.notification.request.content.data);
-    if (!groupId) return;
+    const found = pageOf(pressed?.notification.request.content.data);
+    if (!found) return;
     Notifications.clearLastNotificationResponse(); // Once only, not again at the next start.
-    router.navigate({ pathname: "/groups/[groupId]/chat", params: { groupId } });
+    router.navigate({ pathname: `/groups/[groupId]/${found.page}`, params: { groupId: found.groupId } });
   }, [pressed, router]);
   return null;
 }

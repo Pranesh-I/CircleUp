@@ -16,6 +16,8 @@ Position = tuple[dt.datetime, uuid.UUID]
 FAN_OUT, DELIVER, FORGET = "fan_out", "deliver", "forget_preview"
 #: More than anybody uses. When it is reached, the device that was seen longest ago is forgotten.
 MAXIMUM_DEVICES = 20
+#: A bound on the row. Far above what anybody belongs to.
+MAXIMUM_MUTED_GROUPS = 1000
 
 
 @dataclass(frozen=True)
@@ -27,9 +29,15 @@ class Choice:
     sms: bool = False
     muted: frozenset[str] = field(default_factory=frozenset)
     hide_previews: bool = False
+    muted_groups: frozenset[str] = field(default_factory=frozenset)
 
-    def wants(self, channel: str, kind: str) -> bool:
-        return kind not in self.muted and {"PUSH": self.push, "EMAIL": self.email, "SMS": self.sms}[channel]
+    def silences(self, kind: str, group_id: uuid.UUID | None) -> bool:
+        """The end of a call always goes out: it says nothing aloud and stops a phone that already rings."""
+        return group_id is not None and str(group_id) in self.muted_groups and kind != "CALL_ENDED"
+
+    def wants(self, channel: str, kind: str, group_id: uuid.UUID | None = None) -> bool:
+        on = {"PUSH": self.push, "EMAIL": self.email, "SMS": self.sms}[channel]
+        return on and kind not in self.muted and not self.silences(kind, group_id)
 
 
 def now() -> dt.datetime:
@@ -144,14 +152,28 @@ async def delivered_since(session: AsyncSession, account_ids: Collection[str], s
 async def choice(session: AsyncSession, account_id: str) -> Choice:
     row = await session.get(Preferences, account_id, populate_existing=True)
     return Choice(row.push_enabled, row.email_enabled, row.sms_enabled, frozenset(row.muted_kinds),
-                  row.hide_previews) if row else Choice()
+                  row.hide_previews, frozenset(row.muted_group_ids)) if row else Choice()
 
 
 async def choose(session: AsyncSession, account_id: str, new: Choice) -> None:
+    """Everything except the muted groups."""
     values = {"push_enabled": new.push, "email_enabled": new.email, "sms_enabled": new.sms, "muted_kinds": sorted(new.muted),
               "hide_previews": new.hide_previews}
     await session.execute(insert(Preferences).values(account_id=account_id, **values).on_conflict_do_update(
         index_elements=["account_id"], set_=values))
+
+
+async def mute_group(session: AsyncSession, account_id: str, group_id: uuid.UUID, muted: bool) -> bool:
+    """One group only, so that two devices at the same time do not undo each other. False if there are too many."""
+    await session.execute(insert(Preferences).values(account_id=account_id).on_conflict_do_nothing())
+    row = await session.get(Preferences, account_id, with_for_update=True, populate_existing=True)
+    assert row is not None  # noqa: S101 - just made sure of
+    others = [one for one in row.muted_group_ids if one != str(group_id)]
+    if muted and len(others) >= MAXIMUM_MUTED_GROUPS:
+        return False
+    row.muted_group_ids = [*others, str(group_id)] if muted else others
+    await session.flush()
+    return True
 
 
 async def devices(session: AsyncSession, account_id: str) -> list[Device]:

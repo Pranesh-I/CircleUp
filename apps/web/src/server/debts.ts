@@ -33,6 +33,7 @@ export async function debtsIn(api: ApiClient, groupId: string, me: string, all: 
       groupId, me, accountId, netMinor: String(net), availableMinor: String(rest > 0n ? rest : 0n),
       name: obligation?.counterpartyDisplayName || mine[0]?.counterpartyDisplayName || "Unknown person",
       currency: obligation?.currencyCode ?? mine[0]!.currencyCode,
+      nextReminderTime: obligation?.nextReminderTime,
       proposals: mine.map((s): Proposal => ({ settlementId: s.settlementId, amountMinor: s.amountMinor, iPay: s.payerAccountId === me, iProposed: s.proposerAccountId === me })),
     };
   });

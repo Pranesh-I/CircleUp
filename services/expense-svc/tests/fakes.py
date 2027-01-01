@@ -7,6 +7,8 @@ from circleup.group.v1 import group_pb2 as g
 from circleup.group.v1 import group_pb2_grpc
 from circleup.identity.v1 import identity_pb2 as i
 from circleup.identity.v1 import identity_pb2_grpc
+from circleup.notification.v1 import notification_pb2 as n
+from circleup.notification.v1 import notification_pb2_grpc
 from circleup_grpc import Unavailable
 from group_svc import policy
 from group_svc.policy import Relation
@@ -63,6 +65,23 @@ class FakeIdentityService(identity_pb2_grpc.IdentityServiceServicer):
         self.asked.update(request.account_ids)
         return i.GetProfilesForServiceResponse(
             profiles=[i.Profile(account_id=a, display_name=name_of(a)) for a in request.account_ids])
+
+
+class FakeNotificationService(notification_pb2_grpc.NotificationServiceServicer):
+    """Accepts each occasion once, as the real one does."""
+
+    def __init__(self) -> None:
+        self.down = False
+        self.accepted: dict[str, n.SendNotificationRequest] = {}
+
+    async def SendNotification(self, request, context):
+        if self.down:
+            raise Unavailable("down")
+        self.accepted.setdefault(request.deduplication_id, request)
+        return n.SendNotificationResponse(accepted_count=1)
+
+    def to(self, account_id: str) -> list[n.SendNotificationRequest]:
+        return [r for r in self.accepted.values() if account_id in r.account_ids]
 
 
 def name_of(account_id: str) -> str:

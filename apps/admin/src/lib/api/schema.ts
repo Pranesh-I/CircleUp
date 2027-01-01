@@ -500,6 +500,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/debts/{debtorAccountId}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ask a member for what they owe the caller directly. Once in 24 hours for each of them in a group. */
+        post: operations["remindDebtor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/events": {
         parameters: {
             query?: never;
@@ -1433,6 +1450,23 @@ export interface paths {
         /** @description The caller's active sessions, for the visible sharing indicator. */
         get: operations["listMySharing"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/muted-groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Silence one group on all devices of the caller, or hear it again. Its calls do not ring. Everything else of the group still appears in the list. */
+        put: operations["setGroupMute"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2562,6 +2596,11 @@ export interface components {
             netMinor: string;
             /** @description Empty if that account was deleted. */
             counterpartyDisplayName: string;
+            /**
+             * Format: date-time
+             * @description Set while the caller has reminded them already: from then on they can again.
+             */
+            nextReminderTime?: string;
         };
         Organization: {
             organizationId: string;
@@ -2697,6 +2736,8 @@ export interface components {
             mutedKinds?: components["schemas"]["NotificationKind"][];
             /** @description Notifications on phones say only what kind of news there is, without names and words. */
             hidePreviews?: boolean;
+            /** @description Only SetGroupMute changes it. UpdatePreferences ignores it. */
+            mutedGroupIds?: string[];
         };
         Profile: {
             accountId: string;
@@ -2756,6 +2797,10 @@ export interface components {
         };
         RejectSettlementResponse: {
             settlement?: components["schemas"]["Settlement"];
+        };
+        RemindDebtorResponse: {
+            /** Format: date-time */
+            nextReminderTime?: string;
         };
         ReminderSchedule: {
             minutesBefore?: number[];
@@ -2888,6 +2933,12 @@ export interface components {
         };
         SetChatReactionResponse: {
             message?: components["schemas"]["ChatMessage"];
+        };
+        SetGroupMuteBody: {
+            muted?: boolean;
+        };
+        SetGroupMuteResponse: {
+            preferences?: components["schemas"]["Preferences"];
         };
         SetJourneyBody: {
             step?: components["schemas"]["JourneyStep"];
@@ -4167,6 +4218,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetSimplifiedDebtsResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    remindDebtor: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+                debtorAccountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemindDebtorResponse"];
                 };
             };
             default: components["responses"]["Error"];
@@ -6415,6 +6496,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListMySharingResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setGroupMute: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. An invalid value is replaced. */
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+                /** @description Reuse the same key when retrying the same operation. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGroupMuteBody"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetGroupMuteResponse"];
                 };
             };
             default: components["responses"]["Error"];

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "@/auth";
 import { BlockDialog, unblock } from "@/groups/block";
+import { MuteGroup } from "@/groups/mute-group";
 import { ReportButton } from "@/groups/report-button";
 import { unwrap, withKey } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
@@ -24,15 +25,17 @@ export default function Members() {
   const path = { groupId };
   const router = useRouter();
   const { data, error, reload } = useData(groupId, async () => {
-    const [{ group }, { account }, members, blocked] = await Promise.all([
+    const [{ group }, { account }, members, blocked, isMuted] = await Promise.all([
       unwrap(api.GET("/v1/groups/{groupId}", { params: { path } })), unwrap(api.GET("/v1/me")), allMembers(api, groupId),
       // The members are shown even if this fails.
       unwrap(api.GET("/v1/me/blocks")).then(({ accounts }) => accounts.map(({ accountId }) => accountId), (): string[] => []),
+      // Without an answer, only the switch is missing.
+      unwrap(api.GET("/v1/me/notification-preferences")).then(({ preferences }) => preferences?.mutedGroupIds?.includes(groupId.toLowerCase()) ?? false, () => undefined),
     ]);
-    return group && { group, me: account?.accountId, members, blocked, names: await loadNames(api, members.map((one) => one.accountId)), now: Date.now() };
+    return group && { group, me: account?.accountId, members, blocked, isMuted, names: await loadNames(api, members.map((one) => one.accountId)), now: Date.now() };
   }, 30_000);
   if (!data) return <Page section="members"><ErrorNote error={error} />{!error && <Loading />}</Page>;
-  const { group, me, members, blocked, names, now } = data;
+  const { group, me, members, blocked, isMuted, names, now } = data;
   const isOwner = group.ownerAccountId === me;
   const isAlone = members.length <= 1;
   const canManage = isOwner && group.status !== "GROUP_STATUS_SUSPENDED" && group.status !== "GROUP_STATUS_CLOSED";
@@ -51,6 +54,7 @@ export default function Members() {
           />
         ))}
       </Card>
+      {isMuted !== undefined && <MuteGroup groupId={groupId} isMuted={isMuted} />}
       <Card>
       <Text kind="heading">Leave this group</Text>
       {isOwner && !isAlone ? (

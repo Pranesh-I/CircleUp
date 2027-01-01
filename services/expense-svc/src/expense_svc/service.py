@@ -27,7 +27,7 @@ from circleup_grpc import (
 
 from . import money, paging, store
 from .app import Dependencies
-from .currencies import CURRENCIES
+from .currencies import CURRENCIES, describe
 from .models import (
     DESCRIPTION_LENGTH,
     MAXIMUM_AMOUNT,
@@ -35,6 +35,7 @@ from .models import (
     ExpenseShare,
     ExpenseStatus,
     Ledger,
+    PaymentReminder,
     Settlement,
     SettlementStatus,
     SplitMethod,
@@ -44,6 +45,10 @@ from .peers import Access
 
 _METHODS = {m.SPLIT_METHOD_EQUAL: SplitMethod.EQUAL, m.SPLIT_METHOD_EXACT: SplitMethod.EXACT,
             m.SPLIT_METHOD_PERCENTAGE: SplitMethod.PERCENTAGE}
+#: How often somebody can remind the same person in a group.
+_REMIND_AGAIN = dt.timedelta(hours=24)
+#: Makes the ID of a reminder from who, whom and when.
+_REMINDERS = uuid.UUID("0b8f6d0e-6f0c-4a43-9c86-4d7a51c6a2f9")
 _EARLIEST = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
 
@@ -269,12 +274,50 @@ class ExpenseService(expense_pb2_grpc.ExpenseServiceServicer):
 
     async def GetMyObligations(self, request, context):
         """Needs no permission from Group: whoever has a debt may always see it, and this shows nothing else."""
+        account_id = current_actor().account_id
         async with self._deps.sessions() as session:
-            found = await store.obligations(session, current_actor().account_id)
+            found = await store.obligations(session, account_id)
+            reminded = await store.reminded_since(session, account_id, store.now() - _REMIND_AGAIN)
         names = await self._deps.identity.names(o.counterparty for o in found)
-        return m.GetMyObligationsResponse(obligations=[
+        reply = m.GetMyObligationsResponse(obligations=[
             m.Obligation(group_id=str(o.group_id), currency_code=o.currency_code, counterparty_account_id=o.counterparty,
                          net_minor=o.net_minor, counterparty_display_name=names.get(o.counterparty, "")) for o in found])
+        for obligation, o in zip(reply.obligations, found, strict=True):
+            last = reminded.get((o.group_id, o.counterparty))
+            if last and o.net_minor > 0:
+                obligation.next_reminder_time.FromDatetime(last + _REMIND_AGAIN)
+        return reply
+
+    async def RemindDebtor(self, request, context):
+        account_id, group_id, access = await self._authorize(request, actions_pb2.ACTION_EXPENSE_VIEW)
+        debtor = request.debtor_account_id
+
+        async def remind() -> m.RemindDebtorResponse:
+            ledger = await store.lock_ledger(session, group_id)  # two requests at once remind once
+            if ledger is None or debtor not in access.members or debtor == account_id:
+                raise FailedPrecondition("This person is not in the group or owes you nothing")
+            # What the debtor says to have paid is not asked for again: it waits for the caller.
+            amount = await store.direct_debt(session, group_id, debtor, account_id) - await store.proposed(
+                session, group_id, debtor, account_id)
+            if amount <= 0:
+                raise FailedPrecondition("This person owes you nothing, or their payment waits for your answer")
+            last, moment = await session.get(PaymentReminder, (group_id, account_id, debtor)), store.now()
+            if last and moment < last.remind_time + _REMIND_AGAIN:
+                raise FailedPrecondition("You have reminded this person already", reason="REMINDED_ALREADY")
+            # If storing it fails after it was accepted, the next attempt has the same ID and nobody is reminded twice.
+            occasion = uuid.uuid5(_REMINDERS, f"{group_id}/{account_id}/{debtor}/{last.remind_time.isoformat() if last else ''}")
+            await self._deps.notification.remind(
+                str(occasion), str(group_id), account_id, debtor, describe(amount, ledger.currency_code))
+            if last:
+                last.remind_time = moment
+            else:
+                session.add(PaymentReminder(group_id=group_id, creditor_account_id=account_id, debtor_account_id=debtor,
+                                            remind_time=moment))
+            await session.flush()
+            return m.RemindDebtorResponse(next_reminder_time=_timestamp(moment + _REMIND_AGAIN))
+
+        async with self._deps.sessions.begin() as session:
+            return await idempotency.run(session, request, m.RemindDebtorResponse, remind, group_id=str(group_id))
 
     async def _add_names(self, account_id: str, settlements: Iterable[m.Settlement]) -> None:
         """The other person's name, in the caller's own settlements only."""

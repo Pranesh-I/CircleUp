@@ -1810,6 +1810,59 @@
         }
       }
     },
+    "/v1/groups/{groupId}/debts/{debtorAccountId}/remind": {
+      "post": {
+        "operationId": "remindDebtor",
+        "tags": [
+          "expense"
+        ],
+        "description": "Ask a member for what they owe the caller directly. Once in 24 hours for each of them in a group.",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "debtorAccountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemindDebtorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/groups/{groupId}/events": {
       "post": {
         "operationId": "createEvent",
@@ -5673,6 +5726,61 @@
         }
       }
     },
+    "/v1/me/muted-groups/{groupId}": {
+      "put": {
+        "operationId": "setGroupMute",
+        "tags": [
+          "notification"
+        ],
+        "description": "Silence one group on all devices of the caller, or hear it again. Its calls do not ring. Everything else of the group still appears in the list.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGroupMuteBody"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetGroupMuteResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/me/notification-preferences": {
       "get": {
         "operationId": "getPreferences",
@@ -9346,6 +9454,11 @@
           "counterpartyDisplayName": {
             "type": "string",
             "description": "Empty if that account was deleted."
+          },
+          "nextReminderTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Set while the caller has reminded them already: from then on they can again."
           }
         },
         "required": [
@@ -9766,6 +9879,13 @@
           "hidePreviews": {
             "type": "boolean",
             "description": "Notifications on phones say only what kind of news there is, without names and words."
+          },
+          "mutedGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only SetGroupMute changes it. UpdatePreferences ignores it."
           }
         }
       },
@@ -9920,6 +10040,15 @@
         "properties": {
           "settlement": {
             "$ref": "#/components/schemas/Settlement"
+          }
+        }
+      },
+      "RemindDebtorResponse": {
+        "type": "object",
+        "properties": {
+          "nextReminderTime": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -10309,6 +10438,22 @@
         "properties": {
           "message": {
             "$ref": "#/components/schemas/ChatMessage"
+          }
+        }
+      },
+      "SetGroupMuteBody": {
+        "type": "object",
+        "properties": {
+          "muted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetGroupMuteResponse": {
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences"
           }
         }
       },

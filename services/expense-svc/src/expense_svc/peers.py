@@ -1,6 +1,8 @@
-"""What Expense asks its neighbours: Group for permission, Identity for the name of the other person in a debt."""
+"""What Expense asks its neighbours: Group for permission, Identity for the name of the other person in a debt, and
+Notification to remind somebody of one."""
 from __future__ import annotations
 
+import datetime as dt
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -10,6 +12,7 @@ import grpc
 from circleup.common.v1 import actions_pb2
 from circleup.group.v1 import group_pb2, group_pb2_grpc
 from circleup.identity.v1 import identity_pb2, identity_pb2_grpc
+from circleup.notification.v1 import notification_pb2, notification_pb2_grpc
 from circleup_grpc import FailedPrecondition, PermissionDenied, ServiceError, Unavailable
 
 log = logging.getLogger("expense_svc.peers")
@@ -18,6 +21,10 @@ log = logging.getLogger("expense_svc.peers")
 BATCH = 500
 #: Names are a convenience, so an answer does not wait long for them.
 NAMES_TIMEOUT = 2.0
+#: The group's ledger is locked meanwhile.
+REMINDER_TIMEOUT = 3.0
+#: A reminder that arrives later than this is not sent at all.
+REMINDER_LIFETIME = dt.timedelta(hours=24)
 _DENIALS: dict[str, tuple[type[ServiceError], str]] = {
     "NOT_A_MEMBER": (PermissionDenied, "You are not a member of this group"),
     "ACCOUNT_NOT_ACTIVE": (PermissionDenied, "The account is not active"),
@@ -72,3 +79,20 @@ class IdentityClient:
         except grpc.aio.AioRpcError as error:
             log.warning("identity call failed (%s); names are left out", error.code().name)
         return found
+
+
+class NotificationClient:
+    def __init__(self, channel: grpc.aio.Channel) -> None:
+        self._stub = notification_pb2_grpc.NotificationServiceStub(channel)
+
+    async def remind(self, occasion: str, group_id: str, creditor: str, debtor: str, amount: str) -> None:
+        """Ask for the delivery of a payment reminder. Once for each ``occasion``, also if it is repeated."""
+        request = notification_pb2.SendNotificationRequest(
+            deduplication_id=occasion, account_ids=[debtor], kind=notification_pb2.NOTIFICATION_KIND_SETTLEMENT_CHANGED,
+            group_id=group_id, data={"group_id": group_id, "creditor_id": creditor, "amount": amount})
+        request.expire_time.FromDatetime(dt.datetime.now(dt.timezone.utc) + REMINDER_LIFETIME)
+        try:
+            await self._stub.SendNotification(request, timeout=REMINDER_TIMEOUT)
+        except grpc.aio.AioRpcError as error:
+            log.warning("notification call failed (%s)", error.code().name)
+            raise Unavailable("The reminder could not be sent") from error

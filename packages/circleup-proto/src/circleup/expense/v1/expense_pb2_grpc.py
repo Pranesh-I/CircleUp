@@ -100,6 +100,11 @@ class ExpenseServiceStub:
                 request_serializer=circleup_dot_expense_dot_v1_dot_expense__pb2.GetMyObligationsRequest.SerializeToString,
                 response_deserializer=circleup_dot_expense_dot_v1_dot_expense__pb2.GetMyObligationsResponse.FromString,
                 _registered_method=True)
+        self.RemindDebtor = channel.unary_unary(
+                '/circleup.expense.v1.ExpenseService/RemindDebtor',
+                request_serializer=circleup_dot_expense_dot_v1_dot_expense__pb2.RemindDebtorRequest.SerializeToString,
+                response_deserializer=circleup_dot_expense_dot_v1_dot_expense__pb2.RemindDebtorResponse.FromString,
+                _registered_method=True)
 
 
 class ExpenseServiceServicer:
@@ -194,6 +199,13 @@ class ExpenseServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RemindDebtor(self, request, context):
+        """Ask a member for what they owe the caller directly. Once in 24 hours for each of them in a group.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_ExpenseServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -261,6 +273,11 @@ def add_ExpenseServiceServicer_to_server(servicer, server):
                     servicer.GetMyObligations,
                     request_deserializer=circleup_dot_expense_dot_v1_dot_expense__pb2.GetMyObligationsRequest.FromString,
                     response_serializer=circleup_dot_expense_dot_v1_dot_expense__pb2.GetMyObligationsResponse.SerializeToString,
+            ),
+            'RemindDebtor': grpc.unary_unary_rpc_method_handler(
+                    servicer.RemindDebtor,
+                    request_deserializer=circleup_dot_expense_dot_v1_dot_expense__pb2.RemindDebtorRequest.FromString,
+                    response_serializer=circleup_dot_expense_dot_v1_dot_expense__pb2.RemindDebtorResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -615,6 +632,33 @@ class ExpenseService:
             '/circleup.expense.v1.ExpenseService/GetMyObligations',
             circleup_dot_expense_dot_v1_dot_expense__pb2.GetMyObligationsRequest.SerializeToString,
             circleup_dot_expense_dot_v1_dot_expense__pb2.GetMyObligationsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RemindDebtor(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/circleup.expense.v1.ExpenseService/RemindDebtor',
+            circleup_dot_expense_dot_v1_dot_expense__pb2.RemindDebtorRequest.SerializeToString,
+            circleup_dot_expense_dot_v1_dot_expense__pb2.RemindDebtorResponse.FromString,
             options,
             channel_credentials,
             insecure,

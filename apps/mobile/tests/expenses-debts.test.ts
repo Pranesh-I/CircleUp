@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeDebt, describeProposal, readPayment, toDebts } from "@/expenses/debts";
+import { canRemind, describeDebt, describeProposal, readPayment, toDebts } from "@/expenses/debts";
 import type { Schemas } from "@/lib/api/client";
 
 const owes = (netMinor: string, part: Partial<Schemas["Obligation"]> = {}): Schemas["Obligation"] => ({ groupId: "g", currencyCode: "INR", counterpartyAccountId: "r", netMinor, counterpartyDisplayName: "Ravi", ...part });
@@ -26,6 +26,12 @@ describe("one's own debts in a group", () => {
     expect(others).toEqual([]);
     expect(debt).toMatchObject({ name: "Ravi", netMinor: 0n, availableMinor: 0n, currency: "INR", proposals: [{ iPay: false, iProposed: false }] });
     expect(describeDebt(debt!)).toBe("You and Ravi owe each other nothing");
+  });
+
+  it("reminds only who owes me something that is not being paid already", () => {
+    const can = (net: string, paid: Schemas["Settlement"][] = []) => canRemind(toDebts("g", "a", [owes(net)], paid)[0]!);
+    expect([can("4500"), can("-4500"), can("4500", [pays("r", "a", "2000")]), can("4500", [pays("r", "a", "4500")])]).toEqual([true, false, true, false]);
+    expect(toDebts("g", "a", [owes("4500", { nextReminderTime: "2027-01-02T10:00:00Z" })], [])[0]!.nextReminderTime).toBe("2027-01-02T10:00:00Z");
   });
 
   it("copes with a deleted account", () => expect(toDebts("g", "a", [owes("5", { counterpartyDisplayName: "" })], [])[0]!.name).toBe("Unknown person"));

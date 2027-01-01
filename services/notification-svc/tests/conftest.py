@@ -89,6 +89,9 @@ class World:
         return (await self.call(account_id, "UpdatePreferences", m.UpdatePreferencesRequest(preferences=m.Preferences(
             push_enabled=push, email_enabled=email, sms_enabled=sms, muted_kinds=muted, hide_previews=hide)))).preferences
 
+    async def mute(self, account_id: str, group_id: str, muted: bool = True) -> m.Preferences:
+        return (await self.call(account_id, "SetGroupMute", m.SetGroupMuteRequest(group_id=group_id, muted=muted))).preferences
+
     async def listed(self, account_id: str, **values) -> list[m.Notification]:
         return list((await self.call(account_id, "ListNotifications", m.ListNotificationsRequest(**values))).notifications)
 

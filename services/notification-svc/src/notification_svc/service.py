@@ -13,7 +13,7 @@ from google.protobuf.timestamp_pb2 import Timestamp
 
 from circleup.notification.v1 import notification_pb2 as m
 from circleup.notification.v1 import notification_pb2_grpc
-from circleup_grpc import InvalidArgument, NotFound, Unavailable, current_actor
+from circleup_grpc import FailedPrecondition, InvalidArgument, NotFound, Unavailable, current_actor
 
 from . import paging, store, texts
 from .app import Dependencies
@@ -122,7 +122,19 @@ class NotificationService(notification_pb2_grpc.NotificationServiceServicer):
                               new.hide_previews)
         async with self._deps.sessions.begin() as session:
             await store.choose(session, account_id, choice)
-        return m.UpdatePreferencesResponse(preferences=_preferences(choice))
+            saved = await store.choice(session, account_id)
+        return m.UpdatePreferencesResponse(preferences=_preferences(saved))
+
+    async def SetGroupMute(self, request, context):
+        """Needs no permission from Group: it changes only what the caller hears."""
+        account_id, group_id = current_actor().account_id, store.parse_id(request.group_id)
+        if group_id is None:
+            raise InvalidArgument("group_id is not valid")
+        async with self._deps.sessions.begin() as session:
+            if not await store.mute_group(session, account_id, group_id, request.muted):
+                raise FailedPrecondition("Too many groups are muted")
+            saved = await store.choice(session, account_id)
+        return m.SetGroupMuteResponse(preferences=_preferences(saved))
 
     async def RegisterDevice(self, request, context):
         account_id = current_actor().account_id
@@ -181,4 +193,5 @@ def _notification(notification: Notification) -> m.Notification:
 
 def _preferences(choice: store.Choice) -> m.Preferences:
     return m.Preferences(push_enabled=choice.push, email_enabled=choice.email, sms_enabled=choice.sms,
-                         muted_kinds=[_KIND + kind for kind in sorted(choice.muted)], hide_previews=choice.hide_previews)
+                         muted_kinds=[_KIND + kind for kind in sorted(choice.muted)], hide_previews=choice.hide_previews,
+                         muted_group_ids=sorted(choice.muted_groups))

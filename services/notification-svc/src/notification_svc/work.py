@@ -65,8 +65,12 @@ class Work:
             notification.state, notification.preview = NotificationState.SKIPPED.value, None
             return
         choice, to_phones = await store.choice(session, notification.account_id), False
+        if notification.kind == "INCOMING_CALL" and choice.silences(notification.kind, notification.group_id):
+            # Not in the list either: an open app would ring for it.
+            notification.state, notification.preview = NotificationState.SKIPPED.value, None
+            return
         for channel in Channel:
-            if not choice.wants(channel, notification.kind):
+            if not choice.wants(channel, notification.kind, notification.group_id):
                 continue
             if channel is Channel.PUSH:
                 for device in await store.devices(session, notification.account_id):
@@ -146,7 +150,7 @@ class Work:
         if not await self._may_see(source):
             raise _Ended(DeliveryState.SKIPPED, "NOT_A_MEMBER")
         choice = await store.choice(session, source.account_id)
-        if not choice.wants(delivery.channel, source.kind):
+        if not choice.wants(delivery.channel, source.kind, source.group_id):
             raise _Ended(DeliveryState.SKIPPED, "SWITCHED_OFF")
         title, body = texts.NOTICES[source.kind]
         if delivery.channel != Channel.PUSH:
@@ -162,20 +166,23 @@ class Work:
             title, body = texts.push(source.kind, source.preview)
             if source.kind == "INCOMING_CALL":
                 data |= await self._call_names(source)
+            elif source.kind == "SETTLEMENT_CHANGED" and source.preview:
+                title, body = texts.reminder(source.preview.get("amount", ""), *await asyncio.gather(
+                    self._person(source.preview.get("creditor_id")), self._person(source.account_id), self._group(source)))
         return Outgoing(delivery_id, device.push_token, title, body, data, device.platform, source.expire_time)
 
     async def _call_names(self, call: Notification) -> dict[str, str]:
         """For the phone, which writes the text of a ringing call itself. Leaves out what is not known."""
-        async def unknown() -> str:
-            return ""
-
-        caller_id = (call.preview or {}).get("caller_id")
-        group, caller = await asyncio.gather(
-            self.group.name(str(call.group_id)) if call.group_id else unknown(),
-            self.identity.name(caller_id) if caller_id else unknown())
+        group, caller = await asyncio.gather(self._group(call), self._person((call.preview or {}).get("caller_id")))
         # On one line, because people choose the names.
         names = {"group_name": " ".join(group.split()), "caller_name": " ".join(caller.split())}
         return {key: name for key, name in names.items() if name}
+
+    async def _group(self, notification: Notification) -> str:
+        return await self.group.name(str(notification.group_id)) if notification.group_id else ""
+
+    async def _person(self, account_id: str | None) -> str:
+        return await self.identity.name(account_id) if account_id else ""
 
     async def _may_see(self, notification: Notification) -> bool:
         return notification.group_id is None or await self.group.may_see(notification.account_id, str(notification.group_id))

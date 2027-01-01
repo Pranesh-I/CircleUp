@@ -8,28 +8,30 @@ from contextlib import asynccontextmanager, contextmanager
 
 import grpc
 import pytest
-from fakes import FakeGroup, FakeGroupService, FakeIdentityService
-from sqlalchemy import func, select
+from fakes import FakeGroup, FakeGroupService, FakeIdentityService, FakeNotificationService
+from sqlalchemy import func, select, update
 
 from circleup.expense.v1 import expense_pb2 as m
 from circleup.expense.v1 import expense_pb2_grpc
 from circleup.group.v1 import group_pb2_grpc
 from circleup.identity.v1 import identity_pb2_grpc
+from circleup.notification.v1 import notification_pb2_grpc
 from circleup_db import session_factory
 from circleup_grpc import error_reason, secure_channel
 from circleup_grpc.context import actor_var, idempotency_key_var
 from circleup_grpc.testing import client_tls, serve, signed_actor
 from expense_svc.app import Dependencies
-from expense_svc.models import Expense, ExpenseShare, LedgerEntry
-from expense_svc.peers import GroupClient, IdentityClient
+from expense_svc.models import Expense, ExpenseShare, LedgerEntry, PaymentReminder
+from expense_svc.peers import GroupClient, IdentityClient, NotificationClient
 from expense_svc.service import ExpenseService
 
 pytest_plugins = ["circleup_db.testing", "circleup_grpc.testing"]
 
 
 class World:
-    def __init__(self, sessions, group, identity, stub, pki) -> None:
+    def __init__(self, sessions, group, identity, stub, pki, notification=None) -> None:
         self.sessions, self.group, self.identity, self.stub, self.pki = sessions, group, identity, stub, pki
+        self.notification: FakeNotificationService = notification
 
     def new_group(self, members: int = 3) -> tuple[str, list[str]]:
         """A group, and its members in order of their IDs. The first one is the owner."""
@@ -83,6 +85,16 @@ class World:
     async def settlements(self, account_id: str, group_id: str, **values) -> list[m.Settlement]:
         return list((await self.call(account_id, "ListSettlements", m.ListSettlementsRequest(
             group_id=group_id, **values))).settlements)
+
+    async def remind(self, account_id: str, group_id: str, debtor: str, key: str | None = None) -> m.RemindDebtorResponse:
+        return await self.call(account_id, "RemindDebtor", m.RemindDebtorRequest(
+            group_id=group_id, debtor_account_id=debtor), key)
+
+    async def pass_time(self, group_id: str, passed) -> None:
+        """As if the reminders of this group were older."""
+        async with self.sessions.begin() as session:
+            await session.execute(update(PaymentReminder).where(PaymentReminder.group_id == uuid.UUID(group_id))
+                                  .values(remind_time=PaymentReminder.remind_time - passed))
 
     async def balances(self, account_id: str, group_id: str) -> dict[str, int]:
         reply = await self.call(account_id, "GetBalances", m.GetBalancesRequest(group_id=group_id))
@@ -143,15 +155,16 @@ def amounts(expense: m.Expense) -> dict[str, int]:
 
 
 @asynccontextmanager
-async def expense_service(sessions, group_port: int, identity_port: int, pki):
-    """The real service behind mTLS, with its real clients. Gives a stub that calls as the gateway."""
+async def expense_service(sessions, group_port: int, identity_port: int, pki, notification_port: int = 1):
+    """The real service behind mTLS, with its real clients. Gives a stub that calls as the gateway. Port 1: nobody answers."""
 
     def connect(service, port, workload):
         return secure_channel(service, client_tls(workload, pki), host="127.0.0.1", port=port, retries=False)
 
     async with (connect("group-svc", group_port, "expense-svc") as to_group,
-                connect("identity-svc", identity_port, "expense-svc") as to_identity):
-        deps = Dependencies(sessions, GroupClient(to_group), IdentityClient(to_identity))
+                connect("identity-svc", identity_port, "expense-svc") as to_identity,
+                connect("notification-svc", notification_port, "expense-svc") as to_notification):
+        deps = Dependencies(sessions, GroupClient(to_group), IdentityClient(to_identity), NotificationClient(to_notification))
         async with (serve("expense-svc", [lambda s: expense_pb2_grpc.add_ExpenseServiceServicer_to_server(
                 ExpenseService(deps), s)], pki) as port, connect("expense-svc", port, "api-gateway") as channel):
             yield expense_pb2_grpc.ExpenseServiceStub(channel)
@@ -159,11 +172,14 @@ async def expense_service(sessions, group_port: int, identity_port: int, pki):
 
 @pytest.fixture
 async def world(db_engine, pki):
-    group, identity, sessions = FakeGroupService(), FakeIdentityService(), session_factory(db_engine)
+    group, identity, notification = FakeGroupService(), FakeIdentityService(), FakeNotificationService()
+    sessions = session_factory(db_engine)
     async with (serve("group-svc", [lambda s: group_pb2_grpc.add_GroupServiceServicer_to_server(group, s)], pki) as one,
                 serve("identity-svc", [lambda s: identity_pb2_grpc.add_IdentityServiceServicer_to_server(identity, s)],
-                      pki) as two, expense_service(sessions, one, two, pki) as stub):
-        yield World(sessions, group, identity, stub, pki)
+                      pki) as two,
+                serve("notification-svc", [lambda s: notification_pb2_grpc.add_NotificationServiceServicer_to_server(
+                    notification, s)], pki) as three, expense_service(sessions, one, two, pki, three) as stub):
+        yield World(sessions, group, identity, stub, pki, notification)
 
 
 @pytest.fixture

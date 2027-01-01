@@ -183,3 +183,19 @@ class LedgerEntry(Base):
         Index(None, "debtor_account_id"),
         Index(None, "creditor_account_id"),
     )
+
+
+class PaymentReminder(Base):
+    """When the creditor last reminded the debtor, so that nobody is asked all day long. Deleted with either account."""
+
+    __tablename__ = "payment_reminder"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ledger.group_id"), primary_key=True)
+    creditor_account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    debtor_account_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    remind_time: Mapped[dt.datetime] = mapped_column(TIMESTAMP)
+
+    __table_args__ = (
+        CheckConstraint("creditor_account_id <> '' AND debtor_account_id <> ''", name="accounts_not_empty"),
+        CheckConstraint("creditor_account_id <> debtor_account_id", name="two_people"),
+    )

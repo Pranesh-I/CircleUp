@@ -9,3 +9,17 @@ MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD 
 SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF
 YER ZAR ZMW ZWG
 """.split())
+
+#: Digits after the decimal point where they are not 2, from ISO 4217. The apps have the same table.
+_DIGITS = dict.fromkeys("BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF".split(), 0) | dict.fromkeys(
+    "BHD IQD JOD KWD LYD OMR TND".split(), 3)
+
+
+def describe(amount_minor: int, code: str) -> str:
+    """For people: "₹500", "₹1,250.50" or "EUR 12.00". Exactly, without floating-point numbers."""
+    digits = _DIGITS.get(code, 2)
+    whole, rest = divmod(amount_minor, 10 ** digits)
+    fraction = f".{rest:0{digits}}" if digits else ""
+    if code == "INR":
+        return f"₹{whole:,}{fraction if rest else ''}"
+    return f"{code} {whole:,}{fraction}"

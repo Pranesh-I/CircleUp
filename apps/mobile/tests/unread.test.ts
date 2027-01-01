@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { countNew, forgetUnread, loadUnread, markSeen, shortCount, spokenNew, unreadIn } from "@/groups/unread";
-import { chatOf } from "@/push/tap";
+import { chatOf, pageOf } from "@/push/tap";
 import { fakeApi, offline } from "./helpers";
 
 beforeEach(forgetUnread);
@@ -23,5 +23,7 @@ it("counts in words", () => {
 it("opens the chat of a pressed notification, and nothing else", () => {
   const group_id = "0193f0a0-aaaa-7000-8000-000000000001";
   expect(chatOf({ kind: "CHAT_MESSAGE", group_id })).toBe(group_id);
+  expect(pageOf({ kind: "SETTLEMENT_CHANGED", group_id })).toEqual({ groupId: group_id, page: "expenses" });
+  expect([chatOf({ kind: "SETTLEMENT_CHANGED", group_id }), pageOf({ kind: "toString", group_id })]).toEqual([undefined, undefined]);
   for (const data of [undefined, null, "x", {}, { kind: "EVENT_REMINDER", group_id }, { kind: "CHAT_MESSAGE" }, { kind: "CHAT_MESSAGE", group_id: "../settings" }]) expect(chatOf(data)).toBeUndefined();
 });

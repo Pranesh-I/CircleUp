@@ -75,3 +75,34 @@ test("what a phone changed meanwhile is not undone", async ({ page, username }) 
   await expect(choice(page, "Reminders before an event")).not.toBeChecked();
   expect((await gateway("preferencesOf", username)).mutedKinds).toEqual(["NOTIFICATION_KIND_INCOMING_CALL", "NOTIFICATION_KIND_EVENT_REMINDER"]);
 });
+
+test("one group is muted and heard again, and the others stay as they are", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  const noisy = await gateway("createGroup", "College", [username]);
+  const family = await gateway("createGroup", "Family", [username]);
+  await signIn(page, username, `/groups/${noisy}`);
+  await choice(page, "Mute this group").click();
+  await expect(choice(page, "Mute this group")).toBeChecked();
+  expect((await gateway("preferencesOf", username)).mutedGroupIds).toEqual([noisy]);
+  await page.goto(`/groups/${family}`);
+  await expect(choice(page, "Mute this group")).not.toBeChecked();
+
+  await page.goto("/settings"); // Another choice does not change it.
+  await choice(page, "Payment reminders").click();
+  await expect(choice(page, "Payment reminders")).not.toBeChecked();
+  expect((await gateway("preferencesOf", username)).mutedGroupIds).toEqual([noisy]);
+  await page.goto(`/groups/${noisy}`);
+  await choice(page, "Mute this group").click();
+  await expect(choice(page, "Mute this group")).not.toBeChecked();
+  expect((await gateway("preferencesOf", username)).mutedGroupIds).toEqual([]);
+});
+
+test("a group stays audible when muting failed", async ({ page, username }) => {
+  await gateway("register", username, "Asha");
+  const groupId = await gateway("createGroup", "College", [username]);
+  await signIn(page, username, `/groups/${groupId}`);
+  await gateway("failNext", username, "setGroupMute", { status: 503, reason: "UNAVAILABLE" });
+  await choice(page, "Mute this group").click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("temporarily unavailable");
+  await expect(choice(page, "Mute this group")).not.toBeChecked();
+});
